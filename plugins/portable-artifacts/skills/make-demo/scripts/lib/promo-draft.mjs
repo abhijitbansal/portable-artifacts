@@ -66,6 +66,16 @@ function choose({ spec, rows, take, format, uses }) {
   return { chosen, notes: [...notes, ...chosen.flatMap((c) => c.notes)] };
 }
 
+/** -> [{ id, steps }]: how many of the kept steps each chosen use case holds (the cap drops the later steps). */
+function usesHeld(chosen, kept) {
+  let left = kept;
+  return chosen.map((c) => {
+    const steps = Math.min(c.usable.length, left);
+    left -= steps;
+    return { id: c.useCase.id, steps };
+  });
+}
+
 function screenShots(steps, { take, hasHook }) {
   const folder = take.dir.split(/[\\/]/).at(-1);
   return steps.map(({ step, part }, k) => ({
@@ -81,7 +91,7 @@ function screenShots(steps, { take, hasHook }) {
 }
 
 /**
- * -> { film, notes }. `spec` is a valid demo.json, `rows` its planRows rows, `scout` the parsed scout.json, `take` a readDemoTake result;
+ * -> { film, notes, uses }; `uses` is [{ id, steps }], the steps the promo holds of each chosen use case. `spec` is a valid demo.json, `rows` its planRows rows, `scout` the parsed scout.json, `take` a readDemoTake result;
  * `options.format` is '9:16' (default) or '16:9', `options.uses` 1 or 2 use case ids. Throws a Refused (with { path, message } errors) for a take of
  * another plan, a fact from a page scout did not read, a bad option, or when no chosen use case has a step with a box on screen.
  */
@@ -110,5 +120,5 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const recap = recapShot(screens, { format, viewport: take.viewport, look, accent });
   const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];
   const film = { version: 2, mode: 'pro', look, format, ...(accent === undefined ? {} : { accent }), music: { ...MUSIC }, shots };
-  return { film, notes };
+  return { film, notes, uses: usesHeld(chosen, steps.length) };
 }

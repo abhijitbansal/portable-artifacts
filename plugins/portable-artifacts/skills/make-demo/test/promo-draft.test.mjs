@@ -182,3 +182,9 @@ test('a goto step is not a skipped step: it gets no note', () => {
   const { notes } = promo(baseSpec());
   assert.equal(notes.some((n) => n.includes('step open ') || n.includes('step open2 ')), false);
 });
+
+test('uses lists each chosen use case with the steps the promo holds of it, after the cap', () => {
+  assert.deepEqual(promo(FULL).uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 1 }]);
+  const { spec, rows, steps } = many(PROMO_STEPS_MAX + 2);
+  assert.deepEqual(promo(spec, { steps }, {}, rows).uses, [{ id: 'a', steps: PROMO_STEPS_MAX }]);
+});

@@ -87,6 +87,8 @@ It refuses, with the path and the cause:
 Notes are not refusals: a use case left out (no finished step), a take that stopped (the row it stopped at), no ending. A film from
 a take that stopped plays the steps that finished.
 
+A short vertical promo from the same take is another command, `film.mjs ... --promo`: read `references/promo.md`.
+
 ## Edit the words
 
 The sentences are placeholders built from control names. Rewrite them in `film.json` for a viewer, with your file-writing tool.

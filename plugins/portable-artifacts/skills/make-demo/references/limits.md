@@ -210,6 +210,30 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Odd names.** A name that is all marks gives a sentence of `this step`; a brand name with escapes (`\u{202e}`) shows them as text.
 - **`walk` in `cosmos`, `ledger`, `poster` and `pop`:** not yet.
 
+## The promo
+
+`film.mjs --promo` writes a promo by fixed rules (`references/promo.md`). What it does not do:
+
+- **Stills, not live action.** One `screen` still per step: its settled frame and its box as the part. No cursor, no recorded
+  motion, no close-up that moves. A tall film that fills its frame is not built.
+- **A bed, not cuts on the beat.** The `drift` bed follows the cuts (5 of 5 on a beat in one scratch render). `music.snap` is by hand
+  only, with the user's own track and no `say` anywhere, as make-motion requires.
+- **No voice and no sound cues.** The hook is shown as words. A voice is added by hand.
+- **At most 6 steps from at most 2 use cases.** The rest is named in the notes.
+- **Facts are left out.** The hook is `opening.hook` only, and with no `opening` there is no hook.
+- **A step is skipped, not clamped.** A step with no box, or with less than half its box on screen, is left out with a note. A take with
+  no step that has a box is refused.
+- **The part is the box, grown.** It grows to 320 CSS px wide at 9:16 (480 at 16:9), so a small link reads as a wide strip of the page.
+- **The 26 px note is an estimate.** It uses the take's `textPx` (the main frame only) and the box, with no frame opened. It names a
+  step; it does not drop it.
+- **The recap needs 2 steps.** It is a `free` shot of up to 6 frames on a grid with a line through them in order. Dropping a shot by
+  hand leaves that frame in the recap.
+- **Options are flags.** `--format` and `--uses` are not fields of `demo.json`, so a take never goes stale for them. `--format` is
+  `9:16` or `16:9` only.
+- **Same trust as the film.** The take is trusted at its plan key, the promo never overwrites a file, `--out` sits directly in the demo
+  folder, and a signed-in take gets a notice. Its frames, sheets and MP4 stay unopened by the model.
+- **`walk` stays parked.** The promo uses `screen` stills, so it is not held up by the `walk` look gate.
+
 ## The guide
 
 `guide.mjs` writes a make-explainer spec from the same take and the rendered MP4 (`references/walkthrough.md`):
