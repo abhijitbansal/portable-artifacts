@@ -13,7 +13,7 @@ const { registries } = await motion('engine/registry.mjs');
 const { applyAccent } = await motion('engine/looks/index.mjs');
 
 export const RECAP_MIN_STEPS = 2;
-const COLUMNS = { '9:16': 2, '16:9': 3 };
+const COLUMNS_MAX = 3;
 const GAP = 32;
 const RADIUS = 8;
 const HOLD = 3;
@@ -35,16 +35,18 @@ function paletteOf(look, accent) {
   return (accent === undefined ? found : applyAccent(found, accent)).palette;
 }
 
-/** Tile k's box { x, y, w, h } in canvas px: a grid of COLUMNS[format] columns filling the safe area, the take's aspect, rows centred, a short last row centred. */
+/** Tile k's box { x, y, w, h } in canvas px: a grid of 1 to COLUMNS_MAX columns, whichever gives the largest tiles, in the safe area, the take's aspect, rows
+ *  centred, a short last row centred. */
 function tilesOf(count, format, viewport) {
   const size = FORMATS[format].size;
   const inset = safeInsets(size);
   const areaW = size[0] - inset.left - inset.right;
   const areaH = size[1] - inset.top - inset.bottom;
-  const cols = COLUMNS[format];
-  const rows = Math.ceil(count / cols);
   const aspect = viewport.width / viewport.height;
-  const w = Math.min((areaW - GAP * (cols - 1)) / cols, ((areaH - GAP * (rows - 1)) / rows) * aspect);
+  const widthAt = (c) => { const r = Math.ceil(count / c); return Math.min((areaW - GAP * (c - 1)) / c, ((areaH - GAP * (r - 1)) / r) * aspect); };
+  const cols = Array.from({ length: COLUMNS_MAX }, (_, i) => i + 1).reduce((best, c) => (widthAt(c) > widthAt(best) ? c : best));
+  const rows = Math.ceil(count / cols);
+  const w = widthAt(cols);
   const h = w / aspect;
   const top = inset.top + (areaH - (rows * h + (rows - 1) * GAP)) / 2;
   return Array.from({ length: count }, (_, k) => {
@@ -55,8 +57,9 @@ function tilesOf(count, format, viewport) {
   });
 }
 
-// 0 until `at`, then up to `to` over FADE.
-const fade = (at, to) => ({ opacity: { keys: [{ t: 0, v: 0 }, ...(at > 0 ? [{ t: at, v: 0 }] : []), { t: round(at + FADE), v: to, ease: EASE }] } });
+// 0 until `at`, then up to `to` over FADE; the first tile (at 0) is there from frame 0, so the shot never opens on an empty frame (make-motion's
+// empty-first-frame rule).
+const fade = (at, to) => ({ opacity: { keys: at > 0 ? [{ t: 0, v: 0 }, { t: at, v: 0 }, { t: round(at + FADE), v: to, ease: EASE }] : [{ t: 0, v: to }, { t: FADE, v: to }] } });
 
 // A rounded rectangle, 1 px outside the tile on every side, as a path from the tile's own top-left.
 function outlineD({ w, h }) {

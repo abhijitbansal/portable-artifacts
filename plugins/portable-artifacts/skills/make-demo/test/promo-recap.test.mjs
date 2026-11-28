@@ -41,16 +41,16 @@ test('the shot is a free shot with the fixed fields, the steps\' srcs in order a
   assert.deepEqual(tiles(shot).map((d) => d.props.src), shot.srcs);
 });
 
-test('4 steps at 9:16 are 2 rows of 2 inside the canvas less the safe margin, with no overlap and the take\'s aspect', () => {
+test('4 steps at 9:16 from a wide take are one column of 4 (larger tiles than 2 columns), inside the canvas less the safe margin, with no overlap and the take\'s aspect', () => {
   const shot = recap(4);
   const [w, h] = FORMATS['9:16'].size;
   const m = safeInsets([w, h]);
   const boxes = tiles(shot).map(box);
-  assert.equal(new Set(boxes.map((b) => b.y)).size, 2);
-  assert.equal(new Set(boxes.map((b) => b.x)).size, 2);
+  assert.equal(new Set(boxes.map((b) => b.y)).size, 4);
+  assert.equal(new Set(boxes.map((b) => b.x)).size, 1);
   for (const b of boxes) {
     assert.ok(b.x >= m.left - 1e-6 && b.x + b.w <= w - m.right + 1e-6 && b.y >= m.top - 1e-6 && b.y + b.h <= h - m.bottom + 1e-6, JSON.stringify(b));
-    assert.ok(Math.abs(b.w / b.h - VIEW.width / VIEW.height) < 1e-6);
+    assert.ok(Math.abs(b.w / b.h - VIEW.width / VIEW.height) < 1e-3); // 2-decimal rounding
   }
   boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => {
     const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
@@ -71,12 +71,12 @@ test('6 steps at 16:9 are 2 rows of 3 inside 1920 x 1080 less the margin, with a
 });
 
 test('the last row of an odd count is centred, and the whole block is centred in the canvas', () => {
-  const [w, h] = FORMATS['9:16'].size;
-  const boxes = tiles(recap(3)).map(box);
-  assert.ok(Math.abs(boxes[2].x + boxes[2].w / 2 - w / 2) < 1e-6, 'lone tile centred');
+  const [w, h] = FORMATS['16:9'].size;
+  const boxes = tiles(recap(3, '16:9')).map(box);
+  assert.ok(Math.abs(boxes[2].x + boxes[2].w / 2 - w / 2) < 0.02, 'lone tile centred'); // 2-decimal rounding
   const top = boxes[0].y;
   const bottom = boxes[2].y + boxes[2].h;
-  assert.ok(Math.abs((top + bottom) / 2 - h / 2) < 1e-6);
+  assert.ok(Math.abs((top + bottom) / 2 - h / 2) < 0.02);
 });
 
 test('the route path goes through each tile centre in order, drawn from 0.3 s to 0.3 + 0.25 n s, and sits under the tiles', () => {
@@ -198,4 +198,17 @@ test('the free kind expands every node of the recap, and every path is a plain p
   const broken = structuredClone(shot);
   broken.nodes[1].tracks.bogus = { keys: [{ t: 0, v: 0 }] };
   assert.throws(() => expandFree(broken, { measure: () => 0, asset: () => ({ width: 1, height: 1 }) }), /bogus/, 'the check is real');
+});
+
+test('the first tile and its outline are on screen from frame 0: the recap never opens on an empty frame', () => {
+  const shot = recap(3);
+  const [tile, edge] = [shot.nodes.find((d) => d.id === 'recap-tile-0'), shot.nodes.find((d) => d.id === 'recap-edge-0')];
+  assert.deepEqual(tile.tracks.opacity.keys[0], { t: 0, v: 1 });
+  assert.deepEqual(edge.tracks.opacity.keys[0], { t: 0, v: 0.15 });
+});
+
+test('the grid takes the column count (1 to 3) that gives the largest tiles', () => {
+  const cols = (n, format) => { const ys = tiles(recap(n, format)).map(box).map((b) => b.y); return Math.max(...ys.map((y) => ys.filter((v) => v === y).length)); };
+  assert.deepEqual([2, 3, 4, 5, 6].map((n) => cols(n, '9:16')), [1, 1, 1, 1, 1]);
+  assert.deepEqual([2, 3, 4, 5, 6].map((n) => cols(n, '16:9')), [2, 2, 2, 3, 3]);
 });

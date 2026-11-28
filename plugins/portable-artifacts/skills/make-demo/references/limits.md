@@ -233,6 +233,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Same trust as the film.** The take is trusted at its plan key, the promo never overwrites a file, `--out` sits directly in the demo
   folder, and a signed-in take gets a notice. Its frames, sheets and MP4 stay unopened by the model.
 - **`walk` stays parked.** The promo uses `screen` stills, so it is not held up by the `walk` look gate.
+- **desk at 9:16: a long ask.** desk's closing card on a tall frame put a 20-character ask (`harbor.example/board`) outside the
+  safe area; make-motion names it as a `mechanical` finding at `close`. Shorten the ask in `promo.json`. keynote (the default) has room.
 
 ## The guide
 

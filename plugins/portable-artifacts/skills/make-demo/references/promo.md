@@ -24,7 +24,7 @@ never overwrites a file and writes only inside the demo folder. A second promo n
   320 CSS px wide at 9:16 (480 at 16:9). Each shot holds 2.5 s.
 - A step with no box (a page load) is not shown. A step whose box is mostly off screen is left out, with a note.
 - The first two use cases that have a step to show, or the ones `--uses` names, at most 6 steps in all. What is left out is named.
-- A recap board from 2 steps up: every chosen frame on one grid (2 columns at 9:16, 3 at 16:9), with a line through them in order.
+- A recap board from 2 steps up: every chosen frame on one grid (1 to 3 columns, whichever gives the largest frames), with a line through them in order.
 - The closing `end` card, when `demo.json` has `ending` (a third party's promo always closes on its source credit).
 - The look of `demo.json`, its accent, no voice, no sound cues, and the `drift` music bed.
 - A note for a step whose page text would show under 26 px at 1080. It is worked out from the take's `textPx` and the box, with no
