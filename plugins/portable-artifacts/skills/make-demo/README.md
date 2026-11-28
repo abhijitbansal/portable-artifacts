@@ -52,7 +52,7 @@ product it is, writes `demo.json`, scouts, writes the steps and hands you the pa
 ## Limits
 
 See [`references/limits.md`](references/limits.md): English danger words only, scripts on links and menus are not seen,
-frames are not listed, a plan is not a proof, and the film is silent, 16:9, whole view with lifts only. Field reference:
+frames are not listed, a plan is not a proof, and the film is voiced with a music bed, 16:9, whole view with lifts only. Field reference:
 [`references/schema.md`](references/schema.md). The take: [`references/take.md`](references/take.md).
 
 ## Tests

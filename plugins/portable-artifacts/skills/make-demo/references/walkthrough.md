@@ -63,7 +63,8 @@ steps in each walk shot, every note, and the make-motion command to run next. Ad
 
 What it writes, with no model:
 
-- A silent film, 16:9, in the look of `demo.json` (default `keynote`). The accent is `brand.accent`.
+- A film, 16:9, in the look of `demo.json` (default `keynote`). The accent is `brand.accent`. A made voice (`af_heart`) reads
+  each shot's `say`, over the `drift` music bed. No sound cues.
 - The opening: a `statement` shot `hook`, then one shot per fact (`fact-1`, ...).
 - One `walk` shot per use case that has a finished step, named `uc-<use case id>`. Its `title` is the use case title, its `src` the
   take folder, and its `steps` the finished steps of that use case. The whole page is in view. A lift goes on the last boxed
@@ -94,17 +95,22 @@ Do not run a script to edit it.
 - Keep one sentence per step in a walk shot, in the same order: a walk shot with a `say` needs as many sentences as `steps`. A
   full stop ends a sentence, and so does `?` or `!`: use one at the end of each, and none inside.
 - Keep `film.json` directly in the demo folder, beside the take folders: a shot's `src` is a path from the film's folder.
-- A film is silent. Add a made voice or a music bed only when the user asks (make-motion's `SKILL.md`). A walk shot cannot play
-  in a film narrated by one recording.
+- The voice reads every `say` aloud, so write for the ear. Read a word with two pronunciations with make-motion's `--phonemes` and
+  respell it in `say`. A walk shot cannot play in a film narrated by one recording: keep the made voice, or remove `voice`. The
+  user may ask for no voice, another voice (`make.mjs --list voices`), another bed (`pulse`, `tape`) or none: change `film.json`.
 - To redraft after you changed `demo.json`, run `film.mjs` again with `--out <new name>.json`. It never overwrites `film.json`.
 - Signed in, write the words from the user's own words and the step list, not from the frames: you may not open them.
 
 ## Check and render
 
 ```
+node <make-motion>/scripts/doctor.mjs --json --for <demo>/film.json
 node <make-motion>/scripts/make.mjs <demo>/film.json --outline --json
 node <make-motion>/scripts/make.mjs <demo>/film.json --out <demo>/film.mp4 --json
 ```
+
+The doctor reports the voice install when it is missing. Ask once, as make-motion's `SKILL.md` says (its size, what it writes);
+on yes run its `--fix <ids> --for <demo>/film.json`. On no, remove `voice` from `film.json` and say the film has music only.
 
 The first checks the film without a browser. The second checks, reviews each shot in a browser, writes the sheets and renders the
 MP4 to `<demo>/film.mp4` (the report's `output` names it). Run one headless browser at a time. Fix each `mechanical` finding at its `path` and run again.

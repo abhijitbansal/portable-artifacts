@@ -1,5 +1,5 @@
 // The draft film, by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
-// It writes a make-motion film (version 2): an opening (a statement, then a statement or number per fact), one `walk` shot per use case with
+// It writes a make-motion film (version 2) with a made voice and a music bed: an opening (a statement, then a statement or number per fact), one `walk` shot per use case with
 // one sentence per finished step, and a closing `end` card. The words from the page (control names, typed values) pass through `sayLine`, so
 // they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
 // fields (a step, origins, mask, session, brand) changed after the take gives another hash and is refused.
@@ -19,6 +19,10 @@ const LIFTABLE = new Set(['hover', 'show', 'type', 'select']); // a card, a fiel
 // The seams into the product and out of it are hard cuts: in the walk look gate a dissolve laid the opening's type over the page and a fade
 // dipped through a blank frame (phase 4 gate record).
 const HARD = 'cut';
+// The default sound (owner's phase 4 trial): a made voice reads each shot's say and a calm bed sits under it; no synthesised cues. A walk
+// shot plays with a made voice, never with one recording (make-motion references/walk.md).
+const VOICE = { name: 'af_heart' };
+const MUSIC = { bed: 'drift' };
 
 const cut = (text, max) => [...text].slice(0, max).join('').trim();
 const sayName = (text) => text.replace(/[^\p{L}\p{N} ,'-]+/gu, ' ').replace(/ +/g, ' ').trim();
@@ -140,7 +144,7 @@ export function draftFilm({ spec, rows, scout, take }) {
   const closes = spec.ending !== undefined || spec.rights === 'third-party';
   const shots = [...openingShots(spec.opening), ...walked.shots, ...(closes ? [endShot(spec)] : [])];
   const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
-  const film = { version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }), shots };
+  const film = { version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }), voice: { ...VOICE }, music: { ...MUSIC }, shots };
   const notes = [...walked.left];
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the film plays the steps it finished`);
   if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the film has no closing card');

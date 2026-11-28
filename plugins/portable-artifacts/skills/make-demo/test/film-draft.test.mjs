@@ -41,11 +41,13 @@ const FULL = baseSpec({
   brand: { name: 'Shop', accent: '#1f6feb' },
 });
 
-test('the shot order is hook, facts, walk shots, close; the root carries the look, the accent and no voice, music or sound', () => {
+test('the shot order is hook, facts, walk shots, close; the root carries the look, the accent, a made voice and the drift bed, and no cues', () => {
   const { film, notes } = draft(FULL);
   assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'fact-2', 'uc-a', 'uc-b', 'close']);
   assert.deepEqual({ version: film.version, mode: film.mode, look: film.look, format: film.format, accent: film.accent }, { version: 2, mode: 'pro', look: 'keynote', format: '16:9', accent: '#1f6feb' });
-  for (const key of ['voice', 'music', 'sound']) assert.equal(film[key], undefined);
+  assert.deepEqual(film.voice, { name: 'af_heart' });
+  assert.deepEqual(film.music, { bed: 'drift' });
+  assert.equal(film.sound, undefined);
   assert.deepEqual(film.shots[0], { id: 'hook', show: 'statement', say: 'Buying is *quick*.' });
   assert.deepEqual(film.shots[1], { id: 'fact-1', show: 'number', value: 3, label: 'Three clicks', say: 'Three clicks' });
   assert.deepEqual(film.shots[2], { id: 'fact-2', show: 'statement', say: 'No account needed' });

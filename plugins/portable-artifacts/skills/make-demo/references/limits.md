@@ -166,8 +166,10 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 `film.mjs` drafts the film by fixed rules, with no model (`references/walkthrough.md`). What it does not do:
 
-- **Silent, 16:9, walkthrough only.** The sentences are plain placeholders built from control names, for the agent to rewrite. A
-  voice or a music bed is the agent's to add in `film.json`, and only when the user asks.
+- **One voice and one bed, 16:9, walkthrough only.** The sentences are plain placeholders built from control names, for the agent
+  to rewrite. Every draft has the made voice `af_heart` and the `drift` bed, and no sound cues. The voice needs make-motion's
+  voiceover install (about 320 MB, once); without it the film renders only after `voice` is removed. There is no choice of voice
+  or bed in `demo.json`: change them in `film.json`.
 - **Whole view only.** No stop pushes in. Page text shows at about its CSS size at 1080p on a 1280-wide take (measured 0.94 times
   in keynote, 1.01 in desk; 1.26 and 1.35 on a 960-wide take), so small text stays small. The lift is the only closer look: one per use case, on the last boxed `hover`, `show`, `type` or `select`
   step, never on a click, and none when the use case has no such step.
