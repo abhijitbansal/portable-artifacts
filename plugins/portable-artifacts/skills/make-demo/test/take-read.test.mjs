@@ -115,6 +115,11 @@ test('outPath: a new .json inside the demo folder is the fallback', () => {
   assert.equal(outPath(demo, path.join(demo, 'other.json'), path.join(demo, 'film.json')), path.join(demo, 'other.json'));
 });
 
+test('outPath: a bare or relative --out names a file in the demo folder, not in the working folder (walkthrough: --out <new name>.json)', () => {
+  assert.equal(outPath(demo, 'redraft.json', path.join(demo, 'film.json')), path.join(demo, 'redraft.json'));
+  assert.throws(() => outPath(demo, path.join('..', 'x.json'), path.join(demo, 'film.json')), (e) => /outside the demo folder/.test(e.message));
+});
+
 test('outPath: an existing film.json, a link named film.json, --out ../x.json and --out f.txt are refused', () => {
   const fallback = path.join(demo, 'film.json');
   fs.writeFileSync(fallback, '{"keep":true}');
