@@ -6,39 +6,24 @@
 import { sayLine } from './say-line.mjs';
 import { DEFAULT_LOOK } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
-import { planProblems, hostOf } from './take-plan.mjs';
+import { planProblems } from './take-plan.mjs';
+import { HARD, endShot } from './film-end.mjs';
 
 const TITLE_MAX = 40;
 const LABEL_MAX = 40;
-// make-motion's caps (scripts/v2/spec.mjs SAY_MAX on every shot's say, engine/kinds/end.mjs MARK_MAX on the end card's mark); both are
-// unexported there, and test/film-draft.test.mjs reads the source to keep these two equal to them.
+// make-motion's cap (scripts/v2/spec.mjs SAY_MAX on every shot's say); unexported there, and test/film-draft.test.mjs reads the source to keep this
+// equal to it. The end card's MARK_MAX lives in film-end.mjs.
 const SAY_MAX = 400;
-const MARK_MAX = 32;
-const SOURCE_LABEL = 'Source: ';
 const LIFTABLE = new Set(['hover', 'show', 'type', 'select']); // a card, a field or a panel; a raised button reads badly
-// The seams into the product and out of it are hard cuts: in the walk look gate a dissolve laid the opening's type over the page and a fade
-// dipped through a blank frame (phase 4 gate record).
-const HARD = 'cut';
 // The default sound (owner's phase 4 trial): a made voice reads each shot's say and a calm bed sits under it; no synthesised cues. A walk
 // shot plays with a made voice, never with one recording (make-motion references/walk.md).
 const VOICE = { name: 'af_heart' };
 const MUSIC = { bed: 'drift' };
 
 const cut = (text, max) => [...text].slice(0, max).join('').trim();
-const sayName = (text) => text.replace(/[^\p{L}\p{N} ,'-]+/gu, ' ').replace(/ +/g, ' ').trim();
-const HALF_ESCAPE = /\\(?:u(?:\{[0-9a-f]*)?)?$/i; // the stub of a \u{202e} escape that a cut left at the end
 
-/** `text` cut to at most `max` characters at a word (a single long word is cut hard), with no trailing space and no half escape. */
-function cutAtWord(text, max) {
-  const chars = [...text.replace(/\s+/g, ' ').trim()];
-  if (chars.length <= max) return chars.join('');
-  let head = chars.slice(0, max).join('');
-  const space = head.lastIndexOf(' ');
-  if (chars[max] !== ' ' && space > 0) head = head.slice(0, space);
-  return head.replace(HALF_ESCAPE, '').trim();
-}
-
-function problems({ spec, rows, scout, take }) {
+/** The plan and fact problems of a draft ({ path, message } list); the promo reuses them. */
+export function problems({ spec, rows, scout, take }) {
   const errors = planProblems({ spec, rows, take });
   const pages = new Set((scout.pages ?? []).map((p) => p.url));
   (spec.opening?.facts ?? []).forEach((fact, i) => {
@@ -111,25 +96,6 @@ function walkShots({ spec, rows, take }, hasOpening) {
   }
   if (shots.length > 0 && hasOpening) shots[0] = { ...shots[0], cut: HARD };
   return { shots, left };
-}
-
-// The end card's mark, cut to make-motion's cap: the source credit for a third party (the host part is cut, "Source: " stays), else the brand
-// name; none when the name has no letter or digit. Never an empty string.
-function markOf(spec) {
-  if (spec.rights === 'third-party') return `${SOURCE_LABEL}${cutAtWord(hostOf(spec), MARK_MAX - SOURCE_LABEL.length).replace(/[.:-]+$/, '')}`;
-  const name = spec.brand?.name;
-  if (name === undefined || sayName(name) === '') return undefined;
-  return cutAtWord(name, MARK_MAX) || undefined;
-}
-
-// A third-party demo always closes on the credit, with no ending too (then no ask: the end card takes none).
-function endShot(spec) {
-  const { ending, brand } = spec;
-  const thirdParty = spec.rights === 'third-party';
-  const name = brand?.name === undefined ? hostOf(spec) : sayName(brand.name) || hostOf(spec);
-  const mark = markOf(spec);
-  const say = ending?.say ?? (ending === undefined ? `Shown from ${hostOf(spec)}.` : `That is ${thirdParty ? hostOf(spec) : name}.`);
-  return { id: 'close', show: 'end', cut: HARD, say, ...(ending?.ask === undefined ? {} : { ask: ending.ask }), ...(mark === undefined ? {} : { mark }) };
 }
 
 /**
