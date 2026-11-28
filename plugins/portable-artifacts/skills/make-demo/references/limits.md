@@ -173,6 +173,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Whole view only.** No stop pushes in. Page text shows at about its CSS size at 1080p on a 1280-wide take (measured 0.94 times
   in keynote, 1.01 in desk; 1.26 and 1.35 on a 960-wide take), so small text stays small. The lift is the only closer look: one per use case, on the last boxed `hover`, `show`, `type` or `select`
   step, never on a click, and none when the use case has no such step.
+- **A lift on a small link reads weak.** The rule picks the step by its verb, not its size. When the last hover is a nav link or a
+  short text link, the page dims and a small pill rises with little to read (phase 4 trial). Move or remove the lift in `film.json`.
 - **Hard cuts.** The seams into and out of the product are plain cuts. A dissolve laid the opening's type over the page and a fade
   dipped to blank in the look gate. The film does not open from a named thing on the page.
 - **One walk shot per use case, unless its sentences are too long.** make-motion caps a shot's `say` at 400 characters, so
@@ -215,6 +217,9 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **It inlines the settled 3x frames.** A long guide weighs several MB. A picture over make-explainer's 1.5 MB limit fails at
   validation, so `build.mjs` refuses the guide until that picture is removed.
 - **At most 40 sections.** Past that, only the last step of each use case keeps its picture, and a note says so.
+- **One picture per step, even when two look alike.** A hover on a site with no hover style, or a second use case that opens on
+  the same page, gives near-identical pictures, and make-explainer warns about 4 image sections in a row (phase 4 trial). Remove
+  the extra pictures in `guide.json` before the build.
 - **The sentences are the draft film's placeholders,** not the words in `film.json`. The agent edits them in `guide.json`.
 - **Paths.** `--out` must sit directly in the demo folder, because the guide's paths are relative to its own folder. `--video` is
   an `.mp4` inside the demo folder of at most 50 MB.
