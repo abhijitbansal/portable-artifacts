@@ -43,7 +43,7 @@ function many(n) {
 
 test('the shot order is hook, step-1.., close; the root is 9:16 keynote with the drift bed and no voice or cues', () => {
   const { film } = promo(FULL);
-  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'step-3', 'close']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'step-3', 'recap', 'close']);
   assert.deepEqual({ version: film.version, mode: film.mode, look: film.look, format: film.format, accent: film.accent }, { version: 2, mode: 'pro', look: 'keynote', format: '9:16', accent: '#1f6feb' });
   assert.deepEqual(film.music, { bed: 'drift' });
   assert.equal(Object.hasOwn(film, 'voice'), false);

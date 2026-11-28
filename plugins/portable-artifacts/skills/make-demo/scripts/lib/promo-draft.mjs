@@ -1,6 +1,6 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the step's settled frame, its box grown to a
-// readable part), and the closing `end` card, over the drift bed with no voice. The first two use cases that have a usable step are used (or the
+// readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the drift bed with no voice. The first two use cases that have a usable step are used (or the
 // ones --uses names), at most 6 steps in all. Page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
 // typed value is written. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
@@ -9,6 +9,7 @@ import { Refused } from './demo-out.mjs';
 import { problems } from './film-draft.mjs';
 import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
+import { recapShot } from './promo-recap.mjs';
 
 export const PROMO_STEPS_MAX = 6;
 export const PROMO_USES_MAX = 2;
@@ -103,8 +104,11 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the promo uses the steps it finished`);
   const closes = spec.ending !== undefined || spec.rights === 'third-party';
   if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the promo has no closing card');
-  const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screenShots(steps, { take, hasHook }), ...(closes ? [endShot(spec)] : [])];
   const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
-  const film = { version: 2, mode: 'pro', look: spec.look ?? DEFAULT_LOOK, format, ...(accent === undefined ? {} : { accent }), music: { ...MUSIC }, shots };
+  const look = spec.look ?? DEFAULT_LOOK;
+  const screens = screenShots(steps, { take, hasHook });
+  const recap = recapShot(screens, { format, viewport: take.viewport, look, accent });
+  const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];
+  const film = { version: 2, mode: 'pro', look, format, ...(accent === undefined ? {} : { accent }), music: { ...MUSIC }, shots };
   return { film, notes };
 }
