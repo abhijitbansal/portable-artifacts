@@ -1,5 +1,5 @@
-// A take folder read for the film: only what the draft needs from take.json (the ids, verbs and box flags of the finished steps, whether
-// it was signed in, which plan it was of, where it stopped). Nothing else is read; make-motion's own readTake checks the frames at render.
+// A take folder read for the film: only what the draft needs from take.json (the ids, verbs, boxes and text sizes of the finished steps, the
+// viewport, whether it was signed in, which plan it was of, where it stopped). Nothing else is read; make-motion's own readTake checks the frames at render.
 // A take folder that links out of the demo folder, a take.json over 8 MiB (refused by size, before it is read) or one that is not what
 // take.md says is refused with { path, message }.
 import fs from 'node:fs';
@@ -14,6 +14,11 @@ const FRAME = /^[0-9a-f]{16}\.(jpg|png)$/;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_STEPS = 200;
 const ECHO_MAX = 40;
+const VIEWPORT_WIDTH = [320, 1920];
+const VIEWPORT_HEIGHT = [320, 1200];
+const BOX_SIZE_MAX = 16384;
+const BOX_POS_MAX = 16384;
+const TEXT_PX_MAX = 4096;
 
 const refuse = (field, message) => new Refused({ path: `take.${field}`, message });
 
@@ -56,12 +61,42 @@ function framesOf(raw) {
   return raw;
 }
 
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+
+function viewportOf(raw) {
+  if (raw === null || typeof raw !== 'object') throw refuse('viewport', `${agentJson(raw, { max: ECHO_MAX })} is not a viewport object`);
+  const side = (key, [min, max]) => {
+    const v = raw[key];
+    if (!Number.isInteger(v) || v < min || v > max) throw refuse(`viewport.${key}`, `${agentJson(v, { max: ECHO_MAX })} is not an integer from ${min} to ${max}`);
+    return v;
+  };
+  return { width: side('width', VIEWPORT_WIDTH), height: side('height', VIEWPORT_HEIGHT) };
+}
+
+function boxOf(raw, where) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'object') throw refuse(where, `${agentJson(raw, { max: ECHO_MAX })} is not a box object or null`);
+  const part = (key, lo, hi, isSize) => {
+    const v = raw[key];
+    if (!isNumber(v) || (isSize ? v <= 0 : v < lo) || v > hi) throw refuse(`${where}.${key}`, `${agentJson(v, { max: ECHO_MAX })} is not a number ${isSize ? 'above 0' : `from ${lo}`} to ${hi}`);
+    return v;
+  };
+  return { x: part('x', -BOX_POS_MAX, BOX_POS_MAX), y: part('y', -BOX_POS_MAX, BOX_POS_MAX), width: part('width', 0, BOX_SIZE_MAX, true), height: part('height', 0, BOX_SIZE_MAX, true) };
+}
+
+function textPxOf(raw, where) {
+  if (raw === null || raw === undefined) return null;
+  if (!isNumber(raw) || raw <= 0 || raw > TEXT_PX_MAX) throw refuse(where, `${agentJson(raw, { max: ECHO_MAX })} is not a number above 0 and at most ${TEXT_PX_MAX}`);
+  return raw;
+}
+
 const stepOf = (frameCount) => (raw, i) => {
   if (raw === null || typeof raw !== 'object') throw refuse(`steps[${i}]`, 'is not an object');
   if (typeof raw.id !== 'string' || !ID.test(raw.id)) throw refuse(`steps[${i}].id`, `${agentJson(raw.id, { max: ECHO_MAX })} is not a step id`);
   if (!VERBS.includes(raw.do)) throw refuse(`steps[${i}].do`, `${agentJson(raw.do, { max: ECHO_MAX })} is not a step verb`);
   if (!Number.isInteger(raw.settledIndex) || raw.settledIndex < 0 || raw.settledIndex >= frameCount) throw refuse(`steps[${i}].settledIndex`, `${agentJson(raw.settledIndex, { max: ECHO_MAX })} is not an index into the ${frameCount} frames`);
-  return { id: raw.id, do: raw.do, hasBox: raw.box !== null && typeof raw.box === 'object', settledIndex: raw.settledIndex };
+  const box = boxOf(raw.box, `steps[${i}].box`);
+  return { id: raw.id, do: raw.do, hasBox: box !== null, settledIndex: raw.settledIndex, box, textPx: textPxOf(raw.textPx, `steps[${i}].textPx`) };
 };
 
 function stoppedOf(stopped) {
@@ -71,8 +106,9 @@ function stoppedOf(stopped) {
 }
 
 /**
- * { dir, signedIn, planKey, stoppedAt, frames, steps: [{ id, do, hasBox, settledIndex }] } of `<demoDir>/<name>`; a Refused (with { path, message })
+ * { dir, signedIn, planKey, stoppedAt, frames, viewport: { width, height }, steps: [{ id, do, hasBox, settledIndex, box, textPx }] } of `<demoDir>/<name>`; a Refused (with { path, message })
  * when it is not a take of this folder. `frames` are file names under `<dir>/frames`; `settledIndex` is the step's own picture in them.
+ * `box` is { x, y, width, height } in CSS px or null; `textPx` is a number or null. Every number is range-checked and refused, never clamped.
  */
 export function readDemoTake(demoDir, name) {
   const folder = realFolder(demoDir, name);
@@ -83,5 +119,6 @@ export function readDemoTake(demoDir, name) {
   if (typeof raw.planKey !== 'string') throw refuse('planKey', 'is not a string');
   const stoppedAt = stoppedOf(raw.stopped ?? null);
   const frames = framesOf(raw.frames);
-  return { dir: path.join(demoDir, name), signedIn: raw.signedIn, planKey: raw.planKey, stoppedAt, frames, steps: raw.steps.map(stepOf(frames.length)) };
+  const viewport = viewportOf(raw.viewport);
+  return { dir: path.join(demoDir, name), signedIn: raw.signedIn, planKey: raw.planKey, stoppedAt, frames, viewport, steps: raw.steps.map(stepOf(frames.length)) };
 }
