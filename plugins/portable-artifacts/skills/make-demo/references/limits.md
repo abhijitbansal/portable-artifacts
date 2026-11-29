@@ -293,7 +293,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   characters at a word, tags and control characters are removed, and the subtitle file is capped at 1 MiB and 5000 cues.
 - **Scene times use a fixed threshold** (0.3) and decode the whole file, which is slow on a 10-minute recording. At most 200 times are printed.
 - **The compare page is not synced.** Its timing sheet gives each shot's time in the recording and in the film, and the videos play on their own. A
-  range over 50 MB is left out of the page, with a note. `--compare` reads `cuts.json` by that name, one folder above `import-<n>/`.
+  range over 50 MB is left out of the page, with a note. `--compare` reads `cuts.json` from the `import-<n>/` folder itself, the copy the import wrote, so a later edit of the cut list beside it changes nothing.
 - **A rotated recording** is read as shown (a quarter turn swaps its sides) and zoom boxes are in those pixels.
 - **The recording is untrusted input.** It is opened through make-motion's clip input (accepted containers and codecs only, file protocol only) with a
   timeout, but ffmpeg still decodes what a stranger made. Use a recording you trust.

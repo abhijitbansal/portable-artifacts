@@ -31,6 +31,7 @@ before(async () => {
   files.silent = await makeClip(root, { name: 'silent.mp4', audio: false });
   files.turned = await makeClip(root, { name: 'turned.mp4', rotate: 90 });
   files.scenes = await makeSceneClip(root);
+  files.titled = await makeSceneClip(root, { name: 'titled.mp4', title: 'pts_time:7' });
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -44,6 +45,14 @@ test('cutRange 1 to 3 s gives an H.264 file of 2 s with AAC sound', async () => 
   assert.equal(made.audioCodec, 'aac');
   assert.ok(Math.abs(made.duration - 2) <= FRAME, `duration ${made.duration}`);
   assert.deepEqual({ out: result.out, audio: result.audio, bytes: result.bytes }, { out, audio: true, bytes: fs.statSync(out).size });
+  assert.equal(result.duration, made.duration, 'the cut reports the length it measured');
+});
+
+test('cutRange from 1e-7 s works: times reach ffmpeg in plain decimals, never as 1e-7', async () => {
+  const out = path.join(root, 'tiny.mp4');
+  const probe = await probeOf(files.plain);
+  const result = await cutRange({ ffmpeg, ffprobe, file: files.plain, probe, from: 1e-7, to: 2, muted: false, out });
+  assert.ok(Math.abs(result.duration - 2) <= FRAME, `duration ${result.duration}`);
 });
 
 test('cutRange of a muted range has no audio stream', async () => {
@@ -101,6 +110,15 @@ test('grabStill does not overwrite an existing file', async () => {
   assert.equal(fs.readFileSync(out, 'utf8'), 'keep me');
 });
 
+// A clip of 3 s of picture with 6 s of sound: a still at 4.5 s lies past the last frame, and ffmpeg exits 0 without writing it.
+test('grabStill throws when ffmpeg exits 0 but wrote no file', async () => {
+  const long = await makeClip(root, { name: 'long-sound.mp4', seconds: 3, audioSeconds: 6 });
+  const out = path.join(root, 'past.png');
+  const probe = await probeOf(long);
+  await assert.rejects(grabStill({ ffmpeg, file: long, probe, at: 4.5, out }), /no picture/);
+  assert.ok(!fs.existsSync(out));
+});
+
 test('sceneTimes of red, blue, red finds the cuts near 2 s and 4 s', async () => {
   const { times, more } = await sceneTimes({ ffmpeg, file: files.scenes });
   assert.equal(more, false);
@@ -112,6 +130,18 @@ test('sceneTimes with max 1 gives one time and more: true', async () => {
   const { times, more } = await sceneTimes({ ffmpeg, file: files.scenes, max: 1 });
   assert.equal(times.length, 1);
   assert.equal(more, true);
+});
+
+test('sceneTimes reads times from showinfo lines only: a title tag holding pts_time:7 gives no time 7', async () => {
+  const { times } = await sceneTimes({ ffmpeg, file: files.titled, duration: 6 });
+  assert.equal(times.length, 2);
+  assert.ok(!times.includes(7), `times ${times}`);
+});
+
+test('sceneTimes drops a time past the recording\'s duration', async () => {
+  const { times } = await sceneTimes({ ffmpeg, file: files.scenes, duration: 3 });
+  assert.equal(times.length, 1);
+  assert.ok(Math.abs(times[0] - 2) <= 0.2, `times ${times}`);
 });
 
 test('sceneTimes refuses a threshold that is not a number from 0 to 1', async () => {

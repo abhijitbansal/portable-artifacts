@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { siblingDir } from '../scripts/lib/siblings.mjs';
 import { runExplainerJson } from '../scripts/lib/explainer.mjs';
 import { makeClip, makeSceneClip } from './helpers/make-clip.mjs';
 
@@ -15,17 +16,25 @@ const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IMPORT = path.join(SKILL, 'scripts', 'import.mjs');
 const MAKE = path.join(SKILL, '..', 'make-motion', 'scripts', 'make.mjs');
 const T = { timeout: 120000 };
+const motion = (rel) => import(pathToFileURL(path.join(siblingDir('make-motion'), rel)).href);
+const { probeClip } = await motion('scripts/v2/clips.mjs');
+const { findFfmpeg, findFfprobe } = await motion('scripts/v2/render.mjs');
+const ffprobe = findFfprobe({ ffmpeg: await findFfmpeg() });
 const MASK_LINE = 'nothing in a recording is masked: blur or cut private parts before import';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-import-'));
 let seq = 0;
 let plain;
+let six;
+let soundy;
 let scenes;
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 before(async () => {
   const dir = path.join(root, 'made');
   fs.mkdirSync(dir);
   plain = await makeClip(dir, { name: 'plain.mp4', seconds: 12 });
+  six = await makeClip(dir, { name: 'six.mp4', seconds: 6 });
+  soundy = await makeClip(dir, { name: 'soundy.mp4', seconds: 3, audioSeconds: 6 }); // 3 s of picture, 6 s of sound
   scenes = await makeSceneClip(dir);
 });
 
@@ -217,12 +226,77 @@ test('--compare with an .mp4 inside writes compare.json that make-explainer vali
   assert.equal(again.code, 1, 'compare.json is never overwritten');
 });
 
-test('--compare with no cuts.json one folder up exits 1 naming it', T, async () => {
-  const { dir, out, film } = await imported();
-  fs.renameSync(path.join(dir, 'cuts.json'), path.join(dir, 'moved.json'));
+test('--compare with no cuts.json in the import folder exits 1 naming it', T, async () => {
+  const { out, film } = await imported();
+  fs.renameSync(path.join(out, 'cuts.json'), path.join(out, 'moved.json'));
   const r = await run([film, '--compare', path.join(out, 'film.mp4')]);
   assert.equal(r.code, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /cuts\.json/);
+});
+
+test('an import writes the checked cut list into import-<n>/cuts.json and never over an existing one', T, async () => {
+  const { dir, file } = setup();
+  assert.equal((await run([file])).code, 0);
+  const kept = JSON.parse(fs.readFileSync(path.join(dir, 'import-1', 'cuts.json'), 'utf8'));
+  assert.deepEqual(kept, JSON.parse(fs.readFileSync(file, 'utf8')));
+});
+
+test('--compare reads import-<n>/cuts.json: another cut list one folder up changes nothing on the timing sheet', T, async () => {
+  const { dir, out, film } = await imported();
+  fs.writeFileSync(path.join(dir, 'cuts.json'), JSON.stringify({ recording: 'rec.mp4', ranges: [{ from: 7, to: 9 }] }));
+  const r = await run([film, '--compare', path.join(out, 'film.mp4')]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const spec = JSON.parse(fs.readFileSync(path.join(out, 'compare.json'), 'utf8'));
+  const titles = spec.sections.map((s) => s.title);
+  assert.ok(titles.includes('Range 1 as recorded (0:01.0 to 0:04.0)') && titles.includes('Range 2 as recorded (0:06.0 to 0:10.0)'), titles.join(' | '));
+  assert.ok(spec.sections[0].rows.some((row) => row[0] === 'range-1-1' && row[1] === '0:01.0 to 0:02.5'));
+});
+
+test('a range ending 0.04 s past the clip end gives a film whose last clip shot ends inside the cut', T, async () => {
+  const { dir, file } = setup({ ranges: [{ from: 2, to: 6.04 }], zooms: [], end: undefined }, { clip: six });
+  const r = await run([file]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const out = path.join(dir, 'import-1');
+  const cut = await probeClip({ file: path.join(out, 'clip-1.mp4'), ffprobe });
+  const shots = JSON.parse(fs.readFileSync(path.join(out, 'film.json'), 'utf8')).shots.filter((s) => s.show === 'media');
+  assert.ok(shots.at(-1).out <= cut.duration, `out ${shots.at(-1).out} past the cut's ${cut.duration}`);
+});
+
+test('a cut that comes out under 1 s is refused under recording, names the folder left, and writes no film', T, async () => {
+  const { dir, file } = setup({ ranges: [{ from: 5.04, to: 6.04, muted: true }], zooms: [] }, { clip: six });
+  const r = await run([file]);
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /recording:/);
+  assert.match(r.stdout, /import-1\//);
+  assert.deepEqual(importFolders(dir), ['import-1']);
+  assert.ok(!fs.existsSync(path.join(dir, 'import-1', 'film.json')));
+});
+
+test('a zoom past the picture (3 s of picture, 6 s of sound, zoom at 4.5 s) is refused, not a film missing its still', T, async () => {
+  const { dir, file } = setup({ ranges: [{ from: 1, to: 6 }], zooms: [{ at: 4.5, box: [10, 10, 100, 60] }] }, { clip: soundy });
+  const r = await run([file]);
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /recording:.*no picture/);
+  assert.match(r.stdout, /import-1\//);
+  assert.ok(!fs.existsSync(path.join(dir, 'import-1', 'film.json')));
+});
+
+test('a range from 1e-7 s imports: times reach ffmpeg in plain decimals', T, async () => {
+  const { dir, file } = setup({ ranges: [{ from: 1e-7, to: 3 }], zooms: [] });
+  const r = await run([file]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.ok(fs.existsSync(path.join(dir, 'import-1', 'film.json')));
+});
+
+test('a film make-motion refuses (look "nope") exits 1, names film.json and the look problem, and the file stays', T, async () => {
+  const { dir, file } = setup({ look: 'nope' });
+  const r = await run([file]);
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  const film = path.join(fs.realpathSync(dir), 'import-1', 'film.json');
+  assert.ok(r.stdout.includes(film), r.stdout);
+  assert.match(r.stdout, /look: unknown look "nope"/);
+  assert.match(r.stdout, /edit film\.json or the cut list/);
+  assert.ok(fs.existsSync(film));
 });
 
 test('a missing ffmpeg and ffprobe is usage (exit 2), before any check probes the recording, and no folder is made', T, async () => {

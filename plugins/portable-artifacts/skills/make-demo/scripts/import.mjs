@@ -4,10 +4,11 @@
 // node scripts/import.mjs <import-<n>/film.json> --compare <film.mp4> [--json]
 // A draft film over an existing screen recording, by fixed rules and with no model (references/recording.md). The first form reads the cut list, checks it and
 // the recording (scripts/lib/recording-check.mjs) before anything is decoded, then writes a NEW import-<n>/ folder beside the cut list: each range re-encoded
-// as clip-<k>.mp4, a still per zoom in stills/, and film.json (scripts/lib/recording-draft.mjs). It never overwrites a file and writes only inside that
-// folder. A failure partway leaves the folder it made, says so, and the next run takes import-<n+1>/. --scenes prints times where the picture changes, to
+// as clip-<k>.mp4, a still per zoom in stills/, the checked cut list as cuts.json, and film.json (scripts/lib/recording-draft.mjs), which make-motion then
+// validates (make.mjs film.json --outline --json) so a film it would refuse is never handed on. A clip's `to` never passes the length the cut measured at.
+// It never overwrites a file and writes only inside that folder. A failure partway leaves the folder it made, says so, and the next run takes import-<n+1>/. --scenes prints times where the picture changes, to
 // help name ranges, and writes nothing. --compare writes compare.json beside film.json (a make-explainer spec: a timing sheet, the film, each range as
-// recorded) and prints the command that builds the page; it reads the cuts.json one folder up and takes the shot times from make-motion's --outline.
+// recorded) and prints the command that builds the page; it reads the import folder's own cuts.json (the list the import used) and takes the shot times from make-motion's --outline.
 // Nothing in a recording is masked, and every import says so.
 // exit 0 written, 1 refused (cut list, recording, subtitle, film or video errors, an ffmpeg failure, a folder git would track), 2 usage or a missing
 // make-motion or make-explainer
@@ -29,6 +30,8 @@ const OPTIONS = { scenes: { type: 'boolean' }, compare: { type: 'string' }, json
 const MASK_LINE = 'nothing in a recording is masked: blur or cut private parts before import';
 const IMPORT_FOLDER = /^import-(\d+)$/;
 const OUTLINE_MAX_BYTES = 8 * 1024 * 1024;
+const OUTLINE_TIMEOUT_MS = 60_000;
+const MS = 1000; // a clip's length is floored to a millisecond, so its film `out` rounds to no more than the cut holds
 const MESSAGE_MAX = 200;
 const KB = 1024;
 const say = (line) => process.stdout.write(`${line}\n`);
@@ -80,14 +83,29 @@ async function makeImportFolder(dir) {
   return { n, out };
 }
 
+// A new file of JSON text (invisible characters written out); an existing file is never overwritten.
+function writeNew(file, body) {
+  fs.writeFileSync(file, `${escapeJsonInvisible(JSON.stringify(body, null, 2))}\n`, { flag: 'wx' });
+}
+
+// make-motion's own check of the film as written: a film it would refuse is refused here, naming the file and its first problem.
+function refuseUnlessValid(filmFile, makeScript, Refused) {
+  const result = runOutline(makeScript, filmFile);
+  if (result.outline !== undefined) return;
+  throw new Refused({ path: 'film', message: `make-motion refused ${filmFile} as written: ${cleanLine(problemOf(result))}; edit film.json or the cut list` });
+}
+
 // Every range into its clip-<k>.mp4 and every zoom into stills/still-<n>.png: the only places the recording is decoded.
 async function cutFiles({ cuts, recording, probe }, out, { ffmpeg, ffprobe }) {
   const { cutRange, grabStill } = await import('./lib/recording-ffmpeg.mjs');
+  const { RANGE_MIN_SECONDS } = await import('./lib/recording-check.mjs');
   const clips = [];
   for (const [i, range] of cuts.ranges.entries()) {
     const src = `clip-${i + 1}.mp4`;
     const made = await cutRange({ ffmpeg, ffprobe, file: recording, probe, from: range.from, to: range.to, muted: range.muted === true, out: path.join(out, src) });
-    clips.push({ src, from: range.from, to: range.to, audio: made.audio, bytes: made.bytes });
+    if (made.duration < RANGE_MIN_SECONDS) throw new Error(`range ${i + 1} came out ${made.duration.toFixed(2)} s long, under ${RANGE_MIN_SECONDS} s: the recording ends before the range does`);
+    const length = Math.min(range.to - range.from, Math.floor(made.duration * MS) / MS); // a range may end up to 0.05 s past the recording's end
+    clips.push({ src, from: range.from, to: range.from + length, audio: made.audio, bytes: made.bytes });
   }
   const stills = [];
   for (const [i, zoom] of (cuts.zooms ?? []).entries()) {
@@ -122,6 +140,7 @@ async function importCuts(file, { json, makeScript, tools }) {
   const checked = await checkCuts(file);
   const { cues, notes: wordNotes } = await cuesOf(checked.wordsFile); // a bad subtitle file is refused before any folder is made
   const { n, out } = await makeImportFolder(checked.dir);
+  writeNew(path.join(out, 'cuts.json'), checked.cuts); // --compare reads this copy, not a file beside the folder that anyone may have changed since
   let made;
   try {
     made = await cutFiles(checked, out, tools);
@@ -132,7 +151,8 @@ async function importCuts(file, { json, makeScript, tools }) {
   const { draftRecordingFilm } = await import('./lib/recording-draft.mjs');
   const drafted = draftRecordingFilm({ cuts: checked.cuts, probe: checked.probe, clips: made.clips, stills: made.stills, cues });
   const target = path.join(out, 'film.json');
-  fs.writeFileSync(target, `${escapeJsonInvisible(JSON.stringify(drafted.film, null, 2))}\n`, { flag: 'wx' });
+  writeNew(target, drafted.film);
+  refuseUnlessValid(target, makeScript, Refused);
   const next = `node ${quoteArg(makeScript)} ${quoteArg(target)} --json`;
   printImport({ file: target, folder: out, clips: made.clips.map(({ src, bytes }) => ({ src, bytes })), shots: drafted.film.shots.length, notes: [...wordNotes, ...drafted.notes], next, warning: MASK_LINE }, json);
 }
@@ -147,7 +167,7 @@ async function scenes(file, { json, tools }) {
   const probe = await readRecording(real, file);
   let found;
   try {
-    found = await sceneTimes({ ffmpeg: tools.ffmpeg, file: real });
+    found = await sceneTimes({ ffmpeg: tools.ffmpeg, file: real, duration: probe.duration });
   } catch (error) {
     throw new Refused({ path: 'recording', message: cleanLine(error.message) });
   }
@@ -172,9 +192,11 @@ function readJson(file, field, Refused) {
   }
 }
 
-// The shots' times as make-motion draws them: make.mjs <film> --outline --json is validation and a timeline in Node alone, no browser.
-function outlineOf(makeScript, filmFile, Refused) {
-  const run = spawnSync(process.execPath, [makeScript, filmFile, '--outline', '--json'], { encoding: 'utf8', maxBuffer: OUTLINE_MAX_BYTES });
+// make.mjs <film> --outline --json is validation and a timeline in Node alone, no browser, with a timeout: { outline } when make-motion accepts the film,
+// else { status, finding, timedOut } (finding is its first problem, { path, message }, when it printed one).
+function runOutline(makeScript, filmFile) {
+  const run = spawnSync(process.execPath, [makeScript, filmFile, '--outline', '--json'], { encoding: 'utf8', maxBuffer: OUTLINE_MAX_BYTES, timeout: OUTLINE_TIMEOUT_MS, killSignal: 'SIGKILL' });
+  if (run.error?.code === 'ETIMEDOUT') return { status: null, timedOut: true };
   if (run.error) throw run.error;
   let body = null;
   try {
@@ -182,8 +204,22 @@ function outlineOf(makeScript, filmFile, Refused) {
   } catch {
     body = null;
   }
-  if (run.status === 0 && Array.isArray(body?.outline)) return body.outline;
-  throw new Refused({ path: 'film', message: `make-motion could not draw the film's timeline (exit ${run.status ?? 'none'}); run it on ${filmFile} to see why` });
+  if (run.status === 0 && Array.isArray(body?.outline)) return { outline: body.outline };
+  return { status: run.status, finding: body?.findings?.[0], timedOut: false };
+}
+
+function problemOf({ status, finding, timedOut }) {
+  if (timedOut) return `it did not finish within ${OUTLINE_TIMEOUT_MS / MS} s`;
+  if (finding !== undefined) return `${finding.path ?? 'film'}: ${finding.message}`;
+  return `exit ${status ?? 'none'} and no problem printed`;
+}
+
+// The shots' times as make-motion draws them.
+function outlineOf(makeScript, filmFile, Refused) {
+  const result = runOutline(makeScript, filmFile);
+  if (result.outline !== undefined) return result.outline;
+  const how = result.timedOut ? 'it did not finish in time' : `exit ${result.status ?? 'none'}`;
+  throw new Refused({ path: 'film', message: `make-motion could not draw the film's timeline (${how}); run it on ${filmFile} to see why` });
 }
 
 async function compare(filmArg, videoArg, { json, makeScript, buildScript }) {
@@ -201,8 +237,8 @@ async function compare(filmArg, videoArg, { json, makeScript, buildScript }) {
   const dir = path.dirname(filmFile);
   if (!IMPORT_FOLDER.test(path.basename(dir))) throw refuse('film', `the film sits in ${path.basename(dir)}/, not in an import-<n>/ folder that an import wrote`);
   const film = readJson(filmFile, 'film', Refused);
-  const cutsFile = path.join(path.dirname(dir), 'cuts.json');
-  if (!fs.existsSync(cutsFile)) throw refuse('cuts', `${cutsFile} not found: the cut list is read from one folder above the import folder, under that name`);
+  const cutsFile = path.join(dir, 'cuts.json');
+  if (!fs.existsSync(cutsFile)) throw refuse('cuts', `${cutsFile} not found: the cut list is read from the import folder itself, where the import wrote it`);
   const cuts = readCuts(cutsFile);
   const video = videoRef(dir, videoArg);
   const outline = outlineOf(makeScript, filmFile, Refused);

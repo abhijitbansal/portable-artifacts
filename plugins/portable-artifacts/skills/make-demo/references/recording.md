@@ -15,7 +15,8 @@ out of every file you commit and every prompt you hand to another agent.
    fixed threshold, so it is slow on a long recording. The times are suggestions: name the ranges with the user, who knows what matters.
 2. **Write `cuts.json`** in a folder of its own, from the user's words. For a zoom box, open a frame and locate the control with make-motion's
    `locate.mjs`, or read it off the frame; the box is in pixels of the picture as shown.
-3. **Import.** `node <skill-dir>/scripts/import.mjs <folder>/cuts.json`. It writes a new `import-<n>/` beside the cut list and prints the make-motion
+3. **Import.** `node <skill-dir>/scripts/import.mjs <folder>/cuts.json`. It writes a new `import-<n>/` beside the cut list (the clips, the stills, a copy of the checked cut list as `cuts.json`, and `film.json`),
+   has make-motion check the film as written (exit 1 naming `film.json` and its first problem when it refuses), and prints the make-motion
    command to run next. Render it as any film, with `make.mjs <folder>/import-<n>/film.json --json`, and read the findings.
 4. **Compare**, if the user wants to see the recording against the film.
    `node <skill-dir>/scripts/import.mjs <folder>/import-<n>/film.json --compare <folder>/import-<n>/film.mp4` writes `compare.json` and prints the
