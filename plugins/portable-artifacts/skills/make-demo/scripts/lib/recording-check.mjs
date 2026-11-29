@@ -2,6 +2,8 @@
 // a regular file under a size cap with a clip extension, then make-motion's own probeClip and clipProblem (one video stream, at most one audio stream, an
 // accepted container and codec) before ffmpeg opens it. Every number is checked and a bad one is refused with its path, never clamped.
 //   checkCuts(cutsFile, { maxBytes, probe }) -> { dir, cuts, recording, probe, wordsFile }; throws Refused ({ path, message } errors)
+//   readCuts(file) -> cuts (the schema only), recordingFile(dir, name, maxBytes) -> the real path, readRecording(file, name, probe) -> the probe: the pieces
+//   import.mjs also runs alone (--compare reads a cut list again, --scenes checks a recording with no cut list)
 // `probe` replaces probeClip (a test gives a long recording without a long file). make-motion's lists and limits are imported, never copied.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,7 +64,8 @@ const echo = (value) => agentText(String(value), { max: ECHO_MAX });
 const problem = (field, message) => ({ path: field, message });
 const refuseAll = (errors) => { if (errors.length > 0) throw new Refused(errors); };
 
-function readCuts(file) {
+/** The cut list read and checked against the closed schema; throws Refused. */
+export function readCuts(file) {
   let cuts;
   try {
     cuts = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -89,7 +92,7 @@ function namedFile(dir, name, field, { extensionOk, extensionLabel, maxBytes }) 
 }
 
 // The recording as make-motion reads it (throws for what a clip may not be), and the shape a film must follow.
-async function readRecording(file, name, probe) {
+export async function readRecording(file, name, probe = probeClip) {
   const probed = await probe({ file });
   const why = clipProblem(probed);
   if (why !== null) throw new Refused(problem('recording', `${echo(name)} ${why}`));
@@ -143,12 +146,15 @@ function zoomProblems(zooms, ranges, { width, height }) {
   return errors;
 }
 
+/** The real path of a recording: a regular file with a clip extension, under `maxBytes`; nothing is decoded. */
+export const recordingFile = (dir, name, maxBytes = RECORDING_MAX_BYTES) => namedFile(dir, name, 'recording', { extensionOk: isClipSrc, extensionLabel: CLIP_LABEL, maxBytes });
+
 /** Reads and checks the cut list and the recording it names; see the header. */
 export async function checkCuts(cutsFile, { maxBytes = RECORDING_MAX_BYTES, probe = probeClip } = {}) {
   const file = path.resolve(cutsFile);
   const cuts = readCuts(file);
   const dir = fs.realpathSync(path.dirname(file));
-  const recording = namedFile(dir, cuts.recording, 'recording', { extensionOk: isClipSrc, extensionLabel: CLIP_LABEL, maxBytes });
+  const recording = recordingFile(dir, cuts.recording, maxBytes);
   const wordsFile = cuts.words === undefined ? null
     : namedFile(dir, cuts.words, 'words', { extensionOk: (f) => WORDS_EXTENSIONS.includes(path.extname(f).toLowerCase()), extensionLabel: 'a .srt or .vtt file', maxBytes: WORDS_MAX_BYTES });
   const probed = await readRecording(recording, cuts.recording, probe);
