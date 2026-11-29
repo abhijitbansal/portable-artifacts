@@ -297,6 +297,16 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **A rotated recording** is read as shown (a quarter turn swaps its sides) and zoom boxes are in those pixels.
 - **The recording is untrusted input.** It is opened through make-motion's clip input (accepted containers and codecs only, file protocol only) with a
   timeout, but ffmpeg still decodes what a stranger made. Use a recording you trust.
+- **Each clip shot starts its own slow push.** make-motion moves every bled picture on its own track, so at each cut inside a range (a cue edge or a
+  zoom) the crop resets by a few pixels. Clips keep their subject band high (`focus` 0.5, 0.3) so a caption card never enlarges one segment and not the next.
+- **A long import may outgrow make-motion's clip frame cache** (2 GiB). Not measured: a 180 s import of a large recording may decode some clips twice.
+- **A zoom on a portrait recording** shows a small part under the whole picture at 9:16.
+- **A silent audio track counts as sound.** The film then gets no bed, and make-motion leaves the silent sound out, so it plays with no sound at all.
+- **Subtitle cleaning is plain.** Text between `<` and `>` is removed as a tag even when it was not one, HTML entities are not decoded, and zero-width
+  characters stay.
+- **Error text is not always shortened.** A schema message about an unknown key and ffprobe's own error line reach the report as they are.
+- **The git check covers what an import writes** (clips, stills, film.json); `compare.json` and the built page are not checked, and the check runs git
+  in the cut list's folder.
 
 ## The hash
 
