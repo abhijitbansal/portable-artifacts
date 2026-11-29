@@ -98,16 +98,17 @@ export function draftRecordingFilm({ cuts, probe, clips, stills, cues }) {
   const fit = clipFit(probe, format);
   const notes = [];
   const zooms = (cuts.zooms ?? []).map((zoom, i) => ({ n: i + 1, at: zoom.at, hold: zoom.hold ?? ZOOM_HOLD, still: stills[i], region: regionOf(stills[i].box, probe, format) }));
-  const placed = new Set();
+  const placed = new Map(); // zoom n -> whether its range keeps sound
   const shots = cuts.ranges.flatMap((range, i) => {
     const clip = clips[i];
     const here = zooms.filter((z) => z.region !== null && z.at >= clip.from && z.at <= clip.to);
-    here.forEach((z) => placed.add(z.n));
+    here.forEach((z) => placed.set(z.n, clip.audio === true));
     return rangeShots({ k: i + 1, clip, range, zooms: here, cues, fit });
   });
   zooms.forEach((z) => {
-    if (placed.has(z.n)) notes.push(`sound breaks at ${z.at} s for the still`);
-    else notes.push(`zoom ${z.n} left out: ${z.region === null ? 'its box is off screen' : 'it is not inside a range'}`);
+    if (placed.get(z.n) === true) notes.push(`sound breaks at ${z.at} s for the still`);
+    if (placed.has(z.n)) return;
+    notes.push(`zoom ${z.n} left out: ${z.region === null ? 'its box is off screen' : 'it is not inside a range'}`);
   });
   const outside = cues.filter((c) => !clips.some((clip) => c.end > clip.from && c.start < clip.to)).length;
   if (outside > 0) notes.push(`${outside} subtitle cue${outside === 1 ? '' : 's'} fall${outside === 1 ? 's' : ''} outside every range and show nowhere`);

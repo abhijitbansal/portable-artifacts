@@ -30,6 +30,13 @@ const STILLS = [{ src: 'stills/still-1.png', at: 6, box: [100, 100, 400, 200] }]
 const draft = (over = {}) => draftRecordingFilm({ cuts: CUTS, probe: PROBE, clips: CLIPS, stills: STILLS, cues: [], ...over });
 const ids = (film) => film.shots.map((s) => s.id);
 
+test('a zoom in a range with no sound (a silent recording or a muted range) gets no sound-break note', () => {
+  const silent = CLIPS.map((c) => ({ ...c, audio: false }));
+  const { notes } = draftRecordingFilm({ cuts: CUTS, probe: PROBE, clips: silent, stills: STILLS, cues: [] });
+  assert.ok(!notes.some((n) => n.startsWith('sound breaks')), notes.join(' | '));
+  assert.ok((CUTS.zooms ?? []).length > 0, 'the fixture has a zoom');
+});
+
 test('every bled clip shot keeps its subject high, so a caption card never enlarges one segment of a range and not the next', () => {
   const { film } = draftRecordingFilm({ cuts: CUTS, probe: { ...PROBE, width: 1920, height: 1080 }, clips: CLIPS, stills: STILLS, cues: [cueOf(2, 3)] });
   const clips = film.shots.filter((s) => s.show === 'media');
