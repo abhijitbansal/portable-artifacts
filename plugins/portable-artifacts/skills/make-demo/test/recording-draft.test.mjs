@@ -29,6 +29,13 @@ const CLIPS = [{ src: 'clip-1.mp4', from: 2, to: 12, audio: true }, { src: 'clip
 const STILLS = [{ src: 'stills/still-1.png', at: 6, box: [100, 100, 400, 200] }];
 const draft = (over = {}) => draftRecordingFilm({ cuts: CUTS, probe: PROBE, clips: CLIPS, stills: STILLS, cues: [], ...over });
 const ids = (film) => film.shots.map((s) => s.id);
+
+test('every bled clip shot keeps its subject high, so a caption card never enlarges one segment of a range and not the next', () => {
+  const { film } = draftRecordingFilm({ cuts: CUTS, probe: { ...PROBE, width: 1920, height: 1080 }, clips: CLIPS, stills: STILLS, cues: [cueOf(2, 3)] });
+  const clips = film.shots.filter((s) => s.show === 'media');
+  assert.ok(clips.length > 1 && clips.every((s) => s.fit === 'bleed'));
+  for (const shot of clips) assert.deepEqual(shot.focus, [0.5, 0.3], shot.id);
+});
 const segments = (film, k) => film.shots.filter((s) => s.id.startsWith(`range-${k}-`) && s.show === 'media');
 const cueOf = (start, end, text = 'words') => ({ start, end, text });
 
@@ -56,8 +63,8 @@ test('the root carries version 2, mode pro, the look (keynote by default) and no
 
 test('a segment is media with the clip, in and out from the clip start to 3 places, a hold of out minus in, and a fit', () => {
   const [a, b] = segments(draft().film, 1);
-  assert.deepEqual(a, { id: 'range-1-1', show: 'media', src: 'clip-1.mp4', in: 0, out: 4, hold: 4, fit: 'bleed', cut: 'cut' });
-  assert.deepEqual(b, { id: 'range-1-2', show: 'media', src: 'clip-1.mp4', in: 4, out: 10, hold: 6, fit: 'bleed', cut: 'cut' });
+  assert.deepEqual(a, { id: 'range-1-1', show: 'media', src: 'clip-1.mp4', in: 0, out: 4, hold: 4, fit: 'bleed', focus: [0.5, 0.3], cut: 'cut' });
+  assert.deepEqual(b, { id: 'range-1-2', show: 'media', src: 'clip-1.mp4', in: 4, out: 10, hold: 6, fit: 'bleed', focus: [0.5, 0.3], cut: 'cut' });
 });
 
 test('the holds of each range\'s segments sum to its length, with cue edges and zooms in the range', () => {

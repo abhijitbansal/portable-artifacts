@@ -11,6 +11,10 @@ import { partOf } from './promo-part.mjs';
 
 export const FIT_ASPECT_TOLERANCE = 0.12; // |recording aspect / film aspect - 1| up to this: the clip bleeds (the plan's CLIP_FIT rule), else it is a cut-out
 export const STILL_FRAME = 'none'; // desk's window frame draws browser chrome over a recording
+// A bled clip's focus: make-motion enlarges a bled picture to lift the band 0.25 of its height either side of `focus` clear of a caption card
+// (media-layout.mjs liftedBox). At the default 0.5 a captioned segment is cropped larger than an uncaptioned one beside it, a jump at every cue edge
+// (phase 6 look check); at 0.3 the band clears the card and every segment of a range keeps one crop.
+export const CLIP_FOCUS = Object.freeze([0.5, 0.3]);
 const FILM_ASPECT = { '16:9': 16 / 9, '9:16': 9 / 16 };
 const SEGMENT_MIN = 1; // s: a shorter segment joins its neighbour
 const SEGMENT_MAX = 30; // s: a longer one is split evenly
@@ -83,7 +87,7 @@ function rangeShots({ k, clip, range, zooms, cues, fit }) {
     j += 1;
     const [inAt, outAt] = [round(item.a - clip.from), round(item.b - clip.from)];
     const caption = captionAt(cues, item.a, item.b);
-    shots.push({ id: `range-${k}-${j}`, show: 'media', src: clip.src, in: inAt, out: outAt, hold: round(outAt - inAt), fit, ...(range.muted === true ? { muted: true } : {}), ...(caption === undefined ? {} : { caption }) });
+    shots.push({ id: `range-${k}-${j}`, show: 'media', src: clip.src, in: inAt, out: outAt, hold: round(outAt - inAt), fit, ...(fit === 'bleed' ? { focus: [...CLIP_FOCUS] } : {}), ...(range.muted === true ? { muted: true } : {}), ...(caption === undefined ? {} : { caption }) });
   }
   return shots.map(cutIn);
 }
