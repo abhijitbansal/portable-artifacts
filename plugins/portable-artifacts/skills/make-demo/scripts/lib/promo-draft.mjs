@@ -1,5 +1,5 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
-// It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press, else the settled frame; its box grown to a
+// It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
 // readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the drift bed with no voice. The first two use cases that have a usable step are used (or the
 // ones --uses names), at most 6 steps in all, shared between the two (up to 3 each, then the free slots go to whichever has more). Page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
 // typed value is written. Every number comes from readDemoTake, which has range-checked it.
@@ -35,12 +35,13 @@ function optionProblems(spec, format, uses) {
 /** The use case's usable steps, in take order, each with its part; `notes` are the lines for the steps left out. */
 function scan({ useCase, rows, take, format }) {
   const rowUseCase = new Map(rows.map((r) => [r.id, r.useCase]));
+  const rowOf = new Map(rows.map((r) => [r.id, r]));
   const usable = [];
   const notes = [];
   for (const step of take.steps.filter((s) => rowUseCase.get(s.id) === useCase.id)) {
     if (step.do === 'goto' && step.box === null) continue; // a page load has no box to show: not a step left out
     const part = step.box === null ? null : partOf(step.box, take.viewport, format);
-    if (part !== null) usable.push({ step, part });
+    if (part !== null) usable.push({ step, part, row: rowOf.get(step.id) });
     else notes.push(step.box === null ? `step ${step.id} left out: it has no box` : `step ${step.id} left out: most of its box is off screen`);
   }
   return { useCase, usable, notes };
@@ -82,19 +83,22 @@ function share(chosen) {
   return chosen.map((c, i) => ({ id: c.useCase.id, kept: c.usable.slice(0, counts[i]), left: c.usable.slice(counts[i]) }));
 }
 
-/** The frame number of the step's picture: where the box was when it moved, the act's frame for a click or press (it may leave the page), else the settled result. */
-function pictureFrame(step) {
+// A click or press on a link or a form control may leave the page: its settled frame may show the next page, where the box is not.
+const mayLeave = (step, row) => (step.do === 'click' || step.do === 'press') && (row?.control?.kind === 'link' || (row?.control?.formAction ?? null) !== null);
+
+/** The frame number of the step's picture: where the box was when it moved, the act's frame when it may leave the page, else the settled result. */
+function pictureFrame(step, row) {
   if (step.boxMoved) return step.startFrame;
-  if (step.do === 'click' || step.do === 'press') return step.actFrame;
+  if (mayLeave(step, row)) return step.actFrame;
   return step.settledIndex + 1;
 }
 
 function screenShots(steps, { take, hasHook }) {
   const folder = take.dir.split(/[\\/]/).at(-1);
-  return steps.map(({ step, part }, k) => ({
+  return steps.map(({ step, part, row }, k) => ({
     id: `step-${k + 1}`,
     show: 'screen',
-    src: `${folder}/frames/${take.frames[Math.max(pictureFrame(step), 1) - 1]}`, // frame k is frames[k - 1]; frame 0 is before the first picture
+    src: `${folder}/frames/${take.frames[Math.max(pictureFrame(step, row), 1) - 1]}`, // frame k is frames[k - 1]; frame 0 is before the first picture
     frame: 'window',
     regions: { part },
     zoom: 'part',

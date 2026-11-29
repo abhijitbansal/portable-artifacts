@@ -194,16 +194,23 @@ test('uses lists each chosen use case with the steps the promo holds of it, afte
 
 const LONG = Array.from({ length: 20 }, (_, i) => String(i).padStart(15, '0') + (i % 10).toString(16) + '.png');
 const srcOf = (film, k = 0) => screens(film)[k].src.split('/').at(-1);
-const oneStep = (doVerb, over) => {
-  const rows = [row('s', 'a', { do: doVerb })];
+const oneStep = (doVerb, over, rowOver = {}) => {
+  const rows = [row('s', 'a', { do: doVerb, ...rowOver })];
   const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }] });
   const steps = [stepOf('s', doVerb, { settledIndex: 9, startFrame: 4, actFrame: 8, ...over })];
   return promo(spec, { steps, frames: LONG }, {}, rows).film;
 };
 
-test('a click or press shows the frame the act began at (actFrame), not the settled frame, which may be another page', () => {
-  assert.equal(srcOf(oneStep('click')), LONG[7]);
-  assert.equal(srcOf(oneStep('press')), LONG[7]);
+test('a click or press on a link or a form control shows the frame the act began at (actFrame): the settled frame may be another page', () => {
+  const link = { control: { kind: 'link', href: 'https://shop.example.test/next', formAction: null, formMethod: null } };
+  const form = { control: { kind: 'button', href: null, formAction: 'https://shop.example.test/pay', formMethod: 'post' } };
+  assert.equal(srcOf(oneStep('click', {}, link)), LONG[7]);
+  assert.equal(srcOf(oneStep('press', {}, form)), LONG[7]);
+});
+
+test('a click or press on a plain button keeps its settled result', () => {
+  assert.equal(srcOf(oneStep('click')), LONG[9]);
+  assert.equal(srcOf(oneStep('press')), LONG[9]);
 });
 
 test('a step whose box moved shows startFrame, where the box was; this wins over the verb', () => {

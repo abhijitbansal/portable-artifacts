@@ -214,7 +214,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 `film.mjs --promo` writes a promo by fixed rules (`references/promo.md`). What it does not do:
 
-- **Stills, not live action.** One `screen` still per step: the frame where its box is (the start frame if the box moved, the click or key press frame for a click or press, else the settled frame) and its box as the part. No cursor, no recorded
+- **Stills, not live action.** One `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded
   motion, no close-up that moves. A tall film that fills its frame is not built.
 - **A bed, not cuts on the beat.** The `drift` bed follows the cuts (5 of 5 on a beat in one scratch render). `music.snap` is by hand
   only, with the user's own track and no `say` anywhere, as make-motion requires.
@@ -239,8 +239,9 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   the whole frame. One box over 16384 px refuses the whole take, as the film does.
 - **Short promos.** 2 steps give about 12 s; 1 step about 7 s.
 - **Very wide pages.** A viewport much wider than tall gives thin recap tiles.
-- **desk at 9:16: a long ask.** desk's closing card on a tall frame put a 20-character ask (`harbor.example/board`) outside the
-  safe area; make-motion names it as a `mechanical` finding at `close`. Shorten the ask in `promo.json`. keynote (the default) has room.
+- **desk at 9:16: one long word in the ask.** desk's closing card on a tall frame wraps the ask at spaces but cannot fit one long
+  word: a web address over about 13 characters (`harbor.example`) runs outside the safe area, and make-motion refuses it as a
+  `mechanical` finding at `close`. Break the address, shorten the ask in `promo.json`, or set `look` to `keynote`, which fits it.
 
 ## The guide
 
