@@ -285,8 +285,9 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **One more lossy encode.** Each range is re-encoded (H.264, CRF 18), so a clip is a little softer than the recording.
 - **A zoom still breaks the sound.** The picture holds for the still's hold and the clip resumes after, so a range with a zoom has a gap in its sound.
 - **The format follows the recording's shape.** A format against it is refused (make-motion crops a wide clip to a tall slice, and the reverse). A
-  clip bleeds the frame only when its shape is within 12% of the film's; `bleed` crops such a recording by up to about 12%. Otherwise it is shown whole
-  at about half the canvas, with its caption beside it.
+  clip bleeds the frame only when its shape is within 12% of the film's; `bleed` crops such a recording by up to about 12%, from its bottom first
+  (clips keep `focus` high, so a 16:10 screen loses its bottom tenth). Otherwise it is a cut-out: on a wide film about half the canvas with its caption
+  beside it; on a tall film (a phone recording) most of the frame, trimmed a little to fit.
 - **desk's zoom on a small still.** desk stops a zoom at the picture's own resolution, so a box a fraction of the recording's width leaves a small part
   on an empty page. keynote zooms cleanly. A still shows no window frame.
 - **Captions are one cue per shot.** Dense subtitles make many short shots; a cue under 1 s shares a shot with its neighbour. A caption is cut to 60

@@ -60,7 +60,8 @@ The schema is closed: an unknown field is refused. A number is refused with its 
 - A zoom is a still of the frame at `at`, zoomed on the box, held for `hold` seconds. The picture holds, so **the sound breaks there**, and the clip
   resumes after. Each zoom is noted.
 - No voice. The `pulse` bed plays only when no kept range has sound; otherwise the recordings' own sound is the sound.
-- A clip bleeds the frame when the recording's shape is within 12% of the film's, and is shown whole beside its caption otherwise.
+- A clip bleeds the frame when the recording's shape is within 12% of the film's (cropping up to about 12%, from the bottom first), and is a cut-out
+  otherwise: about half the canvas beside its caption on a wide film, most of the frame on a tall one.
 - `import-<n>/` holds `clip-<k>.mp4`, `stills/still-<n>.png` and `film.json`. A second import takes `import-<n+1>/` and leaves the first as it was. If
   ffmpeg fails partway, the message names the folder left behind. If git would track the folder (it holds the recording's frames), the import is
   refused: add the line `import-*/` to a `.gitignore`.
