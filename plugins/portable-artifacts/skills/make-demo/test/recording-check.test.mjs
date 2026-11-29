@@ -30,6 +30,11 @@ before(async () => {
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
+test('two zooms under 1 s apart are refused: the clip between them would be shorter than a shot may be', async () => {
+  const errors = await refusal(cutsFor({ ranges: [{ from: 0, to: 5.5 }], zooms: [{ at: 2, box: [0, 0, 100, 100] }, { at: 2.5, box: [0, 0, 100, 100] }] }));
+  assert.deepEqual(paths(errors), ['zooms[1].at']);
+});
+
 test('a cut list with no title reads clean: the title is optional', async () => {
   const file = cutsFor({ title: undefined });
   const { cuts } = await checkCuts(file);

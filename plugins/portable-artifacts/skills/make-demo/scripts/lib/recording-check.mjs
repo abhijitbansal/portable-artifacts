@@ -122,12 +122,17 @@ function rangeProblems(ranges, duration) {
   return errors;
 }
 
-// A zoom: its `at` inside a range with ZOOM_EDGE_SECONDS on each side, its box inside the picture as shown (probeClip has swapped a turned file's sides).
+// A zoom: its `at` inside a range with ZOOM_EDGE_SECONDS on each side and as far from any other zoom (the clip between two zooms is a shot, and a shot
+// lasts at least 1 s), its box inside the picture as shown (probeClip has swapped a turned file's sides).
 function zoomProblems(zooms, ranges, { width, height }) {
   const errors = [];
   zooms.forEach(({ at, box }, k) => {
     if (!ranges.some((r) => at >= r.from + ZOOM_EDGE_SECONDS && at <= r.to - ZOOM_EDGE_SECONDS)) {
       errors.push(problem(`zooms[${k}].at`, `${at} s is not inside a range with ${ZOOM_EDGE_SECONDS} s to spare on each side`));
+      return;
+    }
+    if (zooms.some((other, j) => j < k && Math.abs(other.at - at) < ZOOM_EDGE_SECONDS)) {
+      errors.push(problem(`zooms[${k}].at`, `${at} s is under ${ZOOM_EDGE_SECONDS} s from another zoom; zooms stand at least ${ZOOM_EDGE_SECONDS} s apart`));
       return;
     }
     const [x, y, w, h] = box;
