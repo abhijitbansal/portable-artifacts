@@ -275,6 +275,29 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **The plan's brand source label** (`scout: og:site_name`) trusts `scout.json` on disk; an edited file can mislabel where a name came from.
 - **Signed-in brand masking** counts a title's length before whitespace collapses, so a padded title is dropped, not leaked.
 
+## Recordings
+
+`import.mjs` writes a draft film over a screen recording by fixed rules (`references/recording.md`). What it does not do:
+
+- **Nothing is masked.** Names, faces, tokens and private pages stay in the clips and the sound. The user blurs or cuts private parts before import.
+- **One recording per cut list.** No voice, no cursor, no ripple, no lift, and no side panels. Ranges are named by the user: scene times are only
+  suggestions, and no moments are found from stills or change regions.
+- **One more lossy encode.** Each range is re-encoded (H.264, CRF 18), so a clip is a little softer than the recording.
+- **A zoom still breaks the sound.** The picture holds for the still's hold and the clip resumes after, so a range with a zoom has a gap in its sound.
+- **The format follows the recording's shape.** A format against it is refused (make-motion crops a wide clip to a tall slice, and the reverse). A
+  clip bleeds the frame only when its shape is within 12% of the film's; `bleed` crops such a recording by up to about 12%. Otherwise it is shown whole
+  at about half the canvas, with its caption beside it.
+- **desk's zoom on a small still.** desk stops a zoom at the picture's own resolution, so a box a fraction of the recording's width leaves a small part
+  on an empty page. keynote zooms cleanly. A still shows no window frame.
+- **Captions are one cue per shot.** Dense subtitles make many short shots; a cue under 1 s shares a shot with its neighbour. A caption is cut to 60
+  characters at a word, tags and control characters are removed, and the subtitle file is capped at 1 MiB and 5000 cues.
+- **Scene times use a fixed threshold** (0.3) and decode the whole file, which is slow on a 10-minute recording. At most 200 times are printed.
+- **The compare page is not synced.** Its timing sheet gives each shot's time in the recording and in the film, and the videos play on their own. A
+  range over 50 MB is left out of the page, with a note. `--compare` reads `cuts.json` by that name, one folder above `import-<n>/`.
+- **A rotated recording** is read as shown (a quarter turn swaps its sides) and zoom boxes are in those pixels.
+- **The recording is untrusted input.** It is opened through make-motion's clip input (accepted containers and codecs only, file protocol only) with a
+  timeout, but ffmpeg still decodes what a stranger made. Use a recording you trust.
+
 ## The hash
 
 The plan's hash covers `demo.json` (without its word-only fields) and each step's page, effect and resolved control (its role,
