@@ -216,14 +216,19 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 - **Stills, not live action.** One `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded
   motion, no close-up that moves. A tall film that fills its frame is not built.
-- **A bed, not cuts on the beat.** The `drift` bed follows the cuts (5 of 5 on a beat in one scratch render). `music.snap` is by hand
+- **A bed, not cuts on the beat.** The `pulse` bed follows the cuts. Another bed (`drift`, `tape`) or a track of your own is set by hand in
+  `promo.json`. `music.snap` is by hand
   only, with the user's own track and no `say` anywhere, as make-motion requires.
 - **No voice and no sound cues.** The hook is shown as words. A voice is added by hand.
 - **At most 6 steps from at most 2 use cases.** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
 - **Facts are left out.** The hook is `opening.hook` only, and with no `opening` there is no hook.
 - **A step is skipped, not clamped.** A step with no box, or with less than half its box on screen, is left out with a note. A take with
   no step that has a box is refused.
+- **Repeats are found by file, not by eye.** A step is left out as a repeat only when its picture file and part equal the step
+  before it in the same use case. Two frames that differ by a hover glow both stay, and the recap can still show one page more than once.
 - **The part is the box, grown.** It grows to 320 CSS px wide at 9:16 (480 at 16:9), so a small link reads as a wide strip of the page.
+  At 9:16 the enlarged panel is tall, so most of it is the page around the box.
+- **No captions.** A still carries no words; with no voice, the viewer reads only the page.
 - **The 26 px note is an estimate.** It uses the take's `textPx` (the main frame only) and the box, with no frame opened. It names a
   step; it does not drop it.
 - **The recap needs 2 steps.** It is a `free` shot of up to 6 frames on a grid with a line through them in order. Dropping a shot by

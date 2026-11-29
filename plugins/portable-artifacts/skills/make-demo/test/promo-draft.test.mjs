@@ -42,11 +42,11 @@ function many(n) {
   return { spec, rows, steps: rows.map((r, i) => stepOf(r.id, 'click', { settledIndex: i })) };
 }
 
-test('the shot order is hook, step-1.., close; the root is 9:16 keynote with the drift bed and no voice or cues', () => {
+test('the shot order is hook, step-1.., close; the root is 9:16 keynote with the pulse bed and no voice or cues', () => {
   const { film } = promo(FULL);
   assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'step-3', 'recap', 'close']);
   assert.deepEqual({ version: film.version, mode: film.mode, look: film.look, format: film.format, accent: film.accent }, { version: 2, mode: 'pro', look: 'keynote', format: '9:16', accent: '#1f6feb' });
-  assert.deepEqual(film.music, { bed: 'drift' });
+  assert.deepEqual(film.music, { bed: 'pulse' });
   assert.equal(Object.hasOwn(film, 'voice'), false);
   assert.equal(Object.hasOwn(film, 'sound'), false);
   assert.deepEqual(film.shots[0], { id: 'hook', show: 'statement', say: 'Buying is *quick*.' });
@@ -253,4 +253,20 @@ test('--uses b,a keeps that order and the same sharing; no chosen use case is he
   assert.deepEqual(uses, [{ id: 'b', steps: 2 }, { id: 'a', steps: 4 }]);
   assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [7, 8, 0, 1, 2, 3].map((i) => LONG[i]));
   assert.ok(uses.every((u) => u.steps > 0));
+});
+
+test('a step showing the same picture and part as the step before it is left out with a note, and its slot is freed', () => {
+  // card is a hover settled on frame 2; buy is a link click, so it shows its act frame, also frame 2, with the same box.
+  const rows = ROWS.map((r) => (r.id === 'buy' ? { ...r, control: { kind: 'link', href: START, formAction: null, formMethod: null } } : r));
+  const steps = STEPS.map((s) => (s.id === 'buy' ? { ...s, actFrame: 2 } : s));
+  const { film, notes } = promo(FULL, { steps }, {}, rows);
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [FRAMES[1], FRAMES[4]]);
+  assert.ok(notes.some((n) => n === 'step buy left out: it shows the same picture as step card'), notes.join('|'));
+});
+
+test('the same picture with another box, or the same box on another picture, is kept', () => {
+  const rows = ROWS.map((r) => (r.id === 'buy' ? { ...r, control: { kind: 'link', href: START, formAction: null, formMethod: null } } : r));
+  const moved = STEPS.map((s) => (s.id === 'buy' ? { ...s, actFrame: 2, box: { ...BOX, x: 600 } } : s));
+  assert.equal(screens(promo(FULL, { steps: moved }, {}, rows).film).length, 3);
+  assert.equal(screens(promo(FULL).film).length, 3, 'same BOX, frames 2 and 3');
 });

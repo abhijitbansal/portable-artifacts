@@ -1,6 +1,6 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
-// readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the drift bed with no voice. The first two use cases that have a usable step are used (or the
+// readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. The first two use cases that have a usable step are used (or the
 // ones --uses names), at most 6 steps in all, shared between the two (up to 3 each, then the free slots go to whichever has more). Page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
 // typed value is written. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
@@ -15,7 +15,7 @@ export const PROMO_STEPS_MAX = 6;
 export const PROMO_USES_MAX = 2;
 const ECHO_MAX = 40;
 const STEP_HOLD = 2.5;
-const MUSIC = { bed: 'drift' };
+const MUSIC = { bed: 'pulse' }; // drift's open-fifth pad reads as ominous under a short promo; pulse is a light kick and tick
 const NO_STEPS = 'a promo needs at least one step with a box on screen; the chosen use cases have none';
 
 const refuse = (path, message) => new Refused({ path, message });
@@ -41,8 +41,18 @@ function scan({ useCase, rows, take, format }) {
   for (const step of take.steps.filter((s) => rowUseCase.get(s.id) === useCase.id)) {
     if (step.do === 'goto' && step.box === null) continue; // a page load has no box to show: not a step left out
     const part = step.box === null ? null : partOf(step.box, take.viewport, format);
-    if (part !== null) usable.push({ step, part, row: rowOf.get(step.id) });
-    else notes.push(step.box === null ? `step ${step.id} left out: it has no box` : `step ${step.id} left out: most of its box is off screen`);
+    if (part === null) {
+      notes.push(step.box === null ? `step ${step.id} left out: it has no box` : `step ${step.id} left out: most of its box is off screen`);
+      continue;
+    }
+    const row = rowOf.get(step.id);
+    const before = usable.at(-1);
+    // A hover settled on a link, then the click on it (shown at its act frame), give the same still twice.
+    if (before !== undefined && pictureOf(before.step, before.row, take) === pictureOf(step, row, take) && before.part.join() === part.join()) {
+      notes.push(`step ${step.id} left out: it shows the same picture as step ${before.step.id}`);
+      continue;
+    }
+    usable.push({ step, part, row });
   }
   return { useCase, usable, notes };
 }
@@ -93,12 +103,15 @@ function pictureFrame(step, row) {
   return step.settledIndex + 1;
 }
 
+/** The file name of the step's picture in the take's frames: frame k is frames[k - 1]; frame 0 is before the first picture. */
+const pictureOf = (step, row, take) => take.frames[Math.max(pictureFrame(step, row), 1) - 1];
+
 function screenShots(steps, { take, hasHook }) {
   const folder = take.dir.split(/[\\/]/).at(-1);
   return steps.map(({ step, part, row }, k) => ({
     id: `step-${k + 1}`,
     show: 'screen',
-    src: `${folder}/frames/${take.frames[Math.max(pictureFrame(step, row), 1) - 1]}`, // frame k is frames[k - 1]; frame 0 is before the first picture
+    src: `${folder}/frames/${pictureOf(step, row, take)}`,
     frame: 'window',
     regions: { part },
     zoom: 'part',

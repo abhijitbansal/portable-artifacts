@@ -207,7 +207,7 @@ test('--promo: exit 0, promo.json beside demo.json, the format, shots, steps per
   assert.doesNotMatch(r.stdout, /notice:/, 'signed out: no notice');
   assert.equal(promo.format, '9:16');
   assert.ok(stepsOf(promo) >= 2, 'the fixture take gives a few boxed steps');
-  assert.deepEqual(promo.music, { bed: 'drift' });
+  assert.deepEqual(promo.music, { bed: 'pulse' });
   const ok = await outline(file);
   assert.equal(ok.code, 0, ok.stdout + ok.stderr);
   assert.equal(JSON.parse(ok.stdout).ok, true, ok.stdout);

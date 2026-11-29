@@ -22,11 +22,11 @@ never overwrites a file and writes only inside the demo folder. A second promo n
   note says so.
 - One `screen` shot per chosen step, with the step's box enlarged as the part. The picture is the frame where the box is: the frame the step began at when the box moved, else, for a click or key press on a link or a form control, the frame it happened at (the settled frame may show another page), else the settled frame. The box grows to at least
   320 CSS px wide at 9:16 (480 at 16:9). Each shot holds 2.5 s.
-- A step with no box (a page load) is not shown. A step whose box is mostly off screen is left out, with a note.
+- A step with no box (a page load) is not shown. A step whose box is mostly off screen is left out, with a note. So is a step whose picture and part are the same as the step before it (a hover on a link, then the click on it).
 - The first two use cases that have a step to show, or the ones `--uses` names, at most 6 steps in all: each takes up to 3, then free slots go to the other's remaining steps. What is left out is named.
 - A recap board from 2 steps up: every chosen frame on one grid (1 to 3 columns, whichever gives the largest frames), with a line through them in order.
 - The closing `end` card, when `demo.json` has `ending` (a third party's promo always closes on its source credit).
-- The look of `demo.json`, its accent, no voice, no sound cues, and the `drift` music bed.
+- The look of `demo.json`, its accent, no voice, no sound cues, and the `pulse` music bed (a soft kick and tick; the walkthrough's `drift` pad read as ominous under a promo).
 - A note for a step whose page text would show under 26 px at 1080. It is worked out from the take's `textPx` and the box, with no
   frame opened. Pick another step, or leave that one out.
 
