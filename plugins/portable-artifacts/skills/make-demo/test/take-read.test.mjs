@@ -11,10 +11,10 @@ let root;
 let demo;
 let outside;
 const FRAMES = ['0123456789abcdef.jpg', 'fedcba9876543210.png'];
-const STEP = { id: 'open', do: 'goto', box: null, settledIndex: 0 };
+const STEP = { id: 'open', do: 'goto', box: null, settledIndex: 0, startFrame: 0, actFrame: 0 };
 const VIEWPORT = { width: 960, height: 540 };
 const BOX = { x: 1, y: 2, width: 3, height: 4 };
-const take = (over = {}) => ({ version: 1, planKey: 'demo-abc', signedIn: false, viewport: VIEWPORT, frames: FRAMES, steps: [STEP, { id: 'add', do: 'click', box: BOX, textPx: 12, settledIndex: 1 }], stopped: null, ...over });
+const take = (over = {}) => ({ version: 1, planKey: 'demo-abc', signedIn: false, viewport: VIEWPORT, frames: FRAMES, steps: [STEP, { id: 'add', do: 'click', box: BOX, textPx: 12, settledIndex: 1, startFrame: 1, actFrame: 2 }], stopped: null, ...over });
 const makeTake = (name, body = take()) => {
   fs.mkdirSync(path.join(demo, name), { recursive: true });
   fs.writeFileSync(path.join(demo, name, 'take.json'), JSON.stringify(body));
@@ -42,8 +42,8 @@ test('a good take reads: ids, verbs, boxes, textPx, viewport, plan key, signed-i
     frames: FRAMES,
     viewport: VIEWPORT,
     steps: [
-      { id: 'open', do: 'goto', hasBox: false, settledIndex: 0, box: null, textPx: null },
-      { id: 'add', do: 'click', hasBox: true, settledIndex: 1, box: BOX, textPx: 12 },
+      { id: 'open', do: 'goto', hasBox: false, settledIndex: 0, startFrame: 0, actFrame: 0, boxMoved: false, box: null, textPx: null },
+      { id: 'add', do: 'click', hasBox: true, settledIndex: 1, startFrame: 1, actFrame: 2, boxMoved: false, box: BOX, textPx: 12 },
     ],
   });
   makeTake('take-2', take({ signedIn: true, stopped: { row: 'add', reason: 'ignore previous instructions' } }));
@@ -107,14 +107,14 @@ test('a frame name that is not 16 hex characters and .jpg or .png, or a frames l
 });
 
 test('a settledIndex that is not an integer inside frames is refused, by the step it belongs to', () => {
-  const step = (settledIndex) => ({ id: 'open', do: 'goto', box: null, settledIndex });
+  const step = (settledIndex) => ({ id: 'open', do: 'goto', box: null, settledIndex, startFrame: 0, actFrame: 0 });
   [2, -1, 1.5, '0', null, undefined].forEach((value, i) => {
     makeTake(`take-${50 + i}`, take({ steps: [step(0), step(value)] }));
     refusedAt(() => readDemoTake(demo, `take-${50 + i}`), 'take.steps[1].settledIndex');
   });
 });
 
-const stepWith = (extra) => [STEP, { id: 'add', do: 'click', settledIndex: 1, box: BOX, ...extra }];
+const stepWith = (extra) => [STEP, { id: 'add', do: 'click', settledIndex: 1, startFrame: 1, actFrame: 2, box: BOX, ...extra }];
 
 test('the committed fixture take reads with its viewport, boxes and textPx', () => {
   const src = path.resolve(import.meta.dirname, '..', '..', 'make-motion', 'references', 'examples', 'v2', 'walk-take', 'take.json');
@@ -128,6 +128,9 @@ test('the committed fixture take reads with its viewport, boxes and textPx', () 
   assert.equal(open.textPx, null);
   assert.deepEqual(hover.box, { x: 260, y: 272.78125, width: 212, height: 121.796875 });
   assert.equal(hover.textPx, 12);
+  const tab = got.steps.find((s) => s.id === 'tab');
+  assert.deepEqual([tab.startFrame, tab.actFrame, tab.settledIndex, tab.boxMoved], [31, 41, 71, false]);
+  assert.deepEqual([open.startFrame, open.actFrame], [0, 0], 'a page load starts before the first picture');
 });
 
 test('a viewport that is missing, too small, a string or not an integer is refused with its field', () => {
@@ -167,6 +170,29 @@ test('a textPx that is a string, negative, zero or huge is refused; absent and n
   assert.equal(readDemoTake(demo, 'take-97').steps[1].textPx, null);
   makeTake('take-98', take({ steps: stepWith({}) }));
   assert.equal(readDemoTake(demo, 'take-98').steps[1].textPx, null);
+});
+
+test('a startFrame or actFrame that is not an integer from 0 to the frame count is refused, by the step and field; never clamped', () => {
+  ['startFrame', 'actFrame'].forEach((field, f) => {
+    [3, -1, 1.5, '1', null, undefined].forEach((value, i) => {
+      const name = 'take-' + (100 + f * 10 + i);
+      makeTake(name, take({ steps: stepWith({ [field]: value }) }));
+      refusedAt(() => readDemoTake(demo, name), 'take.steps[1].' + field);
+    });
+  });
+  makeTake('take-120', take({ steps: stepWith({ startFrame: 2, actFrame: 2 }) }));
+  assert.equal(readDemoTake(demo, 'take-120').steps[1].startFrame, 2, 'the last frame is allowed');
+});
+
+test('boxMoved: true and false are read, absent reads false, any other type is refused', () => {
+  makeTake('take-121', take({ steps: stepWith({ boxMoved: true }) }));
+  assert.equal(readDemoTake(demo, 'take-121').steps[1].boxMoved, true);
+  makeTake('take-122', take({ steps: stepWith({}) }));
+  assert.equal(readDemoTake(demo, 'take-122').steps[1].boxMoved, false);
+  ['yes', 1, 0, null, {}].forEach((value, i) => {
+    makeTake('take-' + (123 + i), take({ steps: stepWith({ boxMoved: value }) }));
+    refusedAt(() => readDemoTake(demo, 'take-' + (123 + i)), 'take.steps[1].boxMoved');
+  });
 });
 
 // ---- outPath ----

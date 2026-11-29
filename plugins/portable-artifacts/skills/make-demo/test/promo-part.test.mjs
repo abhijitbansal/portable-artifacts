@@ -2,7 +2,7 @@
 // would show too small. Pure numbers, no frame opened.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { partOf, textNote, PART_MIN_CSS, PART_SHOWN_PX, PART_ASPECT_MAX, TEXT_MIN_PX } from '../scripts/lib/promo-part.mjs';
+import { partOf, textNote, PART_MIN_CSS, PART_SHOWN_PX, PART_SHOWN_H, PART_ASPECT_MAX, TEXT_MIN_PX } from '../scripts/lib/promo-part.mjs';
 
 const VIEW = { width: 960, height: 540 };
 const cssWidth = (part) => part[2] * VIEW.width;
@@ -12,6 +12,7 @@ const EPS = 1e-9;
 test('the measured constants are the phase 5 Task 1 values', () => {
   assert.deepEqual(PART_MIN_CSS, { '9:16': 320, '16:9': 480 });
   assert.deepEqual(PART_SHOWN_PX, { '9:16': 888, '16:9': 1380 });
+  assert.deepEqual(PART_SHOWN_H, { '9:16': 1100, '16:9': 600 });
   assert.equal(PART_ASPECT_MAX, 4);
   assert.equal(TEXT_MIN_PX, 26);
 });
@@ -98,4 +99,12 @@ test('textNote uses the format\'s shown width: the same part reads larger at 16:
   const part = [0.1, 0.1, 0.9375, 0.5]; // 900 CSS px wide
   assert.match(textNote({ id: 's', textPx: 12 }, part, VIEW, '9:16'), /about 12 px/);
   assert.match(textNote({ id: 's', textPx: 12 }, part, VIEW, '16:9'), /about 18 px/);
+});
+
+test('textNote counts the shown height too: a tall narrow part with small text is named although its width would show it large', () => {
+  const tall = { width: 320, height: 1200 };
+  const part = partOf({ x: 0, y: 0, width: 1, height: 1000 }, tall, '9:16');
+  assert.deepEqual(part, [0, 0, 1, 1]);
+  assert.match(textNote({ id: 'tall', textPx: 12 }, part, tall, '9:16'), /^step tall: page text shows at about 11 px, under 26;/);
+  assert.equal(textNote({ id: 'tall', textPx: 30 }, part, tall, '9:16'), null, 'text that is large enough in both directions gives none');
 });

@@ -1,7 +1,7 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
-// It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the step's settled frame, its box grown to a
+// It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press, else the settled frame; its box grown to a
 // readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the drift bed with no voice. The first two use cases that have a usable step are used (or the
-// ones --uses names), at most 6 steps in all. Page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
+// ones --uses names), at most 6 steps in all, shared between the two (up to 3 each, then the free slots go to whichever has more). Page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
 // typed value is written. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
 import { DEFAULT_LOOK } from './schema.mjs';
@@ -66,14 +66,27 @@ function choose({ spec, rows, take, format, uses }) {
   return { chosen, notes: [...notes, ...chosen.flatMap((c) => c.notes)] };
 }
 
-/** -> [{ id, steps }]: how many of the kept steps each chosen use case holds (the cap drops the later steps). */
-function usesHeld(chosen, kept) {
-  let left = kept;
-  return chosen.map((c) => {
-    const steps = Math.min(c.usable.length, left);
-    left -= steps;
-    return { id: c.useCase.id, steps };
+/**
+ * -> [{ id, kept, left }]: the PROMO_STEPS_MAX slots shared by the chosen use cases. Each takes up to ceil(max / count) of its steps, then the slots
+ * still free go to the remaining steps of the use cases in order, so a chosen use case with a usable step is never held at 0. Order is kept.
+ */
+function share(chosen) {
+  const each = Math.ceil(PROMO_STEPS_MAX / chosen.length);
+  const counts = chosen.map((c) => Math.min(c.usable.length, each));
+  let spare = PROMO_STEPS_MAX - counts.reduce((sum, n) => sum + n, 0);
+  chosen.forEach((c, i) => {
+    const more = Math.min(c.usable.length - counts[i], spare);
+    counts[i] += more;
+    spare -= more;
   });
+  return chosen.map((c, i) => ({ id: c.useCase.id, kept: c.usable.slice(0, counts[i]), left: c.usable.slice(counts[i]) }));
+}
+
+/** The frame number of the step's picture: where the box was when it moved, the act's frame for a click or press (it may leave the page), else the settled result. */
+function pictureFrame(step) {
+  if (step.boxMoved) return step.startFrame;
+  if (step.do === 'click' || step.do === 'press') return step.actFrame;
+  return step.settledIndex + 1;
 }
 
 function screenShots(steps, { take, hasHook }) {
@@ -81,7 +94,7 @@ function screenShots(steps, { take, hasHook }) {
   return steps.map(({ step, part }, k) => ({
     id: `step-${k + 1}`,
     show: 'screen',
-    src: `${folder}/frames/${take.frames[step.settledIndex]}`,
+    src: `${folder}/frames/${take.frames[Math.max(pictureFrame(step), 1) - 1]}`, // frame k is frames[k - 1]; frame 0 is before the first picture
     frame: 'window',
     regions: { part },
     zoom: 'part',
@@ -101,9 +114,11 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const { chosen, notes: choiceNotes } = choose({ spec, rows, take, format, uses });
   const all = chosen.flatMap((c) => c.usable);
   if (all.length === 0) throw refuse('take.steps', NO_STEPS);
-  const steps = all.slice(0, PROMO_STEPS_MAX);
+  const shared = share(chosen);
+  const steps = shared.flatMap((u) => u.kept);
+  const left = shared.flatMap((u) => u.left);
   const notes = [...choiceNotes];
-  if (all.length > steps.length) notes.push(`the promo holds at most ${PROMO_STEPS_MAX} steps: left out ${all.slice(PROMO_STEPS_MAX).map((s) => s.step.id).join(', ')}`);
+  if (left.length > 0) notes.push(`the promo holds at most ${PROMO_STEPS_MAX} steps: left out ${left.map((s) => s.step.id).join(', ')}`);
   for (const { step, part } of steps) {
     const note = textNote(step, part, take.viewport, format);
     if (note !== null) notes.push(note);
@@ -120,5 +135,5 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const recap = recapShot(screens, { format, viewport: take.viewport, look, accent });
   const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];
   const film = { version: 2, mode: 'pro', look, format, ...(accent === undefined ? {} : { accent }), music: { ...MUSIC }, shots };
-  return { film, notes, uses: usesHeld(chosen, steps.length) };
+  return { film, notes, uses: shared.map((u) => ({ id: u.id, steps: u.kept.length })) };
 }

@@ -9,7 +9,8 @@ const START = 'https://shop.example.test/';
 const VIEW = { width: 960, height: 540 };
 const row = (id, useCase, over = {}) => ({ id, useCase, do: 'click', page: START, effect: 'look', target: { id: null, role: 'button', name: `Name ${id}`, css: `#${id}` }, control: { kind: 'button', href: null, formAction: null, formMethod: null }, value: null, intent: null, address: null, ...over });
 const BOX = { x: 100, y: 120, width: 200, height: 60 };
-const stepOf = (id, doVerb, over = {}) => ({ id, do: doVerb, hasBox: true, settledIndex: 0, box: BOX, textPx: 20, ...over });
+// startFrame and actFrame default to the picture of the settled index (frame k is frames[k - 1]), so a step that sets none shows its settled frame.
+const stepOf = (id, doVerb, over = {}) => ({ id, do: doVerb, hasBox: true, settledIndex: 0, startFrame: (over.settledIndex ?? 0) + 1, actFrame: (over.settledIndex ?? 0) + 1, boxMoved: false, box: BOX, textPx: 20, ...over });
 const goto = (id) => stepOf(id, 'goto', { hasBox: false, box: null, textPx: null });
 const FRAMES = Array.from({ length: 12 }, (_, i) => `${String(i).padStart(15, '0')}${(i % 10).toString(16)}.png`);
 const ROWS = [
@@ -187,4 +188,62 @@ test('uses lists each chosen use case with the steps the promo holds of it, afte
   assert.deepEqual(promo(FULL).uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 1 }]);
   const { spec, rows, steps } = many(PROMO_STEPS_MAX + 2);
   assert.deepEqual(promo(spec, { steps }, {}, rows).uses, [{ id: 'a', steps: PROMO_STEPS_MAX }]);
+});
+
+// ---- Fix A: the picture of a step ----
+
+const LONG = Array.from({ length: 20 }, (_, i) => String(i).padStart(15, '0') + (i % 10).toString(16) + '.png');
+const srcOf = (film, k = 0) => screens(film)[k].src.split('/').at(-1);
+const oneStep = (doVerb, over) => {
+  const rows = [row('s', 'a', { do: doVerb })];
+  const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }] });
+  const steps = [stepOf('s', doVerb, { settledIndex: 9, startFrame: 4, actFrame: 8, ...over })];
+  return promo(spec, { steps, frames: LONG }, {}, rows).film;
+};
+
+test('a click or press shows the frame the act began at (actFrame), not the settled frame, which may be another page', () => {
+  assert.equal(srcOf(oneStep('click')), LONG[7]);
+  assert.equal(srcOf(oneStep('press')), LONG[7]);
+});
+
+test('a step whose box moved shows startFrame, where the box was; this wins over the verb', () => {
+  assert.equal(srcOf(oneStep('click', { boxMoved: true })), LONG[3]);
+  assert.equal(srcOf(oneStep('hover', { boxMoved: true })), LONG[3]);
+});
+
+test('hover, type, select and show keep their settled result', () => {
+  for (const verb of ['hover', 'type', 'select', 'show']) assert.equal(srcOf(oneStep(verb)), LONG[9], verb);
+});
+
+test('frame 0 (before the first picture) reads as the first picture', () => {
+  assert.equal(srcOf(oneStep('click', { boxMoved: true, startFrame: 0 })), LONG[0]);
+});
+
+// ---- Fix C: two use cases share the 6 slots ----
+
+function twoUses(nA, nB, options = {}) {
+  const rows = [...Array.from({ length: nA }, (_, i) => row('a' + i, 'a')), ...Array.from({ length: nB }, (_, i) => row('b' + i, 'b'))];
+  const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }, { id: 'b', title: 'B', steps: [] }] });
+  const steps = rows.map((r, i) => stepOf(r.id, 'click', { settledIndex: i }));
+  return promo(spec, { steps, frames: LONG }, options, rows);
+}
+
+test('a use case of 7 steps and one of 2: a gets 3 and the 1 b cannot use, b gets 2; the note names the 3 left out', () => {
+  const { film, uses, notes } = twoUses(7, 2);
+  assert.deepEqual(uses, [{ id: 'a', steps: 4 }, { id: 'b', steps: 2 }]);
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [0, 1, 2, 3, 7, 8].map((i) => LONG[i]), 'grouped by use case, in take order');
+  assert.ok(notes.some((n) => /at most 6/.test(n) && n.endsWith('left out a4, a5, a6')), notes.join('|'));
+});
+
+test('6 steps and 6 steps give 3 and 3; 2 and 7 give 2 and 4; 1 and 7 give 1 and 5', () => {
+  assert.deepEqual(twoUses(6, 6).uses, [{ id: 'a', steps: 3 }, { id: 'b', steps: 3 }]);
+  assert.deepEqual(twoUses(2, 7).uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 4 }]);
+  assert.deepEqual(twoUses(1, 7).uses, [{ id: 'a', steps: 1 }, { id: 'b', steps: 5 }]);
+});
+
+test('--uses b,a keeps that order and the same sharing; no chosen use case is held at 0 steps', () => {
+  const { film, uses } = twoUses(7, 2, { uses: ['b', 'a'] });
+  assert.deepEqual(uses, [{ id: 'b', steps: 2 }, { id: 'a', steps: 4 }]);
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [7, 8, 0, 1, 2, 3].map((i) => LONG[i]));
+  assert.ok(uses.every((u) => u.steps > 0));
 });

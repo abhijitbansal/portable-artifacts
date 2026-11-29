@@ -127,7 +127,7 @@ const SCOUT = { pages: [{ url: START }] };
 function promoOf(count, specOver = {}, options = {}) {
   const rows = Array.from({ length: count }, (_, i) => row(`s${i}`));
   const spec = { version: 1, source: { url: START }, rights: 'own', useCases: [{ id: 'a', title: 'A', steps: [] }], ...specOver };
-  const steps = rows.map((r, i) => ({ id: r.id, do: 'click', hasBox: true, settledIndex: i, box: { x: 100, y: 120, width: 200, height: 60 }, textPx: 20 }));
+  const steps = rows.map((r, i) => ({ id: r.id, do: 'click', hasBox: true, settledIndex: i, startFrame: i + 1, actFrame: i + 1, boxMoved: false, box: { x: 100, y: 120, width: 200, height: 60 }, textPx: 20 }));
   const take = { dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, frames: FRAMES, viewport: VIEW, steps, planKey: `demo-${planHash(spec, rows)}` };
   return draftPromo({ spec, rows, scout: SCOUT, take }, options);
 }

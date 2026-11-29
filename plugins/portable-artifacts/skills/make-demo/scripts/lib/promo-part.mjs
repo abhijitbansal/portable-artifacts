@@ -1,10 +1,11 @@
 // A step's box as the enlarged part of its frame, and the note for page text that would show too small. Pure numbers: no frame is opened.
 // The sizes are measured (phase 5 plan, Task 1): the smallest part width, in CSS px of the page, with no "stops at its own resolution" finding in
-// keynote and desk; the width in canvas px a part is shown at, the smaller of the two looks; and the widest part (a 0.5 x 0.004 region exits 1 in
+// keynote and desk; the width and the height in canvas px a part is shown at (PART_SHOWN_PX and PART_SHOWN_H), the smaller of the two looks; and the widest part (a 0.5 x 0.004 region exits 1 in
 // keynote at 16:9, 0.5 x 0.02 renders). The viewport is the take's own, so a part is a fraction of its frame.
 
 export const PART_MIN_CSS = { '9:16': 320, '16:9': 480 };
 export const PART_SHOWN_PX = { '9:16': 888, '16:9': 1380 };
+export const PART_SHOWN_H = { '9:16': 1100, '16:9': 600 };
 export const PART_ASPECT_MAX = 4;
 export const TEXT_MIN_PX = 26;
 
@@ -53,10 +54,11 @@ export function partOf(box, viewport, format) {
   return [xi / UNITS, yi / UNITS, wi / UNITS, hi / UNITS];
 }
 
-/** The note for a step whose page text would show under TEXT_MIN_PX in `part` at 1080, or null (also when the take has no `textPx` for it). */
+/** The note for a step whose page text would show under TEXT_MIN_PX in `part` at 1080 (its text scales by the smaller of the width and the height it is shown at), or null (also when the take has no `textPx` for it). */
 export function textNote(step, part, viewport, format) {
   if (step.textPx === null || step.textPx === undefined) return null;
-  const shown = (step.textPx * PART_SHOWN_PX[format]) / (part[2] * viewport.width);
+  const scale = Math.min(PART_SHOWN_PX[format] / (part[2] * viewport.width), PART_SHOWN_H[format] / (part[3] * viewport.height));
+  const shown = step.textPx * scale;
   if (shown >= TEXT_MIN_PX) return null;
   return `step ${step.id}: page text shows at about ${Math.round(shown)} px, under ${TEXT_MIN_PX}; pick a step with larger text or leave it out`;
 }

@@ -1,4 +1,4 @@
-// A take folder read for the film: only what the draft needs from take.json (the ids, verbs, boxes and text sizes of the finished steps, the
+// A take folder read for the film: only what the draft needs from take.json (the ids, verbs, boxes, frame numbers and text sizes of the finished steps, the
 // viewport, whether it was signed in, which plan it was of, where it stopped). Nothing else is read; make-motion's own readTake checks the frames at render.
 // A take folder that links out of the demo folder, a take.json over 8 MiB (refused by size, before it is read) or one that is not what
 // take.md says is refused with { path, message }.
@@ -90,13 +90,28 @@ function textPxOf(raw, where) {
   return raw;
 }
 
+// A film frame number: 0 (before the first picture, as a page load starts) to the frame count. Frame k is the picture frames[k - 1].
+function frameNumberOf(raw, field, i, frameCount) {
+  const v = raw[field];
+  if (!Number.isInteger(v) || v < 0 || v > frameCount) throw refuse(`steps[${i}].${field}`, `${agentJson(v, { max: ECHO_MAX })} is not a frame number from 0 to the ${frameCount} frames`);
+  return v;
+}
+
+function boxMovedOf(raw, i) {
+  if (raw === undefined) return false;
+  if (typeof raw !== 'boolean') throw refuse(`steps[${i}].boxMoved`, `${agentJson(raw, { max: ECHO_MAX })} is not true or false`);
+  return raw;
+}
+
 const stepOf = (frameCount) => (raw, i) => {
   if (raw === null || typeof raw !== 'object') throw refuse(`steps[${i}]`, 'is not an object');
   if (typeof raw.id !== 'string' || !ID.test(raw.id)) throw refuse(`steps[${i}].id`, `${agentJson(raw.id, { max: ECHO_MAX })} is not a step id`);
   if (!VERBS.includes(raw.do)) throw refuse(`steps[${i}].do`, `${agentJson(raw.do, { max: ECHO_MAX })} is not a step verb`);
   if (!Number.isInteger(raw.settledIndex) || raw.settledIndex < 0 || raw.settledIndex >= frameCount) throw refuse(`steps[${i}].settledIndex`, `${agentJson(raw.settledIndex, { max: ECHO_MAX })} is not an index into the ${frameCount} frames`);
   const box = boxOf(raw.box, `steps[${i}].box`);
-  return { id: raw.id, do: raw.do, hasBox: box !== null, settledIndex: raw.settledIndex, box, textPx: textPxOf(raw.textPx, `steps[${i}].textPx`) };
+  const startFrame = frameNumberOf(raw, 'startFrame', i, frameCount);
+  const actFrame = frameNumberOf(raw, 'actFrame', i, frameCount);
+  return { id: raw.id, do: raw.do, hasBox: box !== null, settledIndex: raw.settledIndex, startFrame, actFrame, boxMoved: boxMovedOf(raw.boxMoved, i), box, textPx: textPxOf(raw.textPx, `steps[${i}].textPx`) };
 };
 
 function stoppedOf(stopped) {
@@ -106,9 +121,10 @@ function stoppedOf(stopped) {
 }
 
 /**
- * { dir, signedIn, planKey, stoppedAt, frames, viewport: { width, height }, steps: [{ id, do, hasBox, settledIndex, box, textPx }] } of `<demoDir>/<name>`; a Refused (with { path, message })
+ * { dir, signedIn, planKey, stoppedAt, frames, viewport: { width, height }, steps: [{ id, do, hasBox, settledIndex, startFrame, actFrame, boxMoved, box, textPx }] } of `<demoDir>/<name>`; a Refused (with { path, message })
  * when it is not a take of this folder. `frames` are file names under `<dir>/frames`; `settledIndex` is the step's own picture in them.
- * `box` is { x, y, width, height } in CSS px or null; `textPx` is a number or null. Every number is range-checked and refused, never clamped.
+ * `startFrame` and `actFrame` are film frame numbers (0 to frames.length; frame k is the picture frames[k - 1], as settledIndex is settleFrame - 1; 0 is a page load before the first picture),
+ * `boxMoved` whether the control had moved when the pointer arrived (absent reads false). `box` is { x, y, width, height } in CSS px (where the control was when the act began) or null; `textPx` is a number or null. Every number is range-checked and refused, never clamped.
  */
 export function readDemoTake(demoDir, name) {
   const folder = realFolder(demoDir, name);

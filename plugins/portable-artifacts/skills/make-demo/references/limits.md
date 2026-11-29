@@ -214,12 +214,12 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 `film.mjs --promo` writes a promo by fixed rules (`references/promo.md`). What it does not do:
 
-- **Stills, not live action.** One `screen` still per step: its settled frame and its box as the part. No cursor, no recorded
+- **Stills, not live action.** One `screen` still per step: the frame where its box is (the start frame if the box moved, the click or key press frame for a click or press, else the settled frame) and its box as the part. No cursor, no recorded
   motion, no close-up that moves. A tall film that fills its frame is not built.
 - **A bed, not cuts on the beat.** The `drift` bed follows the cuts (5 of 5 on a beat in one scratch render). `music.snap` is by hand
   only, with the user's own track and no `say` anywhere, as make-motion requires.
 - **No voice and no sound cues.** The hook is shown as words. A voice is added by hand.
-- **At most 6 steps from at most 2 use cases.** The rest is named in the notes.
+- **At most 6 steps from at most 2 use cases.** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
 - **Facts are left out.** The hook is `opening.hook` only, and with no `opening` there is no hook.
 - **A step is skipped, not clamped.** A step with no box, or with less than half its box on screen, is left out with a note. A take with
   no step that has a box is refused.
@@ -233,6 +233,12 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Same trust as the film.** The take is trusted at its plan key, the promo never overwrites a file, `--out` sits directly in the demo
   folder, and a signed-in take gets a notice. Its frames, sheets and MP4 stay unopened by the model.
 - **`walk` stays parked.** The promo uses `screen` stills, so it is not held up by the `walk` look gate.
+- **The take's viewport is trusted.** It is range-checked, not compared with the frames' size: an edited `viewport` points every
+  part at the wrong place, with no error.
+- **Odd boxes.** A box larger than the screen counts as mostly off screen and is skipped; a box of a fraction of a pixel grows to
+  the whole frame. One box over 16384 px refuses the whole take, as the film does.
+- **Short promos.** 2 steps give about 12 s; 1 step about 7 s.
+- **Very wide pages.** A viewport much wider than tall gives thin recap tiles.
 - **desk at 9:16: a long ask.** desk's closing card on a tall frame put a 20-character ask (`harbor.example/board`) outside the
   safe area; make-motion names it as a `mechanical` finding at `close`. Shorten the ask in `promo.json`. keynote (the default) has room.
 
