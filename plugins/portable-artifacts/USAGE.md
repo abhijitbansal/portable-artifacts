@@ -417,7 +417,10 @@ inside it. Opening that file shows the answers again, in any browser, with no
 storage needed, so it can be kept, shared with others or handed to the agent. If this
 browser already holds a newer answer for the same plan (or one written before saved
 pages existed), that answer wins; otherwise the file's answers are shown, and nothing
-is written to this browser until the reader changes something. The agent reads the
+is written to this browser until the reader changes something. Until that first save succeeds,
+answers carried only in the file stay on the form when a second tab saves a partial review.
+Edits from another tab appear here, including deliberate clears. The first successful save
+combines both reviews, with items edited here taking precedence. The agent reads the
 answers as they were saved in the file, not what a browser shows later. The reviewer's
 theme choice is not baked into the file. A saved page is a full web page, not inert
 JSON: open one only if you trust whoever sent it, and give it to the agent only through

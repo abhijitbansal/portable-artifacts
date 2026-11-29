@@ -51,6 +51,9 @@ unless you opt in with `--image-api` (see below).
   saved ticks and saved plan answers still show (plan answers can be exported);
   a change that cannot be saved stays on the page and is carried by the next
   save that works, and the "not saved" note clears after that save.
+- **Saved reviews keep their answers** when another tab saves a partial review. Before the first successful
+  save here, edits from another tab update the form, including a deliberate clear. Items edited here stay
+  protected if a save fails.
 - **Slides**: one section per slide, arrow keys and Space, `O` for an outline,
   `#slide-3` deep links, the last slide remembered, one slide per printed page.
   A slide that is too full fails validation (at most 6 points, 8 table rows, 12

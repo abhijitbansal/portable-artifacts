@@ -232,11 +232,15 @@ test('saved answers whose hash differs are not applied and not wiped; a notice s
 
 test('the first answer after a stale load replaces the old entry, and a reload shows no notice', async (t) => {
   if (await skipUnlessBrowser(t)) return;
-  const old = JSON.stringify({ hash: 'old-hash', answers: { storage: { choice: 'A save server' } } });
+  const old = JSON.stringify({
+    hash: 'old-hash', answers: { storage: { choice: 'A save server' } }, edits: { 'storage.choice': '0123456789abcdef01234567' },
+  });
   const { page, context } = await openPage(built().url, { seed: { [STORE]: old } });
   await pick(page, 'theme', 'Mono');
-  const { updatedAt, ...entry } = JSON.parse(await stored(page));
+  const { updatedAt, edits, ...entry } = JSON.parse(await stored(page));
   assert.ok(Number.isFinite(updatedAt), 'every write is stamped, so a saved page can tell which copy is newer');
+  assert.deepEqual(Object.keys(edits), ['theme.choice'], 'a change to this plan carries no revisions from the stale plan');
+  assert.match(edits['theme.choice'], /^[0-9a-f]{24}$/);
   assert.deepEqual(entry, { hash: (await exported(page)).planHash, answers: { theme: { choice: 'Mono' } }, verdict: null, reviewer: '' });
   await page.reload();
   await page.waitForFunction(() => window.paReady === true);

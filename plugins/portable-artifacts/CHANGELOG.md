@@ -12,6 +12,10 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
   still appear and can be exported. A change that cannot be saved stays on the page, and the next save that works
   carries it and clears the warning. A tab that loaded saved answers from a full store receives answers another tab
   saves, except for items you changed there and have not saved yet.
+- **Saved HTML reviews keep answers when another tab saves.** A partial review preserves answers carried only
+  in the file. Clearing a field in another tab also clears it in the opened review, even when a newer file
+  brought back a previously cleared answer. A failed first save protects edits made here while other items
+  can still receive updates.
 - **The "plan changed" note goes after a save.** When a plan was edited after answers were saved, the first new
   answer saved in that tab replaces the old entry, and the note in that tab now disappears with it.
 - **Checklists keep saved ticks when browser storage is full.** With ticks saved and a full store, a checklist
