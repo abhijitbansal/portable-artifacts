@@ -1,5 +1,6 @@
 // The folder of one take: `take-<n>/` beside demo.json, n one past the highest there is.
 //   takeDir(demoDir, { planKey, again, rows })  -> { dir, n, again: [row ids] }   makes the folder; throws TakeFolderRefused when it must not
+//   gitWouldTrack(baseDir, paths) -> boolean: the git check, exported for import.mjs (a folder it writes holds a recording's frames)
 // `rows` are the plan rows about to run (take-gate.mjs). Refused when:
 //   - the demo folder is inside a git work tree and git would track anything a take writes (take-<n>/take.json, contact.jpg, frames/x.jpg,
 //     downloads/x: each one is checked, because a pattern such as `*.json` ignores one kind only): ignore it first, with a line such as
@@ -29,12 +30,12 @@ export class TakeFolderRefused extends Error {
 
 const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 
-/** True when git would track something a take writes (inside a work tree, and a path not ignored, or git could not say). No git, or no work tree: false. */
-function gitWouldTrack(demoDir, folder) {
-  const inside = git(demoDir, ['rev-parse', '--is-inside-work-tree']);
+/** True when git would track any of `paths` (inside a work tree, and a path not ignored, or git could not say). No git, or no work tree: false. Also used by import.mjs. */
+export function gitWouldTrack(baseDir, paths) {
+  const inside = git(baseDir, ['rev-parse', '--is-inside-work-tree']);
   if (inside.error || inside.status !== 0 || inside.stdout.trim() !== 'true') return false;
   // 0 means ignored; 1 not ignored; 128 git could not say. One call per path: with several, `-q` exits 0 when any one is ignored.
-  return WRITTEN.some((file) => git(demoDir, ['check-ignore', '-q', path.join(folder, file)]).status !== 0);
+  return paths.some((file) => git(baseDir, ['check-ignore', '-q', file]).status !== 0);
 }
 
 const takeNumbers = (demoDir) => fs.readdirSync(demoDir, { withFileTypes: true })
@@ -80,7 +81,7 @@ export function takeDir(demoDir, { planKey, again = false, rows = [] } = {}) {
   const ids = againRule(base, numbers, { planKey, again, rows });
   const n = (numbers.length === 0 ? 0 : numbers.at(-1)) + 1;
   const dir = path.join(base, `take-${n}`);
-  if (gitWouldTrack(base, dir)) {
+  if (gitWouldTrack(base, WRITTEN.map((file) => path.join(dir, file)))) {
     throw new TakeFolderRefused(`git would track what ${path.basename(dir)}/ holds (pictures of the site); ignore it first, for example add the line take-*/ to a .gitignore`);
   }
   fs.mkdirSync(dir);

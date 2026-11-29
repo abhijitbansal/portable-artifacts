@@ -1,0 +1,35 @@
+// A made recording for tests: ffmpeg's lavfi testsrc2 and sine, H.264 and AAC in an MP4, written into a folder the test owns.
+//   makeClip(dir, { name, seconds, width, height, audio, rotate, extraAudio, subtitle }) -> the file's path
+// `rotate` (0, 90, 180, 270) is a display matrix written without re-encoding, as a phone writes one; `extraAudio` adds a second audio
+// stream and `subtitle` a subtitle stream, so a test can hand the checks a file they must refuse.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+
+const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
+const RATE = 25;
+
+const run = (args) => new Promise((resolve, reject) => {
+  execFile(FFMPEG, ['-nostdin', '-v', 'error', '-y', ...args], { encoding: 'utf8' }, (err, _out, stderr) => (err ? reject(new Error(`ffmpeg failed: ${stderr}`)) : resolve()));
+});
+
+/** Makes the clip and returns its path. */
+export async function makeClip(dir, { name = 'rec.mp4', seconds = 6, width = 640, height = 400, audio = true, rotate = 0, extraAudio = false, subtitle = false } = {}) {
+  const out = path.join(dir, name);
+  const made = rotate === 0 ? out : path.join(dir, `unturned-${name}`);
+  const inputs = ['-f', 'lavfi', '-i', `testsrc2=size=${width}x${height}:rate=${RATE}:duration=${seconds}`];
+  const tones = audio || extraAudio ? 1 + (audio && extraAudio ? 1 : 0) : 0;
+  for (let k = 0; k < tones; k++) inputs.push('-f', 'lavfi', '-i', `sine=frequency=${440 + 110 * k}:duration=${seconds}`);
+  const maps = ['-map', '0:v', ...Array.from({ length: tones }, (_, k) => ['-map', `${k + 1}:a`]).flat()];
+  const subs = [];
+  if (subtitle) {
+    const srt = path.join(dir, `${name}.srt`);
+    fs.writeFileSync(srt, '1\n00:00:00,000 --> 00:00:01,000\nhello\n');
+    inputs.push('-i', srt);
+    maps.push('-map', `${1 + tones}:s`);
+    subs.push('-c:s', 'mov_text');
+  }
+  await run([...inputs, ...maps, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', ...subs, '-shortest', made]);
+  if (rotate !== 0) await run(['-display_rotation', String(rotate), '-i', made, '-c', 'copy', out]);
+  return out;
+}

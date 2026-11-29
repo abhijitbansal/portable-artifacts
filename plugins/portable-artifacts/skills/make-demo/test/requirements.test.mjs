@@ -9,11 +9,17 @@ import { targets, requirementsFor } from '../scripts/lib/requirements.mjs';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const byId = (list, id) => list.find((r) => r.id === id);
 
-test('the one doctor target is check, and every target lists the same six needs', () => {
+test('the one doctor target is check, and every target lists the same seven needs', () => {
   assert.deepEqual(targets, ['check']);
   for (const target of ['check', ALL, 'demo.json']) {
-    assert.deepEqual(requirementsFor(target).map((r) => r.id), ['node', 'node_modules', 'chromium', 'make-explainer', 'make-motion', 'builder_agent'], String(target));
+    assert.deepEqual(requirementsFor(target).map((r) => r.id), ['node', 'node_modules', 'chromium', 'ffmpeg', 'make-explainer', 'make-motion', 'builder_agent'], String(target));
   }
+});
+
+test('ffmpeg is the shared requirement: the recording is cut with it', () => {
+  const found = byId(requirementsFor('check'), 'ffmpeg');
+  assert.equal(found.required, true);
+  assert.equal(typeof found.check, 'function');
 });
 
 test('make-motion is a required sister skill: the film is made there', () => {
