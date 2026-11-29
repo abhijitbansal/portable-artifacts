@@ -302,6 +302,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   zoom) the crop resets by a few pixels. Clips keep their subject band high (`focus` 0.5, 0.3) so a caption card never enlarges one segment and not the next.
 - **A long import may outgrow make-motion's clip frame cache** (2 GiB). Not measured: a 180 s import of a large recording may decode some clips twice.
 - **A zoom on a portrait recording** shows a small part under the whole picture at 9:16.
+- **A window capture a little off the film's shape** (a 1920 × 1242 window is 13% off 16:9) plays as a cut-out at about 70% of the width, where small UI
+  text cannot be read. Zoom on what matters, or crop the recording to 16:9 before import so it bleeds.
 - **A silent audio track counts as sound.** The film then gets no bed, and make-motion leaves the silent sound out, so it plays with no sound at all.
 - **Subtitle cleaning is plain.** Text between `<` and `>` is removed as a tag even when it was not one, HTML entities are not decoded, and zero-width
   characters stay.
