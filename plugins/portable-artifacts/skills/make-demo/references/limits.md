@@ -8,9 +8,12 @@ read it before you rely on a `look` label.
 - **English only.** The danger words are English. A page whose `lang` is not `en` (or has none) gets `change` on every link
   and every menu or tab, and scout does not follow them. The `lang` of a part of a page (a `lang="de"` section on an English
   page) is not read.
-- **A harmless link that changes something.** A plain English link whose name and address hold no danger word, but which
-  changes something when opened, is `look`. The word list grows with what was found (cancel, confirm, clear, vote, add to
-  cart and the like), but a GET link outside it is `look`, and so is a list such as "Follow" (only "Unfollow" is a word).
+- **A harmless link that changes something.** A link or `goto` whose address has a query is `change`, because a query may do
+  something on GET. A plain English link with no query, whose name and address hold no danger word, but which changes something
+  when opened, is still `look`. The word list grows with what was found (cancel, confirm, clear, vote, add to cart and the
+  like), but a query-less GET link outside it is `look`, and so is a list such as "Follow" (only "Unfollow" is a word).
+- **Nameless controls and other danger words.** A control with no name is `change`, not `danger`: its words cannot be read. The
+  danger words are a short English list; others (terminate, discard, drop, suspend, revert, overwrite) are `change`, not `danger`.
 - **Scripts on links and menus.** A JavaScript handler added with `addEventListener` to a plain link or a disclosure is not
   seen: only inline `onclick`, `data-method`, `data-turbo-method`, `ping` and `hx-post|put|patch|delete` (also with
   `data-`) are. Other event attributes (`onmousedown`) are not. A `look` disclosure may also send a request when it opens.
@@ -45,6 +48,8 @@ read it before you rely on a `look` label.
   method (a standard one, else `OTHER`), origin and masked path, with no body. The lists of requests and refused moves have no
   cap, so a page that retries in a loop makes a long `scout.json`.
 - **The start address.** `source.url` is not checked for a danger word and is opened twice: you typed it.
+- **`make.mjs` needs ffmpeg.** It needs ffmpeg even to build the click plan, which cuts no recording; the doctor says so.
+- **Site pictures skip the git check.** Scout and build write their pictures without the git-track check that take and import run.
 
 ## Signed-in sites
 
@@ -77,6 +82,8 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   writes of a `change` or `danger` row are listed, never a stop, and a write to a third party is only listed.
 - **A write scout saw anywhere does not stop a `look` row.** A write counts as listed when scout saw it on any scouted page, not
   on the row's own page. A `look` row that now sends, from another page, a write scout saw on a different page is not caught.
+- **One endpoint, many writes.** A `look` row that sends a write to the same method, origin and path as a write scout saw (one
+  `POST /graphql` for everything) is not stopped: the check matches those three, not what the request does.
 - **Controls.** The take compares the live control with the approved one by role, name, kind, address and form. Signed in, the
   name is masked as scout masked it, so a twin control with the same masked name is not detected (the css, role and kind must
   still match), and a stored `<text N>` name is not compared at all. Signed in, a heading with no css is found by its stored name,
@@ -96,6 +103,8 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
 - **Caps.** 180 s of film time and 3 GB of distinct frames; past either the take stops and keeps what it has. A row cut off by
   a cap or an error is not in `steps`, but its frames are in `frames` and, once its act began, the row is in `ran`, which is what
   `--again` reads.
+- **A take stopped by its size cap cannot be filmed.** make-motion refuses a take whose distinct frames weigh over 3 GiB. Shorten
+  the take or lower the viewport, then take again.
 - **A server redirect.** The take sees the first hop of a request only. A redirect to another origin is followed, and the take
   stops after that row with `the page moved to <origin>`; the first request of the new origin has gone by then.
 - **A refused form.** A form that moved to another origin since scout is refused, and the page is left on the browser's error
@@ -104,6 +113,8 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   between scout and take, a same-named control of another record can sit in that place and pass the check: signed out its
   address must still match, signed in the address is masked (ids and queries dropped). Scout again right before a take whose
   `danger` row sits in a list.
+- **A control is matched by role and name.** A same-named control of another record can be the one clicked when the number of
+  such controls is unchanged (a list reordered, a record swapped for another with the same name).
 - **The page is not compared before a row.** The take checks the control, not the page's address; a same-origin page that moved
   itself to another address with the same control in the same place passes.
 - **Typing is filmed as typed.** An approved typed value is not masked (it is on the plan page). While it is typed, a part of an
@@ -317,6 +328,8 @@ The plan's hash covers `demo.json` (without its word-only fields) and each step'
 name, address and form). It shows drift between a plan and what was answered. It does not stop an agent that forges an answers
 file. `click-plan.json` is written before make-explainer draws the page, so a failed draw leaves the new JSON beside the old
 page; answers from the old page are then refused.
+The hash does not bind scout's list of writes, so a scout run after the approval can change which writes a `look` row may send
+without changing the hash.
 
 ## Who drafts the steps
 
