@@ -305,3 +305,18 @@ def test_full_films_linked_with_sound_have_an_audio_stream():
             capture_output=True, text=True, check=True,
         ).stdout.split()
         assert out, f"no audio stream in {video}"
+
+
+DEMO_GALLERY = ("demo-walkthrough", "demo-promo", "demo-guide", "demo-recording")
+
+
+def test_demo_gallery_files_hold_no_machine_path():
+    for name in DEMO_GALLERY:
+        folder = DOCS / GAL / name
+        assert folder.is_dir(), f"{folder} is missing"
+        files = [p for p in folder.rglob("*") if p.is_file() and p.suffix in (".json", ".md", ".html", ".srt")]
+        assert files, f"{folder} holds no text file"
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            for bad in ("/Users/", "/home/", "/private/", ".scratch"):
+                assert bad not in text, f"{path}: holds {bad}"

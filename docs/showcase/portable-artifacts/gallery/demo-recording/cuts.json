@@ -1,0 +1,36 @@
+{
+  "recording": "recording.mp4",
+  "look": "keynote",
+  "format": "16:9",
+  "title": "Find the pricing, then search the docs",
+  "ranges": [
+    {
+      "from": 0.5,
+      "to": 4.5,
+      "title": "Find the pricing"
+    },
+    {
+      "from": 5,
+      "to": 9.5,
+      "title": "Search the docs"
+    }
+  ],
+  "zooms": [
+    {
+      "at": 2.5,
+      "box": [
+        440,
+        450,
+        480,
+        270
+      ],
+      "hold": 2.5
+    }
+  ],
+  "words": "recording.srt",
+  "end": {
+    "say": "That is Fernlane.",
+    "ask": "Start free trial",
+    "mark": "Fernlane"
+  }
+}
