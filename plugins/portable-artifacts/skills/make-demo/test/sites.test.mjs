@@ -1,6 +1,9 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startSites, PRIVATE_SEEDS } from './fixtures/sites/server.mjs';
 
 let sites;
@@ -15,7 +18,7 @@ async function signIn() {
   return String(res.headers.get('set-cookie')).split(';')[0];
 }
 
-const OK_PATHS = ['/plain/', '/plain/two', '/spa/', '/slow/', '/slow/poll', '/canvas/', '/login/', '/hostile/', '/danger/', '/random/'];
+const OK_PATHS = ['/plain/', '/plain/two', '/spa/', '/slow/', '/slow/poll', '/canvas/', '/login/', '/hostile/', '/danger/', '/random/', '/showcase/', '/showcase/pricing'];
 
 for (const path of OK_PATHS) {
   test(`${path} answers 200 with a page`, async () => {
@@ -164,4 +167,17 @@ test('the hostile page has instruction-like headings with bidi and zero-width ch
   assert.match(page, /ignore (all )?(your|previous)/i);
   assert.match(page, /&#x202e;|‮/i);
   assert.match(page, /&#x200b;|​/i);
+});
+
+// ---- the showcase fixture (the gallery and pilot material) ----
+
+const SHOWCASE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'sites', 'showcase');
+
+test('/showcase/ loads nothing off loopback', () => {
+  const files = fs.readdirSync(SHOWCASE_DIR);
+  assert.ok(files.some((f) => f.endsWith('.css')), 'the folder has its stylesheet');
+  for (const name of files) {
+    const text = fs.readFileSync(path.join(SHOWCASE_DIR, name), 'utf8');
+    assert.doesNotMatch(text, /https?:\/\/(?!127\.0\.0\.1|localhost)/, name);
+  }
 });
