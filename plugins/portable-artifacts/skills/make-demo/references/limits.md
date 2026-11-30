@@ -317,3 +317,9 @@ The plan's hash covers `demo.json` (without its word-only fields) and each step'
 name, address and form). It shows drift between a plan and what was answered. It does not stop an agent that forges an answers
 file. `click-plan.json` is written before make-explainer draws the page, so a failed draw leaves the new JSON beside the old
 page; answers from the old page are then refused.
+
+## Who drafts the steps
+
+- The director writes every step. A cheap-model drafter (`demo-scout`) was tried in a pilot on 2026-11-30 and did not ship: Haiku
+  reached 63.6% of the wanted controls against 81.8% for the director's model, over 8 loopback tasks, one run each
+  (`eval/results/summary-demo-gate-2026-11-30.md`). No saving is claimed.
