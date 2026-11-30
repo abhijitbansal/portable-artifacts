@@ -5,14 +5,14 @@
     "url": "https://github.com/abhijitbansal"
   },
   "metadata": {
-    "description": "Dashboards, diagrams, explainer pages, 3D scenes and MP4 films from one small JSON spec, offline, for any coding agent.",
+    "description": "Dashboards, diagrams, explainer pages, 3D scenes, MP4 films and web product demos from one small JSON spec, offline, for any coding agent.",
     "version": "2.3.1"
   },
   "plugins": [
     {
       "name": "portable-artifacts",
       "source": "./plugins/portable-artifacts",
-      "description": "Dashboards, diagrams, explainer pages, 3D scenes and MP4 films from one small JSON spec, built offline on your machine by any coding agent: Claude Code, Codex, Copilot or Gemini CLI. Five skills: make-dashboard, make-diagram, make-explainer, make-motion and make-scene."
+      "description": "Dashboards, diagrams, explainer pages, 3D scenes, MP4 films and web product demos from one small JSON spec, built offline on your machine by any coding agent: Claude Code, Codex, Copilot or Gemini CLI. Six skills: make-dashboard, make-demo, make-diagram, make-explainer, make-motion and make-scene."
     }
   ]
 }

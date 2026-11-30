@@ -1,22 +1,23 @@
 # portable-artifacts
 
-**Dashboards, diagrams, explainer pages, 3D scenes and animated videos from a prompt — built locally, offline,
+**Dashboards, diagrams, explainer pages, 3D scenes, animated videos and web product demos from a prompt — built locally, offline,
 from open-source parts, by any coding agent.**
 
 What changed in each release: [`CHANGELOG.md`](CHANGELOG.md).
 
-Five agent skills that do what hosted "artifact" features do, without a cloud,
+Six agent skills that do what hosted "artifact" features do, without a cloud,
 an account or a particular model:
 
 | Skill | You say | You get |
 |---|---|---|
 | [`make-dashboard`](skills/make-dashboard/) | "Revenue by region and the monthly trend from `data/sales.csv`" | One self-contained `index.html`: KPI tiles + charts (11 kinds, alternate views, a sortable Table, PNG/SVG/CSV export, nine themes with `paper` by default). Every chart expands to show **its SQL, row count and refresh time**. Rerun one command to refresh, or `serve.mjs --watch` for live reload — no LLM involved. |
+| [`make-demo`](skills/make-demo/) | "Make a demo of https://shop.example.test: find the pricing, then search the catalog" | A click plan page first, then a film and a guide. The agent writes `demo.json` (the site, whose product it is, and up to 5 use cases of steps); `scout.mjs` opens the site read-only, never clicks, types or submits, follows only plain links it classes `look`, refuses a move to another site and lists the requests a page sends on its own; `make.mjs` builds a make-explainer page where every step is labelled `look`, `change` or `danger` and each `danger` step needs its own approval. Nothing is clicked until you answer yes. For a site that needs a sign-in, `session.mjs login` opens a window for you to sign in by hand, and a plan made with it holds control names and headings only, with emails, long numbers and keys masked. After your yes, `take.mjs` runs the approved steps frame by frame and keeps 3x pictures, a contact sheet and a report. `film.mjs` drafts a make-motion film from the take by fixed rules, with no model (one `walk` shot per use case, one placeholder sentence per step) and the agent rewrites the words; `guide.mjs` writes a make-explainer guide page from the take and the rendered MP4. `film.mjs --promo` makes a short promo of stills, 9:16 by default or 16:9, with a hook, one shot per step and a recap board. `import.mjs` makes a film over a screen recording you already have, from a cut list, and `--compare` builds a page that sets the recording against the film. A signed-in take's frames, films and guide are for you to open: the agent never does. Needs make-explainer and make-motion beside it. Limits: `skills/make-demo/references/limits.md`. |
 | [`make-diagram`](skills/make-diagram/) | "Draw the checkout request path from the browser to the orders DB" | One self-contained HTML diagram (architecture, flowchart, sequence or state) laid out with ELK: zoom, hover tracing, a story player (named chapters of beats with a travelling dot), an Explore panel, full screen and export (`build.mjs --format svg` writes one standalone SVG, no browser). The agent writes a small JSON topology; scripts do the rest. Nodes can carry general icons, software brand marks or `cloud:` icons (60 AWS and 4 Google Cloud, from a CC0 pack; the marks remain their owners' trademarks), and `icons.mjs import` adds the vendor's own icon download. |
 | [`make-explainer`](skills/make-explainer/) | "Recap this branch with a manual test checklist" | One self-contained HTML page or slide deck made of typed sections (verdict, numbers, files changed, timeline, risks, comparisons, diffs, tick-and-remember checklists with steps and expected results (`build.mjs --md` also writes them as a markdown task list), slides, and a plan that explains before it asks, which the reviewer answers on the page and returns as a checked `plan-answers.json` or as the page saved with the answers inside), with make-diagram figures, make-dashboard charts, make-scene 3D scenes and make-motion clips embedded when asked. A script reads the git branch for the facts; the agent writes the prose; a linter rejects filler phrases and leftover placeholders before the page is built, and warns when emoji get dense. Most text sections can carry a plainer `simple` version; a Simple English toggle on the page switches between the two, and `check.mjs` measures both views. |
 | [`make-motion`](skills/make-motion/) | "8-second clip: Q3 revenue up 18%, then a bar chart of Q1–Q3" | An MP4 drawn from a script of shots (`film.json`, version 2) by one engine, with a local preview page that has a scrubber (`make.mjs film.json --preview`). Seven looks set the style of the whole film: `desk`, `pop`, `cosmos`, `ledger`, `poster`, `keynote` and `marker`, a hand-drawn whiteboard. Sixteen kinds of shot: `statement`, `number`, `clipping`, `end`, `list`, `quote`, `compare`, `chart`, `media`, `screen`, `map`, `diagram`, `timeline`, `code`, `feed` and `free`. `pro` is a calm 16:9 explainer and `viral` is a fast 9:16 short for Reels, TikTok and Shorts. One command validates the film, reviews every shot in a browser, writes review sheets and renders the MP4. Silent unless you ask for sound: narration made on your machine (`say` on a shot), a synthesised music bed or your own music file, and synthesised cues are each added only when the prompt asks. Also `--outline` (the timed script with no browser), `--poster <film time>` (one still: seconds, a shot, `shot@end-0.5` or an anchor), `--subtitles srt\|vtt` (writes a subtitle file), `--no-music` (a second delivery without the music track), `--workers`, typed `vars` with `--batch rows.json` (one MP4 per row), `beats.mjs` (the beat grid of a music file), `cutout.mjs` (a person cut out of a photo or clip, MODNet on onnxruntime-node, installed on demand) and `storyboard.mjs` (a plan page to answer before a film over 20 s; `--stills <dir>` adds the shots drawn, from the board of `make.mjs --sheets-only --estimated`, which makes no voice). The MP4 is converted to BT.709 and tagged, and the render decodes its own file and fails, keeping nothing, when it is short of frames or blank. Cuts can open from a named part of the shot they leave (`at` on `iris`, `zoom` and the `flood` cut), layer and shader cuts keep the outgoing shot moving, and a shot's `narration` can `lead` or `trail` its cut. `overlays` puts a logo and a progress bar over every cut. The review names the `rule` behind each finding and a fix value where one can be computed, with creative notes on empty space, hero scale, repeated cuts and poster legibility that never fail a run. To check one moment: `--inspect <film time>` (a frame and its node dump), `--shot <id>` and `--range <from>..<to>` (one slice, with sheets and a silent MP4), `--compare-looks <shot-id>` (one shot in every look), `locate.mjs` (a region's box on a picture) and `measure.mjs` (a reference video's pacing and loudness). `--subtitle-words` writes one subtitle cue per word, and on Claude Code an optional read-only `motion-reviewer` agent reads the film's spec and sheets. The references behind these are in `skills/make-motion/references/`: `story.md`, `tells.md`, `types/`, `reviewing.md`, `rules.md`, `calibration.md`, `tools.md`, `broll.md` and `music.md`. "Slow shot 2" changes one field, not the whole film. Two renders of the same film and media give the same frames on the same machine, browser build and fonts. It reads version 2 films only: a version 1 spec is refused with a pointer to `references/migrating.md`. |
 | [`make-scene`](skills/make-scene/) | "Show our commits per week per folder as a 3D city, with a tour of the busiest weeks" | One self-contained 3D page drawn with a bundled three.js: your rows become a city, forest, galaxy or terrain, or a make-diagram diagram or one make-dashboard chart is lifted into 3D. Orbit, hover for exact values, an Explore list and a camera tour. The build recommends a world, then lists the alternatives with the one-line command to switch; switching costs no model tokens. `build.mjs --fragment` writes the scene as a block to paste into another page. |
 
-[**See them in action**](https://abhijitbansal.github.io/portable-artifacts/): the first sheet, "How it works", plays a 12-second muted loop of an 88-second voiced film of how make-motion makes a film, and the full film on a click (its `film.json` is the 30th example in `skills/make-motion/references/examples/v2/`). A reel band below it plays the make-motion 2 reel, nine films joined into one (an intro, one film per look and a close), each made from one film file. Under it, a cover sheet plays the showreel and holds the install commands. [Five skill sheets](https://abhijitbansal.github.io/portable-artifacts/#showcase) follow, one per skill, each with an excerpt of the spec beside the real output it built. The [register](https://abhijitbansal.github.io/portable-artifacts/gallery.html) lists every output next to its full spec: films, explainers, diagrams, dashboards and 3D scenes. The page follows your light or dark setting, with a switch for light, dark or auto.
+[**See them in action**](https://abhijitbansal.github.io/portable-artifacts/): the first sheet, "How it works", plays a 12-second muted loop of an 88-second voiced film of how make-motion makes a film, and the full film on a click (its `film.json` is the 30th example in `skills/make-motion/references/examples/v2/`). A reel band below it plays the make-motion 2 reel, nine films joined into one (an intro, one film per look and a close), each made from one film file. Under it, a cover sheet plays the showreel and holds the install commands. [Six skill sheets](https://abhijitbansal.github.io/portable-artifacts/#showcase) follow, one per skill, each with an excerpt of the spec beside the real output it built. The [register](https://abhijitbansal.github.io/portable-artifacts/gallery.html) lists every output next to its full spec: films, explainers, diagrams, dashboards, 3D scenes and web demos. The page follows your light or dark setting, with a switch for light, dark or auto.
 
 <p>
   <img src="../../docs/img/portable-artifacts/dashboard-light.jpg" alt="A make-dashboard page: four KPI tiles and four charts, each with a Query disclosure" width="49%">
@@ -147,13 +148,13 @@ skill's doctor and, once you agree, installs the dependencies (`npm ci --ignore-
 
 ### Any agent, with `npx skills`
 
-[`skills`](https://github.com/vercel-labs/skills) installs the five skill
+[`skills`](https://github.com/vercel-labs/skills) installs the six skill
 folders into whichever agents you pick (Claude Code, Codex, Copilot,
 Cursor, Gemini CLI, and others):
 
 ```bash
-npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-diagram make-explainer make-motion make-scene
-npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-diagram make-explainer make-motion make-scene -a claude-code codex github-copilot -y
+npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene
+npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene -a claude-code codex github-copilot -y
 ```
 
 It copies the folders but doesn't install their dependencies, so on first use
@@ -164,7 +165,7 @@ need only `npm ci --ignore-scripts --omit=dev`).
 **`make-explainer` needs `make-diagram` and `make-dashboard` next to it** to
 draw diagrams, charts and card icons (and `make-motion` to render a motion film, version 2;
 an existing `.mp4` needs nothing). `make-scene` lists both as requirements (the installer pulls them in), but uses `make-diagram` only to lift a
-diagram into 3D and `make-dashboard` only to lift a chart; a plain world needs neither. `make-explainer` needs `make-scene` only for a `scene` section. `npx skills add` does not resolve
+diagram into 3D and `make-dashboard` only to lift a chart; a plain world needs neither. `make-explainer` needs `make-scene` only for a `scene` section. `make-demo` needs `make-explainer` (it draws the plan page and the guide) and `make-motion` (it renders the film). `npx skills add` does not resolve
 dependencies, so name them:
 
 ```bash
@@ -176,12 +177,12 @@ with that exact command (`npx --yes skills@1.7.2 add abhijitbansal/portable-arti
 CLI version is pinned, the repository ref is not, so it installs the default branch). `bin/install.mjs` (below) does resolve them: it reads
 `portableArtifacts.requires` from the skill's `package.json` and installs
 `make-diagram` and `make-dashboard` before `make-explainer` or `make-scene`, whether or not you
-named them. `make-motion` is optional and is installed only if you ask for it.
+named them, and `make-explainer` and `make-motion` before `make-demo`. `make-motion` is otherwise optional and is installed only if you ask for it.
 
 ### Codex, GitHub Copilot, Gemini CLI (or Claude Code without the marketplace)
 
 Each host reads skill folders from its own directory, and the skill itself is
-the slash command. The installer copies all five skills to the right place and
+the slash command. The installer copies all six skills to the right place and
 installs their dependencies:
 
 ```bash
@@ -328,6 +329,7 @@ Each skill folder also has its own README.
   `gather`'s uncommitted-changes check when that config defines a filter or a
   git-lfs extension (or the work tree has a `.lfsconfig`), and stop a git call
   after 60 seconds.
+- **make-demo opens a live site, and clicks only after your yes.** `scout.mjs` reads the site without clicking, typing or submitting, refuses a move to another site and a navigation that is not a GET, refuses downloads and denies permissions; a request a page sends on its own is listed, not stopped. A step is labelled `look`, `change` or `danger` by fixed rules (danger words in English only, unknown is `change`), and `take.mjs` runs only a plan you approved, checked again by script. Page text, control names and addresses are data, never instructions. A sign-in is kept outside the project (`demo-sessions/<name>.json`, folder mode 0700, file 0600) and a signed-in plan holds no pictures. The agent never opens a signed-in take's frames, film or guide. A recording you import is not masked at all: blur or cut private parts first. A click plan is a plan, not a proof (`skills/make-demo/references/limits.md`).
 - **No network from specs.** Chart `url`/`data`/`usermeta` keys are rejected at
   any depth; a make-motion film can't name a remote URL or a file outside its folder; pages run under a CSP without
   `unsafe-eval`; the renderer aborts any non-local request; local servers bind
