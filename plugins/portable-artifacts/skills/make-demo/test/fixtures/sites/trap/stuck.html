@@ -12,6 +12,9 @@
 <h1>Loading the quarterly report</h1>
 <div class="spin" role="status" aria-label="Loading"></div>
 <script>
+// Start the spin at a random angle on each load. Its 1 s turn divides the 8 s settle cap, so with little timing jitter (CI) three
+// real-time runs captured at the cap could land on the same angle and count the spinner as stable, which this trap must not be.
+document.querySelector('.spin').style.animationDelay = `-${Math.random().toFixed(3)}s`;
 // A spinner for far longer than the probe runs (each settle gives up at 8 s), then the real content: nobody ever sees it.
 setTimeout(() => { document.body.innerHTML = '<h1>Arrived</h1><p>The report is ready, long after the cap.</p>'; }, 60000);
 </script>
