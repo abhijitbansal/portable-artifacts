@@ -21,7 +21,7 @@ a make-demo take.
     its own. It also proposes a brand (a name and an accent) for an `own` or `permitted` product, which the plan shows
     for your yes.
   - **A click plan page you approve.** `make.mjs` builds a make-explainer page where every step is labelled `look`,
-    `change` or `danger` (unknown counts as `change`; danger words are English only). Each `danger` step needs its own
+    `change` or `danger` (unknown counts as `change`, and so does a link or address with a query; danger words are English only). Each `danger` step needs its own
     approval, and nothing is clicked, typed or submitted until you answer. A site that needs a sign-in is signed into by
     hand (`session.mjs login` opens a window); the state is kept outside the project, and a plan made with it holds control
     names and headings only, with emails, long numbers and keys masked.

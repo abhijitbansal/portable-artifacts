@@ -52,7 +52,7 @@ test('a write on GET is not followed: the add-to-cart link, the cancel link, a l
   const [page] = scout.pages;
   assert.equal(control(page, 'Add to cart').effect, 'danger');
   assert.equal(control(page, 'Cancel order').effect, 'danger');
-  assert.equal(control(page, 'Docs page 2').effect, 'look');
+  assert.equal(control(page, 'Docs page 2').effect, 'change', 'a query may do something on GET');
   const icon = page.controls.find((c) => c.name === '');
   assert.equal(icon.effect, 'change', 'an empty name is unknown');
   const paths = requestedPaths();

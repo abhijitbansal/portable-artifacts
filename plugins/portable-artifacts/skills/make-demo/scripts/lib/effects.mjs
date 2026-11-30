@@ -94,6 +94,7 @@ const isEnglish = (lang) => typeof lang === 'string' && /^en(?:$|[-_])/i.test(la
 
 function classifyLink(control, { pageUrl, origins, lang }) {
   if (!origins.includes(originOf(control.href, pageUrl))) return { effect: 'change', reason: 'the link leaves the allowed origins' };
+  if (hasQuery(control, pageUrl)) return { effect: 'change', reason: 'the address has a query' };
   if (control.download) return { effect: 'change', reason: 'the link downloads a file' };
   if (control.newTab) return { effect: 'change', reason: 'the link opens a new tab' };
   if (control.scripted) return { effect: 'change', reason: 'the link runs a script' };
@@ -113,9 +114,9 @@ export function classify({ do: verb, control = null, value, pageUrl, origins, la
     if (danger) return danger;
   }
   if (verb === 'goto') {
-    return origins.includes(originOf(value, pageUrl))
-      ? { effect: 'look', reason: 'opens a page on the allowed origins' }
-      : { effect: 'change', reason: 'the address is outside the allowed origins' };
+    if (!origins.includes(originOf(value, pageUrl))) return { effect: 'change', reason: 'the address is outside the allowed origins' };
+    if ((parse(value, pageUrl)?.search ?? '') !== '') return { effect: 'change', reason: 'the address has a query' };
+    return { effect: 'look', reason: 'opens a page on the allowed origins' };
   }
   if (verb === 'type' || verb === 'select' || verb === 'press') return { effect: 'change', reason: `${verb} may change something` };
   if (verb === 'click' && control?.kind === 'link') return classifyLink(control, { pageUrl, origins, lang });

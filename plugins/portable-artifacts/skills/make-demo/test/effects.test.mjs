@@ -40,9 +40,13 @@ const TABLE = [
   ['wait', null, 'en', 'look'],
   ['show', null, 'en', 'look'],
   ['goto', null, 'en', 'look', '/docs'],
-  ['goto', null, 'en', 'look', 'https://s.test/docs?x=1'],
+  ['goto', null, 'en', 'change', 'https://s.test/docs?x=1'], // was look before a query made it change
   ['goto', null, 'en', 'danger', '/account/close'],
   ['goto', null, 'en', 'change', 'https://other.test/'],
+  ['click', link('Add', '/cart/add?item=42'), 'en', 'change'], // a query may do something on GET
+  ['goto', null, 'en', 'change', '/api/export?format=csv'],
+  ['click', link('Docs', '/pricing'), 'en', 'look'],
+  ['goto', null, 'en', 'look', '/pricing'],
 ];
 
 for (const [verb, control, lang, expected, value] of TABLE) {

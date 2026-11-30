@@ -83,7 +83,7 @@ Sharing: the click plan page is one file you can send as is. Publish to a link o
 
 ## The three effects
 
-- `look`: changes nothing: hover, scroll, wait, show, a plain English link to a page on the allowed origins, opening a menu or tab on such a page.
+- `look`: changes nothing: hover, scroll, wait, show, a query-less English link to a page on the allowed origins, opening a menu or tab on such a page.
 - `change`: may change something, or unknown: type, select, press, a button, a download, a link that runs a script, a link to another site, any link, menu or tab on a page whose `lang` is not English. Unknown is `change`.
 - `danger`: the name, address or form action holds a danger word (delete, remove, pay, buy, send, invite, publish, reset, sign out, account, billing and the like, in English only). Each gets its own approval on the page.
 
@@ -98,7 +98,7 @@ Sharing: the click plan page is one file you can send as is. Publish to a link o
 
 ## Known limits
 
-A click plan is a plan, not a proof; the full list is in `<skill-dir>/references/limits.md`. The main ones: danger words are English only, and a site without `lang="en"` gets `change` on every link; a harmless-looking plain link that changes something on GET is `look`; a JavaScript handler on a link or menu, controls in frames and popups are not seen; a redirect to another site has sent its GET before scout refuses it; signed in, a person's name in a heading is shown unmasked. The take's limits are in the same file, "The take": frame by frame only, no pause, and masking does not cover names, faces or text in a canvas.
+A click plan is a plan, not a proof; the full list is in `<skill-dir>/references/limits.md`. The main ones: danger words are English only, and a site without `lang="en"` gets `change` on every link; a query-less plain link that changes something on GET is `look`; a JavaScript handler on a link or menu, controls in frames and popups are not seen; a redirect to another site has sent its GET before scout refuses it; signed in, a person's name in a heading is shown unmasked. The take's limits are in the same file, "The take": frame by frame only, no pause, and masking does not cover names, faces or text in a canvas.
 
 ## Degraded mode
 

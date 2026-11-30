@@ -9,7 +9,7 @@
 // `skipped` lists links not followed, by reason. Each page opened for the start URL or a named page records `fromEntry`, its index in
 // [start URL, ...named pages]: a number, never an address, so a signed-in plan can say which page a `goto` opened (plan-rows.mjs).
 // A hash that starts `#/` or `#!` is a route of its own page; a link to one is the same document and is not followed (page-identity.mjs).
-import { classify, isFollowable, hasQuery } from './effects.mjs';
+import { classify, isFollowable } from './effects.mjs';
 import { originsOf } from './spec.mjs';
 import { visitPage } from './scout-page.mjs';
 import { steppedLoad, mergeSteppedSeen } from './scout-stepped.mjs';
@@ -46,8 +46,7 @@ function sortLinks({ links, linkLang, linkPage }, origins) {
     if (control.effect !== 'look') skipped.push({ name: control.name, url: control.href, reason: `${control.effect}: ${control.reason}` });
     else if (isFollowable(control, ctx)) follow.push(control.href);
     else if (documentOf(control.href) !== documentOf(linkPage)) {
-      const why = hasQuery(control, linkPage) ? 'look: the address has a query, so it may do something on GET; not followed' : 'look: on another origin of the demo, not followed';
-      skipped.push({ name: control.name, url: control.href, reason: why });
+      skipped.push({ name: control.name, url: control.href, reason: 'look: on another origin of the demo, not followed' }); // a query link is change (effects.mjs)
     }
   }
   return { follow, skipped };
