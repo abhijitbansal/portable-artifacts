@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSpec, validateSpec, originsOf } from '../scripts/lib/spec.mjs';
+import { ID_PATTERN } from '../scripts/lib/schema.mjs';
 import { siblingDir, SiblingError, siblingScript } from '../scripts/lib/siblings.mjs';
 
 const EXAMPLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../references/examples/walkthrough.demo.json');
@@ -315,4 +316,27 @@ test('siblingScript is the absolute path of a script that exists; a folder witho
   assert.throws(() => siblingScript('make-explainer', 'scripts/build.mjs', { root }), (e) => e instanceof SiblingError && /scripts\/build\.mjs not found/.test(e.message));
   assert.throws(() => siblingScript('make-explainer', '../../etc/passwd', { root }), TypeError);
   assert.throws(() => siblingScript('make-explainer', '/etc/passwd', { root }), TypeError);
+});
+
+// make-motion refuses a film whose take has a step id of 41 characters, so a demo.json must stop at 40 (make-motion's take.mjs and walk.mjs).
+const ID_40 = `a${'b'.repeat(39)}`;
+
+test('a step id of 41 characters is a spec error naming the 40-character limit; 40 is valid', () => {
+  assert.equal(ID_40.length, 40);
+  assert.deepEqual(errorsOf(withSteps([step({ id: ID_40 })])), [], '40 characters');
+  const errors = errorsOf(withSteps([step({ id: `${ID_40}c` })]));
+  assert.ok(errors.some((e) => e.path.includes('steps') && /40 characters/.test(e.message)), `expected a 40-character error, got:\n${messages(withSteps([step({ id: `${ID_40}c` })]))}`);
+});
+
+test('the step id limit equals make-motion\'s, so the two cannot drift', () => {
+  const motion = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../make-motion');
+  const patterns = [
+    [path.join(motion, 'scripts/v2/take.mjs'), /const STEP_ID = \/(.+)\/;/],
+    [path.join(motion, 'engine/kinds/walk.mjs'), /const ID_PATTERN = '(.+)';/],
+  ];
+  for (const [file, re] of patterns) {
+    const found = re.exec(fs.readFileSync(file, 'utf8'));
+    assert.ok(found, `no id pattern found in ${file}`);
+    assert.equal(ID_PATTERN, found[1], path.basename(file));
+  }
 });

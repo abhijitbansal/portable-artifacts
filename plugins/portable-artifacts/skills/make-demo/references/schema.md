@@ -22,7 +22,7 @@ not listed here is an error. A worked file is in `examples/walkthrough.demo.json
 | `generatedBy` | `{ model?, effort?, agent? }` | provenance |
 
 A use case has 1 to 20 `steps`, and its first step is a `goto`. A step is `{ id, do, target?, value?, intent? }`.
-Every `id`, of a use case or a step, is `^[a-z][a-z0-9-]{0,40}$` and unique across the whole file.
+Every `id`, of a use case or a step, is `^[a-z][a-z0-9-]{0,39}$` (up to 40 characters, as make-motion takes) and unique across the whole file.
 
 | `do` | Needs |
 |---|---|

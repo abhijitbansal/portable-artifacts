@@ -17,11 +17,12 @@ export const LOOKS = ['keynote', 'desk'];
 export const DEFAULT_LOOK = 'keynote';
 export const ACCENT_PATTERN = '^#[0-9a-f]{6}$';
 
-export const ID_PATTERN = '^[a-z][a-z0-9-]{0,40}$';
+// 40 characters, as make-motion's take.mjs and walk.mjs accept (a test compares the two): a longer id would pass here and fail at the film.
+export const ID_PATTERN = '^[a-z][a-z0-9-]{0,39}$';
 export const SESSION_PATTERN = '^[a-z0-9][a-z0-9-]{0,40}$';
 
 const word = { type: 'string', minLength: 1 };
-const id = { type: 'string', pattern: ID_PATTERN, description: 'lower-case letters, digits and hyphens, starting with a letter, up to 41 characters' };
+const id = { type: 'string', pattern: ID_PATTERN, description: 'lower-case letters, digits and hyphens, starting with a letter, up to 40 characters' };
 
 // A control named as the digest lists it ({ role, name }) or by a css selector copied from the digest.
 const TARGET_SCHEMA = {
