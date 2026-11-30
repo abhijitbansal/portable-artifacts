@@ -31,11 +31,12 @@ a make-demo take.
   - **A draft film and a guide page.** `film.mjs` drafts a make-motion film from the take by fixed rules, with no model
     (an opening, one `walk` shot per use case, one placeholder sentence per step, a closing card); the agent rewrites the
     words, make-motion renders it and you watch it. `guide.mjs` writes a make-explainer guide page from the take and the MP4.
-  - **A promo, by rule.** `film.mjs --promo` writes a short film of stills, 9:16 by default or `--format 16:9`: a hook, one
-    shot per chosen step (at most 6), a recap board and a closing card, with a music bed and no voice.
+  - **A promo, by rule.** `film.mjs --promo` writes a short film of stills, 9:16 by default or `--format 16:9`: one
+    shot per chosen step (at most 6), a hook when `demo.json` has an `opening`, a recap board from 2 steps up and a closing
+    card when it has an `ending`, with a music bed and no voice.
   - **A film over a screen recording.** `import.mjs` makes a film from a recording you already have and a cut list (1 to 8
-    ranges, optional zoom boxes, captions from a `.srt` or `.vtt`), and `--compare` builds a page that sets the recording
-    against the film. No plan or take is needed. Nothing in a recording is masked, so blur or cut private parts first.
+    ranges, optional zoom boxes, captions from a `.srt` or `.vtt`), and `--compare` writes the spec of a page that sets the
+    recording against the film (make-explainer builds it). No plan or take is needed. Nothing in a recording is masked, so blur or cut private parts first.
   - **Signed in, the agent never opens the take's frames, the film's sheets, the MP4 or the guide.** It gives you the paths.
     make-motion prints a notice when a film plays a signed-in take, in a render and in `--preview`.
 - **make-motion: the `walk` shot (experimental).** `walk` plays a make-demo take as a shot: the real frames of a scripted walk
