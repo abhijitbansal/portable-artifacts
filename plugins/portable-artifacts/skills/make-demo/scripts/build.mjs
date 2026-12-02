@@ -59,8 +59,8 @@ async function build(file, values) {
   const { markShots } = await import('./lib/mark-shots.mjs');
   const { planPage } = await import('./lib/plan-page.mjs');
   const pictures = await markShots(loaded.scout, result.rows, dir);
-  const planFile = path.join(dir, 'click-plan.json');
-  fs.writeFileSync(planFile, `${JSON.stringify(planPage(spec, loaded.scout, result, pictures), null, 2)}\n`);
+  const { writePlanFile } = await import('./lib/plan-file.mjs');
+  const planFile = writePlanFile(dir, planPage(spec, loaded.scout, result, pictures));
   process.exitCode = runExplainer('build', [planFile, ...flagsOf(values, dir)]);
 }
 

@@ -66,6 +66,8 @@ async function binaries() {
 // Refused when git would track what that folder will hold (checkCuts checks import-1/ only, before n is known).
 async function makeImportFolder(dir) {
   const { Refused } = await import('./lib/demo-out.mjs');
+  const { assertContained } = await import('../shared/write-file.mjs');
+  assertContained(dir); // a folder reached through a link out of its repository is refused
   const highest = fs.readdirSync(dir).reduce((top, name) => Math.max(top, Number(IMPORT_FOLDER.exec(name)?.[1] ?? 0)), 0);
   const n = highest + 1;
   const out = path.join(dir, `import-${n}`);
