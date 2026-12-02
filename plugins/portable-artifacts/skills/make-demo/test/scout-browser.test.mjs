@@ -12,6 +12,7 @@ import { startSites, PRIVATE_SEEDS } from './fixtures/sites/server.mjs';
 import { launchBrowser, liveBrowsers } from '../scripts/lib/browser.mjs';
 import { login } from '../scripts/lib/session-store.mjs';
 import { runScout, writeScout } from '../scripts/lib/scout-run.mjs';
+import { steppedLoad } from '../scripts/lib/scout-stepped.mjs';
 import { printDigest, PRINT_BYTES } from '../scripts/lib/digest-print.mjs';
 
 const COMMAND = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'scripts', 'scout.mjs');
@@ -156,6 +157,13 @@ test('a playing video sets video, and the stepped load says it ran in real time'
   assert.equal(scout.pages[0].video, true);
   assert.equal(scout.stepped.ok, false);
   assert.match(scout.stepped.reason, /video/);
+});
+
+test('the stepped load of a first page whose content arrives by a 6 s fetch on load waits for it', { timeout: 60000 }, async () => {
+  const began = Date.now();
+  const { stepped } = await steppedLoad(browser, { url: `${sites.origin}/slow/load-fetch.html?ms=6000`, origins: [sites.origin], viewport: { width: 1280, height: 720 }, state: null, signedIn: false });
+  assert.equal(stepped.ok, true, stepped.reason);
+  assert.ok(Date.now() - began >= 5500, `settled after ${Date.now() - began} ms, before the reply`);
 });
 
 test('a still page steps: stepped.ok with the real-time counts', async () => {

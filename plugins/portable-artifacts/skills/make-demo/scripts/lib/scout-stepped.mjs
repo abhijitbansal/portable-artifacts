@@ -38,6 +38,7 @@ export async function steppedLoad(browser, { url, origins, viewport, state, sign
     visit = await openVisit(browser, { viewport, origins, state });
     const stepper = await installStepper(visit.page, { fps: FPS, startTime: Date.now() });
     // Not `load`: under a stopped clock a playing video (a MediaStream) keeps `load` from firing, and settle() waits for what is left.
+    stepper.markStep(); // like a goto row: the load's slow fetches are waited for, a stream it opens is background
     await visit.page.goto(url, { waitUntil: 'domcontentloaded', timeout: GOTO_MS });
     const settle = await stepper.settle();
     const realTime = await stepper.report();

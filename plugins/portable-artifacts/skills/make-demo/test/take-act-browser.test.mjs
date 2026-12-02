@@ -144,6 +144,13 @@ test('a goto opens the address under the stepper', T, async () => {
   });
 });
 
+test('a goto to a page that fetches its content on load (3.5 s reply) is settled with the content in it', T, async () => {
+  await run([{ id: 'n', do: 'goto', value: '/slow/load-fetch.html' }], async ({ page }, [result]) => {
+    assert.equal(await text(page, '#out'), 'Late reply arrived');
+    assert.equal(result.settle.capped, false);
+  });
+});
+
 test('a click on a link lands on the next page, and the page is read once it has settled', T, async () => {
   await run([{ id: 'l', do: 'click', target: byName('link', 'Next page') }], async ({ page }, [result]) => {
     assert.equal(new URL(page.url()).pathname, '/take/next.html');

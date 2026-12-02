@@ -159,21 +159,45 @@ const liveFrames = (page) => page.frames().filter((frame) => !frame.isDetached()
 const inEveryFrame = (page, fn, arg) => Promise.all(liveFrames(page).map((frame) => frame.evaluate(fn, arg)));
 
 /**
- * Requests started (a running count), ended (a running count) and not yet finished (request to { seq, at }: its number and the wall
- * time it started), so a step can wait for the ones it caused. `step` is the request number at the mark of the current step
- * (markStep, or null). While a settle runs, `agingUpTo` is the number up to which a request can be background: one that is
- * OLD_REQUEST_MS old (a stream, a long poll) and began at or before it is left out of `counted()`. Every later request is the step's
- * own (its act or its settle) and counts until it ends.
+ * Requests started (a running count), ended (a running count) and not yet finished (request to { seq, at, responded }: its number,
+ * the wall time it started and whether its headers have come), so a step can wait for the ones it caused. `step` is the request
+ * number at the mark of the current step (markStep, or null); `navSeq` is the number of the last main-frame navigation request.
+ * While a settle runs, `agingUpTo` is the number up to which a request can be background. `counted()` leaves out, once it has been
+ * open OLD_REQUEST_MS (a stream, a long poll):
+ *   - a request at or before `agingUpTo` (it began before the step), and
+ *   - a request on a page the step navigated to (it began after that navigation, which began after the mark) that has its headers.
+ * Every other request is the step's own (its act or its settle) and counts until it ends: a slow fetch still waiting for its headers
+ * is waited for, on a new page too.
  */
 function watchRequests(page) {
-  const watch = { started: 0, ended: 0, pending: new Map(), step: null, agingUpTo: null };
+  const watch = { started: 0, ended: 0, pending: new Map(), step: null, agingUpTo: null, navSeq: 0 };
   const end = (r) => { if (watch.pending.delete(r)) watch.ended += 1; };
-  page.on('request', (r) => { watch.started += 1; watch.pending.set(r, { seq: watch.started, at: Date.now() }); });
+  const isMainNavigation = (r) => {
+    try {
+      return r.isNavigationRequest() && r.frame() === page.mainFrame();
+    } catch {
+      return false; // a request with no frame (a popup's first)
+    }
+  };
+  page.on('request', (r) => {
+    watch.started += 1;
+    watch.pending.set(r, { seq: watch.started, at: Date.now(), responded: false });
+    if (isMainNavigation(r)) watch.navSeq = watch.started;
+  });
+  page.on('response', (r) => {
+    const entry = watch.pending.get(r.request());
+    if (entry) entry.responded = true;
+  });
   page.on('requestfinished', end);
   page.on('requestfailed', end);
+  const isBackground = ({ seq, at, responded }, now) => {
+    if (watch.agingUpTo === null || now - at < OLD_REQUEST_MS) return false;
+    if (seq <= watch.agingUpTo) return true;
+    return responded && watch.navSeq > watch.agingUpTo && seq > watch.navSeq;
+  };
   watch.counted = () => {
     const now = Date.now();
-    return [...watch.pending.values()].filter(({ seq, at }) => !(watch.agingUpTo !== null && seq <= watch.agingUpTo && now - at >= OLD_REQUEST_MS));
+    return [...watch.pending.values()].filter((entry) => !isBackground(entry, now));
   };
   return watch;
 }
@@ -223,9 +247,10 @@ export async function installStepper(page, { fps = 30, startTime = 0, stepDeadli
     async step(n = 1) {
       for (let i = 0; i < n; i += 1) await guarded(advanceOnce, 'a step');
     },
-    // A step's act begins here: a request started after this call is the step's own, and the settle waits for it however long it
-    // takes. Earlier requests (the page's load, a stream) can age into background. Call again once a page load the act caused has
-    // landed, so the load's own requests are not the step's. With no mark, the step starts when settle() is called.
+    // A step's act begins here, for the next settle(): a request started after this call is the step's own, and the settle waits for
+    // it however long the act ran. A request from before it ages into background (2 s open). If the act opens a page, the requests
+    // of that page age only once they have their headers (a stream), so a slow fetch is still waited for. With no mark, the step
+    // starts when settle() is called (scout's load marks before it opens the page).
     markStep() {
       watch.step = watch.started;
     },
@@ -295,8 +320,8 @@ function createDriver(page, watch, { fps, stepDeadlineMs }) {
 
 /**
  * Step until the page is at rest for `stillFrames` frames, or a cap. Never throws for a stuck page. Two ways to be at rest, both with
- * no request started, ended or open, and no timer due. A request open for 2 s or more that began before the step's mark (markStep;
- * else before this call) is background (a stream) and does not count; `pendingRequests` is the number that count:
+ * no request started, ended or open, and no timer due. Which open requests count is in watchRequests (a stream open 2 s or more is
+ * background); `pendingRequests` is the number that count:
  *   'still'  the picture is the same every frame;
  *   'quiet'  the DOM did not change either: pixels that move with no DOM, request or timer activity are background motion.
  * A reason of 'frames' or 'time' (the real-time cap, page open) is a cap with the page still busy; 'stuck' is a step that missed its
@@ -336,6 +361,7 @@ async function settleLoop({ stillFrames, maxFrames, maxRealMs }, { page, watch, 
     throw error;
   } finally {
     watch.agingUpTo = null;
+    watch.step = null; // the mark is for one settle: a later settle with no mark starts its step when it is called
   }
 }
 

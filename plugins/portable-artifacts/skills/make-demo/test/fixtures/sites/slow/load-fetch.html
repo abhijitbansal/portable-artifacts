@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data on load</title>
+<style>body { margin: 0; padding: 32px; font: 20px/1.5 system-ui, sans-serif; color: #1c2430; background: #fbfaf7; }</style>
+</head>
+<body>
+<h1>Data on load</h1>
+<p id="out">Loading</p>
+<script>
+// An inline script, so the request starts before domcontentloaded. ?ms=<n> sets how long the reply takes (default 3500).
+fetch('/slow/late-data' + (location.search || '?ms=3500'))
+  .then((res) => res.text())
+  .then((text) => { document.getElementById('out').textContent = text; });
+</script>
+<script src="/slow/block.js"></script>
+</body>
+</html>

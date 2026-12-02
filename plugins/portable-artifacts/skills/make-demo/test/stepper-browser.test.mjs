@@ -532,6 +532,42 @@ test('a stream the page load opened does not block a settle that starts at once'
   await context.close();
 });
 
+/** What a goto row does: mark the step, then open the page without waiting for load. */
+async function gotoStep(path) {
+  const context = await browser.newContext({ viewport: VIEWPORT });
+  const page = await context.newPage();
+  const stepper = await installStepper(page, { fps: 30 });
+  stepper.markStep();
+  await page.goto(sites.origin + path, { waitUntil: 'domcontentloaded' });
+  return { context, page, stepper };
+}
+
+test('a page opened by the step: a stream it opens on load does not block settle', { timeout: 40000 }, async () => {
+  const { context, stepper } = await gotoStep('/slow/stream.html');
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.equal(result.pendingRequests, 0);
+  await context.close();
+});
+
+test('a page opened by the step: a fetch it starts on load and answers in 3.5 s is waited for', { timeout: 40000 }, async () => {
+  const { context, page, stepper } = await gotoStep('/slow/load-fetch.html');
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.match(await page.textContent('#out'), /Late reply arrived/);
+  await context.close();
+});
+
+test('the mark ends with the settle: a later settle with no mark starts its step when it is called', { timeout: 40000 }, async () => {
+  const { context, page, stepper } = await open('/plain/');
+  stepper.markStep();
+  await stepper.settle();
+  await page.goto(sites.origin + '/slow/stream.html', { waitUntil: 'domcontentloaded' });
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  await context.close();
+});
+
 test('a stream open before the step does not block settle', { timeout: 30000 }, async () => {
   const { context, stepper } = await open('/slow/stream.html');
   await new Promise((resolve) => setTimeout(resolve, OLD_STREAM_AGE_MS));

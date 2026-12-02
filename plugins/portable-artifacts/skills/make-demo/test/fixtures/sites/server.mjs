@@ -165,6 +165,7 @@ function takeRoute(world, req, res, pathname) {
 
 const LATE_DATA_MS = 3000;
 const MAX_LATE_DATA_MS = 10000;
+const BLOCK_SCRIPT_MS = 300; // /slow/block.js: an empty script that holds the parser, so a fetch before it starts before domcontentloaded
 
 /** The reply delay: `?ms=` of the request (up to MAX_LATE_DATA_MS), else LATE_DATA_MS. */
 function lateDelay(req) {
@@ -176,6 +177,10 @@ function lateDelay(req) {
 function slowRoute(req, res, pathname) {
   if (pathname === '/slow/late-data') {
     setTimeout(() => send(res, 200, 'Late reply arrived', 'text/plain'), lateDelay(req));
+    return true;
+  }
+  if (pathname === '/slow/block.js') {
+    setTimeout(() => send(res, 200, '', TYPES['.js']), BLOCK_SCRIPT_MS);
     return true;
   }
   if (pathname !== '/slow/stream') return false;
