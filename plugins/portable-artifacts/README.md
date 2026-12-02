@@ -333,7 +333,7 @@ Each skill folder also has its own README.
   valid text cannot hide a setting, and a config they cannot read, or a
   `git status` that fails, is refused or skipped, never taken as clean. Every git
   call runs with `core.fsmonitor` off, the repository's hooks off, no lazy fetch
-  and a PATH of absolute entries only, none of them inside the repository, up to the nearest `.git` (run on macOS; nested repositories, linked worktrees and submodules are only partly covered, see the 2.4.1 limits in the changelog; on Windows, not run or closed here, use a sandbox). A relative `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`,
+  and a PATH of absolute entries only, none of them inside the repository, up to the nearest `.git` (run on macOS; nested repositories, linked worktrees and submodules are only partly covered, see the 2.5.1 limits in the changelog; on Windows, not run or closed here, use a sandbox). A relative `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`,
   `GIT_CONFIG_SYSTEM` or `GIT_EXEC_PATH` is not passed on. `gather` also turns
   bare-repository discovery off, counts untracked files whatever `status.showUntrackedFiles` says
   and refuses a repository whose work tree does not contain the folder you

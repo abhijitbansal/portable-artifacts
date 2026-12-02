@@ -344,7 +344,7 @@ your project folder):
    `git status` itself fails. It reads that config as raw bytes, so a name that
    is not valid text cannot hide a setting. It refuses a repository whose work
    tree does not contain the folder you gave, and counts untracked files whatever `status.showUntrackedFiles` says. Each git call runs with `core.fsmonitor` and the
-   repository's hooks off, only the absolute entries of your PATH that lie outside the repository (up to the nearest `.git`; see the 2.4.1 limits in the changelog), and a relative `HOME`, `XDG_CONFIG_HOME`,
+   repository's hooks off, only the absolute entries of your PATH that lie outside the repository (up to the nearest `.git`; see the 2.5.1 limits in the changelog), and a relative `HOME`, `XDG_CONFIG_HOME`,
    `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` or `GIT_EXEC_PATH` dropped; git is
    stopped after 60 seconds (a filter it started may run on). Your own global
    filter drivers still run on the files the repository's attributes select, in
@@ -423,7 +423,7 @@ flagged instead of reused. If the browser's storage is full, saved answers still
 checklist's saved ticks still appear too), and the not-saved warning shows. A change that cannot be saved stays on the
 page, and the next save that works carries it and clears the warning. A tab that loaded saved answers from a full store
 receives answers another tab saves, except for items you changed there and have not saved yet. Pages built before
-2.4.2, and files already downloaded with Save as HTML, keep the old behaviour; rebuild the page, then open it at the
+2.5.1, and files already downloaded with Save as HTML, keep the old behaviour; rebuild the page, then open it at the
 same address in the browser that still holds your answers, or enter them again.
 **Save as HTML** is a button in the sticky contents
 menu on the left (a corner button on a phone, or on a page too short for a
@@ -599,7 +599,7 @@ make-motion 2 reads version 2 films only: a script of shots in one JSON file, `f
    with `columns`; for git history, `rows.mjs git --weeks 12` writes
    `scene-rows.json` (commits per top-level folder per ISO week), which the spec
    reads as `data.file`. Like `gather.mjs`, it refuses a partial clone and an
-   older git than 2.26, uses only the absolute entries of your PATH that lie outside the repository (up to the nearest `.git`; see the 2.4.1 limits in the changelog), and stops git after 60 seconds (a filter it started
+   older git than 2.26, uses only the absolute entries of your PATH that lie outside the repository (up to the nearest `.git`; see the 2.5.1 limits in the changelog), and stops git after 60 seconds (a filter it started
    may run on). It reads a bare or mirror clone you name.
 2. Writes `scene.json`: a title, `data` (rows of `group`, `t`, `value`) or a
    `lift`, an optional `world` and a `tour` of up to 12 camera stops. It copies

@@ -8,7 +8,7 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [2.5.1] - 2026-12-02
 
-A security patch for what the tools read and write, rolled up from the 2.4.1 and 2.4.2 patches, with the review-answer storage fix and an update of make-motion's on-demand voice package (`onnxruntime-node` 1.31.1, which removes `tar` from the tree). The tools no longer run commands from a repository's own git config or git PATH, and they no longer write through a symlink a repository ships. If you run a page builder, make-explainer `gather`, make-scene `rows.mjs git`, make-motion or `bin/install.mjs --project` on a repository you did not make yourself (a download, an unpacked archive, a shared checkout, a pull-request branch), upgrade. This lowers the risk; it does not make a hostile repository safe, and a sandbox is still the right place for a repository you expect to be hostile. make-demo (2.5.0) and the other 2.5.0 behaviour are unchanged.
+A security patch for what the tools read and write, rolled up from the 2.4.1 and 2.4.2 patches, with the review-answer storage fix and an update of make-motion's on-demand voice package (`onnxruntime-node` 1.31.1, which removes `tar` from the tree). The tools no longer run commands from a repository's own git config or git PATH, and they no longer write through a symlink a repository ships. If you run a page builder, make-explainer `gather`, make-scene `rows.mjs git`, make-motion or `bin/install.mjs --project` on a repository you did not make yourself (a download, an unpacked archive, a shared checkout, a pull-request branch), upgrade. This lowers the risk; it does not make a hostile repository safe, and a sandbox is still the right place for a repository you expect to be hostile. make-demo (2.5.0) is touched by both halves: the git check it makes before a take or an import now runs as hardened as the page builders' (it ran the repository's own `core.fsmonitor` command), and the folders and files it writes beside `demo.json` follow the rule below. Its other behaviour and the rest of 2.5.0 are unchanged.
 
 ### Behaviour changes to know about
 
@@ -47,6 +47,14 @@ A security patch for what the tools read and write, rolled up from the 2.4.1 and
 
 #### What the tools write: symlinks, output folders and temp files
 
+- **make-demo's own folders and files.** make-demo (2.5.0) came after this work and made its folders with a bare `mkdirSync`. Now `scout/`,
+  `click-plan/`, a take's `frames/` and `downloads/`, and the demo folder itself (for `take.mjs` and `import.mjs`) are checked as any other
+  output folder: one that leads out of its repository is refused in one line. A `click-plan/` or `scout/` that is itself a link is refused
+  before any old `p<n>.jpg` is deleted in it (a repository could ship `click-plan -> ~/Pictures`). `scout.json`, the scout and click-plan
+  pictures and `click-plan.json` are written to a temp file and renamed over their name, so a link planted there is replaced, not followed
+  (`scout.json` used a temp name made from the process id). Guarded by `shared/test/no-bare-mkdir.test.mjs`, which fails a skill script that
+  makes an output folder with a bare recursive `mkdirSync` (it failed on make-demo's four calls), and by `write-contain.test.mjs` and
+  `take-folder-git.test.mjs` in make-demo.
 - **A build wrote through, or into, a symlink that a repository shipped.** A repository can ship a symlink where a tool
   writes: the page (`.scratch/<slug>.html`), a default folder (`.scratch`, make-dashboard's `dist`, a `--shots` folder, make-motion's
   `<name>.sheets`, `out`, `.voice`, `.clips`) or a name another tool picks (the `--md` twin, `scene-rows.json`, a `locate` picture, a
@@ -183,7 +191,7 @@ A security patch for what the tools read and write, rolled up from the 2.4.1 and
   and a junction counts as a link only if Node reports it as one.
 - Every repository on the path must contain the real path, not only the innermost: a link out of a submodule into its parent
   repository is refused, and so is a link out of a project folder under a home folder that is itself a repository.
-- Not covered: the cloud-icon cache of make-diagram (`MAKE_DIAGRAM_ICON_DIR`, `icons.mjs import`), the doctor's installs, make-diagram's
+- Not covered: make-demo's new-file writes (`take.json`, frames, the contact sheet, downloads, the film and guide drafts, an import's files): each goes into a `take-<n>/` or `import-<n>/` folder the run has just made, or is created exclusively, so a link planted at the name is never followed, but they are not renamed into place; the cloud-icon cache of make-diagram (`MAKE_DIAGRAM_ICON_DIR`, `icons.mjs import`), the doctor's installs, make-diagram's
   developer script `build-icons.mjs`, the eval harness, and `bin/install.mjs` for a user install under your home folder.
 - The check looks at the path as it is named. A path that reaches a repository through your own link into one of its
   subfolders (`alias -> repo/sub`, then `alias/out` a link out) is not checked, nor is one spelled `/.vol/<dev>/<ino>/...` on
