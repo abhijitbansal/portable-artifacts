@@ -13,8 +13,8 @@ const FAST_URI_PIN = '3.1.9';
 const readJson = (skill, file) => JSON.parse(fs.readFileSync(path.join(SKILLS, skill, file), 'utf8'));
 const skills = fs.readdirSync(SKILLS).filter((d) => fs.existsSync(path.join(SKILLS, d, 'package.json')));
 
-test('the skills folder is found and holds the five skills (an empty list would make every check below pass)', () => {
-  assert.ok(skills.length >= 5, `found ${skills.length} skills with a package.json under ${SKILLS}`);
+test('the skills folder is found and holds the six skills (an empty list would make every check below pass)', () => {
+  assert.ok(skills.length >= 6, `found ${skills.length} skills with a package.json under ${SKILLS}`);
 });
 
 for (const skill of skills) {

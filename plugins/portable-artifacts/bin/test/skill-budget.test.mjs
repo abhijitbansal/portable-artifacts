@@ -1,4 +1,4 @@
-// Agent-facing documents stay small enough for the Haiku-class agents the five skills are pinned to (PA-35), and the
+// Agent-facing documents stay small enough for the Haiku-class agents the skills are pinned to (PA-35), and the
 // rules every make-* SKILL.md carries do not drift out (PA-15, PA-16, PA-21, PA-06). Built-ins only, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
