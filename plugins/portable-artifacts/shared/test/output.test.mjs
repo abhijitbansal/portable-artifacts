@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { slugify, resolveOutput, findGitRoot, defaultOutputPath, scratchIgnoreNote, fileUrlLine } from '../output.mjs';
 
@@ -49,7 +51,8 @@ test('scratchIgnoreNote: one line when the default folder is not ignored, nothin
   const note = scratchIgnoreNote(target, { exists, run: run(1) });
   assert.match(note, /^note: \.scratch\/ is not gitignored in /);
   assert.ok(!note.includes('\n'));
-  assert.deepEqual(calls[0].slice(0, 4), ['git', '-C', path.resolve('/repo'), 'check-ignore']);
+  assert.equal(calls[0][0], 'git');
+  assert.deepEqual(calls[0].slice(-5), ['check-ignore', '--no-index', '-q', '--', path.join('.scratch', 't.html')]);
   assert.equal(scratchIgnoreNote(target, { exists, run: run(0) }), null, 'ignored');
   assert.equal(scratchIgnoreNote(target, { exists, run: run(128) }), null, 'git failed: stay quiet');
   assert.equal(scratchIgnoreNote(target, { exists, run: () => ({ error: new Error('ENOENT') }) }), null, 'no git binary');
@@ -69,4 +72,29 @@ test('resolveOutput: file, directory, PA_OUTPUT_DIR and home default', () => {
   assert.equal(resolveOutput({ out: '/a', title: 'My T', env: {}, home }), '/a/my-t.html');
   assert.equal(resolveOutput({ title: 'My T', env: { PA_OUTPUT_DIR: '/v' }, home }), '/v/my-t.html');
   assert.equal(resolveOutput({ title: '', fallback: 'explainer', env: {}, home }), '/home/someone/.agent/diagrams/explainer.html');
+});
+
+// ---- the path is decided here; a .scratch that is a symlink is refused where the folder is made (write-file.mjs) ----------
+const canLink = process.platform !== 'win32';
+
+test('a .scratch symlink does not change the path: output.mjs only decides it, ensureOutputFolder checks it when it is made', { skip: !canLink }, (t) => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pa-out-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(base, 'repo', '.git'), { recursive: true });
+  fs.mkdirSync(path.join(base, 'outside'));
+  fs.symlinkSync(path.join(base, 'outside'), path.join(base, 'repo', '.scratch'));
+  const spec = path.join(base, 'repo', 't.json');
+  assert.equal(defaultOutputPath({ title: 'T', specPath: spec, env: {}, home }), path.join(base, 'repo', '.scratch', 't.html'));
+  assert.equal(resolveOutput({ out: path.join(base, 'elsewhere'), title: 'T', specPath: spec, env: {}, home }), path.join(base, 'elsewhere', 't.html'));
+  assert.deepEqual(fs.readdirSync(path.join(base, 'outside')), [], 'nothing is created while the path is decided');
+});
+
+test('a real .scratch folder, and no .scratch at all, resolve as before', (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-out-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(base, '.git'));
+  const spec = path.join(base, 't.json');
+  assert.equal(resolveOutput({ title: 'T', specPath: spec, env: {}, home }), path.join(base, '.scratch', 't.html'));
+  fs.mkdirSync(path.join(base, '.scratch'));
+  assert.equal(resolveOutput({ title: 'T', specPath: spec, env: {}, home }), path.join(base, '.scratch', 't.html'));
 });

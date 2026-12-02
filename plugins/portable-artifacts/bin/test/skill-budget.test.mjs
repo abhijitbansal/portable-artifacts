@@ -32,8 +32,10 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // make-demo (phase 2, the take) measured 14,428 bytes and 110 lines (`wc -c -l`); the budget is that plus about 3 percent. The
 // growth is the take's step 10 (director only, user's yes, `--again`, what not to open), the new "what works today" wording
 // and one limits pointer; the detail itself lives in references/take.md.
+// make-dashboard's budget is raised to 17,300 bytes for the one sandbox line (2.4.2) that make-motion and make-dashboard now share with the
+// other three skills: the file measured 16,784 bytes (`wc -c`) with it, 16,750 before.
 const BUDGETS = {
-  'make-dashboard': { bytes: 16750, lines: 145 },
+  'make-dashboard': { bytes: 17300, lines: 145 },
   'make-demo': { bytes: 14861, lines: 111 },
   'make-diagram': { bytes: 17000, lines: 145 },
   'make-explainer': { bytes: 24150, lines: 150 },
