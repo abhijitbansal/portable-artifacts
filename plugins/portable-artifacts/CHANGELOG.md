@@ -50,6 +50,12 @@ a make-demo take.
   make-demo; USAGE.md has a new section 7, "Demos with make-demo", and the later sections move down one. The doctor lists
   make-demo's install size (about 22 MB) and make-demo has its own favicon. make-demo needs make-explainer and make-motion
   beside it; `install.mjs` installs them first.
+- **make-motion: the voiceover install pins `tar` 8.0.5.** `onnxruntime-node` 1.21.0 asks for `tar` ^7, which the node-tar
+  advisories cover up to 8.0.1 (`npm audit` reported 1 high). `optional/voice/package.json` now overrides `tar` to 8.0.5 and the
+  lockfile holds that one copy. The package is only required by `onnxruntime-node`'s install script (`script/install.js`), which
+  the install skips with `--ignore-scripts`, so rendering does not load it. `tar` 8 declares Node 22 or newer, so `npm ci` on
+  Node 20 or 21 prints an engine warning. The doctor reports a voiceover install made before this pin as stale (the reason names
+  `tar`), and `doctor.mjs --fix kokoro` reinstalls it.
 
 ### The Haiku pilot: a cheaper scout agent does not ship
 
