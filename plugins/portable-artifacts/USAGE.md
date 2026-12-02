@@ -419,14 +419,23 @@ asks for changes or rejects each approval, answers each question, gives an
 overall verdict and a name, then presses Copy answers or Download
 `plan-answers.json`, or Save as HTML. Answers are saved in the reviewer's browser, keyed by the
 plan's `key` and a hash of its content, so answers to an edited plan are
-flagged instead of reused. **Save as HTML** is a button in the sticky contents
+flagged instead of reused. If the browser's storage is full, saved answers still appear and can be exported (a
+checklist's saved ticks still appear too), and the not-saved warning shows. A change that cannot be saved stays on the
+page, and the next save that works carries it and clears the warning. A tab that loaded saved answers from a full store
+receives answers another tab saves, except for items you changed there and have not saved yet. Pages built before
+2.4.2, and files already downloaded with Save as HTML, keep the old behaviour; rebuild the page, then open it at the
+same address in the browser that still holds your answers, or enter them again.
+**Save as HTML** is a button in the sticky contents
 menu on the left (a corner button on a phone, or on a page too short for a
 menu): it downloads `<key>-answered.html`, this same page with the answers put
 inside it. Opening that file shows the answers again, in any browser, with no
 storage needed, so it can be kept, shared with others or handed to the agent. If this
 browser already holds a newer answer for the same plan (or one written before saved
 pages existed), that answer wins; otherwise the file's answers are shown, and nothing
-is written to this browser until the reader changes something. The agent reads the
+is written to this browser until the reader changes something. Until that first save succeeds,
+answers carried only in the file stay on the form when a second tab saves a partial review.
+Edits from another tab appear here, including deliberate clears. The first successful save
+combines both reviews, with items edited here taking precedence. The agent reads the
 answers as they were saved in the file, not what a browser shows later. The reviewer's
 theme choice is not baked into the file. A saved page is a full web page, not inert
 JSON: open one only if you trust whoever sent it, and give it to the agent only through
