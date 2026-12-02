@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { ensureOutputFolder } from '../../shared/write-file.mjs';
 
 const NAME_HEX_CHARS = 16;
 
@@ -19,7 +20,7 @@ function keep(file, buffer) {
  * `index()` is the file of every added frame in order; `bytes()` is what the distinct files weigh on disk.
  */
 export function frameStore(dir) {
-  fs.mkdirSync(dir, { recursive: true });
+  ensureOutputFolder(dir);
   const order = [];
   const sizes = new Map();
   return {

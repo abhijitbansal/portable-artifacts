@@ -12,6 +12,7 @@ const ALLOWED = new Map([
   ['skills/make-diagram/scripts/lib/icon-import.mjs', 'the cloud-icon cache under the user\'s home (or MAKE_DIAGRAM_ICON_DIR), not a repository output'],
   ['bin/install.mjs', 'checked up front for --project (checkProjectFolders); a user install writes under HOME'],
   ['bin/sync-shared.mjs', 'the developer script that copies shared/ into the skills'],
+  ['skills/make-demo/scripts/lib/session-store.mjs', 'the signed-in session store, a private (0700) folder outside the project, written through a random temp name and a rename'],
 ]);
 const BARE = /mkdirSync\(.*recursive:\s*true/;
 

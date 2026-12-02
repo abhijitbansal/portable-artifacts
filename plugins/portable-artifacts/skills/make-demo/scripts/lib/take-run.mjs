@@ -31,6 +31,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { agentText } from '../../shared/agent-text.mjs';
+import { ensureOutputFolder } from '../../shared/write-file.mjs';
 import { openVisit, listRequests } from './visit.mjs';
 import { installStepper, StepTimeout } from './stepper.mjs';
 import { act, ActRefused } from './take-act.mjs';
@@ -91,7 +92,7 @@ export async function saveDownload({ dir, signedIn }, row, download, k) {
   const file = `downloads/${row.id}-${k}${EXTENSION.exec(suggested)?.[0] ?? ''}`;
   const target = path.join(dir, file);
   try {
-    fs.mkdirSync(path.dirname(target), { recursive: true });
+    ensureOutputFolder(path.dirname(target));
     await download.saveAs(target);
     const { size } = fs.statSync(target);
     if (size <= MAX_DOWNLOAD_BYTES) return { row: row.id, file, bytes: size, name };
