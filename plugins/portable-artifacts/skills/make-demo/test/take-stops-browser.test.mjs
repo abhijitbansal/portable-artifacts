@@ -106,7 +106,7 @@ test('a page that busy-waits on the stopped clock: the take stops at that row wi
   const result = await take([goto('g', '/take/'), goto('b', '/busy/'), { id: 'w', do: 'wait', value: 1 }]);
   assert.deepEqual(result.stopped, { row: 'b', reason: 'the page is stuck' });
   assert.deepEqual(stepIds(result), ['g', 'b']);
-  assert.deepEqual([result.steps[1].settle.capped, result.steps[1].settle.reason], [true, 'time']);
+  assert.deepEqual([result.steps[1].settle.capped, result.steps[1].settle.reason], [true, 'stuck']);
 });
 
 test('a page that is still animating when the settle is capped (by frames, or by the 20 s real-time cap with the page open) is not a stop', T, async () => {

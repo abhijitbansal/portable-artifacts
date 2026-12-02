@@ -163,8 +163,23 @@ function takeRoute(world, req, res, pathname) {
   return true;
 }
 
+const LATE_DATA_MS = 3000;
+
+/** Replies that take time: /slow/late-data answers after LATE_DATA_MS of wall time; /slow/stream sends one chunk and is held open. */
+function slowRoute(res, pathname) {
+  if (pathname === '/slow/late-data') {
+    setTimeout(() => send(res, 200, 'Late reply arrived', 'text/plain'), LATE_DATA_MS);
+    return true;
+  }
+  if (pathname !== '/slow/stream') return false;
+  res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+  res.write('first chunk\n');
+  return true;
+}
+
 /** Pages made by a handler, not read from a file. */
 function dynamicRoute(world, res, pathname) {
+  if (slowRoute(res, pathname)) return true;
   const seen = (p) => world.log.filter((r) => r.path === p).length;
   if (pathname === '/wall/') return send(res, 403, wallPage);
   if (pathname === '/trap/needs-login') return send(res, 302, '', HTML, { location: '/login/' });

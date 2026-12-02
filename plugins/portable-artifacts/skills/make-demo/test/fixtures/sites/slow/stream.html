@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open stream</title>
+<style>body { margin: 0; padding: 32px; font: 20px/1.5 system-ui, sans-serif; color: #1c2430; background: #fbfaf7; }</style>
+</head>
+<body>
+<h1>Open stream</h1>
+<p>A response opened on load that never ends, like a live feed.</p>
+<script>
+fetch('/slow/stream').then((res) => res.body.getReader().read());
+</script>
+</body>
+</html>

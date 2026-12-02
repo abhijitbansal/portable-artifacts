@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Background loop</title>
+<style>
+  @keyframes spin { to { transform: rotate(360deg); } }
+  body { margin: 0; padding: 32px; font: 20px/1.5 system-ui, sans-serif; color: #1c2430; background: #fbfaf7; }
+  #bg { position: fixed; right: 40px; top: 40px; width: 60px; height: 60px; background: #1b5fd1; animation: spin 1s linear infinite; }
+</style>
+</head>
+<body>
+<h1>Background loop</h1>
+<button type="button">Continue</button>
+<div id="bg"></div>
+</body>
+</html>

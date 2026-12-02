@@ -256,6 +256,53 @@ test('a size cap of 1 MB stops the take with "size cap" and keeps the frames so 
   assert.ok(!stepIds(result).includes('s'), 'the last row did not run');
 });
 
+// ---- shots per settle frame ----
+
+/** A `browser` whose contexts count every page.screenshot call in `counter.calls`. */
+function countingBrowser(counter) {
+  return {
+    newContext: async (...args) => {
+      const context = await browser.newContext(...args);
+      context.on('page', (page) => {
+        const shoot = page.screenshot.bind(page);
+        page.screenshot = (...shotArgs) => { counter.calls += 1; return shoot(...shotArgs); };
+      });
+      return context;
+    },
+  };
+}
+
+/** One goto row of `address`, taken with `mask`: the screenshot calls, and the step. */
+async function loopTake(mask, address = '/loop/') {
+  sites.reset();
+  const steps = [goto('g', address)];
+  const spec = specOf(steps, { source: { url: `${sites.origin}${address}` }, pages: [], mask });
+  const scouted = await runScout({ browser, spec });
+  assert.equal(scouted.ok, true, scouted.reason);
+  const plan = planOf(steps, { spec, scouted: scouted.scout });
+  const counter = { calls: 0 };
+  const result = await runTake({ browser: countingBrowser(counter), spec, scout: plan.scouted, rows: plan.rows, hash: plan.hash, state: null, dir: folder(), now: () => new Date(0) });
+  return { counter, step: result.steps[0] };
+}
+
+test('an unmasked take shoots once per settle frame: settle compares the take frame', T, async () => {
+  const { counter, step } = await loopTake([]);
+  const glide = step.actFrame - step.startFrame;
+  assert.equal(counter.calls, step.settle.frames + glide);
+});
+
+test('a masked take keeps its own compare shot', T, async () => {
+  const { counter, step } = await loopTake([{ css: 'h1' }]);
+  const glide = step.actFrame - step.startFrame;
+  assert.equal(counter.calls, 2 * step.settle.frames + glide);
+});
+
+test('a masked take of a canvas loop still goes quiet: the cover drawn for each frame is not a page change', T, async () => {
+  const { step } = await loopTake([{ css: 'h1' }], '/canvas/');
+  assert.equal(step.settle.reason, 'quiet');
+  assert.ok(step.settle.frames <= 40, `frames ${step.settle.frames}`);
+});
+
 // ---- signed in ----
 
 const NAMES = [{ css: 'dd:nth-child(2)' }, { css: 'td:first-child' }, { css: 'a[href="/login/summary"]' }]; // a name is not a pattern: the plan masks it

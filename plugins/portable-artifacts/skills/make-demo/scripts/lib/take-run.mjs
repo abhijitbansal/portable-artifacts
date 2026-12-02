@@ -8,8 +8,8 @@
 // The take ENDS, keeping the frames so far, with `stopped: { row, reason }` when: a row is an intent row (`not seen yet`); the live
 // control is not the approved one (take-act.mjs: `no match`, `2 matches`, `the control changed: <field>`, ...); a move off the origins
 // was refused (the page is left on the browser's error page); a `look` row was followed by a write to an origin of the demo that scout
-// did not list on any scouted page (the request has gone by then); the page is stuck (a StepTimeout, or a settle capped by
-// 'time' that left the context closed: `the page is stuck`); the page is on an origin that is not the demo's after a row, a server redirect (`the page moved to <origin>`);
+// did not list on any scouted page (the request has gone by then); the page is stuck (a StepTimeout, or a settle that ended
+// 'stuck', its context closed: `the page is stuck`); the page is on an origin that is not the demo's after a row, a server redirect (`the page moved to <origin>`);
 // 180 s of film time (`film time cap`); 3 GB of distinct frames (`size cap`). Whether the row that stops is in `steps` depends on the stop:
 // a row that never ran (an intent row, a control that is not the approved one) or that was cut off by an error or a cap is NOT in `steps`
 // (the frames it made are in `frames`); a row that ran to its end and was judged afterwards (a refused move, a look row's write, a stuck
@@ -79,6 +79,8 @@ function frameTaker({ page, stepper, store, signedIn, mask, limits, tally }) {
     store.add(picture);
     if (stepper.now() > limits.filmSeconds * MS_PER_SECOND) throw new TakeLimit('film time cap');
     if (store.bytes() > limits.bytes) throw new TakeLimit('size cap');
+    // Nothing was covered, so the picture is the unmasked page: settle compares it instead of taking a shot of its own.
+    return covers ? undefined : picture;
   };
 }
 
@@ -129,12 +131,11 @@ function movedOff(ctx, row) {
 }
 
 /**
- * The settle ended capped by 'time' on a step that missed its deadline: the stepper closed the context (`page.isClosed()`), so the page is
- * stuck. A frame cap (still animating) is not a stop; nor is a settle that ran into its 20 s real-time cap with the page still open (a page
- * that animates is slow to film at scale 3 and can reach that cap before its 240 frames: the take of /slow/poll in take-stops-browser takes
- * 20.0 s in all, against that 20 s cap).
+ * The settle ended 'stuck': a step missed its deadline and the stepper closed the context, so the page is stuck. A frame cap (still
+ * animating) is not a stop; nor is 'time', the 20 s real-time cap with the page still open (a page that animates is slow to film at
+ * scale 3 and can reach that cap before its 240 frames: the take of /slow/poll in take-stops-browser takes 20.0 s in all).
  */
-const stuck = (ctx, row, result) => (result.settle?.capped === true && result.settle.reason === 'time' && ctx.page.isClosed() ? { row: row.id, reason: 'the page is stuck' } : null);
+const stuck = (ctx, row, result) => (result.settle?.reason === 'stuck' ? { row: row.id, reason: 'the page is stuck' } : null);
 
 /**
  * A `look` row that was followed by a write to an origin of the demo that scout did not list on ANY scouted page of scout.json. The
