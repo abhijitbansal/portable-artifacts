@@ -65,7 +65,7 @@ test('guardrail proof: the import scan sees a use, and misses a package nothing 
   assert.equal(used.has('vega'), false);
 });
 
-const OPTIONAL = { voice: { deps: ['onnxruntime-node', 'phonemizer'], overrides: { 'global-agent': '4.1.3', tar: '8.0.5' } },
+const OPTIONAL = { voice: { deps: ['onnxruntime-node', 'phonemizer'], overrides: { 'global-agent': '4.1.3' } },
   cutout: { deps: ['onnxruntime-node'], overrides: { 'global-agent': '4.1.3' } } };
 for (const [name, want] of Object.entries(OPTIONAL)) {
   test(`optional/${name}: exact dependencies, its overrides, and a lockfile in step with them`, () => {
@@ -77,13 +77,14 @@ for (const [name, want] of Object.entries(OPTIONAL)) {
     for (const [dep, v] of Object.entries(pkg.dependencies)) assert.equal(lock.packages[`node_modules/${dep}`].version, v);
   });
 }
-// onnxruntime-node 1.21.0 asks for tar ^7.0.1, which the node-tar advisories cover up to 8.0.1: the override moves it to 8.0.5 and
-// the lockfile holds a single, unnested copy.
-test('optional/voice: tar is overridden to 8.0.5 and the lockfile resolves a single node_modules/tar at 8.0.5', () => {
+// onnxruntime-node 1.21.0 asked for tar ^7.0.1, which the node-tar advisories cover up to 8.0.1, so 2.5.0 overrode tar to 8.0.5.
+// onnxruntime-node 1.31.1 does not depend on tar at all: the lockfile holds no tar copy, so the override is gone.
+test('optional/voice: onnxruntime-node is pinned at 1.31.1 and no tar is in the manifest or the lockfile', () => {
   const pkg = json('optional/voice/package.json'); const lock = json('optional/voice/package-lock.json');
-  assert.equal(pkg.overrides.tar, '8.0.5');
-  assert.equal(lock.packages['node_modules/tar'].version, '8.0.5');
-  assert.deepEqual(Object.keys(lock.packages).filter((k) => k.endsWith('node_modules/tar') && k !== 'node_modules/tar'), [], 'no nested tar copy');
+  assert.equal(pkg.dependencies['onnxruntime-node'], '1.31.1');
+  assert.equal(lock.packages['node_modules/onnxruntime-node'].version, '1.31.1');
+  assert.equal(pkg.overrides.tar, undefined, 'no tar override');
+  assert.deepEqual(Object.keys(lock.packages).filter((k) => k === 'node_modules/tar' || k.endsWith('/node_modules/tar')), [], 'no tar copy in the lockfile');
 });
 test('the entry files re-export from their own folder, and optional/voice exports only ort and phonemize', () => {
   const read = (f) => fs.readFileSync(path.join(SKILL, f), 'utf8');

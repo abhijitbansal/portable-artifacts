@@ -6,6 +6,247 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-02
+
+A security patch for what the tools read and write, rolled up from the 2.4.1 and 2.4.2 patches, with the review-answer storage fix and an update of make-motion's on-demand voice package (`onnxruntime-node` 1.31.1, which removes `tar` from the tree). The tools no longer run commands from a repository's own git config or git PATH, and they no longer write through a symlink a repository ships. If you run a page builder, make-explainer `gather`, make-scene `rows.mjs git`, make-motion or `bin/install.mjs --project` on a repository you did not make yourself (a download, an unpacked archive, a shared checkout, a pull-request branch), upgrade. This lowers the risk; it does not make a hostile repository safe, and a sandbox is still the right place for a repository you expect to be hostile. make-demo (2.5.0) is touched by both halves: the git check it makes before a take or an import now runs as hardened as the page builders' (it ran the repository's own `core.fsmonitor` command), and the folders and files it writes beside `demo.json` follow the rule below. Its other behaviour and the rest of 2.5.0 are unchanged.
+
+### Behaviour changes to know about
+
+#### make-motion voiceover install: onnxruntime-node 1.31.1
+
+- **The voiceover package moves from `onnxruntime-node` 1.21.0 to 1.31.1, and the `tar` pin of 2.5.0 is gone.** 1.31.1 has no `tar`
+  dependency, so `optional/voice/package.json` drops the `tar` override (the `global-agent` 4.1.3 pin stays) and the lockfile holds
+  no `tar` at all; `npm audit` reports 0 vulnerabilities there. The one new package is `adm-zip` 0.6.1, which only the package's
+  install script uses, and the install still skips scripts (`--ignore-scripts`). `onnxruntime-node` 1.31.1 declares no `engines`
+  field, so the Node 22 engine warning that `tar` 8 printed on Node 20 and 21 is gone; it was run here on Node v24.7.0 only. The package
+  measures about 313 MB installed (it was about 227 MB), plus the 93 MB model on first use, unchanged. An install made before this
+  version still holds 1.21.0: the doctor reports it as needing a reinstall (the reason names `onnxruntime-node` as pinned in
+  `optional/voice/package.json`), and `doctor.mjs --fix kokoro` reinstalls it. Checked on macOS by running both: an install at 1.21.0 was
+  reported, the fix moved it to 1.31.1, and one short voiced film then rendered with audio.
+
+#### Plan pages keep review answers and checklist ticks when browser storage is full
+
+- **Plan pages show saved answers when browser storage is full.** Answers, comments, the reviewer name and verdict
+  still appear and can be exported. A change that cannot be saved stays on the page, and the next save that works
+  carries it and clears the warning. A tab that loaded saved answers from a full store receives answers another tab
+  saves, except for items you changed there and have not saved yet.
+- **Saved HTML reviews keep answers when another tab saves.** A partial review preserves answers carried only
+  in the file. Clearing a field in another tab also clears it in the opened review, even when a newer file
+  brought back a previously cleared answer. A failed first save protects edits made here while other items
+  can still receive updates.
+- **The "plan changed" note goes after a save.** When a plan was edited after answers were saved, the first new
+  answer saved in that tab replaces the old entry, and the note in that tab now disappears with it.
+- **Checklists keep saved ticks when browser storage is full.** With ticks saved and a full store, a checklist
+  used to show none, and the next tick that fit replaced the page's saved ticks. Now saved ticks show, a tick that
+  cannot be saved waits for that checklist's next save that works, and its "won't be saved" note clears after that
+  save. Another tab's ticks still arrive, except for ticks you changed here and have not saved yet.
+- **Rebuild to get the fix.** A page carries its runtime inside the file, so pages built with an earlier version
+  keep the old behaviour until you build them again from the same spec. A page already downloaded with Save as HTML
+  also keeps its old runtime. To carry its answers into a rebuilt page, open the rebuilt page at the same address in
+  the browser that still holds those answers for the same plan; otherwise enter them again.
+
+#### What the tools write: symlinks, output folders and temp files
+
+- **make-demo's own folders and files.** make-demo (2.5.0) came after this work and made its folders with a bare `mkdirSync`. Now `scout/`,
+  `click-plan/`, a take's `frames/` and `downloads/`, and the demo folder itself (for `take.mjs` and `import.mjs`) are checked as any other
+  output folder: one that leads out of its repository is refused in one line. A `click-plan/` or `scout/` that is itself a link is refused
+  before any old `p<n>.jpg` is deleted in it (a repository could ship `click-plan -> ~/Pictures`). `scout.json`, the scout and click-plan
+  pictures and `click-plan.json` are written to a temp file and renamed over their name, so a link planted there is replaced, not followed
+  (`scout.json` used a temp name made from the process id). Guarded by `shared/test/no-bare-mkdir.test.mjs`, which fails a skill script that
+  makes an output folder with a bare recursive `mkdirSync` (it failed on make-demo's four calls), and by `write-contain.test.mjs` and
+  `take-folder-git.test.mjs` in make-demo.
+- **A build wrote through, or into, a symlink that a repository shipped.** A repository can ship a symlink where a tool
+  writes: the page (`.scratch/<slug>.html`), a default folder (`.scratch`, make-dashboard's `dist`, a `--shots` folder, make-motion's
+  `<name>.sheets`, `out`, `.voice`, `.clips`) or a name another tool picks (the `--md` twin, `scene-rows.json`, a `locate` picture, a
+  cutout, `.gemini/commands/<skill>.toml`). A build then overwrote the file the link points at, put its output outside the
+  repository, and in make-motion's sheets step deleted the PNGs in the target of a linked `<name>.sheets`. By reading the code,
+  make-explainer's old temp name `<page>.html.tmp` was also guessable. Now the tools
+  that write files, except those named under "Not covered" below, make one check before they create, write or delete anything: when the folder is inside a git repository
+  (a `.git` folder or file on its path, so a linked work tree and a submodule count; every such ancestor is checked, a home
+  folder that is itself a repository included), the real path of the folder, or of its deepest part that exists, must lie
+  inside that repository. A symlink that leads outside stops the tool with one line naming the link and the repository; a link
+  that stays inside is allowed; a link that leads nowhere is refused. It covers the default folders and your own `--out`,
+  `--shots` and `$PA_OUTPUT_DIR` alike, a spec reached through a linked folder that is itself a repository, the `--world`
+  rewrite of a scene spec, and `bin/install.mjs --project`. What changes for you:
+  - an explicit `--out` (or `--shots`) through a link in the repository that leads outside it is now refused; pass the folder's
+    real path instead;
+  - an `--out` that names a symlinked file now replaces the link (before, the file behind it was overwritten, except in
+    make-explainer, where that was deliberate); a link to a folder there is an error, as a folder is;
+  - the writers below write a temp file `.pa-<hex>.tmp` beside the path (owner-only until the text is in) and rename it over it:
+    the page builders, the `--out` file of `scaffold`, `gather` and `rows.mjs`, the `--md` twin, make-explainer's assets and
+    manifest, `shot.mjs` and the scene check shots, make-motion's sheets, `locate` pictures and cutout picture, and the
+    installer's TOML files. There, an `--out` that names a named pipe, socket or device is refused in one line (2.4.0 opened it and
+    wrote into it), and exactly `/dev/stdout`, `/dev/stderr`, `/dev/null`, `/dev/tty`, `/dev/fd/N`, `/proc/self/fd/N` and
+    `/proc/<pid>/fd/N` are written in place as before (`/dev/shm` is an ordinary folder). An existing regular file keeps its
+    mode and, when you may give it, its group (otherwise the group bits are dropped; a mount that refuses the chmod leaves an
+    owner-only file); one that is not writable is an error, as a plain write reports it (make-explainer replaced such a page
+    before). Screenshots are taken to memory and written the same way. If the file system cannot do the rename, the tool
+    reports the error and does not write in place;
+  - the other make-motion writers (the MP4, its poster, subtitles, the beats file, the inspect files, the batch manifest and the
+    storyboard plan) keep their own partial file and rename it into place: a rename replaces a named pipe or a read-only file at
+    the name without opening it, the replaced file's mode is not kept, and a path under `/dev/` is not written in place. They
+    make and check their folder as the writers above do. The clip cutout and the render write into a private folder beside the
+    output;
+  - make-explainer's `.pa-assets.json` is no longer opened when it is not a regular file (a named pipe there hung the build), and its
+    assets folder and make-motion's sheets folder sweep a `.pa-<hex>.tmp` that a killed build left;
+  - a backslash in a folder or file name is one letter of the name on macOS and Linux, as it is to the system. The check read it
+    as a separator, so a link in such a folder was not seen, and a repository below a folder with a backslash in its name was
+    refused for no reason. Both are fixed;
+  - the path is folded once (`..` is text) and the folded path is the one that is checked, made and written; `--out l/../x` no
+    longer lets the check and the write look at two places. A path in the repository's own `.git` is refused as an output;
+  - a folder the tool cannot read, a name over the limit, a link loop or a null byte in `--out` is a one-line usage error (exit
+    2, valid `--json`), not a stack trace, in every command;
+  - make-motion's sheets folder that is itself a link is refused even when it stays inside the repository, and the sheets step
+    deletes only the names it writes (a shot id and `.png`), not every picture in the folder;
+  - make-motion's sweep of what a killed render left removes a private work folder only when a marker in it (the render's pid,
+    host and a random token) names a process that has ended, the folder is yours and holds only the two video files and the
+    marker, and nothing in it was written for an hour. It skips, and never fails on, a folder it cannot read or that another run
+    removes meanwhile. It removes the `.<name>.partial-<pid>.mp4` file of an older run after an hour, if it is a plain file. A
+    clip-frame cache entry that is a link is replaced, not read, and its target's times are no longer set;
+  - make-dashboard's DuckDB spills to a private folder in the system temp folder (removed at close), where it used `.tmp` under
+    the working folder;
+  - `agents.mjs write` and `write-reviewer` (also run by the doctor's fix) check a project agents folder like any other output
+    folder; `~/.claude/agents`, `~/.copilot/agents` and `~/.codex/agents` under your home stay unchecked;
+  - `bin/install.mjs --project` ran npm in a folder inside the repository, and npm looks upward from its folder for the root it
+    works on, so a repository's own workspace settings could make npm treat the repository as that root. npm now runs with
+    `--prefix` set to its own folder and workspaces off. Checked offline with an empty-dependency fixture, npm 11.5.1 on macOS;
+    other npm versions were not run.
+
+#### What git is allowed to run: config, PATH and environment
+
+- **The page builders ran the repository's own `core.fsmonitor` command.** When a page is built into
+  `<git root>/.scratch` (the default whenever the spec sits in a git repository), `build.mjs` and `make.mjs` of make-diagram,
+  make-explainer and make-scene ask git whether that folder is ignored, to print a one-line note. They asked with the
+  repository's own config in force, so its `core.fsmonitor` command ran, a missing `.gitignore` blob in a partial clone
+  could start a lazy fetch through the repository's remote settings, and a named pipe at `.gitignore` hung the build. By
+  reading the code, this has been so since 2.1.0 (not run on earlier versions). It was also the next step of the documented
+  recap flow, after `gather`. Now the question is asked with `--no-index`, `core.fsmonitor=false`, the repository's hooks off,
+  no lazy fetch, and a 5 second limit; a repository that cannot answer in time, or at all, gets no note.
+- **On macOS and Linux, a relative PATH entry could pick a `git` inside the repository.** git is started with the
+  repository as its folder, so a PATH entry such as `.`, an empty one (a leading or trailing `:`) or `node_modules/.bin`
+  finds a program of the repository's before the real one (run on macOS). By reading the code, 2.4.0 started git the same
+  way. The git environment of `gather`, `rows.mjs git` and the page builders now keeps only the absolute PATH entries
+  outside the repository (so the `<repo>/node_modules/.bin` that `npm run` puts on PATH is dropped too, by its real path).
+  The repository here is the folder with the nearest `.git`; see the limits below for what that leaves open.
+  A work tree that holds your own tools (a dotfiles repository at your home folder) loses those entries; if git is then not
+  found, it is reported as not found, instead of being looked up in the repository. The Windows spelling
+  (`Path`) and the `;` delimiter are handled and unit-tested through a platform option, not run on Windows; see the
+  Windows limit below.
+- **A relative `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` or `GIT_EXEC_PATH`** named a place inside
+  the repository, which git used as your own config or programs. These variables now reach git only with an absolute value.
+- **`gather` counted untracked files only if the config let it.** `status.showUntrackedFiles=no`, in the repository's config
+  or in yours, made new files read as clean. `git status` now runs with `--untracked-files=normal`. Ignore rules still count, and a
+  repository's config can name an ignore file of its own (`core.excludesFile`).
+- **`gather` refuses a repository whose work tree does not contain the folder you gave it.** `core.worktree` can name any
+  folder, and `gather` then reported that other folder's history. Linked worktrees, submodule checkouts, subfolders and
+  symlinked paths work as before. A repository nested in another one can still name the outer one. `rows.mjs git` reads commits only and is not affected (checked).
+- **`gather` and `rows.mjs git` now read the repository's git config as raw bytes, and a config they cannot read counts
+  as untrusted.** Before, they asked git to search the config for risky settings, and in a UTF-8 locale (the usual one) git
+  fails that search without any output when a setting's name contains bytes that are not valid text. The 2.4.0 check
+  read that silence as "nothing found", so a repository could hide a filter driver from it and `gather`'s `git status`
+  ran the repository's command; the same silence let a partial clone past both tools, where a lazy fetch runs the
+  repository's own remote settings (that route needs a git that ignores `GIT_NO_LAZY_FETCH`, see the correction below).
+  Anyone who ran `gather` or `rows.mjs git` on an untrusted repository with 2.4.0 was
+  exposed (versions before 2.4.0 had no check at all). Now:
+  - the whole config is listed (at most 16 MiB a call; `gather` makes two listing calls, `rows.mjs git` one) and checked
+    in Node, never matched by git. A listing that fails, is malformed or holds no entry of a repository of its own
+    (an empty `.git/config` is one cause, and the message says so) makes `gather` and `rows.mjs git` refuse ("cannot read
+    the git config"), and makes the dirty check skip (`dirty` is `null`, with a warning) where it would otherwise have run.
+    A repository config without `core.repositoryformatversion` is read, as in 2.4.0. A listing over 16 MiB, a git call that
+    times out and a missing git are each reported as themselves, and no second git call follows a timeout;
+  - the uncommitted-changes check is skipped when the repository's own config defines a filter driver, a git-lfs extension
+    (`lfs.extension.<name>`, in any letter case) or a hook (`hook.<name>`; a defence in depth, see below), when it holds
+    a value or a key that git-lfs could read as an extension, or when the work tree or HEAD has a `.lfsconfig`. An
+    ordinary value with a line break, such as the description `git branch --edit-description` writes, no longer skips it;
+  - when `git status` fails or is stopped, or `git ls-tree` fails, `dirty` is `null` with a warning that says the check
+    did not run. In 2.4.0 a failed `git status` gave `dirty: false`;
+  - your global and system config still do not count (git-lfs itself was not run against this release, so a repository set
+    up with the default global `git lfs install` is untested); linked worktrees, submodule checkouts,
+    `extensions.worktreeConfig` and sha256 repositories still work.
+- **Every git call now runs with `LC_ALL=C` (except `git status`, which keeps your locale for your own global filters),
+  `core.fsmonitor=false`, the repository's hooks off (`core.hooksPath` at the null device), no optional locks and no lazy
+  fetches.** The hook and `hook.<name>` rules are defence in depth: git runs hooks only when it rewrites the index or
+  updates a ref, which these read-only calls do not do. The git environment also drops `GIT_SHALLOW_FILE`,
+  `GIT_GRAFT_FILE`, `GIT_REPLACE_REF_BASE`, `GIT_ATTR_SOURCE`, `GIT_REFERENCE_BACKEND`, `GIT_IMPLICIT_WORK_TREE`, `GIT_PREFIX`
+  and the `GIT_*_PATHSPECS` switches, which point git at other files or change how paths match.
+- **`gather` runs with `safe.bareRepository=explicit`** (a git too old to have that setting ignores it), so a bare
+  repository planted inside the folder is not picked up. `rows.mjs git` does not set it: it reads the repository you name,
+  so a bare or mirror clone works as in 2.4.0, and it runs only `config --list`, `rev-parse` and `log`. File names and commit subjects
+  still come back exact.
+
+### Known limits kept in this release
+
+- The folder check looks for a `.git` on the path of the folder. A folder with none (an unpacked archive, a download, a copy
+  without its history) is not checked, and a link there is followed as before. It sees the path the tool is given: a folder
+  reached through a link by your shell (`cd` into it) is already its real path when the tool starts.
+- The check and the write are two steps: a process that swaps a link in between is not stopped. make-explainer's assets
+  are written by name into a folder checked once, and the voice, clip-frame and decode caches use names a repository could
+  guess inside a folder that passed the check; those are races only. A hard link to an existing file is replaced, not
+  written through (the other name keeps the old text), but a file the tool writes in place by name (an asset copied over a
+  hard-linked one) is not covered.
+- A replaced file loses its owner, ACL entries, extended attributes and setuid/setgid bits. A layout that let an in-place write
+  work and a rename fail (a single file mounted into a container, a read-only folder with a writable file, a sticky folder with
+  another user's file, a mount that refuses the rename) now reports the error.
+- On Windows none of this was run: a rename over a file another program holds open fails where an in-place write could succeed,
+  and a junction counts as a link only if Node reports it as one.
+- Every repository on the path must contain the real path, not only the innermost: a link out of a submodule into its parent
+  repository is refused, and so is a link out of a project folder under a home folder that is itself a repository.
+- Not covered: make-demo's new-file writes (`take.json`, frames, the contact sheet, downloads, the film and guide drafts, an import's files): each goes into a `take-<n>/` or `import-<n>/` folder the run has just made, or is created exclusively, so a link planted at the name is never followed, but they are not renamed into place; the cloud-icon cache of make-diagram (`MAKE_DIAGRAM_ICON_DIR`, `icons.mjs import`), the doctor's installs, make-diagram's
+  developer script `build-icons.mjs`, the eval harness, and `bin/install.mjs` for a user install under your home folder.
+- The check looks at the path as it is named. A path that reaches a repository through your own link into one of its
+  subfolders (`alias -> repo/sub`, then `alias/out` a link out) is not checked, nor is one spelled `/.vol/<dev>/<ino>/...` on
+  macOS. A link inside the repository to the same folder spelled `/System/Volumes/Data<repo>/...` is refused although it
+  stays inside.
+- A repository under your home folder, with `~/.cache` (or `$CLAUDE_PLUGIN_DATA`, or `~/.agent`) linked to another disk, has the
+  model download refused; there is no flag to pass a real path there. `docs/.git` planted in a folder (a dangling link is
+  enough) makes a link below it a refusal naming `docs` as the repository: a denial only. An unreadable ancestor counts as "no
+  repository" when the tool looks for `.git`.
+- `--out /dev/stdout` when stdout is a socket (an agent harness that starts the tool with socket pipes): Linux refuses to open
+  it (ENXIO) and the tools that print their file with `--out` (`scaffold`, `gather`, `rows.mjs`) say so in one line, exit 2;
+  macOS duplicates it and works. Write to a file or a real pipe. A reader that closed the pipe reports the code `EACCES`.
+  `--out /dev/fd` as a folder is an error naming a path inside it.
+- A killed render of a version before this one left its work folder with no marker: it is never swept, delete it by hand. The
+  cutout's `clip.webm` work folder (`.pa-xxxxxx`) a killed cutout left is not swept either. A `.pa-<hex>.tmp` left in a plain
+  output folder (not a sheets or assets folder) is never swept, and two runs at once in one sheets or assets folder can remove
+  each other's live temp file, so the second fails at its rename. A `.<name>.partial-<pid>` name a repository planted may be
+  deleted by a writer that finds it in its way, inside the repository only.
+- `batch` and `--compare-looks` start the browser and draw before a refused folder is reported (nothing is written);
+  `--preview` has no early check, its caches check themselves.
+- On Windows, a path such as `D:x` (a drive, no slash) is not told apart from a relative path by the check; it may be refused or
+  pass wrongly (not run on Windows).
+
+- Your own global filter drivers still run on the files a repository's attributes select, in that repository's folder, so
+  a filter that loads code or finds programs from the current folder can load the repository's.
+- The PATH rule covers git only. make-motion's `ffmpeg` and the doctor look programs up on your PATH as it is, so do not
+  keep `.`, a relative entry or a folder of the repository on PATH.
+- The PATH rule looks at the nearest `.git` above the folder git starts in. An absolute PATH entry is kept when it lies in
+  an outer repository, in the main checkout of a linked worktree, in a superproject, or above the folder when no `.git` is
+  found; when a `.git` entry that is not a valid repository lies between (the rule stops there); when it is a link that leads out of the repository; or when it is spelled through a file-system alias (macOS
+  `/System/Volumes/Data`). Keep folders of a repository you do not trust off PATH: do not start the tools through its
+  `npm run` or its direnv. `gather --repo` given such an alias path is refused.
+- An absolute `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` or `GIT_EXEC_PATH` that names a folder
+  inside the repository still counts as your own.
+- When the PATH rule leaves no entry, the message says git is not installed.
+- A folder whose name ends in a space is not handled.
+- The time limit stops git; a filter it started may run on.
+- A second process that writes into the repository between `gather`'s config check and its `git status` is not guarded
+  against.
+- A `.lfsconfig` that exists only in the index is not seen by the skip rule.
+- `lfs.storage` in the repository's config can name where a global git-lfs filter stores objects.
+- Files git opens before the config check (`include.path` files, attribute and ignore files, the alternates): a named pipe
+  is stopped at the time limit; a network path would be opened (Windows UNC paths, Linux autofs mounts; not run).
+- On Windows, git is started by the name `git`, and Node's program lookup there is believed to start in the folder the
+  process is started in (from memory of libuv, not verified, not run on Windows), so a `git.exe` in the repository may be
+  found before PATH is consulted. The PATH rule above would not close that. Treat the PATH fix as macOS and Linux only,
+  and run a repository you do not trust on Windows in a sandbox.
+
+### Correction to the 2.4.0 notes
+
+- The 2.4.0 entry below says git honours `GIT_NO_LAZY_FETCH` from 2.44. It is honoured from git 2.45.0, and by the
+  backports 2.39.4, 2.43.4 and 2.44.1, among others; git 2.44.0 and other releases without the backport ignore it. The
+  partial-clone refusal never depended on it, so nothing changes in what is refused. The comments, tests and docs now say
+  2.45.0.
+
 ## [2.5.0] - 2026-11-30
 
 make-demo is the sixth skill: a demo film and a guide page of a web product, from a URL and a few use cases. It is the one

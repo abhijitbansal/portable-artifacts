@@ -268,7 +268,9 @@ your project folder):
    the page's `file://` URL alone on its own line. With no `--out` the page goes to
    `$PA_OUTPUT_DIR` if that is set, else `<git root>/.scratch/<slug>.html` when the spec sits in
    a git repository, else `~/.agent/diagrams/<slug>.html`. `--out file.html` or `--out dir` overrides all of
-   these; an `--out` that does not end in `.html` is a folder. Add `.scratch/` to `.gitignore`
+   these; an `--out` that does not end in `.html` is a folder. A symlink at the page's path is replaced by the
+   page, never written through, and in a git repository a symlink on the folder's path that leads outside it is refused
+   (pass the folder's real path). Add `.scratch/` to `.gitignore`
    (the build prints a note when it is not ignored). `--theme <name>` overrides the spec's
    theme: `blueprint` (default), `paper`, `ink`, `editorial`, `dusk`, `press`,
    `poster`, `mono` or `brief`. `--format svg --out diagram.svg` writes one standalone SVG
@@ -334,9 +336,21 @@ your project folder):
    `main`, then `master`, preferring origin's copy when it is ahead. It does
    not run commands from the repository's own git config, so it refuses a
    partial clone (made with `--filter`; use a full clone) and needs git 2.26
-   or later. When that config defines a filter driver or a git-lfs extension,
-   or the work tree has a `.lfsconfig`, it skips the uncommitted-changes check
-   (`dirty` is `null`, with a warning). Each git call is stopped after 60 seconds.
+   or later. When that config defines a filter driver, a git-lfs extension or a
+   hook (a hook only as defence in depth), holds a value or a key that git-lfs
+   could read as an extension, or cannot be read (an empty `.git/config` is one
+   cause), or the work tree has a `.lfsconfig`, it skips the
+   uncommitted-changes check (`dirty` is `null`, with a warning); the same when
+   `git status` itself fails. It reads that config as raw bytes, so a name that
+   is not valid text cannot hide a setting. It refuses a repository whose work
+   tree does not contain the folder you gave, and counts untracked files whatever `status.showUntrackedFiles` says. Each git call runs with `core.fsmonitor` and the
+   repository's hooks off, only the absolute entries of your PATH that lie outside the repository (up to the nearest `.git`; see the 2.5.1 limits in the changelog), and a relative `HOME`, `XDG_CONFIG_HOME`,
+   `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` or `GIT_EXEC_PATH` dropped; git is
+   stopped after 60 seconds (a filter it started may run on). Your own global
+   filter drivers still run on the files the repository's attributes select, in
+   that repository's folder. The PATH rule covers git only: make-motion's ffmpeg
+   and the doctor look programs up on your PATH as it is, so keep `.`, relative entries and folders of the repository off PATH. A folder whose name ends in a space is not handled.
+   This lowers the risk; run a repository you expect to be hostile in a sandbox.
 2. `scaffold.mjs recap --facts facts.json --out explainer.json` writes a starter
    file (also `checklist`, `concept` and `slides`). `concept` and `slides` take no facts. Without `--facts`, `recap` is a shorter skeleton (tl;dr, how it works, risks: no numbers, files or timeline) and `checklist` has one TODO area group plus the regression group.
    The numbers, file list, timeline and checklist groups are filled in; every
@@ -405,14 +419,23 @@ asks for changes or rejects each approval, answers each question, gives an
 overall verdict and a name, then presses Copy answers or Download
 `plan-answers.json`, or Save as HTML. Answers are saved in the reviewer's browser, keyed by the
 plan's `key` and a hash of its content, so answers to an edited plan are
-flagged instead of reused. **Save as HTML** is a button in the sticky contents
+flagged instead of reused. If the browser's storage is full, saved answers still appear and can be exported (a
+checklist's saved ticks still appear too), and the not-saved warning shows. A change that cannot be saved stays on the
+page, and the next save that works carries it and clears the warning. A tab that loaded saved answers from a full store
+receives answers another tab saves, except for items you changed there and have not saved yet. Pages built before
+2.5.1, and files already downloaded with Save as HTML, keep the old behaviour; rebuild the page, then open it at the
+same address in the browser that still holds your answers, or enter them again.
+**Save as HTML** is a button in the sticky contents
 menu on the left (a corner button on a phone, or on a page too short for a
 menu): it downloads `<key>-answered.html`, this same page with the answers put
 inside it. Opening that file shows the answers again, in any browser, with no
 storage needed, so it can be kept, shared with others or handed to the agent. If this
 browser already holds a newer answer for the same plan (or one written before saved
 pages existed), that answer wins; otherwise the file's answers are shown, and nothing
-is written to this browser until the reader changes something. The agent reads the
+is written to this browser until the reader changes something. Until that first save succeeds,
+answers carried only in the file stay on the form when a second tab saves a partial review.
+Edits from another tab appear here, including deliberate clears. The first successful save
+combines both reviews, with items edited here taking precedence. The agent reads the
 answers as they were saved in the file, not what a browser shows later. The reviewer's
 theme choice is not baked into the file. A saved page is a full web page, not inert
 JSON: open one only if you trust whoever sent it, and give it to the agent only through
@@ -539,7 +562,7 @@ make-motion 2 reads version 2 films only: a script of shots in one JSON file, `f
 
 **Audio is opt-in.** The agent adds a `voice`, `music` or `sound` only when you ask for sound ("with a voiceover", "with background music from music.mp3"). A prompt that says nothing about sound renders silent. In `viral` mode the designed cues play unless the film says `"sound": "off"`.
 
-- **Voiceover.** `"voice": { "name": "af_heart" }` at the root; the narration is made on this machine. The agent asks once to install the voice package (about 227 MB, `doctor --fix kokoro`, measured with `du -sk` over the 23 packages of `optional/voice/package-lock.json` in an existing install, 221676 KiB, on 2026-11-18) and a model of about 93 MB, downloaded once on first use (the five pinned files total 92,886,949 bytes; one pinned commit, each file SHA-256 checked). `make.mjs --list voices` prints the voices without loading the model. The only claim this document makes about the voice is a measured one: on the held-out fixture lines (13 word starts that follow a silence, `node skills/make-motion/scripts/v2/voice/accuracy.mjs --json --speed 1`, 2026-11-18), the predicted start was a median 9 ms from the onset ffmpeg's silence detector found (90th percentile 27 ms, worst 250 ms). Nobody has listened to the audio, so the agent says what the run printed and never that it sounds right.
+- **Voiceover.** `"voice": { "name": "af_heart" }` at the root; the narration is made on this machine. The agent asks once to install the voice package (about 313 MB, `doctor --fix kokoro`, measured with `du -sk` after `npm ci --ignore-scripts` of the 18 packages of `optional/voice/package-lock.json`, 305828 KiB, on 2026-12-02) and a model of about 93 MB, downloaded once on first use (the five pinned files total 92,886,949 bytes; one pinned commit, each file SHA-256 checked). `make.mjs --list voices` prints the voices without loading the model. The only claim this document makes about the voice is a measured one: on the held-out fixture lines (13 word starts that follow a silence, `node skills/make-motion/scripts/v2/voice/accuracy.mjs --json --speed 1`, 2026-11-18), the predicted start was a median 9 ms from the onset ffmpeg's silence detector found (90th percentile 27 ms, worst 250 ms). Nobody has listened to the audio, so the agent says what the run printed and never that it sounds right.
 - **Music.** `"music": { "bed": "pulse", "bpm": 92 }` (a synthesised bed: `pulse`, `drift` or `tape`) or a file you supply, `"music": { "src": "data/music.wav" }`. `beats.mjs data/music.wav` finds the beat grid of a music file with a local detector and writes `data/music.beats.json`; name it in `music.beats` and set `music.snap` so the cuts move onto the beats. It exits 1 with `no steady beat found` when the track has none; `--bpm` forces a tempo when the detector picks the wrong one. `--no-music` renders the film without its music, for a second delivery with no bed or track: the music is still planned, so the cuts stay where `music.snap` put them and the picture is the same film (it does nothing on a film with no music, and says so).
 - **Cues.** `"sound": "on"` turns on the designed cues, synthesised on this machine (`pop`, `click`, `whoosh`, `chime`, `impact`, `riser`, `swoosh`, `drop`, `ding`, `sub`, `paper`, `marker`, `erase`); a `cues` list, `[{ "at": 2.5, "cue": "pop" }]`, places your own. `audio` adds extra sound files, `[{ "src": "ding.wav", "at": 3 }]`. A cue that sounds more than once rotates through three takes in time order (the first as it was, the second a little higher, the third a little lower, each with its own noise), so a repeated whoosh does not sound stamped.
 - **Overlays.** `"overlays": { "logo": { "src": "assets/logo.png", "corner": "top-right" }, "progress": true }` puts a logo and a progress bar over the film itself: they are drawn after the cut, so no transition moves, fades or breaks them. The logo is a picture inside the film's folder; the bar fills from left to right over the film's length, on the frame's edge. A progress bar changes every frame, so held frames are not reused and the render captures every frame, which takes longer. The look decides the corner, size and colours, and `marker` draws no bar. The fields are in `skills/make-motion/references/schema.md` under Overlays.
@@ -576,7 +599,8 @@ make-motion 2 reads version 2 films only: a script of shots in one JSON file, `f
    with `columns`; for git history, `rows.mjs git --weeks 12` writes
    `scene-rows.json` (commits per top-level folder per ISO week), which the spec
    reads as `data.file`. Like `gather.mjs`, it refuses a partial clone and an
-   older git than 2.26, and stops a git call after 60 seconds.
+   older git than 2.26, uses only the absolute entries of your PATH that lie outside the repository (up to the nearest `.git`; see the 2.5.1 limits in the changelog), and stops git after 60 seconds (a filter it started
+   may run on). It reads a bare or mirror clone you name.
 2. Writes `scene.json`: a title, `data` (rows of `group`, `t`, `value`) or a
    `lift`, an optional `world` and a `tour` of up to 12 camera stops. It copies
    the closest file in `references/examples/`.
@@ -784,7 +808,7 @@ explains the spec, then prints the exact `validate`, `build` / `render` and
 | `… is installed but its dependencies are missing` | Run `npm ci --ignore-scripts --omit=dev` inside the named sibling skill's folder |
 | `dashboard: source "x" is postgres, a network source; explainer charts read local files only` | A build never uses the network. Export the query to CSV or Parquet and point a file source at it |
 | `gather.mjs` prints `… is not a git repository` or `base "x" does not exist` (with the branches that do) | Pass `--repo <folder inside the repository>` and a real `--base <branch>` |
-| `gather.mjs` or `rows.mjs git` prints `this is a partial clone …` or `cannot read the git config of … (needs git 2.26 or later)` | Run it on a full clone (made without `--filter`) and update git to 2.26 or later. A git call over 60 seconds stops with its own one-line error |
+| `gather.mjs` or `rows.mjs git` prints `this is a partial clone …` or `cannot read the git config of … (needs git 2.26 or later, …)` | Run it on a full clone (made without `--filter`) and update git to 2.26 or later; a folder that holds no repository config of its own is refused the same way. A git call over 60 seconds stops with its own one-line error |
 | `make-motion cannot render this spec: it needs ffmpeg and a Chromium browser` | Install both (see the README requirements), or render the clip first and use `video` with the `.mp4` |
 | `check: skipped (no browser: …)` from any skill's `check.mjs` (make-scene also skips when the browser has no WebGL) | Expected without Playwright or Chromium; the page is still built. A skipped check is not a pass: `--json` carries `"skipped": true`. To run the check, use the command the skip line prints (`doctor.mjs --for check --fix dev_deps` or `--fix chromium`), or `npm ci --ignore-scripts` then `npx playwright install chromium` inside the skill folder |
 | `npx playwright install chromium` hint on render | Install Chromium once inside the skill folder (Linux: `npx playwright install --with-deps chromium`), or install Google Chrome for the fallback |

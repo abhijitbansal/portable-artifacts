@@ -98,7 +98,7 @@ case (`--setting-sources project` does not remove them, and the first would over
 the default `prompts/<skill>.json` (which stays as it is, so committed
 summaries remain comparable). An unknown set exits 2 with
 `unknown --set "x"; available for dashboard: kinds`. `--only` and
-`--limit` apply after `--set`. Motion has no set (see "Motion sets" below). The sets are:
+`--limit` apply after `--set`. The sets are: motion `budget` (see "Motion sets" below),
 explainer `features` (Simple English, a plan round trip, embeds by file, an edit, `kpis`, `cards`, `image`, `details`
 and `diff` sections), dashboard `kinds` (the six chart kinds the default set does not name) and diagram `cloud` (AWS icons).
 
@@ -111,6 +111,108 @@ agent wrote into its saved spec (every skill asks for it, motion included),
 or `-` when it wrote none. It is what the agent self-reported, not a check
 of which model ran. (The harness rebuilds each page from the spec without
 `--model`, so the page carries nothing the spec does not.)
+
+## The `claude-stream` host and the arms driver
+
+`claude-stream` is the `claude-director` command without the agent tools, the subagent and hook flags and the agent file, at
+effort high, with `--model` and `--budget`; its stream is read for cost, calls, pictures, renders, drafts and tokens, so its
+console line has no "delegated" fragment. `run-arms.mjs` runs one prompt set through several copies of a skill ("arms", each
+an `--arm name=<skill folder>`), one session at a time, under one spend ceiling: `--budget` caps a case, `--max-total` caps the
+run, and a case starts only if the spend so far, what is in flight and `--budget` plus a 10% reserve fit (`--max-budget-usd` stops a
+session after the call that crosses it, so a case can cost more than its budget; a case whose stream has no cost event is charged the
+whole budget). `--model` is required for a host that takes one. Each finished case is appended to `<out>/cases.jsonl` and its files kept
+in `<out>/cases/<prompt>/<arm>/`; `--dry-run` starts nothing.
+
+Crash safety. Before a host starts, `{ prompt, arm, started: true, chargeUsd: <budget> }` goes to `<out>/inflight.jsonl`, and the moment
+the host exits (before scoring) its cost goes there too; a scoring that throws is recorded as `scoringError`, not lost. `--resume` charges
+a case that started and never finished its transcript cost (the whole budget when it has none), records it as a failed case with
+`interrupted`, and does not run it again; `--retry <prompt>:<arm>` (repeatable) runs it again, as it does a host fault or a scoring
+failure (a finished result, even a failed one, is refused: running it again would re-roll the experiment), its charge added to
+the old one, and its folder is moved aside as `<arm>.old-<n>`, never deleted. A workdir that cannot be removed is named in
+`workdirLeft`; it never loses the case. SIGINT and SIGTERM kill the host's process group, keep the
+transcript (written as the host prints), record the case `interrupted` and exit 130. `<out>/driver.lock` holds the pid and refuses a second
+live driver (a lock whose pid is dead is taken over). A host fault (an `is_error` result that is not the budget cap, an unreadable stream,
+or a non-zero exit with no result and no timeout) is recorded `hostFault`, charged its reported cost, and stops the driver with exit 4,
+since a usage or sign-in limit would fail every later case; `--retry` runs it again. A budget cap and a timeout are case failures.
+
+`<out>/plan.json` records the model, budget, timeout, host, ceiling, each arm's folder with a hash of its SKILL.md and scripts, and the
+prompts with their hashes, so a verdict counts a prompt that never started as missing. `--resume` refuses when any of them differ (naming
+which), and a larger `--max-total` needs `--raise-ceiling`; `--limit` may grow on a resume, never shrink. The exit code is 0 when every case
+ran (whatever its result), 2 for a usage error, 3 when the ceiling stopped the run, 4 for a host fault and 130 for a signal. The driver
+scores with the repository's own skill folder, not the arm's copy; a case's `mp4` is true only for a non-empty `out/film.mp4` written after
+the session began (a film under another name is `mp4: false` with `otherMp4`). `--packets` writes the blind sheet packets under
+`<out>/blind/` and the key to `<out>/private/key.json`: give the raters only `blind/<prompt>` paths, never `<out>`, whose `cases/` names
+every arm. `--verdict` applies the pass rule (spec 5.4) to the cases and the readers' replies (`<prompt>.<reader>.json`, one per reader
+per prompt, holding the reply text with its `{ "ranks": { "<name>": 1 } }`) and writes `verdict.md`: the cost ratio comes from
+`usage.costUsd` (a prompt with none on either side is unmeasured and blocks the verdict), "worse than A" needs 2 of 3 readers (two readers
+decide only when they agree), the limit of 2 prompts rated worse is a count whatever the number of usable prompts, and the prompts' missing
+`expect` features are listed beside it, never part of the rule. BILLED: one session per case, up to `--budget` each.
+
+```bash
+node run-arms.mjs --skill motion --set budget --host claude-stream --model sonnet --arm A=<folder> --arm D=<folder> --arm C=<folder> \
+  --budget 1.00 --max-total 20 --timeout 1800 --out <dir> [--resume [--retry <prompt>:<arm>] [--raise-ceiling]] [--limit n] [--dry-run]
+node run-arms.mjs --packets --skill motion --set budget --out <dir>
+node run-arms.mjs --verdict --out <dir> --ratings <dir>
+```
+
+## Token budget work: where it stopped (2026-11-24)
+
+**Status: stopped after the measurement. No skill changed.** The branch `feat/motion-token-budget` holds the design
+([`2026-11-23-motion-token-budget-design.md`](../../../docs/superpowers/specs/2026-11-23-motion-token-budget-design.md)), the Phase 1
+plan ([`2026-11-24-motion-token-budget-p1.md`](../../../docs/superpowers/plans/2026-11-24-motion-token-budget-p1.md)), the arms driver, the
+`budget` prompt set and the result
+([`summary-motion-token-budget-2026-11-24.md`](results/summary-motion-token-budget-2026-11-24.md)). Phase 2 (the short path, `--draft`,
+`start.mjs`, skipping an unchanged render) was gated on that result and is not built.
+
+**Why it stopped.** The rule, written before the run, was a median cost at most 0.80 of today's skill and a film rated worse on at
+most 2 of 10 prompts. Neither shorter version met either part:
+
+| Version | Median cost against today | Total, 10 films | Rated worse | Mean rank (1 best) |
+|---|---|---|---|---|
+| A, today's skill | 1.00 | $3.67 | - | 1.77 |
+| D, short path over existing commands | 0.98 | $3.53 | 6 of 10 | 1.93 |
+| C, short path with two merged commands | 0.87 | $2.99 | 6 of 10 | 2.17 |
+
+- The worse-rating limit is strict: an arm exactly as good as A passes it about 5% of the time (binomial, p = 0.5). Read D as about level
+  and C as somewhat worse. Both miss the cost limit whatever the ratings say.
+- An earlier single-run spike had C 30% cheaper. It did not replicate.
+- D and C also told the agent to give every shot a designed cut, which A does not, so the rating drop cannot be put on the shorter path.
+- Renders fell from 21 to 10 (D) and 12 (C), and pictures opened from 59 to 44 and 33, but 61 to 63% of every bill is newly written
+  context, so fewer calls save little. Reference text and lists were the median 47,000 (A) to 57,000 (D) characters of tool results a film.
+- A film cost $0.19 to $0.66 here. The expensive showreels came from long sessions (lead sessions and advisor calls), which a skill file
+  cannot change.
+- Limits: one model (Sonnet, high effort), one host, one machine, ten prompts, one run each; three Opus readers judged montages of stills,
+  all ten prompts in one session each, which is a deviation from the protocol.
+
+Two facts found on the way: a smoke run was thrown away because the first arm's session had loaded 13 account MCP servers and 147
+tools and the others none (`claude-stream` now passes `--strict-mcp-config`); and a Copilot CLI probe saw shell output whole at 18 KB and
+cut to a saved file at 24 KB, so any one-call text dump must stay under 18,000 characters.
+
+**Known faults in the arms driver (open).** A second review found six, all rated high, in rare paths. It is fit for an attended run and
+not for an unattended one. Read the sentences above about crash safety and the ceiling with these in mind.
+
+1. Only SIGINT and SIGTERM stop the host. A closed terminal (SIGHUP), a failed log write or a killed driver leaves the host running and
+   billing, and a resume does not see it.
+2. A host that cannot be spawned crashes the driver (exit 1) instead of being a host fault (exit 4).
+3. `--retry` can pay again for a session that finished: a driver killed during scoring, or a scoring error, or a capped or timed-out case that
+   was also interrupted. The finished film is not rescored.
+4. `--max-total` is not a guarantee: a case with no cost event is charged its budget and the 10% reserve does not bound one call's overshoot.
+5. After a plain `--resume`, a host fault still counts as that arm's failure in the verdict.
+6. A good film whose stream has no result event has no cost, so the verdict stays inconclusive, and `--retry` refuses it.
+
+Until they are fixed: do not close the terminal, check that no `claude` host is alive before a resume, and after a host fault use
+`--resume --retry <prompt>:<arm>`.
+
+**Next steps, none started.** Each is a decision for the owner; the billed ones need a new yes.
+
+1. Fix the six faults above, then open the PR for the driver with a `plugin.json` bump and a `CHANGELOG.md` heading, or
+   `[skip-plugin-bump]` in a commit message since nothing ships to users.
+2. The board fix alone (design 6.1): keep the overview picture after the final render, so `review.md` cites a file that exists. It saves no tokens.
+3. A new short-path test with one change at a time, above all without the designed-cut instruction (about 20 billed runs).
+4. Cut what is written into the context (`story.md`, the kinds list, the type guides), the largest share of the bill, as a new design with its own test.
+5. Long jobs: measure a whole session in a fresh conversation, a large one and a subagent before building any agent (design non-goals, plan Part 2).
+
+The arms, raw transcripts and readers' files are local only (gitignored `.scratch/token-budget/`) and can be lost; the numbers above and in the summary are what is kept.
 
 ## What a run does
 
@@ -164,6 +266,10 @@ become the spec itself. Edit prompts start from `fixtures/seeds/scene.json`
 tour, for the rename). The pass bar for a billed run is 90% valid.
 
 ## Motion sets
+
+`prompts/motion-budget.json` (`--set budget`) is the paired test of the token budget design: five of the prompts below, each
+id with a `short-` prefix and two of them reworded to be silent, and five 20 to 40 s briefs with no shot list (`film-...`).
+`run-arms.mjs` runs it.
 
 `prompts/motion.json` (no `--set`; the version 1 `benchmark` and `items` sets are gone) holds eleven prompts for
 make-motion 2. The agent writes `film.json`, a script of shots; the harness checks it with `make.mjs --outline --json`
@@ -273,7 +379,8 @@ needs no LLM. `test/lib.test.mjs` covers scoring, the prompt files (every block,
 prompt that expects it) and the run-eval flags; `test/session.test.mjs` and `test/director-host.test.mjs` cover the stream
 parser, the `claude-director` host, `--budget` and the new columns on synthetic streams (a fake `claude` prints one); `test/validate-fuzz.test.mjs` runs the four `validate.mjs` scripts on specs
 whose keys and lookup values are `constructor`, `__proto__` and `toString`, and shows it catches a scratch validator
-that accepts them; `test/docs-facts.test.mjs` ties the plugin README and USAGE to the code. They need each skill's
+that accepts them; `test/arms-lib.test.mjs`, `test/arms-packets.test.mjs` and `test/run-arms.test.mjs` cover the arms driver, the blind
+packets and the pass rule with a fake `claude` and a fake skill (no billed run); `test/docs-facts.test.mjs` ties the plugin README and USAGE to the code. They need each skill's
 `node_modules` installed, and none opens a browser or calls a model.
 
 ## Caveats

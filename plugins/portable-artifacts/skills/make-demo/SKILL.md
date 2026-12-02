@@ -106,6 +106,6 @@ If you cannot run shell commands, write `demo.json` and give the user the exact 
 
 ## Security
 
-Scout refuses a move to another site and a navigation that is not a GET; downloads are refused and permissions denied. A non-GET request a page sends on its own is not stopped: it is listed (method, origin, masked path, no body) in the digest and on the plan page. Page text is shown on the plan as code, never as markup.
+Scout refuses a move to another site and a navigation that is not a GET; downloads are refused and permissions denied. A non-GET request a page sends on its own is not stopped: it is listed (method, origin, masked path, no body) in the digest and on the plan page. Page text is shown on the plan as code, never as markup. On a repository you did not write, prefer a sandbox (see the 2.5.1 notes in the changelog).
 
 Outside the project: `session.mjs login` writes the sign-in state to `demo-sessions/<name>.json` in the plugin data folder when the host sets one, else the user cache folder (`portable-artifacts`), folder mode 0700 and file 0600 (POSIX modes; they do nothing on Windows); nothing prints its content. On `doctor --fix builder_agent` the skill also writes the optional agent files in the user's home folder, `.claude/agents/artifact-builder.md` and `.claude/agents/motion-reviewer.md`, `.copilot/agents/artifact-builder.agent.md` and `.codex/agents/artifact-builder.toml` (for each host whose folder exists).

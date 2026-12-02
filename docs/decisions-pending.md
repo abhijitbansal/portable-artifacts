@@ -478,9 +478,7 @@ shipped the real risks and the cheap scanner fixes. These were held back:
   runtime, api) to load the page runtime. Scanners may score it as dynamic execution.
   - **A (default, shipped):** keep; it runs first-party template code in tests only.
   - **B:** load the runtime through `node:vm` or an ES module export.
-- **onnxruntime-node versions.** make-motion `optional/voice` pins 1.21.0, `optional/cutout` 1.31.1.
-  - **A (default, shipped):** keep both; each stack is tested at its pin.
-  - **B:** unify on one version after regression checks of voice and cutout.
+- **onnxruntime-node versions.** Resolved in 2.5.1: make-motion `optional/voice` moved from 1.21.0 to 1.31.1, so `optional/voice` and `optional/cutout` pin the same version; each stack is still tested at its own lockfile. Nothing to decide.
 
 ## Builder agent files from before 2.4.0: how they get the new text (fix/skills-security-scan, 2026-11-23)
 

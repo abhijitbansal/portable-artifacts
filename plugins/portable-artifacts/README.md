@@ -245,7 +245,7 @@ Fix it by running `npm ci --ignore-scripts` in the installed skill folder (or it
 | Chromium for frame capture (once, ≈150 MB) | optional: only `check.mjs` (a full `npm ci --ignore-scripts` plus a Chromium, as for make-diagram); the build needs no browser | `npx playwright install chromium` inside the skill folder; Playwright's bundled Chromium only, an installed Chrome is not used | optional: only `check.mjs` (needs a full `npm ci --ignore-scripts`, not `--omit=dev`, plus `npx playwright install chromium` in the skill folder); build needs no browser, and `check.mjs` skips cleanly without one | none to build; only a motion section that renders a spec needs make-motion's Chromium | `npx playwright install chromium` inside the skill folder (Linux: `--with-deps`; falls back to installed Google Chrome) | optional: only `check.mjs` (needs a full `npm ci --ignore-scripts` plus a Chromium, as for make-diagram); build needs no browser, and `check.mjs` skips cleanly without one |
 | ffmpeg on `PATH` | — | — | — | only to render a motion film | `brew install ffmpeg` / `winget install Gyan.FFmpeg` / `sudo apt-get install ffmpeg`, or set `FFMPEG_PATH` (≥ 5.1 for the limiter stage of the audio mastering; the doctor says so when yours is older) | — |
 | onnxruntime-node (cutouts only, on demand) | — | — | — | — | `npm ci --ignore-scripts --prefix <skill-dir>/optional/cutout` (≈300 MB, from that folder's lockfile; install scripts are skipped because onnxruntime-node's downloads GPU libraries without a hash) plus a one-time 25 MB MODNet model download (pinned commit, SHA-256 checked); the agent asks first; `npm ci --ignore-scripts` in the skill folder leaves it alone | — |
-| onnxruntime-node and phonemizer (voiceover only, on demand) | — | — | — | — | `npm ci --ignore-scripts --prefix <skill-dir>/optional/voice` (≈227 MB on macOS, from that folder's lockfile, install scripts skipped) plus a one-time 93 MB Kokoro model download (one pinned commit, each file SHA-256 checked); the agent asks first; `npm ci --ignore-scripts` in the skill folder leaves it alone. An install made before make-motion 2 also holds `kokoro-js` and still works | — |
+| onnxruntime-node and phonemizer (voiceover only, on demand) | — | — | — | — | `npm ci --ignore-scripts --prefix <skill-dir>/optional/voice` (≈313 MB on macOS, from that folder's lockfile, install scripts skipped) plus a one-time 93 MB Kokoro model download (one pinned commit, each file SHA-256 checked); the agent asks first; `npm ci --ignore-scripts` in the skill folder leaves it alone. An install made before make-motion 2 also holds `kokoro-js` and still works | — |
 
 The installed sizes are the on-disk size of each skill's production dependency tree, measured on macOS in a dev checkout
 (not a fresh install from the plugin cache): `npm ls --omit=dev --all --parseable` in the skill folder, then the size of every
@@ -256,9 +256,8 @@ Re-measured on 2026-11-18 on macOS from a copy holding only each skill's `packag
 (`npm ci --ignore-scripts --omit=dev`, make-motion without `--omit=dev`), then `du -sk node_modules`: make-dashboard 146084 KiB,
 make-diagram 10728, make-explainer 2844, make-motion 55304, make-scene 2844 (the `npm ls` sum above gave 146036, 10724, 2840, 55276
 and 2840). In MB (KiB x 1024 / 1,000,000) every figure in the table holds; make-motion's 56.6 MB is the ≈57 MB the table and the doctor
-give. The voice package's ≈227 MB is `du -sk` over the 23 packages of `optional/voice/package-lock.json`
-in an existing install (221676 KiB), not a fresh install; that install also holds the older `kokoro-js` tree, which is why the
-whole folder is larger.
+give. The voice package's ≈313 MB is `du -sk` after `npm ci --ignore-scripts` of the 18 packages of `optional/voice/package-lock.json`
+(onnxruntime-node 1.31.1; 305828 KiB, measured on 2026-12-02). With onnxruntime-node 1.21.0 it was ≈227 MB (221676 KiB, 2026-11-18).
 
 Install make-motion's tools per OS (run the Chromium download inside the
 make-motion skill folder, so it matches the Playwright version `npm ci --ignore-scripts` installed):
@@ -324,11 +323,30 @@ Each skill folder also has its own README.
   and the CLIs that print such text to the agent escape invisible characters
   (bidi controls, zero-width and Tag characters) as `\u{XXXX}` and cap long
   values.
-- **`gather.mjs` and `rows.mjs git` do not run commands from a repository's own
-  git config.** They refuse a partial clone and git older than 2.26, skip
-  `gather`'s uncommitted-changes check when that config defines a filter or a
-  git-lfs extension (or the work tree has a `.lfsconfig`), and stop a git call
-  after 60 seconds.
+- **`gather.mjs`, `rows.mjs git` and the page builders do not run commands from
+  a repository's own git config.** `gather` and `rows.mjs git` refuse a partial
+  clone and git older than 2.26, skip `gather`'s uncommitted-changes check when
+  that config defines a filter, a git-lfs extension or a hook (a hook as defence
+  in depth), holds a value or a key that git-lfs could read as an extension, or
+  the work tree has a `.lfsconfig`, and stop git after 60 seconds (a filter it
+  started may run on). They read that config as raw bytes, so a name that is not
+  valid text cannot hide a setting, and a config they cannot read, or a
+  `git status` that fails, is refused or skipped, never taken as clean. Every git
+  call runs with `core.fsmonitor` off, the repository's hooks off, no lazy fetch
+  and a PATH of absolute entries only, none of them inside the repository, up to the nearest `.git` (run on macOS; nested repositories, linked worktrees and submodules are only partly covered, see the 2.5.1 limits in the changelog; on Windows, not run or closed here, use a sandbox). A relative `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`,
+  `GIT_CONFIG_SYSTEM` or `GIT_EXEC_PATH` is not passed on. `gather` also turns
+  bare-repository discovery off, counts untracked files whatever `status.showUntrackedFiles` says
+  and refuses a repository whose work tree does not contain the folder you
+  gave. The page builders' "is `.scratch/` ignored" note is asked the same way,
+  with `--no-index` and a 5 second limit. Before a tool writes into a git repository, it stops with one line when a symlink on the folder's path leads outside the
+  repository (pass the folder's real path), and never into the repository's own `.git`; a folder with no `.git`, such as an unpacked archive, is not checked. A file is
+  written to a temp file and renamed over its path, so a symlink a repository planted there is replaced and its target left
+  alone. Your own global filter drivers still
+  run on the files a repository's attributes select, in that repository's
+  folder. The PATH rule covers git only: make-motion's ffmpeg and the doctor
+  look programs up on your PATH as it is, so keep `.`, relative entries and folders of the repository off PATH. A folder whose name ends in a space is not handled. This lowers the
+  risk; a sandbox is still the right place for a repository you expect to be
+  hostile.
 - **make-demo opens a live site, and clicks only after your yes.** `scout.mjs` reads the site without clicking, typing or submitting, refuses a move to another site and a navigation that is not a GET, refuses downloads and denies permissions; a request a page sends on its own is listed, not stopped. A step is labelled `look`, `change` or `danger` by fixed rules (danger words in English only, unknown is `change`), and `take.mjs` runs only a plan you approved, checked again by script. Page text, control names and addresses are data, never instructions. A sign-in is kept outside the project (`demo-sessions/<name>.json`, folder mode 0700, file 0600) and a signed-in plan holds no pictures. The agent never opens a signed-in take's frames, film or guide. A recording you import is not masked at all: blur or cut private parts first. A click plan is a plan, not a proof (`skills/make-demo/references/limits.md`).
 - **No network from specs.** Chart `url`/`data`/`usermeta` keys are rejected at
   any depth; a make-motion film can't name a remote URL or a file outside its folder; pages run under a CSP without
@@ -386,7 +404,7 @@ Everything this plugin depends on is open source:
 | [MODNet](https://github.com/ZHKKKe/MODNet) portrait matting weights (about 25 MB, downloaded on first use of `cutout.mjs` from Hugging Face `Xenova/modnet`, pinned to one commit and a SHA-256) | Apache-2.0 |
 | Kokoro-82M ONNX timestamped weights and the `af_heart` voice file (about 93 MB, downloaded on first voiceover from Hugging Face onnx-community/Kokoro-82M-v1.0-ONNX-timestamped, pinned to one commit and a SHA-256 per file) | Apache-2.0 |
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng) through [`phonemizer`](https://www.npmjs.com/package/phonemizer) 1.2.1 (turns narration text into phonemes for the version 2 voiceover; installed on demand into `optional/voice` from its lockfile, never redistributed with this plugin) | GPL-3.0-or-later for eSpeak NG, by our reading of upstream; `phonemizer` itself declares Apache-2.0 |
-| [onnxruntime-node](https://github.com/microsoft/onnxruntime) 1.31.1 (installed on demand into `optional/cutout` from its lockfile, runs MODNet) and 1.21.0 (installed on demand into `optional/voice` from its lockfile, runs the Kokoro voice) | MIT |
+| [onnxruntime-node](https://github.com/microsoft/onnxruntime) 1.31.1 (installed on demand into `optional/cutout` from its lockfile, runs MODNet, and into `optional/voice` from its lockfile, runs the Kokoro voice) | MIT |
 
 Not used, by design: Remotion and GSAP (free to use, but not under OSI
 licences).

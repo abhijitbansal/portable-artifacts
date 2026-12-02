@@ -8,8 +8,11 @@
 //   answering different items keep both. When another tab saves, its answers are put on this page (stored wins),
 //   except for an item being typed in right now.
 // - A stored entry for a different plan hash is not applied and is not wiped on load: a notice says the plan
-//   changed, and the reader's first change replaces the old entry.
+//   changed, and the reader's first change replaces the old entry (a write that holds hides the notice).
 // - Storage that is missing or refuses writes: answering works for this visit and a note says it is not saved.
+//   A full store still reads: saved answers for this plan show on load, and a tab that loaded them receives answers
+//   another tab saves, except for items changed here and not saved yet. What failed to save stays marked, and the
+//   next write that holds carries it and clears the note.
 (function () {
   var PA = window.PA;
   var root = document.documentElement;
@@ -95,8 +98,9 @@
 
 
   // ---- saved answers ------------------------------------------------------------
-  // { hash, answers: { [id]: { choice?, text?, comment? } }, verdict, reviewer }. Storage can be missing or
-  // refuse writes; then answering still works for this visit and a note says so.
+  // { hash, updatedAt, answers: { [id]: { choice?, text?, comment? } }, verdict, reviewer, edits? }. Storage can be missing or
+  // refuse writes; then answering still works for this visit and a note says so. A full store refuses writes but
+  // still reads, so saved answers are restored even when the startup write probe fails.
   var unsaved = part(verdictBox, 'data-plan-unsaved');
   var stale = part(verdictBox, 'data-plan-stale');
   function show(note) { if (note) note.hidden = false; }
@@ -133,19 +137,47 @@
   // tabs answering different items never erase each other.
   var dirtyIds = Object.create(null);
   var dirtyVerdict = false;
+  // The item stays protected as a unit, but only the control actually edited advances its browser revision.
+  var dirtyFields = Object.create(null);
   var saveTimer = 0;
-  var canSave = false;
   // Answers put on the form from a saved page are not written to storage until the reader changes something (their
   // earlier answers here are never replaced just by opening a file), and that first write carries the whole form.
   var adoptPending = false;
+  // While adopting a saved file, only later changes in browser storage replace its answers.
+  var adoptionBase = {};
   // A saved page's savedAt comes from another clock. Writes are stamped at least this late, so the reader's own
   // later edits are never older than the file they started from.
   var stampFloor = 0;
   function markDirty(target) {
     var box = target.closest ? target.closest('[data-plan-item]') : null;
     if (!box) return false;
-    if (box === verdictBox) dirtyVerdict = true; else dirtyIds[box.getAttribute('data-id')] = true;
+    if (box === verdictBox) {
+      dirtyVerdict = true;
+      dirtyFields[target.type === 'radio' ? 'verdict' : 'reviewer'] = true;
+    } else {
+      var id = box.getAttribute('data-id');
+      var field = target.type === 'radio' ? 'choice' : (target.hasAttribute('data-comment') ? 'comment' : 'text');
+      dirtyIds[id] = true;
+      dirtyFields[id + '.' + field] = true;
+    }
     return true;
+  }
+  function revision(edits, key) {
+    var value = isObject(edits) ? edits[key] : null;
+    return isText(value) && /^[0-9a-f]{24}$/.test(value) ? value : null;
+  }
+  function nextEdits(base) {
+    var edits = Object.create(null);
+    if (base && isObject(base.edits)) Object.keys(base.edits).forEach(function (key) {
+      var value = revision(base.edits, key);
+      if (value) edits[key] = value;
+    });
+    // A legacy page may have dropped every revision since a reader last checked. Generate an independent
+    // token per write, so an edit to the same value is still recognizable across that gap.
+    var bytes = window.crypto.getRandomValues(new Uint8Array(12));
+    var token = Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+    Object.keys(dirtyFields).forEach(function (key) { edits[key] = token; });
+    return edits;
   }
   function merged(base) {
     var answers = {};
@@ -156,57 +188,67 @@
     });
     return {
       hash: planHash,
-      updatedAt: Math.max(Date.now(), stampFloor),
       answers: answers,
       verdict: dirtyVerdict ? verdictValue() : (isText(base.verdict) ? base.verdict : null),
       reviewer: dirtyVerdict ? textOf(verdictBox, 'data-reviewer') : (isText(base.reviewer) ? base.reviewer : ''),
     };
   }
-  function everything() {
-    // No usable stored entry (none, or another plan's): this page's whole state is the entry.
-    var all = {};
-    asks.forEach(function (box) { all[box.getAttribute('data-id')] = true; });
-    dirtyIds = all;
-    dirtyVerdict = true;
-    return merged({});
-  }
   function persist() {
     window.clearTimeout(saveTimer);
     saveTimer = 0;
     var base = freshEntry();
-    var entry = base && !adoptPending ? merged(base) : everything();
+    if (base && adoptPending) receive(base); // Also reconcile changes whose storage event was missed.
+    var entry = base && !adoptPending ? merged(base) : wholeEntry();
+    entry.updatedAt = Math.max(Date.now(), stampFloor);
+    entry.edits = nextEdits(base);
     // What failed to save stays dirty, so the next write carries it and the note stays until one holds.
     if (PA.saveStore(local, storeKey, JSON.stringify(entry))) {
       adoptPending = false;
       dirtyIds = Object.create(null);
       dirtyVerdict = false;
-      if (canSave) hide(unsaved);
+      dirtyFields = Object.create(null);
+      hide(unsaved);
+      hide(stale);
     } else {
       show(unsaved);
     }
   }
   function flush() { if (saveTimer) persist(); }
 
-  // Put a stored entry on the form (stored wins). Items this tab is in the middle of changing are left alone.
-  function apply(data) {
+  // Normally stored wins. During file adoption, apply only changes since the last browser entry we observed;
+  // absent/empty fields in a partial save are not deletions of answers that only the file contains.
+  // Items this tab is in the middle of changing are left alone in either case.
+  function apply(data, previous) {
+    function changed(after, before, field, id) {
+      if (!before) return true;
+      var key = id ? id + '.' + field : field;
+      var edit = revision(data.edits, key);
+      return (edit !== null && edit !== revision(previous.edits, key)) ||
+        (isText(after[field]) ? after[field] : '') !== (isText(before[field]) ? before[field] : '');
+    }
     asks.forEach(function (box) {
       var id = box.getAttribute('data-id');
       if (dirtyIds[id]) return;
       var saved = ownEntry(data.answers, id) || {};
-      setChoice(box, isText(saved.choice) && has(box, saved.choice) ? saved.choice : null);
+      var before = previous ? ownEntry(previous.answers, id) || {} : null;
+      if (changed(saved, before, 'choice', id)) setChoice(box, isText(saved.choice) && has(box, saved.choice) ? saved.choice : null);
       var answer = part(box, 'data-answer');
       var comment = part(box, 'data-comment');
-      if (answer) answer.value = isText(saved.text) ? saved.text : '';
-      if (comment) comment.value = isText(saved.comment) ? saved.comment : '';
+      if (answer && changed(saved, before, 'text', id)) answer.value = isText(saved.text) ? saved.text : '';
+      if (comment && changed(saved, before, 'comment', id)) comment.value = isText(saved.comment) ? saved.comment : '';
     });
     if (!verdictBox || dirtyVerdict) return;
-    setChoice(verdictBox, isText(data.verdict) && has(verdictBox, data.verdict) ? data.verdict : null);
+    if (changed(data, previous, 'verdict')) setChoice(verdictBox, isText(data.verdict) && has(verdictBox, data.verdict) ? data.verdict : null);
     var name = part(verdictBox, 'data-reviewer');
-    if (name) name.value = isText(data.reviewer) ? data.reviewer : '';
+    if (name && changed(data, previous, 'reviewer')) name.value = isText(data.reviewer) ? data.reviewer : '';
+  }
+  function receive(entry) {
+    apply(entry, adoptPending ? adoptionBase : null);
+    if (adoptPending) adoptionBase = entry;
   }
 
   // A page saved with "Save as HTML" carries the reader's answers in a data block (#pa-plan-saved):
-  // { schema: 'plan-saved/1', savedAt, entry: <a stored entry>, export: <the plan-answers/1 file> }.
+  // { schema: 'plan-saved/1', savedAt, entry: <the form values>, export: <the plan-answers/1 file> }.
   // It is the page's starting answers unless this browser holds a newer entry for the same plan (by updatedAt),
   // and it applies even when storage is blocked, so a saved file works anywhere.
   var slot = document.getElementById('pa-plan-saved');
@@ -215,8 +257,9 @@
     if (!payload || payload.schema !== 'plan-saved/1' || typeof payload.savedAt !== 'number') return null;
     return isObject(payload.entry) && payload.entry.hash === planHash ? payload : null;
   }
-  canSave = PA.saveStore(local, 'pa-probe', '1') && PA.saveStore(local, 'pa-probe', null);
-  var data = canSave ? parseStored(PA.readStore(local, storeKey)) : null;
+  var canSave = PA.saveStore(local, 'pa-probe', '1') && PA.saveStore(local, 'pa-probe', null);
+  // A full store can still be read. The write probe controls the warning, not answer restoration.
+  var data = parseStored(PA.readStore(local, storeKey));
   var current = data && data.hash === planHash ? data : null;
   var shipped = shippedAnswers();
   if (!canSave) show(unsaved);
@@ -227,6 +270,7 @@
   if (shipped && !ownIsNewer) {
     apply(shipped.entry);
     adoptPending = true;
+    adoptionBase = current || {};
   } else if (current) {
     apply(current);
   } else if (data) {
@@ -250,9 +294,9 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
   // Another tab (or page) saved this plan's answers: take them.
   window.addEventListener('storage', function (event) {
-    if (!canSave || event.storageArea !== local || (event.key !== null && event.key !== storeKey)) return;
+    if (!local || event.storageArea !== local || (event.key !== null && event.key !== storeKey)) return;
     var entry = freshEntry();
-    if (entry) apply(entry);
+    if (entry) receive(entry);
   });
 
   // ---- export: copy and download ---------------------------------------------------

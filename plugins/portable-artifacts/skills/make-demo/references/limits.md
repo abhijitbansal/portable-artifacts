@@ -49,7 +49,7 @@ read it before you rely on a `look` label.
   cap, so a page that retries in a loop makes a long `scout.json`.
 - **The start address.** `source.url` is not checked for a danger word and is opened twice: you typed it.
 - **`make.mjs` needs ffmpeg.** It needs ffmpeg even to build the click plan, which cuts no recording; the doctor says so.
-- **Site pictures skip the git check.** Scout and build write their pictures without the git-track check that take and import run.
+- **Site pictures skip the git check.** Scout and build write their pictures without the git-track check that take and import run. They do stop at a folder that is a link or leads out of the repository.
 
 ## Signed-in sites
 

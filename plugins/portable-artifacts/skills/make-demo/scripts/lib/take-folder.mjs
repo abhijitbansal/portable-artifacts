@@ -12,8 +12,9 @@
 //     `again`, and take.json keeps them.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { agentText } from '../../shared/agent-text.mjs';
+import { assertContained } from '../../shared/write-file.mjs';
+import { SCRATCH_TIMEOUT_MS, hardenedGitEnv, gitBaseArgs, spawnGit } from '../../shared/git-run.mjs';
 
 const TAKE_FOLDER = /^take-(\d+)$/;
 const ROW_ECHO_MAX = 40;
@@ -28,14 +29,16 @@ export class TakeFolderRefused extends Error {
   }
 }
 
-const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+// The repository may not be the user's own: git runs with its config's programs off, a PATH without folders of the repository and a time limit
+// (shared/git-run.mjs), as for the page builders. `--no-index` keeps check-ignore from reading the index.
+const git = (cwd, args) => spawnGit(cwd, [...gitBaseArgs(), ...args], { env: hardenedGitEnv(process.env), timeoutMs: SCRATCH_TIMEOUT_MS });
 
-/** True when git would track any of `paths` (inside a work tree, and a path not ignored, or git could not say). No git, or no work tree: false. Also used by import.mjs. */
+/** True when git would track any of `paths` (inside a work tree, and a path not ignored, or git could not say or timed out). No git, or no work tree: false. Also used by import.mjs. */
 export function gitWouldTrack(baseDir, paths) {
   const inside = git(baseDir, ['rev-parse', '--is-inside-work-tree']);
   if (inside.error || inside.status !== 0 || inside.stdout.trim() !== 'true') return false;
   // 0 means ignored; 1 not ignored; 128 git could not say. One call per path: with several, `-q` exits 0 when any one is ignored.
-  return paths.some((file) => git(baseDir, ['check-ignore', '-q', file]).status !== 0);
+  return paths.some((file) => git(baseDir, ['check-ignore', '--no-index', '-q', '--', file]).status !== 0);
 }
 
 const takeNumbers = (demoDir) => fs.readdirSync(demoDir, { withFileTypes: true })
@@ -76,7 +79,7 @@ function againRule(demoDir, numbers, { planKey, again, rows }) {
 /** Make and return the next take folder. `planKey` is `demo-<hash>` of the plan being taken; `rows` are its rows. */
 export function takeDir(demoDir, { planKey, again = false, rows = [] } = {}) {
   if (typeof planKey !== 'string' || planKey === '') throw new TypeError('takeDir needs the planKey of the plan being taken');
-  const base = path.resolve(demoDir);
+  const base = assertContained(demoDir); // a demo folder reached through a link out of its repository is refused
   const numbers = takeNumbers(base);
   const ids = againRule(base, numbers, { planKey, again, rows });
   const n = (numbers.length === 0 ? 0 : numbers.at(-1)) + 1;
