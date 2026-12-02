@@ -303,6 +303,11 @@ test('a masked take of a canvas loop still goes quiet: the cover drawn for each 
   assert.ok(step.settle.frames <= 40, `frames ${step.settle.frames}`);
 });
 
+test('a goto row to a page that opens a stream on load settles: the load requests are not the step\'s own', T, async () => {
+  const { step } = await loopTake([], '/slow/stream.html');
+  assert.equal(step.settle.capped, false, step.settle.reason);
+});
+
 // ---- signed in ----
 
 const NAMES = [{ css: 'dd:nth-child(2)' }, { css: 'td:first-child' }, { css: 'a[href="/login/summary"]' }]; // a name is not a pattern: the plan masks it

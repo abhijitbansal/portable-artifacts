@@ -164,11 +164,18 @@ function takeRoute(world, req, res, pathname) {
 }
 
 const LATE_DATA_MS = 3000;
+const MAX_LATE_DATA_MS = 10000;
 
-/** Replies that take time: /slow/late-data answers after LATE_DATA_MS of wall time; /slow/stream sends one chunk and is held open. */
-function slowRoute(res, pathname) {
+/** The reply delay: `?ms=` of the request (up to MAX_LATE_DATA_MS), else LATE_DATA_MS. */
+function lateDelay(req) {
+  const asked = Number(new URL(req.url, 'http://fixture.invalid').searchParams.get('ms'));
+  return Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_LATE_DATA_MS) : LATE_DATA_MS;
+}
+
+/** Replies that take time: /slow/late-data answers after `lateDelay` of wall time; /slow/stream sends one chunk and is held open. */
+function slowRoute(req, res, pathname) {
   if (pathname === '/slow/late-data') {
-    setTimeout(() => send(res, 200, 'Late reply arrived', 'text/plain'), LATE_DATA_MS);
+    setTimeout(() => send(res, 200, 'Late reply arrived', 'text/plain'), lateDelay(req));
     return true;
   }
   if (pathname !== '/slow/stream') return false;
@@ -178,8 +185,8 @@ function slowRoute(res, pathname) {
 }
 
 /** Pages made by a handler, not read from a file. */
-function dynamicRoute(world, res, pathname) {
-  if (slowRoute(res, pathname)) return true;
+function dynamicRoute(world, req, res, pathname) {
+  if (slowRoute(req, res, pathname)) return true;
   const seen = (p) => world.log.filter((r) => r.path === p).length;
   if (pathname === '/wall/') return send(res, 403, wallPage);
   if (pathname === '/trap/needs-login') return send(res, 302, '', HTML, { location: '/login/' });
@@ -195,7 +202,7 @@ function handleMain(world, req, res) {
   const pathname = pathOf(req);
   if (pathname === null) return send(res, 400, 'bad request', 'text/plain');
   world.log.push({ method: req.method, path: pathname });
-  if (dynamicRoute(world, res, pathname) || loginRoute(world, req, res, pathname) || dangerRoute(world, req, res, pathname) || takeRoute(world, req, res, pathname)) return true;
+  if (dynamicRoute(world, req, res, pathname) || loginRoute(world, req, res, pathname) || dangerRoute(world, req, res, pathname) || takeRoute(world, req, res, pathname)) return true;
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed', 'text/plain');
   const file = fileFor(pathname);
   if (!file) return send(res, 404, NOT_FOUND_PAGE);

@@ -160,16 +160,21 @@ const inEveryFrame = (page, fn, arg) => Promise.all(liveFrames(page).map((frame)
 
 /**
  * Requests started (a running count), ended (a running count) and not yet finished (request to { seq, at }: its number and the wall
- * time it started), so a step can wait for the ones it caused. While a settle runs, `old` is { seq, at } of its start: a request that
- * began before it and was already open OLD_REQUEST_MS by then (a stream, a long poll) is background, and `counted()` leaves it out.
+ * time it started), so a step can wait for the ones it caused. `step` is the request number at the mark of the current step
+ * (markStep, or null). While a settle runs, `agingUpTo` is the number up to which a request can be background: one that is
+ * OLD_REQUEST_MS old (a stream, a long poll) and began at or before it is left out of `counted()`. Every later request is the step's
+ * own (its act or its settle) and counts until it ends.
  */
 function watchRequests(page) {
-  const watch = { started: 0, ended: 0, pending: new Map(), old: null };
+  const watch = { started: 0, ended: 0, pending: new Map(), step: null, agingUpTo: null };
   const end = (r) => { if (watch.pending.delete(r)) watch.ended += 1; };
   page.on('request', (r) => { watch.started += 1; watch.pending.set(r, { seq: watch.started, at: Date.now() }); });
   page.on('requestfinished', end);
   page.on('requestfailed', end);
-  watch.counted = () => [...watch.pending.values()].filter(({ seq, at }) => !(watch.old && seq <= watch.old.seq && watch.old.at - at >= OLD_REQUEST_MS));
+  watch.counted = () => {
+    const now = Date.now();
+    return [...watch.pending.values()].filter(({ seq, at }) => !(watch.agingUpTo !== null && seq <= watch.agingUpTo && now - at >= OLD_REQUEST_MS));
+  };
   return watch;
 }
 
@@ -217,6 +222,12 @@ export async function installStepper(page, { fps = 30, startTime = 0, stepDeadli
     timerErrors: driver.timerErrors,
     async step(n = 1) {
       for (let i = 0; i < n; i += 1) await guarded(advanceOnce, 'a step');
+    },
+    // A step's act begins here: a request started after this call is the step's own, and the settle waits for it however long it
+    // takes. Earlier requests (the page's load, a stream) can age into background. Call again once a page load the act caused has
+    // landed, so the load's own requests are not the step's. With no mark, the step starts when settle() is called.
+    markStep() {
+      watch.step = watch.started;
     },
     async report() {
       return sumReports(await inEveryFrame(page, scanRealTime));
@@ -284,7 +295,8 @@ function createDriver(page, watch, { fps, stepDeadlineMs }) {
 
 /**
  * Step until the page is at rest for `stillFrames` frames, or a cap. Never throws for a stuck page. Two ways to be at rest, both with
- * no request started, ended or open (an old open stream does not count), and no timer due:
+ * no request started, ended or open, and no timer due. A request open for 2 s or more that began before the step's mark (markStep;
+ * else before this call) is background (a stream) and does not count; `pendingRequests` is the number that count:
  *   'still'  the picture is the same every frame;
  *   'quiet'  the DOM did not change either: pixels that move with no DOM, request or timer activity are background motion.
  * A reason of 'frames' or 'time' (the real-time cap, page open) is a cap with the page still busy; 'stuck' is a step that missed its
@@ -299,7 +311,7 @@ async function settleLoop({ stillFrames, maxFrames, maxRealMs }, { page, watch, 
   let lastTimersDue = 0;
   let lastEnded = watch.ended;
   const result = (capped, reason) => ({ frames: used, capped, reason, pendingRequests: watch.counted().length, timersDue: capped ? lastTimersDue : 0 });
-  watch.old = { seq: watch.started, at: began };
+  watch.agingUpTo = watch.step ?? watch.started;
   try {
     while (still < stillFrames && quiet < stillFrames) {
       if (used >= maxFrames) return result(true, 'frames');
@@ -323,7 +335,7 @@ async function settleLoop({ stillFrames, maxFrames, maxRealMs }, { page, watch, 
     if (error instanceof StepTimeout) return result(true, 'stuck');
     throw error;
   } finally {
-    watch.old = null;
+    watch.agingUpTo = null;
   }
 }
 

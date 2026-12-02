@@ -11,7 +11,7 @@
 <p id="out"></p>
 <script>
 document.getElementById('go').addEventListener('click', async () => {
-  const res = await fetch('/slow/late-data');
+  const res = await fetch('/slow/late-data' + location.search); // ?ms=<n> sets the reply delay
   document.getElementById('out').textContent = await res.text();
 });
 </script>

@@ -77,8 +77,8 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
 - **Background motion counts as still.** A picture that keeps changing while nothing else does (no DOM change, no request, no
   timer due) is treated as still after 1 s, so a step's transition that runs longer than 1 s with no DOM change is cut at 1 s.
   Infinite animations show frozen at the first frame they reached. Reduced motion is on, so a page that honours it shows less
-  motion. Requests that were open for 2 s or more before a settle began (a stream, a long poll) are ignored by that settle;
-  a request the step itself starts is waited for.
+  motion. A request that began before the step's act (or, after a page load, before the load landed) and has been open 2 s or more
+  (a stream or long poll the page opened) is ignored by the settle; a request the act or the settle starts is waited for.
 - **No pause.** An unknown screen (an `intent` row), a changed control, a refused move or a sneaky write ends the take, and what
   was recorded is kept. Retaking the same plan repeats every `change` and `danger` row, which is why it needs `--again`, after
   any earlier take of it that ran such a row (or died with frames and no `take.json`).

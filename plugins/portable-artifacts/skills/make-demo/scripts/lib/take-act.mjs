@@ -277,6 +277,7 @@ const sameBox = (a, b) => Boolean(a) && Boolean(b) && a.x === b.x && a.y === b.y
  */
 export async function act(page, stepper, row, { signedIn, pointer = null, onFrame = null, onActStart = null, scoutPage = null, live = null }) {
   const startFrame = frameOf(stepper);
+  stepper.markStep(); // a request started from here on is this step's own: settle waits for it however long the act ran
   const found = row.target ? (live ?? await liveControl(page, row, { signedIn, scoutPage })) : null;
   if (found && !found.ok) throw new ActRefused(found.reason);
   const frames = async (n) => {
@@ -301,6 +302,9 @@ export async function act(page, stepper, row, { signedIn, pointer = null, onFram
   try {
     if (onActStart) onActStart();
     await doAct({ page, row, live: current, frames, at, watch });
+    // A page load the act caused (a goto, a link) has landed: its own requests are not the step's, so a stream it opened can age into
+    // background. Every other request the act started stays the step's and is waited for.
+    if (watch.total > 0) stepper.markStep();
     const settle = await settleAfterNavigation(page, stepper, onFrame, watch);
     return { startFrame, actFrame, settleFrame: frameOf(stepper), pointer: at, box, boxMoved, settle };
   } finally {

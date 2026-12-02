@@ -502,10 +502,33 @@ test('a 300 ms transition a click causes is in the settled frame', async () => {
 
 test('a reply the step caused is waited for', { timeout: 30000 }, async () => {
   const { context, page, stepper } = await open('/slow/fetch.html');
+  stepper.markStep();
   await page.click('#go');
   const result = await stepper.settle();
   assert.equal(result.capped, false);
   assert.match(await page.textContent('#out'), /Late reply arrived/);
+  await context.close();
+});
+
+const LONG_ACT_MS = 2500;
+const SLOW_REPLY_MS = 6000;
+
+test('a request started during an act that lasts over 2 s is still waited for', { timeout: 40000 }, async () => {
+  const { context, page, stepper } = await open(`/slow/fetch.html?ms=${SLOW_REPLY_MS}`);
+  stepper.markStep();
+  await page.click('#go');
+  await new Promise((resolve) => setTimeout(resolve, LONG_ACT_MS));
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.match(await page.textContent('#out'), /Late reply arrived/);
+  await context.close();
+});
+
+test('a stream the page load opened does not block a settle that starts at once', { timeout: 40000 }, async () => {
+  const { context, stepper } = await open('/slow/stream.html');
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.equal(result.pendingRequests, 0, 'the load stream is background once it is 2 s old');
   await context.close();
 });
 
