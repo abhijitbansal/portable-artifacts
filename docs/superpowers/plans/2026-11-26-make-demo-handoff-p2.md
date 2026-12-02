@@ -81,14 +81,14 @@ Not shipped: `test/feasibility/` (the phase 0 probe). Shipped code never imports
   plus role, and check the live name masks to the stored one.
 - **Intent rows** cannot run (`not seen yet`). In phase 2 they are where the take pauses and asks (design 6.4).
 - **The site's own non-GET requests** are listed per page (method, origin, masked path, count). The owner's trial page sent
-  Cloudflare's challenge and analytics posts on load. Phase 2 needs a rule for these, agreed on the plan, or a stepped take
+  third-party bot-check and analytics posts on load. Phase 2 needs a rule for these, agreed on the plan, or a stepped take
   of such a page will either block them (and may break the page, as phase 0 saw with Grafana) or let them through.
 - **`stepped`** in `scout.json` says whether the first page settled under the stepped clock and whether a video plays in real
   time. A page with a playing video, or one that does not settle, needs the real-time capture for that step.
 - **A `change` or `danger` click makes the next screen unknown** in the plan, so plans return to a page with `goto` after
   each one. The owner's trial plan had 14 steps for 7 controls for that reason. Phase 2 may let a take learn the next screen
   at a pause instead.
-- **Downloads are refused** in scout. The owner's use case was "download the resume and cover letter": phase 2 decides
+- **Downloads are refused** in scout. The owner's use case included a file download: phase 2 decides
   whether a take keeps a download (and where) or only films the click.
 - **Typed values** are shown on the plan as written, signed in too (the author's own words, at most 300 characters, no
   control character). `press` takes key names only; Enter and Space need a target.
@@ -120,7 +120,7 @@ hidden by default; a new origin stops the take; one headless browser at a time; 
 ## Left on this machine
 
 `.scratch/make-demo-p1/` (ignored by git): plan builds, reviews (`review-p1.md`), builder reports, e2e runs and probes.
-`.scratch/demos/resume/`: the owner's trial plan, with pictures of the owner's page. Nothing in phase 2 needs either. No
+`.scratch/demos/<trial>/`: the owner's trial plan, with pictures of the owner's page. Nothing in phase 2 needs either. No
 browser, server or agent of the phase 1 session was left running. Outside the repo, a builder's test run left
 `~/.agent/diagrams/click-plan-nothing-clicked-yet.html`; the owner may remove it. The branch's commits: `git log origin/main..HEAD`.
 

@@ -83,7 +83,7 @@ glides over 10 frames before a click; frames are JPEG quality 90 at 3x. There is
   settled frame at 3x (as design 6.9 does for recordings) or adds part capture to the take. Cropping needs no new browser work.
 - **Frames are already covered.** Masking happens in the page before each picture, so a film made from a take shows the same
   covers. A cover box is opaque `#2b2b2b`; a lift or zoom over a covered value shows the cover, never the value.
-- **Over-covering is real.** The trial covered 1,113 boxes over 6 steps (373 on one step), most likely long numbers in a list.
+- **Over-covering is real.** The trial covered over a thousand boxes over a few steps (hundreds on one), most likely long numbers in a list.
   A zoom on such a list shows rows of grey boxes. Listed in limits; not a phase 3 fix unless the owner asks.
 - **The plan page still says "Recording is not built yet."** (`lib/plan-page.mjs` text). Wrong since phase 2. One-line fix.
 - **The plan page let the owner send verdict `approve` with `rows-as-listed` unanswered.** The take refused it correctly

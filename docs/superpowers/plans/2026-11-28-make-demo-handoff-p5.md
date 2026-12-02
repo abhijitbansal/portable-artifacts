@@ -64,7 +64,7 @@ run again at `488c6f3`. The branch is 85 ahead of and 0 behind `origin/main` bef
 - make-motion is a shipped skill with its own goldens and look gate. Goldens change only for an intended visual change, stated
   in the commit; never regenerate one to clear a red test (AGENTS.md). Adding a film to `references/examples/v2/` moves the
   example count and the frozen-timeline fixtures (`test/v2/fixtures/timeline-examples.json`): add the new entries only.
-- **Never invent a fact.** In the trial the director counted a number off the scout digest and got it wrong (10 for 18); the
+- **Never invent a fact.** In the trial the director counted a number off the scout digest and got it wrong; the
   signed-out scout picture caught it. A number in an opening comes from the user or from a page's own words.
 
 ## What exists
