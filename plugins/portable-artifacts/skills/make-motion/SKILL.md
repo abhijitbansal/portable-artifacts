@@ -1,6 +1,6 @@
 ---
 name: make-motion
-description: Use when the user wants a short explainer video, animated and rendered to MP4 from a script of shots (statements, numbers, lists, quotes, comparisons, charts, maps, timelines, diagrams, code, screenshots, and photos or clips with highlights), in one of several looks from editorial to a hand-drawn whiteboard, as a widescreen film or a vertical short for Reels, TikTok and Shorts, silent or with a local voiceover, a music bed and sound cues, previewed locally. Spec-driven and offline except the voice model and cutout model downloads. Not for a static page or diagram (make-explainer, make-diagram) or a recording of a running app.
+description: Use when the user wants a short explainer video, animated and rendered to MP4 from a script of shots (statements, numbers, lists, quotes, comparisons, charts, maps, timelines, diagrams, code, screenshots, and photos or clips with highlights), in one of several looks from editorial to a hand-drawn whiteboard, as a widescreen film or a vertical short for Reels, TikTok and Shorts, silent or with a local voiceover, a music bed and sound cues, previewed locally. Spec-driven and offline except the voice model and cutout model downloads. Not for a static page or diagram (make-explainer, make-diagram) or a demo recorded from a web product (make-demo).
 argument-hint: what to make, e.g. an 8s clip with Q3 revenue up 18% then a bar chart of Q1-Q3
 ---
 
@@ -97,7 +97,7 @@ Sharing: the MP4 is one file you can send as is; the preview page is for this ma
 
 ## Looking things up
 
-Look here before you invent a field. `node <skill-dir>/scripts/make.mjs --list kinds` prints every kind of shot with its fields and one example to copy; `--list looks`, `modes`, `devices`, `moves`, `cuts`, `fields` and `voices` print the rest. `--all` adds the parked kinds (and any experimental look; there is none today). The sixteen kinds are `statement`, `number`, `clipping`, `end`, `list`, `quote`, `compare`, `chart`, `media`, `screen`, `map`, `diagram`, `timeline`, `code`, `feed` and `free`. `free` takes raw nodes, for what the others do not cover.
+Look here before you invent a field. `node <skill-dir>/scripts/make.mjs --list kinds` prints every kind of shot with its fields and one example to copy; `--list looks`, `modes`, `devices`, `moves`, `cuts`, `fields` and `voices` print the rest. `--all` adds the parked kinds (and any experimental look; there is none today). The seventeen kinds are `statement`, `number`, `clipping`, `end`, `list`, `quote`, `compare`, `chart`, `media`, `screen`, `map`, `diagram`, `timeline`, `code`, `feed`, `free` and `walk` (a make-demo take, parked; references/walk.md). `free` takes raw nodes, for what the others do not cover.
 
 Each look serves the modes it names, and some kinds are not drawn in some looks. A parked kind renders with a note and the report's `kinds` lists it. An excluded kind is refused with the looks that have it. This table is checked against the code:
 

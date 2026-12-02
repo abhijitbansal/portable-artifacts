@@ -1,5 +1,5 @@
-// The one report all five skills' scripts/make.mjs print. This file lives under eval/test, not bin/test: CI runs bin/test in
-// a job that installs no skill, and the eval-harness entry of the node-skills matrix installs all five.
+// The one report all six skills' scripts/make.mjs print. This file lives under eval/test, not bin/test: CI runs bin/test in
+// a job that installs no skill, and the eval-harness entry of the node-skills matrix installs all six.
 // Locally a skill without node_modules is skipped, and the skip says so; with CI set a missing install is a failure.
 // No browser and no ffmpeg: every run here stops at validate.
 import { test } from 'node:test';
@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SKILLS = ['make-dashboard', 'make-diagram', 'make-explainer', 'make-scene', 'make-motion'];
+const SKILLS = ['make-dashboard', 'make-diagram', 'make-explainer', 'make-scene', 'make-motion', 'make-demo'];
 const KINDS = ['mechanical', 'creative'];
 const CORE_KEYS = ['ok', 'output', 'stages', 'findings'];
 const EXIT_NOT_OK = 1;

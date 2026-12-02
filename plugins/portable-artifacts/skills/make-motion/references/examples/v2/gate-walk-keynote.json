@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "mode": "pro",
+  "look": "keynote",
+  "format": "16:9",
+  "voice": {
+    "name": "af_heart"
+  },
+  "sound": "on",
+  "music": {
+    "bed": "drift",
+    "bpm": 90
+  },
+  "seed": 43,
+  "shots": [
+    {
+      "id": "open",
+      "show": "statement",
+      "say": "Every project, on one *board*. (0.8)"
+    },
+    {
+      "id": "tour",
+      "show": "walk",
+      "cut": "cut",
+      "src": "walk-take",
+      "frame": "window",
+      "say": "Here is the board. The Activity tab is one click away. Search for 42 marks Mobile onboarding. Pointing at it lifts it off the board. And one click adds a new project.",
+      "steps": [{ "id": "open" }, { "id": "tab" }, { "id": "search" }, { "id": "hover" }, { "id": "add" }],
+      "stops": [{ "to": "whole" }],
+      "lift": [{ "step": "hover" }],
+      "on": [{ "at": "sentence:1", "do": "circle", "target": "step:tab" }]
+    },
+    {
+      "id": "close",
+      "show": "end",
+      "cut": "cut",
+      "say": "Try the board with your team. (1.5)",
+      "ask": "harbor.example/board",
+      "mark": "Harbor"
+    }
+  ]
+}

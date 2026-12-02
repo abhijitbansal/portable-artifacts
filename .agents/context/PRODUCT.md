@@ -15,7 +15,7 @@ machine, with no account.
 
 ## Product Purpose
 
-portable-artifacts is a plugin of five agent skills: make-dashboard, make-diagram, make-explainer, make-motion and
+portable-artifacts is a plugin of six agent skills: make-dashboard, make-demo, make-diagram, make-explainer, make-motion and
 make-scene. The model writes one small JSON spec; deterministic Node scripts validate it and build one self-contained
 HTML file or an MP4. Success: a visitor installs it in one command and gets a real artifact on the first prompt.
 
@@ -36,7 +36,7 @@ copy an install command, and try one prompt. The site is static (GitHub Pages, `
 
 ## Capabilities and Constraints
 
-- Five skills; counts of chart kinds, themes, shot kinds, looks and hosts come from the code, never from memory.
+- Six skills; counts of chart kinds, themes, shot kinds, looks and hosts come from the code, never from memory.
 - The site is plain HTML/CSS/JS in `docs/`, deployed by `.github/workflows/pages.yml`.
 - Site structure (confirmed 2026-11-20): one home page plus one gallery page of real outputs. Options, security
   model and release notes link out to the GitHub README, USAGE and CHANGELOG.

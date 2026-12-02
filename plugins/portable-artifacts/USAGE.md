@@ -1,6 +1,6 @@
 # portable-artifacts usage guide
 
-Walkthroughs for the five skills on every supported host. To find out what the
+Walkthroughs for the six skills on every supported host. To find out what the
 plugin is, read the [README](README.md). For every spec field, see each skill's
 `references/schema.md`.
 
@@ -10,11 +10,12 @@ plugin is, read the [README](README.md). For every spec field, see each skill's
 - [4. Explainers with make-explainer](#4-explainers-with-make-explainer)
 - [5. Videos with make-motion](#5-videos-with-make-motion)
 - [6. 3D scenes with make-scene](#6-3d-scenes-with-make-scene)
-- [7. What every page carries](#7-what-every-page-carries)
-- [8. Asking for changes](#8-asking-for-changes)
-- [9. Hosts that can't run commands](#9-hosts-that-cant-run-commands)
-- [10. Troubleshooting](#10-troubleshooting)
-- [11. Checking a new host or model](#11-checking-a-new-host-or-model)
+- [7. Demos with make-demo](#7-demos-with-make-demo)
+- [8. What every page carries](#8-what-every-page-carries)
+- [9. Asking for changes](#9-asking-for-changes)
+- [10. Hosts that can't run commands](#10-hosts-that-cant-run-commands)
+- [11. Troubleshooting](#11-troubleshooting)
+- [12. Checking a new host or model](#12-checking-a-new-host-or-model)
 
 ## 1. Install
 
@@ -52,7 +53,7 @@ never prompts and never installs anything on its own.
 ```bash
 node <skill-dir>/scripts/doctor.mjs --json                  # what is missing, with the fix for your OS
 node <skill-dir>/scripts/doctor.mjs --json --for spec.json  # any skill; make-explainer and make-scene add the sister skills the spec needs
-node <skill-dir>/scripts/doctor.mjs --json --for check      # make-dashboard, make-diagram, make-explainer and make-scene: Playwright and a browser, before check.mjs
+node <skill-dir>/scripts/doctor.mjs --json --for check      # make-dashboard, make-demo, make-diagram, make-explainer and make-scene: Playwright and a browser, before check.mjs
 node <skill-dir>/scripts/doctor.mjs --json --for voiceover  # make-motion: the voice package, before a voiceover
 node <skill-dir>/scripts/doctor.mjs --json --for cutout     # make-motion: onnxruntime-node, before cutout.mjs
 node <skill-dir>/scripts/doctor.mjs --fix node_modules      # install the named ids (comma-separated)
@@ -68,7 +69,7 @@ network) comes back to you as the exact command to run yourself; in Claude Code
 type it after an exclamation mark, its shell prefix. On no the agent does what it can without the item, for
 example make-motion still writes `film.json`, runs `make.mjs --outline` and hands you the
 build command. `--for` takes a spec `.json` in every skill (make-explainer and
-make-scene add sister skills from it), `check` (make-dashboard, make-diagram, make-explainer and make-scene), and `voiceover` or `cutout` (make-motion). Unknown or
+make-scene add sister skills from it), `check` (make-dashboard, make-demo, make-diagram, make-explainer and make-scene), and `voiceover` or `cutout` (make-motion). Unknown or
 misspelled arguments exit 2 and list the accepted ones. `--fix` takes the same
 `--for` the diagnosis used: it resolves ids against that target, so an id the
 target does not list (say `chromium` with a spec that has no check step) is
@@ -105,7 +106,7 @@ and [`eval/results/summary-install-targets-2026-10-15.md`](eval/results/summary-
 
 ### Director and operator
 
-Each `SKILL.md` has a `## Director and operator` section, the same text in all five skills. The agent you talk to is the director: it runs the intake, writes the spec, views what was built and decides every `creative` finding. It may hand the one build command, `node <skill-dir>/scripts/make.mjs <spec> --json`, to a small `artifact-builder` operator agent on a cheap model. The operator fixes only `mechanical` findings (a JSON path to change), at most twice, and returns the report. It never writes a spec and never acts on a `creative` finding. The director trusts the report and the output file, not the operator's prose, and takes over when the same `mechanical` finding survives two operator attempts or names no path. With no `artifact-builder` in the host's list of agents, or if it fails to start, the director runs the same command itself.
+Each `SKILL.md` has a `## Director and operator` section, the same text in all six skills. The agent you talk to is the director: it runs the intake, writes the spec, views what was built and decides every `creative` finding. It may hand the one build command, `node <skill-dir>/scripts/make.mjs <spec> --json`, to a small `artifact-builder` operator agent on a cheap model. The operator fixes only `mechanical` findings (a JSON path to change), at most twice, and returns the report. It never writes a spec and never acts on a `creative` finding. The director trusts the report and the output file, not the operator's prose, and takes over when the same `mechanical` finding survives two operator attempts or names no path. With no `artifact-builder` in the host's list of agents, or if it fails to start, the director runs the same command itself.
 
 The ladder, per host. Where a host cannot pin the operator's model, the director still runs the command itself, so the work never depends on the agent being there:
 
@@ -359,7 +360,7 @@ your project folder):
    the page and is an error when the spec has no checklist. `--theme <name>` overrides the spec's
    theme: `dusk` (default), `press`, `poster`, `paper`, `blueprint`, `ink`,
    `editorial`, `mono` or `brief` (see [Choosing a theme](#choosing-a-theme)); `--model`, `--effort` and `--agent` set the
-   provenance stamp (see [section 7](#7-what-every-page-carries)). A video or an interactive chart adds a
+   provenance stamp (see [section 8](#8-what-every-page-carries)). A video or an interactive chart adds a
    `<name>.assets/` folder beside the page: keep them together.
    `--image-api <https-endpoint>` is an optional extra described
    [below](#optional-hero-image); without it the build never uses the network.
@@ -633,7 +634,38 @@ the beats; `F` is full screen; PNG export saves the current view. Without WebGL
 the page shows a data table (or the 2D drawing for a lift). Reduced-motion
 settings turn off auto-orbit and sway, and tour beats cut instead of fly.
 
-## 7. What every page carries
+## 7. Demos with make-demo
+
+make-demo makes a demo film and a guide page of a web product, from a URL and a few use cases. It is the one skill that opens a live site, so it works in two halves: a plan you approve, then a take that runs only what you approved.
+
+**Ask:**
+
+> Make a demo of https://shop.example.test: find the pricing, then search the
+> catalog.
+
+**What the agent does** (every command is `node <skill-dir>/scripts/…`, run from your project folder, and `<demo>` is `.scratch/demos/<name>/`):
+
+1. Asks one intake round: the URL, whose product it is (`own`, `permitted` or `third-party`; `third-party` is the default), the use cases (up to 5), whether one needs a signed-in user, and anything never to click. It writes `<demo>/demo.json` and `validate.mjs` checks it.
+2. If a use case needs a sign-in, it tells you what scout reads first. On your yes, `session.mjs login <url> --name <name>` opens a window: you sign in and close it. The state is kept outside the project, and the agent never opens it.
+3. `scout.mjs demo.json` opens up to 6 pages **read-only**. It never clicks, types or submits, follows only plain links it classes `look`, refuses a move to another site, and lists the requests a page sends on its own. It prints one digest per page: the headings and one line per control.
+4. The agent writes the steps from that digest, never from memory, and `make.mjs demo.json --json` builds `click-plan.html`: a make-explainer plan page where every step is labelled `look` (changes nothing), `change` (may change something, or unknown) or `danger` (a danger word in its name or address, in English only). `check.mjs click-plan.html --shots shots` opens it at three widths, and the agent views each PNG.
+5. **You answer the plan.** Each `danger` step gets its own approval, then a verdict. Nothing has been clicked until you do. Press Copy answers or Download `plan-answers.json`; the agent runs `answers.mjs` on the file and acts only on a valid summary.
+
+**Take.** After your yes to recording the approved plan, the director (never the operator) runs `take.mjs demo.json --answers plan-answers.json`. It runs the approved steps once, frame by frame, in one browser, and writes `take-<n>/` with 3x pictures, a contact sheet and a report. It checks the approval itself and refuses a plan that changed since you approved it. A second take of the same plan needs `--again` and your yes, because it repeats every step that changed something. Add `take-*/` to `.gitignore` first: the take is refused while git would track it.
+
+**Film.** `film.mjs demo.json --take take-1` writes `film.json` by fixed rules, with no model: an opening (a hook and up to 3 facts, each from your words or a page scout read), one `walk` shot per use case, one placeholder sentence per step, and a closing card when `demo.json` has an `ending`. The agent rewrites the sentences for a viewer, then make-motion checks and renders it (`make.mjs film.json --outline --json`, then `make.mjs film.json --out film.mp4 --json`). The default look is `keynote`; `desk` is the other. The brand is settled before the plan, because the plan shows it and your yes covers it; the look, opening and ending are only words, so they can change after the take. You watch the MP4 and say yes or what to change. The `walk` shot is experimental (parked in `keynote` and `desk`; see `skills/make-motion/references/walk.md`).
+
+**Promo.** `film.mjs demo.json --take take-1 --promo` writes `promo.json`: a short film of stills, 9:16 by default or `--format 16:9`, with no cursor and no recorded motion. It takes one `screen` shot of 2.5 s per chosen step (at most 6 steps, from the first two use cases or the ones `--uses` names), a hook when `demo.json` has `opening.hook`, a recap board of every frame chosen from 2 steps up, and the closing card when it has an `ending` (a third party's promo always closes on its source credit). The bed is `pulse`, with no voice. It notes a step whose page text would show under 26 px at 1080.
+
+**Guide.** `guide.mjs demo.json --take take-1 --video film.mp4` writes `guide.json`: the film, then for each use case a list of its steps with one picture each. `make-explainer/scripts/build.mjs guide.json --out guide.html` builds the page. A `third-party` guide carries a callout, "Source: <host>. Not made by its owner."
+
+**Recording.** If you already have a screen recording, no plan or take is needed. `import.mjs --scenes recording.mp4` lists where the picture changes (it writes nothing); you and the agent name the ranges and write `cuts.json` (1 to 8 ranges of 1 to 60 s, up to 180 s in all, optional zoom boxes, a `.srt` or `.vtt` for captions). `import.mjs cuts.json` writes `import-<n>/film.json` and the clips, and make-motion renders it. `import.mjs import-<n>/film.json --compare import-<n>/film.mp4` writes `compare.json`, a make-explainer spec that sets the recording against the film, and prints the command that builds the page. **Nothing in a recording is masked**: blur or cut private parts first, and add `import-*/` to `.gitignore`.
+
+**Signed in.** The agent never opens a signed-in take's frames, the film's sheets, the MP4 or the guide, and never gives them to another agent. It gives you the paths and you open them.
+
+**Limits.** A click plan is a plan, not a proof: danger words are English only, scripts on links and menus are not seen, and masking does not cover names, faces or text in a canvas. The pilot of a cheaper scout agent did not pass (see the changelog), so the director writes the steps. make-demo has no `run-eval.mjs` prompt set. The full list is in `skills/make-demo/references/limits.md`.
+
+## 8. What every page carries
 
 **Favicon.** Each page has an inline SVG favicon in its theme accent: three bars
 for a dashboard, three linked nodes for a diagram, a page with lines for an
@@ -702,9 +734,9 @@ Hyperlegible body; `mono` JetBrains Mono throughout, in regular weight only (no 
 an Atkinson Hyperlegible body and Geist Mono. A make-motion film uses the fonts of its look, bundled with the skill. Links in running text are underlined; buttons,
 navigation and cards are not.
 
-## 8. Asking for changes
+## 9. Asking for changes
 
-All five skills edit **a few fields of the spec**, so everything else stays the
+All six skills edit **a few fields of the spec**, so everything else stays the
 same:
 
 | Ask | What changes |
@@ -722,13 +754,13 @@ same:
 
 Never hand-edit `dist/`, the diagram or explainer HTML, or the MP4. Change the spec and rebuild.
 
-## 9. Hosts that can't run commands
+## 10. Hosts that can't run commands
 
 If an agent can write files but can't run shell commands, it still writes and
 explains the spec, then prints the exact `validate`, `build` / `render` and
 `serve` / `preview` commands for you to run.
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -763,7 +795,7 @@ explains the spec, then prints the exact `validate`, `build` / `render` and
 | `remote data is not allowed` / `not allowed — external URLs are never fetched` | Charts must carry their data inline (motion: in the film) or come from a SQL query (dashboard) |
 | `this is a version 1 spec; make-motion 2 reads version 2 only. See references/migrating.md` | The file is a make-motion 1 spec (it has `scenes`). Write it again as a version 2 film; `skills/make-motion/references/migrating.md` maps each feature |
 
-## 11. Checking a new host or model
+## 12. Checking a new host or model
 
 `eval/run-eval.mjs` runs a fixed set of prompts through a host and scores the
 results:

@@ -155,6 +155,22 @@ export const desk = {
     // wide frame the framed screen is at most `wideShare` of the room's width; a tall frame's panel `gap` under it; a
     // push masks the rest with the paper at `pushDim` (1: the region alone at rest, no part-cut UI at the frame edge)
     screen: { fill: '#ffffff', line: 'ink', lineWidth: 2, dots: 'rule', pill: 'paper', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56, pushDim: 1 },
+    // walk (engine/kinds/walk.mjs, parked until its look gate): screen's frame keys, the framed picture's `wideShare`, and
+    // the lift's scale and hold seconds (starting values). Gate round 1: `pushPad` and `context` frame a step stop, the lift
+    // rises `rise` of the canvas height on its own ink `layers` (desk's card device has none) over an ink scrim, and the
+    // `mark` circle is drawn in ink (the film's one accent is the highlighter) inside the box it is aimed at (`fit`)
+    // Gate round 2: as keynote's (see there): the lift's `radius` (page px), the whole-width last step, the `ripple` in ink
+    // Look-gate revision 1: as keynote's: the lift crop is grown 3 page px a side, so `wholeScale` 1.04 and `scale` 1.08, and the
+    // `ripple` is a thin ring (`width` 0.04)
+    // Look-gate revision 2: as keynote's: `ripple.width` 0.08, `lift.dim` 0.3 over the whole framed window, `wideShare` 0.88, and
+    // the mark's ellipse about the box's centre (`ellipse`: radii of half the box times `factor`, at least `clear` units past
+    // each side) in place of `fit`
+    walk: {
+      experimental: true, fill: '#ffffff', line: 'ink', lineWidth: 2, dots: 'rule', pill: 'paper', text: 'ink', urlText: 'ink2', wideShare: 0.88, pushPad: 60, snap: 0.1, context: { width: 0.7, height: 0.45, last: { width: 0.99, height: 0.8, pad: 0 } },
+      lift: { scale: 1.08, wholeScale: 1.04, wholeRise: 0.001, hold: 1.2, rise: 0.005, radius: 12, dim: 0.3, scrim: 'ink', layers: [{ color: 'ink', alpha: 0.1, reach: 12, dy: 5 }, { color: 'ink', alpha: 0.14, reach: 70, dy: 32 }] },
+      mark: { circle: { color: 'ink' }, ellipse: { factor: 1.25, clear: 8 } },
+      ripple: { color: 'ink', width: 0.08, keyline: 'paper' },
+    },
     // map (engine/kinds/map.mjs): a printed sheet (`card`) with the land in paper, ink hairline borders `borderWidth`
     // units, highlights under the highlighter (multiply), red pins; the title on columns 1 to `titleTo` at the largest of
     // `titleSteps`, the map beside it; on a tall frame the places keyed: numbered ink discs (`keyFill`, numbers in

@@ -35,7 +35,7 @@ import { SLICE_SKIPPED, checkSlice, isSlice, sliceOf, slicePath } from './slice.
 import { comparePath, memoiseMusicInput, writeComparison } from './compare.mjs';
 import { writeSubtitles } from './subtitles.mjs';
 import { logoThrowFinding, pictureLoadFinding } from './picture-finding.mjs';
-import { NOT_RENDERED_NOTE, describeError, experimentalLook, experimentalKinds, experimentalKindLine, outlineOf, pageFinding, reportOf, reviewFinding, validationFinding } from './report.mjs';
+import { NOT_RENDERED_NOTE, describeError, experimentalLook, experimentalKinds, experimentalKindLine, outlineOf, pageFinding, reportOf, reviewFinding, signedInNotices, validationFinding } from './report.mjs';
 
 const MS_PER_SECOND = 1000;
 const MILLIS_DECIMALS = 1000;
@@ -239,10 +239,10 @@ async function recordVoice(film, specDir, state, io) {
 // anchors that depends on time is judged on it (validateFilm could not: it had only estimated times). Those errors make
 // the film invalid: they become findings in the validator's path form and null is returned; the report still says what
 // timeline was built.
-async function timelineFor(film, made, state, log) {
+async function timelineFor(film, made, state, log, prepared) {
   try {
     return await stage(state, log, 'timeline', () => {
-      const timeline = buildTimeline(film, { fps: film.fps, words: made?.sidecar.shots, recording: made?.recording !== undefined });
+      const timeline = buildTimeline(film, { fps: film.fps, words: made?.sidecar.shots, recording: made?.recording !== undefined, prepared });
       Object.assign(state, { timed: timeline.timed, frames: timeline.frameCount });
       const errors = made ? timedAnchorErrors(film, timeline) : [];
       if (errors.length > 0) throw new SpecError(errors);
@@ -528,7 +528,8 @@ async function previewVoice(film, specDir, options, state, io) {
 /**
  * The stages a preview runs before it serves the page (scripts/v2/viewer-run.mjs): validate, voice, timeline and sound
  * as a render does, the cue and bed WAVs written into `work` (the caller's folder, which it removes). -> { loaded, made,
- * sound, notice, findings }: `loaded` null when the film is at fault (`findings` then say why).
+ * sound, notice, notices, findings }: `loaded` null when the film is at fault (`findings` then say why); `notices` the
+ * signed-in take lines of a render's report (signedInNotices).
  */
 export async function previewStages(options, { work, signal, log = () => {}, synthesise = synthesiseFilm } = {}) {
   const state = newState();
@@ -539,13 +540,14 @@ export async function previewStages(options, { work, signal, log = () => {}, syn
   const { film, specDir } = loaded;
   const voice = film.voice === undefined ? { made: null, notice: null } : await previewVoice(film, specDir, options, state, io);
   if (film.voice !== undefined && voice.made === null && voice.notice === null) return failed();
-  const timeline = await timelineFor(film, voice.made, state, log);
+  const timeline = await timelineFor(film, voice.made, state, log, loaded.prepared);
   if (!timeline) return failed();
   const clips = clipUses(film).length === 0 ? [] : await clipStage(loaded, timeline, state, io, clipCacheDir(options));
   if (clips === null) return failed();
   const planned = wantsSound(film, clips) ? await makeSound(loaded, timeline, state, io, work, clips) : { sound: null };
   if (planned === null) return failed();
-  return { loaded: { film, timeline: planned.timeline ?? timeline, specDir, prepared: loaded.prepared, clips }, made: voice.made, sound: planned.sound, notice: voice.notice, findings: state.findings };
+  const notices = signedInNotices(film, loaded.prepared); // a walk shot on a signed-in take: the preview serves its frames too
+  return { loaded: { film, timeline: planned.timeline ?? timeline, specDir, prepared: loaded.prepared, clips }, made: voice.made, sound: planned.sound, notice: voice.notice, notices, findings: state.findings };
 }
 
 // ---- the outline ---------------------------------------------------------------------------------------------------------
@@ -589,6 +591,8 @@ async function execute(options, state, io) {
   // so does a parked kind (or chart type) in the film's look: one line each, and the report's `kinds`
   state.kinds = experimentalKinds(film);
   for (const entry of state.kinds) io.log(experimentalKindLine(entry));
+  // a walk shot on a signed-in take: the report says its frames, sheets and film are the user's to look at
+  state.notices = signedInNotices(film, loaded.prepared);
   // an emphasis device the look does not draw takes the look's own emphasis: one info line per event, never a finding
   for (const entry of withLookEmphasis(film).moved) io.log(fallbackNotice(resolveLook(film).name, entry));
   // --poster and --inspect: a reference that names nothing in the film is refused on the estimated timeline, before any voice is made.
@@ -601,7 +605,7 @@ async function execute(options, state, io) {
     // --compare-looks: the anchor must be a shot of the film, judged now; no voice is made, so every look is drawn on estimated timing
     checkSlice({ shot: options.compareLooks }, film, loaded.timeline);
     io.log('make: --compare-looks: no voice was made; every cell uses estimated timing');
-    if (await timelineFor(film, null, state, io.log)) await makeCompare(options, state, io);
+    if (await timelineFor(film, null, state, io.log, loaded.prepared)) await makeCompare(options, state, io);
     return;
   }
   // --outline makes no voice (it needs only Node): its times are the word-count estimate, and it says so. So does --estimated
@@ -612,7 +616,7 @@ async function execute(options, state, io) {
     : film.voice.name === undefined ? await recordVoice(film, specDir, state, io) : await makeVoice(film, options, state, io);
   if (voiced && made === null) return;
   io.signal?.throwIfAborted(); // the voice can take minutes, and a cache hit returns whatever the signal
-  const timeline = await timelineFor(film, made, state, io.log);
+  const timeline = await timelineFor(film, made, state, io.log, loaded.prepared);
   if (!timeline) return;
   if (options.outline || options.outlineMeasured) {
     const drawn = outlineTimeline(loaded, timeline);

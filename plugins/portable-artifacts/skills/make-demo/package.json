@@ -1,0 +1,24 @@
+{
+  "name": "make-demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "make-demo: scouts a site read-only and builds a click plan page; phase 1 of the skill.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "playwright": "1.64.0"
+  },
+  "portableArtifacts": {
+    "requires": ["make-explainer", "make-motion"]
+  },
+  "overrides": {
+    "fast-uri": "3.1.9"
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "version": 2,
+  "mode": "pro",
+  "look": "keynote",
+  "format": "16:9",
+  "voice": {
+    "name": "af_heart"
+  },
+  "music": {
+    "bed": "drift"
+  },
+  "shots": [
+    {
+      "id": "hook",
+      "show": "statement",
+      "say": "Keep the whole team on one board."
+    },
+    {
+      "id": "fact-1",
+      "show": "statement",
+      "say": "Twelve thousand boards planned this spring."
+    },
+    {
+      "id": "fact-2",
+      "show": "number",
+      "value": 4,
+      "label": "minutes to a first shared plan",
+      "say": "Four minutes to a first shared plan."
+    },
+    {
+      "id": "fact-3",
+      "show": "statement",
+      "say": "No contract, and no setup call."
+    },
+    {
+      "id": "uc-find-pricing",
+      "show": "walk",
+      "src": "take-1",
+      "frame": "window",
+      "title": "Find the pricing",
+      "say": "Start on the home page. Open the pricing page. Point at the Team plan.",
+      "steps": [
+        {
+          "id": "open-home"
+        },
+        {
+          "id": "open-pricing"
+        },
+        {
+          "id": "see-team-plan"
+        }
+      ],
+      "lift": [
+        {
+          "step": "see-team-plan"
+        }
+      ],
+      "cut": "cut"
+    },
+    {
+      "id": "uc-search-docs",
+      "show": "walk",
+      "src": "take-1",
+      "frame": "window",
+      "title": "Search the docs",
+      "say": "Back on the home page. Type invite into the search box. Press enter. One guide matches.",
+      "steps": [
+        {
+          "id": "open-home-again"
+        },
+        {
+          "id": "type-query"
+        },
+        {
+          "id": "submit-query"
+        },
+        {
+          "id": "let-results-load"
+        }
+      ],
+      "lift": [
+        {
+          "step": "type-query"
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "show": "end",
+      "cut": "cut",
+      "say": "Fourteen days free. No card needed.",
+      "ask": "Start free trial",
+      "mark": "Fernlane"
+    }
+  ]
+}

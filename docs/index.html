@@ -9,7 +9,7 @@ for lettering, JetBrains Mono for measurements and specs.
 STORY: a developer sees real outputs first, understands spec -> file in one glance, and copies the install command.
 FIRST VIEWPORT: left, "PROMPT -> SPEC -> FILE." in condensed caps over one line of copy and the install stamp; right,
 the showreel loop in a dimensioned frame; the cover title block runs underneath.
-FORM: grounded candidate 5 of 7 (architectural construction set), cover sheet plus five skill sheets with spec-to-plate
+FORM: grounded candidate 5 of 7 (architectural construction set), cover sheet plus six skill sheets with spec-to-plate
 leader lines; seed 149445c2.
 -->
 <html lang="en">
@@ -17,13 +17,13 @@ leader lines; seed 149445c2.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>portable-artifacts: prompt, spec, file</title>
-<meta name="description" content="Five agent skills that turn a prompt into a dashboard, diagram, explainer, 3D scene or MP4 film: one small JSON spec in, one offline file out. For Claude Code, Codex, Copilot and Gemini CLI.">
+<meta name="description" content="Six agent skills that turn a prompt into a dashboard, diagram, explainer, 3D scene, MP4 film or web product demo: one small JSON spec in, one file out. For Claude Code, Codex, Copilot and Gemini CLI.">
 <meta name="theme-color" content="#0b2a52" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://abhijitbansal.github.io/portable-artifacts/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="portable-artifacts: prompt, spec, file">
-<meta property="og:description" content="Dashboards, diagrams, explainers, 3D scenes and MP4 films from one small JSON spec. Offline, any agent, MIT.">
+<meta property="og:description" content="Dashboards, diagrams, explainers, 3D scenes, MP4 films and product demos from one small JSON spec. Any agent, MIT.">
 <meta property="og:url" content="https://abhijitbansal.github.io/portable-artifacts/">
 <meta property="og:image" content="https://abhijitbansal.github.io/portable-artifacts/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -50,6 +50,7 @@ leader lines; seed 149445c2.
     <a href="#make-diagram"><b>03</b>Diagram</a>
     <a href="#make-dashboard"><b>04</b>Dashboard</a>
     <a href="#make-scene"><b>05</b>Scene</a>
+    <a href="#make-demo"><b>06</b>Demo</a>
     <a href="gallery.html"><b>R</b>Register</a>
   </nav>
   <div class="tools">
@@ -120,7 +121,7 @@ leader lines; seed 149445c2.
 
   <!-- ===== SHEET 00: COVER ===== -->
   <section class="sheet cover" id="films" aria-labelledby="cover-title">
-    <span class="sheet-no">Sheet <b>00</b> / 05 · Cover</span>
+    <span class="sheet-no">Sheet <b>00</b> / 06 · Cover</span>
     <div class="cover-grid">
       <div>
         <h1 class="title" id="cover-title">
@@ -158,7 +159,7 @@ leader lines; seed 149445c2.
           <div class="grp">
             <h2 class="grp-h">Codex, Copilot, Gemini CLI and others</h2>
             <div class="code cmds">
-              <div class="cl"><code class="ct">npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-diagram make-explainer make-motion make-scene</code><button class="copy" type="button" data-copy="npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-diagram make-explainer make-motion make-scene">copy</button></div>
+              <div class="cl"><code class="ct">npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene</code><button class="copy" type="button" data-copy="npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene">copy</button></div>
             </div>
           </div>
         </section>
@@ -168,7 +169,7 @@ leader lines; seed 149445c2.
 
     <dl class="tblock">
       <div><dt>Project</dt><dd>portable-artifacts</dd></div>
-      <div><dt>Revision</dt><dd>2.4.0</dd></div>
+      <div><dt>Revision</dt><dd>2.5.0</dd></div>
       <div><dt>Artifact network calls</dt><dd><span class="z">0</span> at view time</dd></div>
       <div><dt>Licence</dt><dd>MIT</dd></div>
       <div class="wide"><dt>Drawn by your agent</dt><dd>Claude Code · Codex · Copilot · Gemini CLI</dd></div>
@@ -181,7 +182,7 @@ leader lines; seed 149445c2.
 
   <!-- ===== SHEET 01: MOTION ===== -->
   <section class="sheet" id="make-motion" data-leader aria-labelledby="h-mot">
-    <span class="sheet-no">Sheet <b>01</b> / 05 · make-motion</span>
+    <span class="sheet-no">Sheet <b>01</b> / 06 · make-motion</span>
     <header class="sk-head">
       <h2 id="h-mot"><i>/</i>make-motion</h2>
       <p>MP4 films from a script of shots. Voice, music and cues made locally.</p>
@@ -229,23 +230,23 @@ leader lines; seed 149445c2.
 
   <!-- ===== SHEET 02: EXPLAINER ===== -->
   <section class="sheet" id="make-explainer" data-leader aria-labelledby="h-expl">
-    <span class="sheet-no">Sheet <b>02</b> / 05 · make-explainer</span>
+    <span class="sheet-no">Sheet <b>02</b> / 06 · make-explainer</span>
     <header class="sk-head">
       <h2 id="h-expl"><i>/</i>make-explainer</h2>
       <p>Recaps, concepts, checklists, plans and slide decks. One page.</p>
     </header>
     <div class="sk-grid flip">
       <div class="spec">
-        <div class="spec-head"><span>explainer.json · 2.9 KB</span><a href="showcase/portable-artifacts/gallery/how-it-works/explainer.json">full spec</a></div>
+        <div class="spec-head"><span>explainer.json · 3.0 KB</span><a href="showcase/portable-artifacts/gallery/how-it-works/explainer.json">full spec</a></div>
         <ol aria-label="Excerpt of explainer.json. Lines with a number point at the page.">
           <li>{</li>
           <li tabindex="0" role="button" aria-pressed="false" data-tag="1" aria-label="title of the page">  <span class="k">"title"</span>: <span class="s">"How portable-artifacts turns …"</span>,</li>
           <li tabindex="0" role="button" aria-pressed="false" data-tag="2" aria-label="theme dusk, which draws the title art">  <span class="k">"theme"</span>: <span class="s">"dusk"</span>,</li>
           <li>  <span class="k">"meta"</span>: {</li>
-          <li tabindex="0" role="button" aria-pressed="false" data-tag="3" aria-label="meta date and status chips">    <span class="k">"date"</span>: <span class="s">"2026-11-20"</span>, <span class="k">"status"</span>: <span class="s">"Release 2.1.0"</span> },</li>
+          <li tabindex="0" role="button" aria-pressed="false" data-tag="3" aria-label="meta date and status chips">    <span class="k">"date"</span>: <span class="s">"2026-11-30"</span>, <span class="k">"status"</span>: <span class="s">"Release 2.5.0"</span> },</li>
           <li>  <span class="k">"sections"</span>: [{</li>
           <li tabindex="0" role="button" aria-pressed="false" data-tag="4" aria-label="a tldr section labelled The idea">    <span class="k">"type"</span>: <span class="s">"tldr"</span>, <span class="k">"label"</span>: <span class="s">"The idea"</span>,</li>
-          <li tabindex="0" role="button" aria-pressed="false" data-tag="5" aria-label="the section's supporting points">    <span class="k">"points"</span>: [ <span class="s">"Five skills: dashboards, …"</span>, … ]</li>
+          <li tabindex="0" role="button" aria-pressed="false" data-tag="5" aria-label="the section's supporting points">    <span class="k">"points"</span>: [ <span class="s">"Six skills: dashboards, …"</span>, … ]</li>
           <li>  }, … ]</li>
           <li>}</li>
         </ol>
@@ -276,7 +277,7 @@ leader lines; seed 149445c2.
 
   <!-- ===== SHEET 03: DIAGRAM ===== -->
   <section class="sheet" id="make-diagram" data-leader aria-labelledby="h-diag">
-    <span class="sheet-no">Sheet <b>03</b> / 05 · make-diagram</span>
+    <span class="sheet-no">Sheet <b>03</b> / 06 · make-diagram</span>
     <header class="sk-head">
       <h2 id="h-diag"><i>/</i>make-diagram</h2>
       <p>Architecture, flow, sequence and state. Stories play along the edges.</p>
@@ -324,7 +325,7 @@ leader lines; seed 149445c2.
 
   <!-- ===== SHEET 04: DASHBOARD ===== -->
   <section class="sheet" id="make-dashboard" data-leader aria-labelledby="h-dash">
-    <span class="sheet-no">Sheet <b>04</b> / 05 · make-dashboard</span>
+    <span class="sheet-no">Sheet <b>04</b> / 06 · make-dashboard</span>
     <header class="sk-head">
       <h2 id="h-dash"><i>/</i>make-dashboard</h2>
       <p>Charts from your data files. Every chart shows its SQL.</p>
@@ -371,7 +372,7 @@ leader lines; seed 149445c2.
 
   <!-- ===== SHEET 05: SCENE ===== -->
   <section class="sheet" id="make-scene" data-leader aria-labelledby="h-scn">
-    <span class="sheet-no">Sheet <b>05</b> / 05 · make-scene</span>
+    <span class="sheet-no">Sheet <b>05</b> / 06 · make-scene</span>
     <header class="sk-head">
       <h2 id="h-scn"><i>/</i>make-scene</h2>
       <p>Your rows as an explorable 3D world, with a camera tour.</p>
@@ -411,6 +412,59 @@ leader lines; seed 149445c2.
       <div><dt>Lifts</dt><dd>diagram · chart</dd></div>
       <div><dt>Rows</dt><dd>up to 2,000</dd></div>
       <div><dt>Tour</dt><dd>up to 12 beats</dd></div>
+    </dl>
+  </section>
+
+  <!-- ===== SHEET 06: DEMO ===== -->
+  <section class="sheet" id="make-demo" data-leader aria-labelledby="h-demo">
+    <span class="sheet-no">Sheet <b>06</b> / 06 · make-demo</span>
+    <header class="sk-head">
+      <h2 id="h-demo"><i>/</i>make-demo</h2>
+      <p>A demo film, promo and guide from a URL and a few use cases. Nothing is clicked until you approve the plan.</p>
+    </header>
+    <div class="sk-grid">
+      <div class="spec">
+        <div class="spec-head"><span>demo.json · 2.5 KB</span><a href="showcase/portable-artifacts/gallery/demo-walkthrough/demo.json">full spec</a></div>
+        <ol aria-label="Excerpt of demo.json. Lines with a number point at the plate.">
+          <li>{</li>
+          <li>  <span class="k">"look"</span>: <span class="s">"keynote"</span>,</li>
+          <li>  <span class="k">"useCases"</span>: [ {</li>
+          <li tabindex="0" role="button" aria-pressed="false" data-tag="1" aria-label="use case title: Find the pricing, the caption on the film">    <span class="k">"title"</span>: <span class="s">"Find the pricing"</span>,</li>
+          <li>    <span class="k">"steps"</span>: [ …,</li>
+          <li>      { <span class="k">"id"</span>: <span class="s">"open-pricing"</span>, <span class="k">"do"</span>: <span class="s">"click"</span>,</li>
+          <li>        <span class="k">"target"</span>: { <span class="k">"role"</span>: <span class="s">"link"</span>,</li>
+          <li tabindex="0" role="button" aria-pressed="false" data-tag="2" aria-label="a click step: the Pricing link in the menu">                   <span class="k">"name"</span>: <span class="s">"Pricing"</span> } },</li>
+          <li>      { <span class="k">"id"</span>: <span class="s">"see-team-plan"</span>, <span class="k">"do"</span>: <span class="s">"hover"</span>,</li>
+          <li>        <span class="k">"target"</span>: { <span class="k">"role"</span>: <span class="s">"button"</span>,</li>
+          <li tabindex="0" role="button" aria-pressed="false" data-tag="3" aria-label="a hover step: the Choose Team button">                   <span class="k">"name"</span>: <span class="s">"Choose Team"</span> } } ] }, … ],</li>
+          <li tabindex="0" role="button" aria-pressed="false" data-tag="4" aria-label="the brand name, Fernlane, read from the site">  <span class="k">"brand"</span>: { <span class="k">"name"</span>: <span class="s">"Fernlane"</span> },</li>
+          <li>  <span class="k">"ending"</span>: { <span class="k">"ask"</span>: <span class="s">"Start free trial"</span>, … }</li>
+          <li>}</li>
+        </ol>
+        <p class="spec-note">Every step is labelled look, change or danger. The film is drafted from the take, not from memory.</p>
+      </div>
+      <figure class="plate">
+        <div class="dim" aria-hidden="true"><span>16 : 9 · 1920 &times; 1080 · 31.6 s · voiced</span></div>
+        <div class="plate-frame">
+          <video data-loop muted loop playsinline preload="metadata" poster="media/demo-poster.jpg" src="media/demo-loop.mp4" aria-label="The built walkthrough film: the pricing page of the Fernlane demo site, with the pointer resting on the Choose Team button"></video>
+          <button class="plate-play" aria-label="Play with sound: make-demo walkthrough film, 31.6 seconds, with voiceover and music" type="button" data-full-film="showcase/portable-artifacts/gallery/demo-walkthrough/video.mp4" data-poster="media/demo-poster.jpg" data-label="make-demo walkthrough film, 31.6 seconds, with voiceover and music">
+            <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 1l9 5-9 5z"/></svg><span>Watch with sound</span>
+          </button>
+          <div class="tags" aria-hidden="true">
+            <span class="tag" data-tag="1" style="left:36%;top:14.5%">1</span>
+            <span class="tag" data-tag="2" style="left:35%;top:26.5%">2</span>
+            <span class="tag" data-tag="3" style="left:59%;top:79.5%">3</span>
+            <span class="tag" data-tag="4" style="left:17%;top:21%">4</span>
+          </div>
+        </div>
+        <figcaption><span>Plate 06 · a make-demo film, built from <a href="showcase/portable-artifacts/gallery/demo-walkthrough/film.json">film.json</a></span><a href="showcase/portable-artifacts/gallery/demo-walkthrough/video.mp4">Open the full film</a></figcaption>
+      </figure>
+    </div>
+    <dl class="tblock sk-facts">
+      <div class="wide"><dt>Paths</dt><dd>walkthrough · promo · recording</dd></div>
+      <div><dt>Step labels</dt><dd>look · change · danger</dd></div>
+      <div><dt>A range</dt><dd>1 to 60 s</dd></div>
+      <div><dt>Ranges</dt><dd>up to 8 · 180 s</dd></div>
     </dl>
   </section>
 

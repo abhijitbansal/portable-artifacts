@@ -1154,6 +1154,82 @@
    }
   ]
  },
+ "gate-walk-desk.json": {
+  "sha": "ecfd549c7b28a06af0490d9b6a1eea086507134659ce11c56e2ef526072e4ced",
+  "top": {
+   "fps": "624b60c58c9d",
+   "duration": "6cf09fa54269",
+   "frameCount": "182dc6b90f1c",
+   "timed": "53c7890a0add"
+  },
+  "shots": [
+   {
+    "id": "35ff74aeea25",
+    "index": "5feceb66ffc8",
+    "start": "5feceb66ffc8",
+    "end": "120f2637e696",
+    "duration": "120f2637e696",
+    "words": "3febb14f7829",
+    "sentences": "c81a334a4607"
+   },
+   {
+    "id": "eacbe1227668",
+    "index": "6b86b273ff34",
+    "start": "120f2637e696",
+    "end": "b17ef6d19c7a",
+    "duration": "29e472a04c02",
+    "words": "b612a5637ac4",
+    "sentences": "3f5babfe3e51"
+   },
+   {
+    "id": "97959247360c",
+    "index": "d4735e3a265e",
+    "start": "b17ef6d19c7a",
+    "end": "6cf09fa54269",
+    "duration": "d9cfac58960b",
+    "words": "e16d1be4d262",
+    "sentences": "61860bddea5b"
+   }
+  ]
+ },
+ "gate-walk-keynote.json": {
+  "sha": "7d2fa3690c30dc86008c65522596f3a7d5fd88247e63eda00379ccdc3901c845",
+  "top": {
+   "fps": "624b60c58c9d",
+   "duration": "925029071494",
+   "frameCount": "1ad269a743bd",
+   "timed": "53c7890a0add"
+  },
+  "shots": [
+   {
+    "id": "35ff74aeea25",
+    "index": "5feceb66ffc8",
+    "start": "5feceb66ffc8",
+    "end": "fc0581057f96",
+    "duration": "fc0581057f96",
+    "words": "3febb14f7829",
+    "sentences": "c81a334a4607"
+   },
+   {
+    "id": "eacbe1227668",
+    "index": "6b86b273ff34",
+    "start": "fc0581057f96",
+    "end": "4523540f1504",
+    "duration": "29e472a04c02",
+    "words": "b612a5637ac4",
+    "sentences": "3f5babfe3e51"
+   },
+   {
+    "id": "97959247360c",
+    "index": "d4735e3a265e",
+    "start": "4523540f1504",
+    "end": "925029071494",
+    "duration": "d9cfac58960b",
+    "words": "e16d1be4d262",
+    "sentences": "61860bddea5b"
+   }
+  ]
+ },
  "how-it-works.json": {
   "sha": "500f07d6ca36a9a3daacccc8376ac066b0037e4ab1c4533f3a9dbcfad905ff8d",
   "top": {

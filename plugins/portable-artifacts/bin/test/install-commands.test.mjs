@@ -12,7 +12,7 @@ const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 const REPO = path.resolve(PLUGIN, '../..');
 const DOCS = [
   'README.md', 'plugins/portable-artifacts/README.md', 'plugins/portable-artifacts/USAGE.md', 'docs/index.html',
-  ...['make-dashboard', 'make-diagram', 'make-explainer', 'make-motion', 'make-scene'].map((s) => `plugins/portable-artifacts/skills/${s}/README.md`),
+  ...['make-dashboard', 'make-demo', 'make-diagram', 'make-explainer', 'make-motion', 'make-scene'].map((s) => `plugins/portable-artifacts/skills/${s}/README.md`),
   'plugins/portable-artifacts/skills/make-explainer/SKILL.md', 'plugins/portable-artifacts/skills/make-explainer/references/schema.md',
 ];
 

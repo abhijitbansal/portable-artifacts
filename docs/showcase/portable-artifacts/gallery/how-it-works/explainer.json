@@ -5,8 +5,8 @@
   "mode": "page",
   "theme": "dusk",
   "meta": {
-    "date": "2026-11-20",
-    "status": "Release 2.1.0"
+    "date": "2026-11-30",
+    "status": "Release 2.5.0"
   },
   "generatedBy": { "model": "claude-opus-5-5", "agent": "Claude Code" },
   "sections": [
@@ -17,7 +17,7 @@
       "label": "The idea",
       "text": "Your agent never writes HTML, CSS or video frames. It fills one JSON spec, and deterministic scripts check it and build the file.",
       "points": [
-        "Five skills: dashboards, diagrams, explainers, 3D scenes and MP4 films.",
+        "Six skills: dashboards, diagrams, explainers, 3D scenes, MP4 films and web product demos.",
         "Every page is one self-contained file that makes no network calls.",
         "The same skills install into Claude Code, Codex, Copilot and Gemini CLI."
       ],
@@ -25,7 +25,7 @@
     },
     {
       "type": "kpis",
-      "title": "What the five skills cover",
+      "title": "What the six skills cover",
       "label": "In numbers",
       "items": [
         { "label": "Chart kinds", "value": 11, "note": "make-dashboard" },

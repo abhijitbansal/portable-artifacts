@@ -16,7 +16,7 @@ Thanks for helping. Bug reports, new chart kinds, shots, looks and host support 
 .claude-plugin/marketplace.json   one-plugin marketplace: portable-artifacts@portable-artifacts
 plugins/portable-artifacts/       the plugin
   .claude-plugin/plugin.json      name, description, version
-  skills/<make-*>/                the five skills: SKILL.md, scripts, tests, own package.json and lockfile
+  skills/<make-*>/                the six skills: SKILL.md, scripts, tests, own package.json and lockfile
   shared/                         code shared by the skills; synced into each skill by bin/sync-shared.mjs
   bin/                            cross-host installer (install.mjs), sync-shared.mjs, installer tests
   agents/                         the optional artifact-builder agent

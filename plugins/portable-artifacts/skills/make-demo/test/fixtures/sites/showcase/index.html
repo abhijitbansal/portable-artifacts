@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernlane - plans for small teams</title>
+<meta name="description" content="Fernlane keeps a small team on one board.">
+<meta property="og:site_name" content="Fernlane">
+<link rel="stylesheet" href="/showcase/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="/showcase/"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#0f6b5c"/><path d="M7 17c0-5 3-8 10-9-1 6-4 9-10 9z" fill="#e8f5f1"/><path d="M7 17c2-3 4-5 7-7" stroke="#0f6b5c" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><span>Fernlane</span></a>
+    <nav aria-label="Main">
+      <a href="/showcase/features">Features</a>
+      <a href="/showcase/pricing">Pricing</a>
+      <a href="/showcase/docs">Docs</a>
+    </nav>
+    <form class="search" role="search" method="get" action="/showcase/docs">
+      <input type="search" name="q" aria-label="Search" placeholder="Search the docs">
+    </form>
+  </div>
+</header>
+<main>
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <p class="eyebrow">Planning for small teams</p>
+      <h1>Keep the whole team on one board.</h1>
+      <p class="lead">Fernlane turns a loose pile of tasks into a calm weekly plan. Everyone sees what is next, who has it and when it is due.</p>
+      <div class="actions">
+        <button type="button" class="btn primary" id="trial">Start free trial</button>
+        <a class="textlink" href="/showcase/features">See what is inside</a>
+      </div>
+      <p class="note" id="trial-note" role="status">14 days free. No card needed.</p>
+    </div>
+    <div class="hero-art"><svg class="board" viewBox="0 0 520 330" role="img" aria-label="A Fernlane board with three columns of task cards">
+  <rect x="1" y="1" width="518" height="328" rx="16" fill="#fff" stroke="#d9e2df"/>
+  <rect x="1" y="1" width="518" height="44" rx="16" fill="#f1f6f4"/>
+  <rect x="1" y="30" width="518" height="15" fill="#f1f6f4"/>
+  <circle cx="24" cy="23" r="5" fill="#e3a49b"/><circle cx="42" cy="23" r="5" fill="#e8cf8a"/><circle cx="60" cy="23" r="5" fill="#9bcdb8"/>
+  <text x="260" y="28" text-anchor="middle" font-size="13" fill="#55706a" font-family="system-ui, sans-serif">Spring launch</text>
+  <g font-family="system-ui, sans-serif" font-size="12" fill="#1d2b28">
+    <text x="28" y="76" font-weight="700" fill="#55706a">TO DO</text>
+    <rect x="24" y="88" width="144" height="62" rx="10" fill="#f7faf9" stroke="#d9e2df"/><text x="36" y="112">Draft launch notes</text><rect x="36" y="124" width="48" height="8" rx="4" fill="#bfe3d6"/>
+    <rect x="24" y="160" width="144" height="62" rx="10" fill="#f7faf9" stroke="#d9e2df"/><text x="36" y="184">Book the demo room</text><rect x="36" y="196" width="36" height="8" rx="4" fill="#f3d9a4"/>
+    <text x="188" y="76" font-weight="700" fill="#55706a">IN PROGRESS</text>
+    <rect x="184" y="88" width="144" height="62" rx="10" fill="#f7faf9" stroke="#d9e2df"/><text x="196" y="112">Review pricing page</text><rect x="196" y="124" width="60" height="8" rx="4" fill="#bfe3d6"/>
+    <rect x="184" y="160" width="144" height="62" rx="10" fill="#f7faf9" stroke="#d9e2df"/><text x="196" y="184">Invite the team</text><rect x="196" y="196" width="42" height="8" rx="4" fill="#bfe3d6"/>
+    <rect x="184" y="232" width="144" height="62" rx="10" fill="#f7faf9" stroke="#d9e2df"/><text x="196" y="256">Pick a launch date</text><rect x="196" y="268" width="52" height="8" rx="4" fill="#f3d9a4"/>
+    <text x="348" y="76" font-weight="700" fill="#55706a">DONE</text>
+    <rect x="344" y="88" width="144" height="62" rx="10" fill="#eaf5f1" stroke="#bfe3d6"/><text x="356" y="112">Set up the board</text><path d="M356 130l5 5 9-10" stroke="#0f6b5c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="344" y="160" width="144" height="62" rx="10" fill="#eaf5f1" stroke="#bfe3d6"/><text x="356" y="184">Write the brief</text><path d="M356 202l5 5 9-10" stroke="#0f6b5c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg></div>
+  </section>
+  <section class="strip">
+    <div class="wrap strip-row">
+      <p><b>12,000</b> boards planned this spring</p>
+      <p><b>4 minutes</b> to a first shared plan</p>
+      <p><b>No contract</b> and no setup call</p>
+    </div>
+  </section>
+  <section class="wrap" aria-labelledby="ws">
+    <div class="workspace">
+      <div>
+        <h2 id="ws">Workspace</h2>
+        <p>Spring launch team &middot; 6 members &middot; created in March</p>
+      </div>
+      <button type="button" class="btn danger">Delete workspace</button>
+    </div>
+  </section>
+</main>
+<script>
+  document.getElementById('trial').addEventListener('click', function () {
+    document.getElementById('trial-note').textContent = 'Your trial board is ready. Welcome to Fernlane.';
+  });
+</script>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><b>Fernlane</b> &middot; Plans for small teams</p>
+    <p class="fine">Fernlane is an invented product made for a test site. Nothing here is for sale.</p>
+  </div>
+</footer>
+</body>
+</html>

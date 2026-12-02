@@ -1,0 +1,93 @@
+{
+  "title": "Find the pricing, then search the docs",
+  "sections": [
+    {
+      "type": "table",
+      "title": "Timing sheet",
+      "caption": "Playback is not synced: use these times to find each shot in both videos.",
+      "columns": [
+        "Shot",
+        "In the recording",
+        "In the film",
+        "Words"
+      ],
+      "rows": [
+        [
+          "title",
+          "—",
+          "0:00.0 to 0:04.1",
+          "Find the pricing, then search the docs"
+        ],
+        [
+          "range-1-title",
+          "—",
+          "0:04.1 to 0:06.8",
+          "Find the pricing"
+        ],
+        [
+          "range-1-1",
+          "0:00.5 to 0:01.5",
+          "0:06.8 to 0:07.8",
+          "Start on the Fernlane home page."
+        ],
+        [
+          "range-1-2",
+          "0:01.5 to 0:02.5",
+          "0:07.8 to 0:08.8",
+          "Open the pricing page from the menu."
+        ],
+        [
+          "zoom-1",
+          "0:02.5",
+          "0:08.8 to 0:11.3",
+          "—"
+        ],
+        [
+          "range-1-3",
+          "0:02.5 to 0:04.5",
+          "0:11.3 to 0:13.3",
+          "Open the pricing page from the menu."
+        ],
+        [
+          "range-2-title",
+          "—",
+          "0:13.3 to 0:16.0",
+          "Search the docs"
+        ],
+        [
+          "range-2-1",
+          "0:05.0 to 0:07.0",
+          "0:16.0 to 0:18.0",
+          "Type a word into the search box."
+        ],
+        [
+          "range-2-2",
+          "0:07.0 to 0:09.5",
+          "0:18.0 to 0:20.5",
+          "Press enter, and the matching guide comes up."
+        ],
+        [
+          "close",
+          "—",
+          "0:20.5 to 0:22.3",
+          "That is Fernlane."
+        ]
+      ]
+    },
+    {
+      "type": "motion",
+      "title": "The film",
+      "video": "film.mp4"
+    },
+    {
+      "type": "motion",
+      "title": "Range 1 as recorded (0:00.5 to 0:04.5)",
+      "video": "clip-1.mp4"
+    },
+    {
+      "type": "motion",
+      "title": "Range 2 as recorded (0:05.0 to 0:09.5)",
+      "video": "clip-2.mp4"
+    }
+  ]
+}

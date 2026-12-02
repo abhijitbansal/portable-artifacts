@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs - Fernlane</title>
+<meta name="description" content="Guides for getting a team onto a Fernlane board.">
+<meta property="og:site_name" content="Fernlane">
+<link rel="stylesheet" href="/showcase/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="/showcase/"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#0f6b5c"/><path d="M7 17c0-5 3-8 10-9-1 6-4 9-10 9z" fill="#e8f5f1"/><path d="M7 17c2-3 4-5 7-7" stroke="#0f6b5c" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><span>Fernlane</span></a>
+    <nav aria-label="Main">
+      <a href="/showcase/features">Features</a>
+      <a href="/showcase/pricing">Pricing</a>
+      <a href="/showcase/docs">Docs</a>
+    </nav>
+    <form class="search" role="search" method="get" action="/showcase/docs">
+      <input type="search" name="q" aria-label="Search" placeholder="Search the docs">
+    </form>
+  </div>
+</header>
+<main class="wrap page">
+  <p class="eyebrow">Docs</p>
+  <h1>Guides</h1>
+  <p class="lead" id="result" role="status">Short guides for getting a team onto a board.</p>
+  <ul class="docs" id="docs">
+    <li class="doc"><h2>Create your first board</h2><p>Name the board, add three columns and drop in your first cards.</p></li>
+    <li class="doc"><h2>Invite your team</h2><p>Share a link, pick a role and your team can see the board at once.</p></li>
+    <li class="doc"><h2>Plan the week</h2><p>Choose the cards that matter on Monday and let the plan track them.</p></li>
+    <li class="doc"><h2>Comment on a card</h2><p>Mention a teammate and the answer stays next to the work.</p></li>
+    <li class="doc"><h2>Export a board</h2><p>Download a board as a plain file whenever you want a copy.</p></li>
+  </ul>
+</main>
+<script>
+  var q = new URLSearchParams(location.search).get('q');
+  if (q) {
+    var needle = q.trim().toLowerCase();
+    var shown = 0;
+    document.querySelectorAll('#docs .doc').forEach(function (li) {
+      var hit = li.textContent.toLowerCase().indexOf(needle) !== -1;
+      li.hidden = !hit;
+      if (hit) shown += 1;
+    });
+    document.getElementById('result').textContent = shown + (shown === 1 ? ' guide matches ' : ' guides match ') + '“' + q + '”.';
+  }
+</script>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><b>Fernlane</b> &middot; Plans for small teams</p>
+    <p class="fine">Fernlane is an invented product made for a test site. Nothing here is for sale.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "source": {
+    "url": "http://127.0.0.1:59386/showcase/"
+  },
+  "origins": [
+    "http://127.0.0.1:59386"
+  ],
+  "rights": "own",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "pages": [
+    "/showcase/pricing",
+    "/showcase/features",
+    "/showcase/docs"
+  ],
+  "look": "keynote",
+  "useCases": [
+    {
+      "id": "find-pricing",
+      "title": "Find the pricing",
+      "goal": "Show how to reach the plans and what each one costs.",
+      "steps": [
+        {
+          "id": "open-home",
+          "do": "goto",
+          "value": "/showcase/"
+        },
+        {
+          "id": "open-pricing",
+          "do": "click",
+          "target": {
+            "role": "link",
+            "name": "Pricing"
+          }
+        },
+        {
+          "id": "see-team-plan",
+          "do": "hover",
+          "target": {
+            "role": "button",
+            "name": "Choose Team"
+          }
+        }
+      ]
+    },
+    {
+      "id": "search-docs",
+      "title": "Search the docs",
+      "goal": "Find the guide on inviting a team.",
+      "steps": [
+        {
+          "id": "open-home-again",
+          "do": "goto",
+          "value": "/showcase/"
+        },
+        {
+          "id": "type-query",
+          "do": "type",
+          "target": {
+            "role": "searchbox",
+            "name": "Search"
+          },
+          "value": "invite"
+        },
+        {
+          "id": "submit-query",
+          "do": "press",
+          "value": "Enter",
+          "target": {
+            "role": "searchbox",
+            "name": "Search"
+          }
+        },
+        {
+          "id": "let-results-load",
+          "do": "wait",
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "generatedBy": {
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "agent": "Claude Code"
+  },
+  "brand": {
+    "name": "Fernlane"
+  },
+  "opening": {
+    "hook": "Keep the whole team on one board.",
+    "facts": [
+      {
+        "text": "boards planned this spring",
+        "value": 12000,
+        "from": "http://127.0.0.1:59386/showcase/"
+      },
+      {
+        "text": "minutes to a first shared plan",
+        "value": 4,
+        "from": "http://127.0.0.1:59386/showcase/"
+      },
+      {
+        "text": "No contract and no setup call",
+        "from": "http://127.0.0.1:59386/showcase/"
+      }
+    ]
+  },
+  "ending": {
+    "ask": "Start free trial",
+    "say": "14 days free. No card needed."
+  }
+}

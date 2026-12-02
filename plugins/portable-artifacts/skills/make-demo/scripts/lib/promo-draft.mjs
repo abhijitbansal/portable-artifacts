@@ -1,0 +1,156 @@
+// The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
+// It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
+// readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. The first two use cases that have a usable step are used (or the
+// ones --uses names), at most 6 steps in all, shared between the two (up to 3 each, then the free slots go to whichever has more). Page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
+// typed value is written. Every number comes from readDemoTake, which has range-checked it.
+import { agentJson } from '../../shared/agent-text.mjs';
+import { DEFAULT_LOOK } from './schema.mjs';
+import { Refused } from './demo-out.mjs';
+import { problems } from './film-draft.mjs';
+import { HARD, endShot } from './film-end.mjs';
+import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
+import { recapShot } from './promo-recap.mjs';
+
+export const PROMO_STEPS_MAX = 6;
+export const PROMO_USES_MAX = 2;
+const ECHO_MAX = 40;
+const STEP_HOLD = 2.5;
+const MUSIC = { bed: 'pulse' }; // drift's open-fifth pad reads as ominous under a short promo; pulse is a light kick and tick
+const NO_STEPS = 'a promo needs at least one step with a box on screen; the chosen use cases have none';
+
+const refuse = (path, message) => new Refused({ path, message });
+
+function optionProblems(spec, format, uses) {
+  const errors = [];
+  if (!Object.hasOwn(PART_MIN_CSS, format)) errors.push({ path: 'format', message: `${agentJson(format, { max: ECHO_MAX })} is not a promo format; use ${Object.keys(PART_MIN_CSS).join(' or ')}` });
+  if (uses === undefined) return errors;
+  const ids = spec.useCases.map((u) => u.id);
+  const own = `this demo's use cases are: ${ids.join(', ')}`;
+  if (!Array.isArray(uses) || uses.length < 1 || uses.length > PROMO_USES_MAX) errors.push({ path: 'uses', message: `name 1 or ${PROMO_USES_MAX} use cases; ${own}` });
+  else if (new Set(uses).size !== uses.length) errors.push({ path: 'uses', message: `name each use case once; ${own}` });
+  else uses.forEach((id) => { if (!ids.includes(id)) errors.push({ path: 'uses', message: `use case ${agentJson(id, { max: ECHO_MAX })} is not in this demo; ${own}` }); });
+  return errors;
+}
+
+/** The use case's usable steps, in take order, each with its part; `notes` are the lines for the steps left out. */
+function scan({ useCase, rows, take, format }) {
+  const rowUseCase = new Map(rows.map((r) => [r.id, r.useCase]));
+  const rowOf = new Map(rows.map((r) => [r.id, r]));
+  const usable = [];
+  const notes = [];
+  for (const step of take.steps.filter((s) => rowUseCase.get(s.id) === useCase.id)) {
+    if (step.do === 'goto' && step.box === null) continue; // a page load has no box to show: not a step left out
+    const part = step.box === null ? null : partOf(step.box, take.viewport, format);
+    if (part === null) {
+      notes.push(step.box === null ? `step ${step.id} left out: it has no box` : `step ${step.id} left out: most of its box is off screen`);
+      continue;
+    }
+    const row = rowOf.get(step.id);
+    const before = usable.at(-1);
+    // A hover settled on a link, then the click on it (shown at its act frame), give the same still twice.
+    if (before !== undefined && pictureOf(before.step, before.row, take) === pictureOf(step, row, take) && before.part.join() === part.join()) {
+      notes.push(`step ${step.id} left out: it shows the same picture as step ${before.step.id}`);
+      continue;
+    }
+    usable.push({ step, part, row });
+  }
+  return { useCase, usable, notes };
+}
+
+/** -> { chosen: [{ useCase, usable }], notes }: the named use cases, or the first two that have a usable step; the notes of the chosen ones only. */
+function choose({ spec, rows, take, format, uses }) {
+  const notes = [];
+  const scanned = (useCase) => scan({ useCase, rows, take, format });
+  const chosen = [];
+  if (uses !== undefined) {
+    for (const id of uses) chosen.push(scanned(spec.useCases.find((u) => u.id === id)));
+    const empty = chosen.find((c) => c.usable.length === 0);
+    if (empty) throw refuse('uses', `use case ${empty.useCase.id} has no step with a box on screen`);
+  } else {
+    for (const useCase of spec.useCases) {
+      const found = scanned(useCase);
+      if (found.usable.length === 0) notes.push(`use case ${useCase.id} left out: the take has no step of it with a box on screen`);
+      else if (chosen.length >= PROMO_USES_MAX) notes.push(`use case ${useCase.id} left out: a promo holds at most ${PROMO_USES_MAX} use cases`);
+      else chosen.push(found);
+    }
+  }
+  return { chosen, notes: [...notes, ...chosen.flatMap((c) => c.notes)] };
+}
+
+/**
+ * -> [{ id, kept, left }]: the PROMO_STEPS_MAX slots shared by the chosen use cases. Each takes up to ceil(max / count) of its steps, then the slots
+ * still free go to the remaining steps of the use cases in order, so a chosen use case with a usable step is never held at 0. Order is kept.
+ */
+function share(chosen) {
+  const each = Math.ceil(PROMO_STEPS_MAX / chosen.length);
+  const counts = chosen.map((c) => Math.min(c.usable.length, each));
+  let spare = PROMO_STEPS_MAX - counts.reduce((sum, n) => sum + n, 0);
+  chosen.forEach((c, i) => {
+    const more = Math.min(c.usable.length - counts[i], spare);
+    counts[i] += more;
+    spare -= more;
+  });
+  return chosen.map((c, i) => ({ id: c.useCase.id, kept: c.usable.slice(0, counts[i]), left: c.usable.slice(counts[i]) }));
+}
+
+// A click or press on a link or a form control may leave the page: its settled frame may show the next page, where the box is not.
+const mayLeave = (step, row) => (step.do === 'click' || step.do === 'press') && (row?.control?.kind === 'link' || (row?.control?.formAction ?? null) !== null);
+
+/** The frame number of the step's picture: where the box was when it moved, the act's frame when it may leave the page, else the settled result. */
+function pictureFrame(step, row) {
+  if (step.boxMoved) return step.startFrame;
+  if (mayLeave(step, row)) return step.actFrame;
+  return step.settledIndex + 1;
+}
+
+/** The file name of the step's picture in the take's frames: frame k is frames[k - 1]; frame 0 is before the first picture. */
+const pictureOf = (step, row, take) => take.frames[Math.max(pictureFrame(step, row), 1) - 1];
+
+function screenShots(steps, { take, hasHook }) {
+  const folder = take.dir.split(/[\\/]/).at(-1);
+  return steps.map(({ step, part, row }, k) => ({
+    id: `step-${k + 1}`,
+    show: 'screen',
+    src: `${folder}/frames/${pictureOf(step, row, take)}`,
+    frame: 'window',
+    regions: { part },
+    zoom: 'part',
+    hold: STEP_HOLD,
+    ...(hasHook || k > 0 ? { cut: HARD } : {}),
+  }));
+}
+
+/**
+ * -> { film, notes, uses }; `uses` is [{ id, steps }], the steps the promo holds of each chosen use case. `spec` is a valid demo.json, `rows` its planRows rows, `scout` the parsed scout.json, `take` a readDemoTake result;
+ * `options.format` is '9:16' (default) or '16:9', `options.uses` 1 or 2 use case ids. Throws a Refused (with { path, message } errors) for a take of
+ * another plan, a fact from a page scout did not read, a bad option, or when no chosen use case has a step with a box on screen.
+ */
+export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses } = {}) {
+  const errors = [...optionProblems(spec, format, uses), ...problems({ spec, rows, scout, take })];
+  if (errors.length > 0) throw new Refused(errors);
+  const { chosen, notes: choiceNotes } = choose({ spec, rows, take, format, uses });
+  const all = chosen.flatMap((c) => c.usable);
+  if (all.length === 0) throw refuse('take.steps', NO_STEPS);
+  const shared = share(chosen);
+  const steps = shared.flatMap((u) => u.kept);
+  const left = shared.flatMap((u) => u.left);
+  const notes = [...choiceNotes];
+  if (left.length > 0) notes.push(`the promo holds at most ${PROMO_STEPS_MAX} steps: left out ${left.map((s) => s.step.id).join(', ')}`);
+  for (const { step, part } of steps) {
+    const note = textNote(step, part, take.viewport, format);
+    if (note !== null) notes.push(note);
+  }
+  const hasHook = spec.opening !== undefined;
+  if (!hasHook) notes.push('demo.json has no opening: the promo has no hook');
+  else if ((spec.opening.facts ?? []).length > 0) notes.push("the opening's facts are left out of the promo: it keeps the hook only");
+  if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the promo uses the steps it finished`);
+  const closes = spec.ending !== undefined || spec.rights === 'third-party';
+  if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the promo has no closing card');
+  const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
+  const look = spec.look ?? DEFAULT_LOOK;
+  const screens = screenShots(steps, { take, hasHook });
+  const recap = recapShot(screens, { format, viewport: take.viewport, look, accent });
+  const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];
+  const film = { version: 2, mode: 'pro', look, format, ...(accent === undefined ? {} : { accent }), music: { ...MUSIC }, shots };
+  return { film, notes, uses: shared.map((u) => ({ id: u.id, steps: u.kept.length })) };
+}

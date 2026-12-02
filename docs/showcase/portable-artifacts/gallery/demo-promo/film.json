@@ -1,0 +1,289 @@
+{
+  "version": 2,
+  "mode": "pro",
+  "look": "keynote",
+  "format": "9:16",
+  "music": {
+    "bed": "pulse"
+  },
+  "shots": [
+    {
+      "id": "hook",
+      "show": "statement",
+      "say": "Keep the whole team on one board."
+    },
+    {
+      "id": "step-1",
+      "show": "screen",
+      "src": "take-1/frames/a2ce0838dc9f076e.jpg",
+      "frame": "window",
+      "regions": {
+        "part": [
+          0.1727,
+          0,
+          0.25,
+          0.2167
+        ]
+      },
+      "zoom": "part",
+      "hold": 2.5,
+      "cut": "cut"
+    },
+    {
+      "id": "step-2",
+      "show": "screen",
+      "src": "take-1/frames/34e961b20b74231a.jpg",
+      "frame": "window",
+      "regions": {
+        "part": [
+          0.375,
+          0.8101,
+          0.25,
+          0.1112
+        ]
+      },
+      "zoom": "part",
+      "hold": 2.5,
+      "cut": "cut"
+    },
+    {
+      "id": "step-3",
+      "show": "screen",
+      "src": "take-1/frames/e8d742a713e14928.jpg",
+      "frame": "window",
+      "regions": {
+        "part": [
+          0.6977,
+          0,
+          0.25,
+          0.1112
+        ]
+      },
+      "zoom": "part",
+      "hold": 2.5,
+      "cut": "cut"
+    },
+    {
+      "id": "recap",
+      "show": "free",
+      "hold": 3,
+      "cut": "cut",
+      "background": "#f5f5f7",
+      "srcs": [
+        "take-1/frames/a2ce0838dc9f076e.jpg",
+        "take-1/frames/34e961b20b74231a.jpg",
+        "take-1/frames/e8d742a713e14928.jpg"
+      ],
+      "nodes": [
+        {
+          "type": "path",
+          "id": "recap-route",
+          "props": {
+            "d": "M540 388L540 960L540 1532",
+            "stroke": "#3b5bff",
+            "strokeWidth": 4
+          },
+          "tracks": {
+            "draw": {
+              "keys": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 0.3,
+                  "v": 0
+                },
+                {
+                  "t": 1.05,
+                  "v": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "path",
+          "id": "recap-edge-0",
+          "props": {
+            "d": "M-1 7A8 8 0 0 1 7 -1H953A8 8 0 0 1 961 7V533A8 8 0 0 1 953 541H7A8 8 0 0 1 -1 533Z",
+            "x": 60,
+            "y": 118,
+            "stroke": "#0b0b0f",
+            "strokeWidth": 1
+          },
+          "tracks": {
+            "opacity": {
+              "keys": [
+                {
+                  "t": 0,
+                  "v": 0.15
+                },
+                {
+                  "t": 0.3,
+                  "v": 0.15
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "image",
+          "id": "recap-tile-0",
+          "props": {
+            "src": "take-1/frames/a2ce0838dc9f076e.jpg",
+            "x": 60,
+            "y": 118,
+            "w": 960,
+            "h": 540,
+            "round": 8
+          },
+          "tracks": {
+            "opacity": {
+              "keys": [
+                {
+                  "t": 0,
+                  "v": 1
+                },
+                {
+                  "t": 0.3,
+                  "v": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "path",
+          "id": "recap-edge-1",
+          "props": {
+            "d": "M-1 7A8 8 0 0 1 7 -1H953A8 8 0 0 1 961 7V533A8 8 0 0 1 953 541H7A8 8 0 0 1 -1 533Z",
+            "x": 60,
+            "y": 690,
+            "stroke": "#0b0b0f",
+            "strokeWidth": 1
+          },
+          "tracks": {
+            "opacity": {
+              "keys": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 0.25,
+                  "v": 0
+                },
+                {
+                  "t": 0.55,
+                  "v": 0.15,
+                  "ease": "outCubic"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "image",
+          "id": "recap-tile-1",
+          "props": {
+            "src": "take-1/frames/34e961b20b74231a.jpg",
+            "x": 60,
+            "y": 690,
+            "w": 960,
+            "h": 540,
+            "round": 8
+          },
+          "tracks": {
+            "opacity": {
+              "keys": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 0.25,
+                  "v": 0
+                },
+                {
+                  "t": 0.55,
+                  "v": 1,
+                  "ease": "outCubic"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "path",
+          "id": "recap-edge-2",
+          "props": {
+            "d": "M-1 7A8 8 0 0 1 7 -1H953A8 8 0 0 1 961 7V533A8 8 0 0 1 953 541H7A8 8 0 0 1 -1 533Z",
+            "x": 60,
+            "y": 1262,
+            "stroke": "#0b0b0f",
+            "strokeWidth": 1
+          },
+          "tracks": {
+            "opacity": {
+              "keys": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 0.5,
+                  "v": 0
+                },
+                {
+                  "t": 0.8,
+                  "v": 0.15,
+                  "ease": "outCubic"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "image",
+          "id": "recap-tile-2",
+          "props": {
+            "src": "take-1/frames/e8d742a713e14928.jpg",
+            "x": 60,
+            "y": 1262,
+            "w": 960,
+            "h": 540,
+            "round": 8
+          },
+          "tracks": {
+            "opacity": {
+              "keys": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 0.5,
+                  "v": 0
+                },
+                {
+                  "t": 0.8,
+                  "v": 1,
+                  "ease": "outCubic"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "show": "end",
+      "cut": "cut",
+      "say": "14 days free. No card needed.",
+      "ask": "Start free trial",
+      "mark": "Fernlane"
+    }
+  ]
+}

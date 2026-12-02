@@ -194,7 +194,7 @@ export function expandCmd(host, { prompt, cwd, model, agent, budget }) {
 }
 
 // The model the agent wrote into its saved spec (generatedBy.model). Every skill's SKILL.md asks for it,
-// so this works for all five skills, motion included. The text is untrusted, so whitespace (newlines
+// so this works for all six skills, motion included. The text is untrusted, so whitespace (newlines
 // included) collapses to single spaces and the value is capped at MAX_MODEL_CHARS: one table row per case.
 // '-' when absent, blank after cleaning, or the file is not JSON. The harness's own rebuilt page is not
 // a source: it is built from this spec without --model, so it never carries more than the spec does.

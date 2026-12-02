@@ -1,0 +1,126 @@
+{
+  "version": 2,
+  "mode": "pro",
+  "look": "keynote",
+  "format": "16:9",
+  "shots": [
+    {
+      "id": "title",
+      "show": "statement",
+      "say": "Find the pricing, then search the docs",
+      "cut": "cut"
+    },
+    {
+      "id": "range-1-title",
+      "show": "statement",
+      "say": "Find the pricing",
+      "cut": "cut"
+    },
+    {
+      "id": "range-1-1",
+      "show": "media",
+      "src": "clip-1.mp4",
+      "in": 0,
+      "out": 1,
+      "hold": 1,
+      "fit": "bleed",
+      "focus": [
+        0.5,
+        0.3
+      ],
+      "caption": "Start on the Fernlane home page.",
+      "cut": "cut"
+    },
+    {
+      "id": "range-1-2",
+      "show": "media",
+      "src": "clip-1.mp4",
+      "in": 1,
+      "out": 2,
+      "hold": 1,
+      "fit": "bleed",
+      "focus": [
+        0.5,
+        0.3
+      ],
+      "caption": "Open the pricing page from the menu.",
+      "cut": "cut"
+    },
+    {
+      "id": "zoom-1",
+      "show": "screen",
+      "src": "stills/still-1.png",
+      "frame": "none",
+      "regions": {
+        "part": [
+          0.2813,
+          0.5,
+          0.5,
+          0.5
+        ]
+      },
+      "zoom": "part",
+      "hold": 2.5,
+      "cut": "cut"
+    },
+    {
+      "id": "range-1-3",
+      "show": "media",
+      "src": "clip-1.mp4",
+      "in": 2,
+      "out": 4,
+      "hold": 2,
+      "fit": "bleed",
+      "focus": [
+        0.5,
+        0.3
+      ],
+      "caption": "Open the pricing page from the menu.",
+      "cut": "cut"
+    },
+    {
+      "id": "range-2-title",
+      "show": "statement",
+      "say": "Search the docs",
+      "cut": "cut"
+    },
+    {
+      "id": "range-2-1",
+      "show": "media",
+      "src": "clip-2.mp4",
+      "in": 0,
+      "out": 2,
+      "hold": 2,
+      "fit": "bleed",
+      "focus": [
+        0.5,
+        0.3
+      ],
+      "caption": "Type a word into the search box.",
+      "cut": "cut"
+    },
+    {
+      "id": "range-2-2",
+      "show": "media",
+      "src": "clip-2.mp4",
+      "in": 2,
+      "out": 4.5,
+      "hold": 2.5,
+      "fit": "bleed",
+      "focus": [
+        0.5,
+        0.3
+      ],
+      "caption": "Press enter, and the matching guide comes up.",
+      "cut": "cut"
+    },
+    {
+      "id": "close",
+      "show": "end",
+      "say": "That is Fernlane.",
+      "ask": "Start free trial",
+      "mark": "Fernlane",
+      "cut": "cut"
+    }
+  ]
+}

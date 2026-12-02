@@ -1,4 +1,4 @@
-"""Structure checks for the site: docs/index.html (cover plus five skill sheets) and
+"""Structure checks for the site: docs/index.html (cover plus six skill sheets) and
 docs/gallery.html (the register). Stdlib only.
 
 What these pin: the sheet order, the install copy-button contract in AGENTS.md, that every
@@ -21,7 +21,7 @@ PAGE = DOCS / "index.html"
 GALLERY = DOCS / "gallery.html"
 PAGES = (PAGE, GALLERY)
 PLUGIN_JSON = ROOT / "plugins" / "portable-artifacts" / ".claude-plugin" / "plugin.json"
-SKILLS = ("make-motion", "make-explainer", "make-diagram", "make-dashboard", "make-scene")  # page order
+SKILLS = ("make-motion", "make-explainer", "make-diagram", "make-dashboard", "make-scene", "make-demo")  # page order
 SHEET_ORDER = ("how-it-works", "reel", "films") + SKILLS + ("notes", "gallery")
 EXAMPLES = (
     ROOT / "plugins" / "portable-artifacts" / "skills" / "make-motion"
@@ -98,7 +98,7 @@ def test_both_pages_exist_with_one_h1():
         assert len(re.findall(r"<h1\b", _text(path))) == 1, path.name
 
 
-def test_how_it_works_reel_then_reel_then_cover_then_five_sheets_then_notes_and_register_in_order():
+def test_how_it_works_reel_then_reel_then_cover_then_six_sheets_then_notes_and_register_in_order():
     page = _text(PAGE)
     offsets = []
     for sheet_id in SHEET_ORDER:
@@ -137,7 +137,7 @@ def test_every_local_src_href_and_poster_resolves():
 
 def test_videos_are_muted_loops_with_poster_and_label_and_never_autoplay():
     videos = [a for t, a in _tags(PAGE) + _tags(GALLERY) if t == "video"]
-    assert len(videos) == 4  # the how-it-works reel, the reel, the cover plate, the make-motion plate
+    assert len(videos) == 5  # the how-it-works reel, the reel, the cover plate, the make-motion plate, the make-demo plate
     for attrs in videos:
         assert "autoplay" not in attrs, "pa.js plays loops in view; never autoplay in markup"
         for key in ("muted", "playsinline", "poster", "aria-label"):
@@ -250,7 +250,7 @@ def test_same_page_redirect_scrolls_to_its_target():
 
 def test_register_groups_link_a_page_and_a_spec_for_every_plate():
     gallery = _text(GALLERY)
-    for group in ("dashboards", "diagrams", "explainers", "films", "scenes"):
+    for group in ("dashboards", "diagrams", "explainers", "films", "scenes", "demos"):
         block = _section(gallery, group)
         items = re.findall(r'<figure class="reg-item[^"]*">(.*?)</figure>', block, re.S)
         assert items, group
@@ -305,3 +305,18 @@ def test_full_films_linked_with_sound_have_an_audio_stream():
             capture_output=True, text=True, check=True,
         ).stdout.split()
         assert out, f"no audio stream in {video}"
+
+
+DEMO_GALLERY = ("demo-walkthrough", "demo-promo", "demo-guide", "demo-recording")
+
+
+def test_demo_gallery_files_hold_no_machine_path():
+    for name in DEMO_GALLERY:
+        folder = DOCS / GAL / name
+        assert folder.is_dir(), f"{folder} is missing"
+        files = [p for p in folder.rglob("*") if p.is_file() and p.suffix in (".json", ".md", ".html", ".srt")]
+        assert files, f"{folder} holds no text file"
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            for bad in ("/Users/", "/home/", "/private/", ".scratch"):
+                assert bad not in text, f"{path}: holds {bad}"

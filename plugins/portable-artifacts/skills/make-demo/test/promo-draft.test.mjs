@@ -1,0 +1,272 @@
+// draftPromo on hand-made inputs: shot order, the screen stills and their parts, the options, the limits, and the refusals. No frame is opened.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { draftPromo, PROMO_STEPS_MAX } from '../scripts/lib/promo-draft.mjs';
+import { planHash } from '../scripts/lib/plan-rows.mjs';
+import { Refused } from '../scripts/lib/demo-out.mjs';
+
+const START = 'https://shop.example.test/';
+const VIEW = { width: 960, height: 540 };
+const row = (id, useCase, over = {}) => ({ id, useCase, do: 'click', page: START, effect: 'look', target: { id: null, role: 'button', name: `Name ${id}`, css: `#${id}` }, control: { kind: 'button', href: null, formAction: null, formMethod: null }, value: null, intent: null, address: null, ...over });
+const BOX = { x: 100, y: 120, width: 200, height: 60 };
+// startFrame and actFrame default to the picture of the settled index (frame k is frames[k - 1]), so a step that sets none shows its settled frame.
+const stepOf = (id, doVerb, over = {}) => ({ id, do: doVerb, hasBox: true, settledIndex: 0, startFrame: (over.settledIndex ?? 0) + 1, actFrame: (over.settledIndex ?? 0) + 1, boxMoved: false, box: BOX, textPx: 20, ...over });
+const goto = (id) => stepOf(id, 'goto', { hasBox: false, box: null, textPx: null });
+const FRAMES = Array.from({ length: 12 }, (_, i) => `${String(i).padStart(15, '0')}${(i % 10).toString(16)}.png`);
+const ROWS = [
+  row('open', 'a', { do: 'goto', target: null, control: null, address: START }),
+  row('card', 'a', { do: 'hover' }),
+  row('buy', 'a'),
+  row('open2', 'b', { do: 'goto', target: null, control: null, address: `${START}cart` }),
+  row('field', 'b', { do: 'type', value: 'Ada' }),
+  row('pay', 'c'),
+];
+const STEPS = [goto('open'), stepOf('card', 'hover', { settledIndex: 1 }), stepOf('buy', 'click', { settledIndex: 2 }), goto('open2'), stepOf('field', 'type', { settledIndex: 4 }), stepOf('pay', 'click', { settledIndex: 5 })];
+const baseSpec = (over = {}) => ({
+  version: 1,
+  source: { url: START },
+  rights: 'own',
+  useCases: [{ id: 'a', title: 'Buy a thing', steps: [] }, { id: 'b', title: 'Check the cart', steps: [] }, { id: 'c', title: 'Pay', steps: [] }],
+  ...over,
+});
+const SCOUT = { pages: [{ url: START }, { url: `${START}cart` }] };
+const takeOf = (spec, rows, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, frames: FRAMES, viewport: VIEW, steps: STEPS, planKey: `demo-${planHash(spec, rows)}`, ...over });
+const promo = (spec, over = {}, options = {}, rows = ROWS) => draftPromo({ spec, rows, scout: SCOUT, take: takeOf(spec, rows, over) }, options);
+const screens = (film) => film.shots.filter((s) => s.show === 'screen');
+const FULL = baseSpec({ opening: { hook: 'Buying is *quick*.', facts: [{ text: 'Three clicks', value: 3, from: 'user' }] }, ending: { ask: 'Try it today' }, brand: { name: 'Shop', accent: '#1f6feb' } });
+
+// A wide use case: n boxed click steps in use case 'a' only.
+function many(n) {
+  const rows = Array.from({ length: n }, (_, i) => row(`s${i}`, 'a'));
+  const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }], opening: { hook: 'Hello there' } });
+  return { spec, rows, steps: rows.map((r, i) => stepOf(r.id, 'click', { settledIndex: i })) };
+}
+
+test('the shot order is hook, step-1.., close; the root is 9:16 keynote with the pulse bed and no voice or cues', () => {
+  const { film } = promo(FULL);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'step-3', 'recap', 'close']);
+  assert.deepEqual({ version: film.version, mode: film.mode, look: film.look, format: film.format, accent: film.accent }, { version: 2, mode: 'pro', look: 'keynote', format: '9:16', accent: '#1f6feb' });
+  assert.deepEqual(film.music, { bed: 'pulse' });
+  assert.equal(Object.hasOwn(film, 'voice'), false);
+  assert.equal(Object.hasOwn(film, 'sound'), false);
+  assert.deepEqual(film.shots[0], { id: 'hook', show: 'statement', say: 'Buying is *quick*.' });
+  assert.deepEqual(film.shots.at(-1), { id: 'close', show: 'end', cut: 'cut', say: 'That is Shop.', ask: 'Try it today', mark: 'Shop' });
+});
+
+test('a screen shot is the settled frame of its step in the take folder, the window frame, the grown box as the part, a hard cut', () => {
+  const [first] = screens(promo(FULL).film);
+  assert.deepEqual(Object.keys(first).sort(), ['cut', 'frame', 'hold', 'id', 'regions', 'show', 'src', 'zoom']);
+  assert.deepEqual([first.show, first.src, first.frame, first.zoom, first.hold, first.cut], ['screen', `take-3/frames/${FRAMES[1]}`, 'window', 'part', 2.5, 'cut']);
+  assert.deepEqual(Object.keys(first.regions), ['part']);
+  assert.equal(first.regions.part.length, 4);
+  assert.ok(first.regions.part[2] * 960 >= 320 - 0.1, 'grown to the 9:16 minimum');
+});
+
+test('no screen shot has a title: keynote at 9:16 makes a titled screen one whole card with no enlarged part', () => {
+  for (const format of ['9:16', '16:9']) for (const s of screens(promo(FULL, {}, { format }).film)) assert.equal(Object.hasOwn(s, 'title'), false, s.id);
+});
+
+test('format 16:9 is kept and grows the part to its own minimum', () => {
+  const { film } = promo(FULL, {}, { format: '16:9' });
+  assert.equal(film.format, '16:9');
+  assert.ok(screens(film)[0].regions.part[2] * 960 >= 480 - 0.1);
+});
+
+test('a look from the plan is carried over', () => {
+  assert.equal(promo(baseSpec({ ...FULL, look: 'desk' })).film.look, 'desk');
+});
+
+test('the hook is the opening hook only: facts are left out with a note', () => {
+  const { film, notes } = promo(FULL);
+  assert.equal(film.shots.some((s) => s.id.startsWith('fact')), false);
+  assert.ok(notes.some((n) => /facts are left out/.test(n)), notes.join('|'));
+});
+
+test('with no opening there is no hook, a note says so, and the first screen is the film\'s first shot with no cut (make-motion refuses one there)', () => {
+  const { film, notes } = promo(baseSpec({ ending: { ask: 'Go' } }));
+  assert.equal(film.shots[0].id, 'step-1');
+  assert.equal(Object.hasOwn(film.shots[0], 'cut'), false);
+  assert.equal(film.shots[1].cut, 'cut');
+  assert.ok(notes.some((n) => /no opening/.test(n)), notes.join('|'));
+});
+
+test('the first two use cases with a usable step are used; a third is left out with a note', () => {
+  const { film, notes } = promo(FULL);
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [FRAMES[1], FRAMES[2], FRAMES[4]], 'card and buy of a, field of b; pay is c');
+  assert.ok(notes.some((n) => /use case c left out/.test(n)), notes.join('|'));
+});
+
+test('--uses picks the named use cases in that order', () => {
+  const { film } = promo(FULL, {}, { uses: ['b'] });
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [FRAMES[4]]);
+  const two = promo(FULL, {}, { uses: ['c', 'a'] }).film;
+  assert.deepEqual(screens(two).map((s) => s.src.split('/').at(-1)), [FRAMES[5], FRAMES[1], FRAMES[2]]);
+});
+
+test('uses naming an unknown use case, three use cases or a repeat is refused with the ids the plan has', () => {
+  for (const uses of [['zz'], ['a', 'b', 'c'], ['a', 'a'], []]) {
+    assert.throws(() => promo(FULL, {}, { uses }), (e) => e instanceof Refused && e.errors[0].path === 'uses', JSON.stringify(uses));
+  }
+  assert.throws(() => promo(FULL, {}, { uses: ['zz'] }), (e) => /a, b, c/.test(e.message));
+});
+
+test('a named use case with no usable step is refused', () => {
+  assert.throws(() => promo(FULL, { steps: STEPS.slice(0, 3) }, { uses: ['b'] }), (e) => e instanceof Refused && e.errors[0].path === 'uses' && /use case b/.test(e.message));
+});
+
+test('a format other than 9:16 and 16:9 is refused', () => {
+  assert.throws(() => promo(FULL, {}, { format: '4:5' }), (e) => e instanceof Refused && e.errors[0].path === 'format');
+});
+
+test('8 usable steps give 6 screen shots and one note naming the rest', () => {
+  const { spec, rows, steps } = many(8);
+  const { film, notes } = promo(spec, { steps }, {}, rows);
+  assert.equal(PROMO_STEPS_MAX, 6);
+  assert.equal(screens(film).length, 6);
+  assert.ok(notes.some((n) => /at most 6/.test(n) && /s6/.test(n) && /s7/.test(n)), notes.join('|'));
+});
+
+test('a take with no boxed step is refused with the message that says so, not an empty promo', () => {
+  const steps = STEPS.map((s) => ({ ...s, hasBox: false, box: null }));
+  assert.throws(() => promo(FULL, { steps }), (e) => e instanceof Refused && /a promo needs at least one step with a box on screen; the chosen use cases have none/.test(e.message));
+});
+
+test('a box mostly off the page is skipped with a note, never a region outside 0..1', () => {
+  const steps = STEPS.map((s) => (s.id === 'card' ? { ...s, box: { x: 900, y: 100, width: 200, height: 50 } } : s));
+  const { film, notes } = promo(FULL, { steps });
+  assert.equal(screens(film).length, 2);
+  assert.ok(notes.some((n) => /step card/.test(n) && /off screen/.test(n)), notes.join('|'));
+  for (const s of screens(film)) for (const f of s.regions.part) assert.ok(f >= 0 && f <= 1);
+});
+
+test('a step with no box is named in the notes', () => {
+  const steps = STEPS.map((s) => (s.id === 'card' ? { ...s, hasBox: false, box: null } : s));
+  assert.ok(promo(FULL, { steps }).notes.some((n) => /step card left out/.test(n) && /no box/.test(n)));
+});
+
+test('page text that would show under 26 px is named in the notes', () => {
+  const steps = STEPS.map((s) => (s.id === 'buy' ? { ...s, box: { x: 20, y: 20, width: 900, height: 300 }, textPx: 12 } : s));
+  const { notes } = promo(FULL, { steps });
+  assert.ok(notes.some((n) => /^step buy: page text shows at about \d+ px, under 26/.test(n)), notes.join('|'));
+});
+
+test('a take that stopped names the row; a missing ending is noted', () => {
+  const { notes } = promo(baseSpec({ opening: { hook: 'Hi there' } }), { stoppedAt: 'pay' });
+  assert.ok(notes.some((n) => /stopped at row pay/.test(n)));
+  assert.ok(notes.some((n) => /no ending/.test(n)));
+});
+
+test('a third-party promo has no accent and closes on the Source: credit', () => {
+  const { film } = promo(baseSpec({ rights: 'third-party', brand: { name: 'Shop', accent: '#1f6feb' }, ending: { ask: 'See it' } }));
+  assert.equal(Object.hasOwn(film, 'accent'), false);
+  assert.equal(film.shots.at(-1).mark, 'Source: shop.example.test');
+  assert.equal(film.shots.at(-1).show, 'end');
+});
+
+test('a changed brand, a step the plan lacks and an unread fact page are refused as the draft film refuses them', () => {
+  const taken = takeOf(FULL, ROWS);
+  const changed = baseSpec({ ...FULL, brand: { name: 'Shop', accent: '#ff0000' } });
+  assert.throws(() => draftPromo({ spec: changed, rows: ROWS, scout: SCOUT, take: taken }), (e) => e instanceof Refused && e.errors[0].path === 'take.planKey');
+  assert.throws(() => promo(FULL, { steps: [...STEPS, stepOf('ghost', 'click')] }), (e) => e.errors.some((x) => /step ghost/.test(x.message)));
+  const bad = baseSpec({ opening: { hook: 'Hi', facts: [{ text: 'Seen', from: `${START}elsewhere` }] } });
+  assert.throws(() => promo(bad), (e) => e.errors[0].path === 'opening.facts[0].from');
+});
+
+test('no page text reaches the promo except the hook, the ending and the brand: control names and typed values are absent', () => {
+  const rows = ROWS.map((r) => (r.id === 'field' ? { ...r, value: 'SECRET-TYPED-VALUE' } : r.target ? { ...r, target: { ...r.target, name: 'SECRET-CONTROL-NAME' } } : r));
+  const spec = FULL;
+  const { film, notes } = draftPromo({ spec, rows, scout: SCOUT, take: takeOf(spec, rows) });
+  assert.doesNotMatch(JSON.stringify(film) + notes.join(' '), /SECRET/);
+});
+
+test('a goto step is not a skipped step: it gets no note', () => {
+  const { notes } = promo(baseSpec());
+  assert.equal(notes.some((n) => n.includes('step open ') || n.includes('step open2 ')), false);
+});
+
+test('uses lists each chosen use case with the steps the promo holds of it, after the cap', () => {
+  assert.deepEqual(promo(FULL).uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 1 }]);
+  const { spec, rows, steps } = many(PROMO_STEPS_MAX + 2);
+  assert.deepEqual(promo(spec, { steps }, {}, rows).uses, [{ id: 'a', steps: PROMO_STEPS_MAX }]);
+});
+
+// ---- Fix A: the picture of a step ----
+
+const LONG = Array.from({ length: 20 }, (_, i) => String(i).padStart(15, '0') + (i % 10).toString(16) + '.png');
+const srcOf = (film, k = 0) => screens(film)[k].src.split('/').at(-1);
+const oneStep = (doVerb, over, rowOver = {}) => {
+  const rows = [row('s', 'a', { do: doVerb, ...rowOver })];
+  const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }] });
+  const steps = [stepOf('s', doVerb, { settledIndex: 9, startFrame: 4, actFrame: 8, ...over })];
+  return promo(spec, { steps, frames: LONG }, {}, rows).film;
+};
+
+test('a click or press on a link or a form control shows the frame the act began at (actFrame): the settled frame may be another page', () => {
+  const link = { control: { kind: 'link', href: 'https://shop.example.test/next', formAction: null, formMethod: null } };
+  const form = { control: { kind: 'button', href: null, formAction: 'https://shop.example.test/pay', formMethod: 'post' } };
+  assert.equal(srcOf(oneStep('click', {}, link)), LONG[7]);
+  assert.equal(srcOf(oneStep('press', {}, form)), LONG[7]);
+});
+
+test('a click or press on a plain button keeps its settled result', () => {
+  assert.equal(srcOf(oneStep('click')), LONG[9]);
+  assert.equal(srcOf(oneStep('press')), LONG[9]);
+});
+
+test('a step whose box moved shows startFrame, where the box was; this wins over the verb', () => {
+  assert.equal(srcOf(oneStep('click', { boxMoved: true })), LONG[3]);
+  assert.equal(srcOf(oneStep('hover', { boxMoved: true })), LONG[3]);
+});
+
+test('hover, type, select and show keep their settled result', () => {
+  for (const verb of ['hover', 'type', 'select', 'show']) assert.equal(srcOf(oneStep(verb)), LONG[9], verb);
+});
+
+test('frame 0 (before the first picture) reads as the first picture', () => {
+  assert.equal(srcOf(oneStep('click', { boxMoved: true, startFrame: 0 })), LONG[0]);
+});
+
+// ---- Fix C: two use cases share the 6 slots ----
+
+function twoUses(nA, nB, options = {}) {
+  const rows = [...Array.from({ length: nA }, (_, i) => row('a' + i, 'a')), ...Array.from({ length: nB }, (_, i) => row('b' + i, 'b'))];
+  const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }, { id: 'b', title: 'B', steps: [] }] });
+  const steps = rows.map((r, i) => stepOf(r.id, 'click', { settledIndex: i }));
+  return promo(spec, { steps, frames: LONG }, options, rows);
+}
+
+test('a use case of 7 steps and one of 2: a gets 3 and the 1 b cannot use, b gets 2; the note names the 3 left out', () => {
+  const { film, uses, notes } = twoUses(7, 2);
+  assert.deepEqual(uses, [{ id: 'a', steps: 4 }, { id: 'b', steps: 2 }]);
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [0, 1, 2, 3, 7, 8].map((i) => LONG[i]), 'grouped by use case, in take order');
+  assert.ok(notes.some((n) => /at most 6/.test(n) && n.endsWith('left out a4, a5, a6')), notes.join('|'));
+});
+
+test('6 steps and 6 steps give 3 and 3; 2 and 7 give 2 and 4; 1 and 7 give 1 and 5', () => {
+  assert.deepEqual(twoUses(6, 6).uses, [{ id: 'a', steps: 3 }, { id: 'b', steps: 3 }]);
+  assert.deepEqual(twoUses(2, 7).uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 4 }]);
+  assert.deepEqual(twoUses(1, 7).uses, [{ id: 'a', steps: 1 }, { id: 'b', steps: 5 }]);
+});
+
+test('--uses b,a keeps that order and the same sharing; no chosen use case is held at 0 steps', () => {
+  const { film, uses } = twoUses(7, 2, { uses: ['b', 'a'] });
+  assert.deepEqual(uses, [{ id: 'b', steps: 2 }, { id: 'a', steps: 4 }]);
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [7, 8, 0, 1, 2, 3].map((i) => LONG[i]));
+  assert.ok(uses.every((u) => u.steps > 0));
+});
+
+test('a step showing the same picture and part as the step before it is left out with a note, and its slot is freed', () => {
+  // card is a hover settled on frame 2; buy is a link click, so it shows its act frame, also frame 2, with the same box.
+  const rows = ROWS.map((r) => (r.id === 'buy' ? { ...r, control: { kind: 'link', href: START, formAction: null, formMethod: null } } : r));
+  const steps = STEPS.map((s) => (s.id === 'buy' ? { ...s, actFrame: 2 } : s));
+  const { film, notes } = promo(FULL, { steps }, {}, rows);
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [FRAMES[1], FRAMES[4]]);
+  assert.ok(notes.some((n) => n === 'step buy left out: it shows the same picture as step card'), notes.join('|'));
+});
+
+test('the same picture with another box, or the same box on another picture, is kept', () => {
+  const rows = ROWS.map((r) => (r.id === 'buy' ? { ...r, control: { kind: 'link', href: START, formAction: null, formMethod: null } } : r));
+  const moved = STEPS.map((s) => (s.id === 'buy' ? { ...s, actFrame: 2, box: { ...BOX, x: 600 } } : s));
+  assert.equal(screens(promo(FULL, { steps: moved }, {}, rows).film).length, 3);
+  assert.equal(screens(promo(FULL).film).length, 3, 'same BOX, frames 2 and 3');
+});

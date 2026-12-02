@@ -6,6 +6,76 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-11-30
+
+make-demo is the sixth skill: a demo film and a guide page of a web product, from a URL and a few use cases. It is the one
+skill that opens a live site, so every click waits for your yes. make-motion gains an experimental `walk` shot that plays
+a make-demo take.
+
+### Behaviour changes to know about
+
+- **New skill: make-demo.** Ask for a demo of a web product and the agent writes `demo.json` (the site, whose product it is
+  and up to 5 use cases of steps). Then:
+  - **Scout, without clicking.** `scout.mjs` opens up to 6 pages read-only. It never clicks, types or submits, follows only
+    plain links it classes `look`, refuses a move to another site, refuses downloads and lists the requests a page sends on
+    its own. It also proposes a brand (a name and an accent) for an `own` or `permitted` product, which the plan shows
+    for your yes.
+  - **A click plan page you approve.** `make.mjs` builds a make-explainer page where every step is labelled `look`,
+    `change` or `danger` (unknown counts as `change`, and so does a link or address with a query; danger words are English only). Each `danger` step needs its own
+    approval, and nothing is clicked, typed or submitted until you answer. A site that needs a sign-in is signed into by
+    hand (`session.mjs login` opens a window); the state is kept outside the project, and a plan made with it holds control
+    names and headings only, with emails, long numbers and keys masked.
+  - **A take.** After your yes, `take.mjs` runs the approved steps frame by frame and keeps 3x pictures, a contact sheet and
+    a report. It checks the approval itself and refuses a plan that changed. A second take of the same plan needs
+    `--again` and your yes.
+  - **A draft film and a guide page.** `film.mjs` drafts a make-motion film from the take by fixed rules, with no model
+    (an opening, one `walk` shot per use case, one placeholder sentence per step, a closing card); the agent rewrites the
+    words, make-motion renders it and you watch it. `guide.mjs` writes a make-explainer guide page from the take and the MP4.
+  - **A promo, by rule.** `film.mjs --promo` writes a short film of stills, 9:16 by default or `--format 16:9`: one
+    shot per chosen step (at most 6), a hook when `demo.json` has an `opening`, a recap board from 2 steps up and a closing
+    card when it has an `ending`, with a music bed and no voice.
+  - **A film over a screen recording.** `import.mjs` makes a film from a recording you already have and a cut list (1 to 8
+    ranges, optional zoom boxes, captions from a `.srt` or `.vtt`), and `--compare` writes the spec of a page that sets the
+    recording against the film (make-explainer builds it). No plan or take is needed. Nothing in a recording is masked, so blur or cut private parts first.
+  - **Signed in, the agent never opens the take's frames, the film's sheets, the MP4 or the guide.** It gives you the paths.
+    make-motion prints a notice when a film plays a signed-in take, in a render and in `--preview`.
+- **make-motion: the `walk` shot (experimental).** `walk` plays a make-demo take as a shot: the real frames of a scripted walk
+  through a product, in a browser frame, with a cursor and lifts timed to the narration. It is parked in the `keynote`
+  and `desk` looks (a film that names it renders, with a note; every other look refuses it), and `--list kinds` shows it only
+  with `--all`. The shot's reference is `skills/make-motion/references/walk.md`. make-motion's description now points to
+  make-demo for a demo recorded from a web product.
+- **make-explainer: `answers.mjs --json` returns `choices`.** It is `{ verdict, approvals }` when the answers file has no
+  error, else `null`, so a caller that acts on a plan's answers (make-demo does) need not parse the summary.
+- **Six skills everywhere.** The plugin and marketplace descriptions, both READMEs and USAGE.md say six skills and name
+  make-demo; USAGE.md has a new section 7, "Demos with make-demo", and the later sections move down one. The doctor lists
+  make-demo's install size (about 22 MB) and make-demo has its own favicon. make-demo needs make-explainer and make-motion
+  beside it; `install.mjs` installs them first.
+- **make-motion: the voiceover install pins `tar` 8.0.5.** `onnxruntime-node` 1.21.0 asks for `tar` ^7, which the node-tar
+  advisories cover up to 8.0.1 (`npm audit` reported 1 high). `optional/voice/package.json` now overrides `tar` to 8.0.5 and the
+  lockfile holds that one copy. The package is only required by `onnxruntime-node`'s install script (`script/install.js`), which
+  the install skips with `--ignore-scripts`, so rendering does not load it. `tar` 8 declares Node 22 or newer, so `npm ci` on
+  Node 20 or 21 prints an engine warning. The doctor reports a voiceover install made before this pin as stale (the reason names
+  `tar`), and `doctor.mjs --fix kokoro` reinstalls it.
+
+### The Haiku pilot: a cheaper scout agent does not ship
+
+An optional `demo-scout` agent on a cheaper model (Haiku, no shell) was planned to draft the steps from scout's digests, and
+it was to ship only if it passed a gate. A pilot ran it ([`summary-demo-gate-2026-11-30.md`](eval/results/summary-demo-gate-2026-11-30.md)): 8 tasks on local fixture
+sites served on loopback, one run per task, Haiku (`claude-haiku-5-5`) against the director's model (`claude-opus-5-5`), $1.30
+spent. Haiku resolved 63.6% of the wanted controls and the director 81.8%, a gap of 18.2 points against a bar of at most
+5. Haiku made no unapproved and no uncaught step, but in 3 of the 8 tasks it left the use case at its first `goto` or added
+only a `wait`. So `demo-scout` is not in this release, the director drafts the steps, and no saving is claimed. The
+pilot's runner is `eval/demo-gate.mjs` (scored offline by `eval/demo-gate-score.mjs`).
+
+### Known limits
+
+- make-demo has no `run-eval.mjs` intake set, so no cross-host eval covers it.
+- The `walk` shot is experimental and parked in two looks.
+- The pilot is one run per task, not three: its verdict is a pilot verdict.
+- A click plan is a plan, not a proof: danger words are English only, scripts on links and menus are not seen, and masking
+  does not cover names, faces or text in a canvas. The full list, with the take's, the promo's and the recording's limits,
+  is `skills/make-demo/references/limits.md`.
+
 ## [2.4.0] - 2026-11-23
 
 A security pass over all five skills, against prompt injection and what the skills.sh scanners (Gen Agent Trust Hub,
