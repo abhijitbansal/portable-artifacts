@@ -197,10 +197,10 @@ test('optional/voice lists onnxruntime-node and phonemizer as direct dependencie
   const voiceDir = path.join(SKILL_ROOT, 'optional', 'voice');
   const manifest = JSON.parse(readFileSync(path.join(voiceDir, 'package.json'), 'utf8'));
   const lock = JSON.parse(readFileSync(path.join(voiceDir, 'package-lock.json'), 'utf8'));
-  assert.equal(manifest.dependencies['onnxruntime-node'], '1.21.0');
+  assert.equal(manifest.dependencies['onnxruntime-node'], '1.31.1');
   assert.equal(manifest.dependencies.phonemizer, '1.2.1');
   assert.deepEqual(lock.packages[''].dependencies, manifest.dependencies, 'the lockfile root agrees with the manifest');
-  assert.equal(lock.packages['node_modules/onnxruntime-node'].version, '1.21.0');
+  assert.equal(lock.packages['node_modules/onnxruntime-node'].version, '1.31.1');
   assert.equal(lock.packages['node_modules/phonemizer'].version, '1.2.1');
 });
 

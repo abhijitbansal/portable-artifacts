@@ -8,9 +8,21 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [2.5.1] - 2026-12-02
 
-A security patch for what the tools read and write, rolled up from the 2.4.1 and 2.4.2 patches, with the review-answer storage fix and an update of make-motion's on-demand voice dependency. The tools no longer run commands from a repository's own git config or git PATH, and they no longer write through a symlink a repository ships. If you run a page builder, make-explainer `gather`, make-scene `rows.mjs git`, make-motion or `bin/install.mjs --project` on a repository you did not make yourself (a download, an unpacked archive, a shared checkout, a pull-request branch), upgrade. This lowers the risk; it does not make a hostile repository safe, and a sandbox is still the right place for a repository you expect to be hostile. make-demo (2.5.0) and the other 2.5.0 behaviour are unchanged.
+A security patch for what the tools read and write, rolled up from the 2.4.1 and 2.4.2 patches, with the review-answer storage fix and an update of make-motion's on-demand voice package (`onnxruntime-node` 1.31.1, which removes `tar` from the tree). The tools no longer run commands from a repository's own git config or git PATH, and they no longer write through a symlink a repository ships. If you run a page builder, make-explainer `gather`, make-scene `rows.mjs git`, make-motion or `bin/install.mjs --project` on a repository you did not make yourself (a download, an unpacked archive, a shared checkout, a pull-request branch), upgrade. This lowers the risk; it does not make a hostile repository safe, and a sandbox is still the right place for a repository you expect to be hostile. make-demo (2.5.0) and the other 2.5.0 behaviour are unchanged.
 
 ### Behaviour changes to know about
+
+#### make-motion voiceover install: onnxruntime-node 1.31.1
+
+- **The voiceover package moves from `onnxruntime-node` 1.21.0 to 1.31.1, and the `tar` pin of 2.5.0 is gone.** 1.31.1 has no `tar`
+  dependency, so `optional/voice/package.json` drops the `tar` override (the `global-agent` 4.1.3 pin stays) and the lockfile holds
+  no `tar` at all; `npm audit` reports 0 vulnerabilities there. The one new package is `adm-zip` 0.6.1, which only the package's
+  install script uses, and the install still skips scripts (`--ignore-scripts`). `onnxruntime-node` 1.31.1 declares no `engines`
+  field, so the Node 22 engine warning that `tar` 8 printed on Node 20 and 21 is gone; it was run here on Node v24.7.0 only. The package
+  measures about 313 MB installed (it was about 227 MB), plus the 93 MB model on first use, unchanged. An install made before this
+  version still holds 1.21.0: the doctor reports it as needing a reinstall (the reason names `onnxruntime-node` as pinned in
+  `optional/voice/package.json`), and `doctor.mjs --fix kokoro` reinstalls it. Checked on macOS by running both: an install at 1.21.0 was
+  reported, the fix moved it to 1.31.1, and one short voiced film then rendered with audio.
 
 #### Plan pages keep review answers and checklist ticks when browser storage is full
 

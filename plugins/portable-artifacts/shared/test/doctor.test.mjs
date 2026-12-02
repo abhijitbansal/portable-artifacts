@@ -1423,7 +1423,7 @@ test('an install made before the trim, which also holds kokoro-js, still counts 
 test('the voice requirement states the measured sizes and names no kokoro-js', async () => {
   const { missing } = await diagnose([kokoro()], ctx());
   const [voice] = missing;
-  assert.equal(voice.size, '≈227 MB, plus a 93 MB model on first use');
+  assert.equal(voice.size, '≈313 MB, plus a 93 MB model on first use');
   assert.doesNotMatch(`${voice.why} ${voice.size} ${voice.notes}`, /kokoro-js/);
   assert.doesNotMatch(JSON.stringify(voice.fix), /kokoro-js|huggingface|sharp/);
 });
@@ -1574,7 +1574,7 @@ test('PA-11: node_modules and sister sizes come from a per-skill table, not one 
 
 test('PA-11: kokoro states the measured size of its own locked folder, and the old 250 MB, 440 MB and 30-60 MB figures are gone', async () => {
   const { missing } = await diagnose([kokoro()], ctx());
-  assert.match(missing[0].size, /^≈227 MB/);
+  assert.match(missing[0].size, /^≈313 MB/);
   assert.match(missing[0].size, /93 MB model/);
   assert.doesNotMatch(JSON.stringify(missing), /250 MB|440 MB/);
   assert.doesNotMatch(JSON.stringify(missing), /30–60 MB/);

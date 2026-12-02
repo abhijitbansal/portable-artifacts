@@ -478,7 +478,7 @@ shipped the real risks and the cheap scanner fixes. These were held back:
   runtime, api) to load the page runtime. Scanners may score it as dynamic execution.
   - **A (default, shipped):** keep; it runs first-party template code in tests only.
   - **B:** load the runtime through `node:vm` or an ES module export.
-- **onnxruntime-node versions.** make-motion `optional/voice` pins 1.21.0, `optional/cutout` 1.31.1.
+- **onnxruntime-node versions.** make-motion `optional/voice` and `optional/cutout` both pin 1.31.1 (voice moved from 1.21.0 in 2.5.1).
   - **A (default, shipped):** keep both; each stack is tested at its pin.
   - **B:** unify on one version after regression checks of voice and cutout.
 
