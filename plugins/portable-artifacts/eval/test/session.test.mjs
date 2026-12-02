@@ -81,6 +81,17 @@ test('a stream that is not JSON lines returns a record that says unreadable', ()
   }
 });
 
+test('the result event is kept as { isError, subtype }, null when the stream has none', () => {
+  const read = (events) => parseSession(F.lines(events), { specName: SPEC_NAME });
+  assert.deepEqual(read([F.init(), F.result()]).result, { isError: false, subtype: 'success' });
+  assert.deepEqual(read([F.init(), F.result({ subtype: 'error_during_execution' })]).result, { isError: true, subtype: 'error_during_execution' });
+  const capped = read([F.init(), F.result({ subtype: 'error_max_budget_usd' })]);
+  assert.deepEqual(capped.result, { isError: true, subtype: 'error_max_budget_usd' });
+  assert.equal(capped.capped, true);
+  assert.equal(read([F.init()]).result, null);
+  assert.equal(parseSession('not a stream').result, null);
+});
+
 test('readSession reads a file, and a missing file is unreadable with the reason', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-session-test-'));
   made.push(d);
@@ -170,6 +181,16 @@ test('make.mjs --list and --outline are not builds: first build valid is the fir
   const s = parse(events);
   assert.deepEqual(stepOf(s, 'make').map((x) => [x.by, x.ok]), [['operator', false]]);
   assert.equal(firstBuildValid(s.steps), false);
+});
+
+// --draft (a look at the film, drafted without a render) builds no film, like --list and --outline.
+test('make.mjs film.json --draft --json is not a make step', () => {
+  const events = [
+    F.init(),
+    F.toolUse({ id: 'a', name: 'Bash', input: { command: 'node skills/make-motion/scripts/make.mjs film.json --draft --json' } }),
+    F.toolResult({ id: 'a', content: F.report(true) }),
+  ];
+  assert.deepEqual(parse(events).steps, []);
 });
 
 test('a command that only mentions make.mjs is not a make step', () => {
