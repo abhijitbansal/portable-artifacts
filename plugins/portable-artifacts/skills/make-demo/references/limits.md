@@ -67,9 +67,9 @@ read it before you rely on a `look` label.
   while a headless browser (scout or a take) is running. A site that binds its cookies to the device or to Chrome (Google's device-bound sessions, for one) may not accept the
   copied cookies in the bundled Chromium: the import then saves them and scout says it is not signed in.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
-- `from-chrome` that finds no cookie and no localStorage of the origins saves nothing and exits 1, leaving a session of that
-  name as it was; any cookie or entry counts, so a signed-out Chrome with a consent cookie or a `theme` entry still replaces
-  it. `login` stores an empty sign-in as "0 cookies" with exit 0. The store's folder is outside the project
+- `from-chrome` that finds no cookie and no localStorage of the origins, or a `login` window closed with no cookie, storage
+  or IndexedDB of them, saves nothing and exits 1, leaving a session of that name as it was. Any cookie or entry counts, so a
+  signed-out browser with a consent cookie or a `theme` entry still replaces it. The store's folder is outside the project
   only when the host sets a data folder or has a home folder; the file modes are POSIX and do nothing on Windows.
 
 - A backtick in a typed value is shown as a quote mark on the plan page.
@@ -96,6 +96,8 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   motion. A request that began before the step's act and has been open 2 s or more (a stream or long poll the page opened) is
   ignored by the settle. A request the act or the settle starts is waited for until it ends, except on a page the act opened: a
   request there that has its headers and has been open 2 s or more (a stream) is ignored, but a fetch still waiting for its reply is waited for.
+  A slow download counts as a stream too: a big image or a lazy script chunk still arriving after 2 s may be filmed half
+  loaded, and a control it would draw may be missing at the next row (the use case is then skipped).
   So a long poll (no headers until it has data) on a newly opened page, including the first page scout loads, holds the settle to
   its cap. Scout then notes it (cause `requests`) and the take still runs; it is not a refusal.
 - **No pause.** A refused move, a sneaky write, a stuck page or a cap ends the take, and what was recorded is kept. An unknown

@@ -42,8 +42,12 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
   refused move, a move to another site or a write a `look` step did not approve.
 - **make-demo: a saved sign-in is reused.** Before asking you to sign in, the agent lists the saved sessions that cover the
   demo's origins (`session.mjs list` with one `--origin` for each origin of the demo) and uses the one it finds, asking only when
-  several match. It no longer offers to delete a session after every demo; `session.mjs forget <name>` stays for when you
-  ask.
+  several match, and says it stays saved until you ask to forget it. It no longer offers to delete a session after every
+  demo; `session.mjs forget <name>` stays for when you ask.
+- **make-demo: `session.mjs login` closed with no sign-in saves nothing.** It used to store an empty session over one of
+  the same name with exit 0; now it says `no sign-in of <origin> when the window closed; nothing saved` and exits 1.
+  A sign-in kept only in IndexedDB still counts. A window closed before `login` began watching it no longer waits out
+  the 15 minutes.
 - **make-demo: `session.mjs from-chrome` borrows the sign-in from your running Chrome.**
   `session.mjs from-chrome <url> --name <name>` needs Chrome 144 or later with the remote-debugging toggle on
   (`chrome://inspect/#remote-debugging`) and a click on Chrome's Allow dialog each time (it waits 60 s). Turn the toggle
@@ -69,7 +73,7 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
 - **Hints name `make.mjs` with its full path.** The retired `build.mjs` and the relative `node scripts/session.mjs` are
   gone from error hints, and `make-run`'s doctor hint names the skill's doctor by full path.
 - **make-demo: SKILL.md has fewer round trips.** The page's approval is the yes to record, so the separate "record?" question
-  is gone; the director runs `make.mjs --shots` itself and views the PNGs it lists; the answers step no longer reruns
+  is gone; the director runs `make.mjs --shots` itself (never handed to `artifact-builder`) and views the PNGs it lists; the answers step no longer reruns
   `make.mjs` (the take's own gate recomputes the plan and refuses a changed one); `approve-with-changes` returns to the
   steps, scouting again if the address, origins, session or pages changed. The sign-in detail moved to
   `skills/make-demo/references/signin.md`.
@@ -77,8 +81,9 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
 ### Docs and tests
 
 - `skills/make-demo/references/take.md` and `limits.md` list what refuses and what is a note, the skip, the reduced-motion
-  and frozen-spinner costs and the 1 s transition cut; `references/signin.md` is new.
-- The make-demo `SKILL.md` budget in `bin/test/skill-budget.test.mjs` is 15,900 bytes (the file is 15,845, measured with `wc -c`).
+  and frozen-spinner costs and the 1 s transition cut; `limits.md` also says a download still arriving after 2 s on a newly
+  opened page is treated as a stream, so the page may be filmed half loaded; `references/signin.md` is new.
+- The make-demo `SKILL.md` budget in `bin/test/skill-budget.test.mjs` is 15,900 bytes (the file is 15,893, measured with `wc -c`).
 - New tests: the stepper's quiet outcome and request aging, scout causes, the skip, `list --origin`, `from-chrome` (unit, and
   a real-Chromium run over a loopback debugging port with no cookie value in stdout or stderr), the shots passthrough in
   `make-run`, and the doctor targets. Playwright stays pinned at 1.64.0; no dependency was added.
