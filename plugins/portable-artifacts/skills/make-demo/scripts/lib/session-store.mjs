@@ -113,7 +113,7 @@ function readFile(name, env) {
 export function readSession(name, origins, env = process.env) {
   const saved = readFile(name, env);
   const missing = origins.filter((o) => !saved.origins.includes(o));
-  if (missing.length > 0) throw new UsageError(`the saved session "${name}" does not cover ${missing.join(', ')}; sign in again with --origin for each origin`);
+  if (missing.length > 0) throw new UsageError(`the saved session "${name}" does not cover ${missing.join(', ')}; sign in again, with --origin for each origin: ${loginCommand()}`);
   return filterState(saved.state, origins); // a session saved for A and B does not hand B's cookies to a demo of A
 }
 

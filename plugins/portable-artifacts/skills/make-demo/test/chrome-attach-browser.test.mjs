@@ -1,0 +1,127 @@
+// from-chrome against a real CDP browser on loopback, in headless Chromium. One browser for the file; run with --test-concurrency=1.
+// The stand-in for the person's Chrome is FULL Chromium in new headless (channel 'chromium'), never chrome-headless-shell: the command
+// refuses while liveBrowsers() lists a headless-shell, so a shell would make it refuse itself. No real Chrome, profile or store is read.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { startSites } from './fixtures/sites/server.mjs';
+import { liveBrowsers } from '../scripts/lib/browser.mjs';
+import { readSession } from '../scripts/lib/session-store.mjs';
+import { CHROME_NOT_OPEN, NO_ANSWER } from '../scripts/lib/chrome-attach.mjs';
+
+const COMMAND = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'scripts', 'session.mjs');
+const SESSION_VALUE = 'fixture-session';
+
+let sites;
+let context;
+let profile;
+let data;
+let env;
+let port;
+before(async () => {
+  assert.deepEqual(liveBrowsers(), [], 'another headless browser is running: wait for it, never run two');
+  profile = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-chrome-profile-'));
+  data = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-chrome-data-'));
+  env = { ...process.env, CLAUDE_PLUGIN_DATA: data };
+  sites = await startSites();
+  context = await chromium.launchPersistentContext(profile, { channel: 'chromium', args: ['--remote-debugging-port=0'] });
+  port = Number(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+});
+after(async () => {
+  await context?.close();
+  await sites?.close();
+  for (const dir of [profile, data]) if (dir) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// Asynchronous on purpose: the fixture site runs in this process, and a blocked event loop would never answer the command's page.
+const run = (args, extraEnv = {}) => new Promise((resolve) => {
+  const child = spawn('node', [COMMAND, ...args], { env: { ...env, ...extraEnv }, cwd: os.tmpdir() });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (d) => { stdout += d; });
+  child.stderr.on('data', (d) => { stderr += d; });
+  child.on('close', (status) => resolve({ status, stdout, stderr }));
+});
+
+test('from-chrome copies the sign-in of the listed origin, leaves other sites out, and leaves the browser and its tabs alone', async () => {
+  sites.reset();
+  const page = await context.newPage();
+  await page.goto(`${sites.origin}/login/`);
+  await page.fill('#user', 'maria');
+  await page.fill('#pass', 'not-a-real-password');
+  await Promise.all([page.waitForURL('**/login/home'), page.click('button[type=submit]')]);
+  await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+  const second = await context.newPage();
+  await second.goto(`${sites.origin}/plain/`);
+  await context.addCookies([{ name: 'sid', value: 'other-secret', domain: 'other.test', path: '/' }]);
+  const tabsBefore = context.pages().length;
+
+  const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 't', '--endpoint', String(port)]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^saved session "t": [1-9]\d* cookies/m);
+  assert.ok(!r.stdout.includes(SESSION_VALUE) && !r.stderr.includes(SESSION_VALUE), 'no cookie value printed');
+  assert.ok(!r.stdout.includes('theme') && !r.stdout.includes('other-secret'));
+
+  const state = readSession('t', [sites.origin], env);
+  assert.ok(state.cookies.some((c) => c.name === 'sid' && c.value === SESSION_VALUE), 'the sign-in cookie');
+  assert.ok(!JSON.stringify(state).includes('other-secret') && !state.cookies.some((c) => c.domain.includes('other.test')), 'no cookie of another site');
+  assert.ok(state.origins.some((o) => o.origin === sites.origin && o.localStorage.some((e) => e.name === 'theme')), 'localStorage of the origin');
+
+  assert.equal(context.pages().length, tabsBefore, 'its own tab is closed and no other tab was');
+  assert.ok(context.pages().some((p) => p.url() === `${sites.origin}/plain/`), 'the /plain/ tab is still open');
+  assert.equal(await second.evaluate(() => 1 + 1), 2, 'the browser still answers');
+  await page.close();
+  await second.close();
+});
+
+test('from-chrome with no sign-in in Chrome saves 0 cookies and says to sign in there', async () => {
+  await context.clearCookies(); // the one browser of the file, signed out
+  const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'empty', '--endpoint', String(port)]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^saved session "empty": 0 cookies/m);
+  assert.match(r.stdout, new RegExp(`not signed in to ${sites.origin.replace(/[.:/]/g, '\\$&')} in Chrome\\? sign in there, then run this again`));
+});
+
+test('from-chrome refuses while a headless browser is running, before it asks Chrome anything', async () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-chrome-bin-'));
+  try {
+    const fake = path.join(bin, 'pgrep');
+    fs.writeFileSync(fake, '#!/bin/sh\necho "4242 chrome-headless-shell --headless"\n', { mode: 0o755 });
+    const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'busy', '--endpoint', String(port)], { PATH: `${bin}${path.delimiter}${process.env.PATH}` });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /a headless browser is running.*nothing saved/);
+    assert.ok(!r.stdout.includes('Chrome will ask'), 'refused before the Allow prompt');
+    assert.throws(() => readSession('busy', [sites.origin], env), /no saved session/);
+  } finally {
+    fs.rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('from-chrome without an endpoint prints the Chrome-not-open text and exits 1', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-chrome-home-'));
+  try {
+    const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'none'], { HOME: home, LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
+    assert.equal(r.status, 1);
+    assert.ok(r.stdout.includes(CHROME_NOT_OPEN), r.stdout);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('from-chrome against an address nothing answers on saves nothing, exits 1, and says where to look for the dialog', async () => {
+  const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'refused', '--endpoint', 'ws://127.0.0.1:1/devtools/browser/none']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Chrome did not allow the connection; nothing saved/);
+  assert.ok(r.stderr.includes(NO_ANSWER), r.stderr);
+  assert.throws(() => readSession('refused', [sites.origin], env), /no saved session/);
+});
+
+test('from-chrome refuses an endpoint that is not on this computer, with exit 2', async () => {
+  const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'far', '--endpoint', 'ws://example.test:9222/devtools/browser/x']);
+  assert.equal(r.status, 2);
+});

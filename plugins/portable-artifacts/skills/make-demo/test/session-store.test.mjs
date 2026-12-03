@@ -81,6 +81,11 @@ test('readSession refuses a file whose origins do not cover the spec\'s', () => 
   assert.throws(() => readSession('narrow', ['https://other.test'], env), /does not cover/);
 });
 
+test('readSession on a session that does not cover an origin ends with the sign-in command, like the other hints', () => {
+  saveSession('narrow-hint', { origins: [ORIGIN], state: stateOf([]) }, env);
+  assert.throws(() => readSession('narrow-hint', ['https://other.test'], env), /does not cover.*session\.mjs login/s);
+});
+
 test('readSession on a name never saved says so and names the login command', () => {
   assert.throws(() => readSession('never-saved', [ORIGIN], env), /no saved session.*session\.mjs login/s);
 });

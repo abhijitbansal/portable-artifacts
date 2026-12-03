@@ -1,0 +1,118 @@
+// Borrow the sign-in of the person's running Chrome (stable, default profile) over CDP, for the demo's origins only.
+// Chrome shows its own Allow dialog before it answers. Nothing here prints cookies, storage or an error text from the browser.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { UsageError } from '../../shared/cli.mjs';
+import { NothingSaved, filterState } from './session-store.mjs';
+
+export const CHROME_NOT_OPEN = 'Chrome is not open for this, or remote debugging is off: open chrome://inspect/#remote-debugging in Chrome 144 or later, turn it on, then run this again.';
+export const ALLOW_PROMPT = 'Chrome will ask to allow remote debugging: choose Allow.';
+/** Printed after a refusal or a silence: Chrome shows its dialog in a window the person may not be looking at. */
+export const NO_ANSWER = 'no answer from Chrome: look for the Allow dialog in a Chrome window, then run this again';
+export const NOT_ALLOWED = 'Chrome did not allow the connection';
+export const CONNECT_TIMEOUT_MS = 60000;
+const BROWSER_PATH = '/devtools/browser/';
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** Chrome stable's default user-data folder; null when there is no home folder to look under. */
+export function chromeUserDataDir({ platform = process.platform, env = process.env, homedir = os.homedir() } = {}) {
+  if (platform === 'win32') return env.LOCALAPPDATA ? path.win32.join(env.LOCALAPPDATA, 'Google', 'Chrome', 'User Data') : null;
+  if (!homedir) return null;
+  if (platform === 'darwin') return path.join(homedir, 'Library', 'Application Support', 'Google', 'Chrome');
+  return path.join(homedir, '.config', 'google-chrome');
+}
+
+/** `DevToolsActivePort` of a user-data folder: the port, then the browser path. Null unless both lines look right. */
+export function readActivePort(dir, { readFile = fs.readFileSync } = {}) {
+  let text;
+  try {
+    text = String(readFile(path.join(dir, 'DevToolsActivePort'), 'utf8'));
+  } catch {
+    return null;
+  }
+  const [portLine = '', pathLine = ''] = text.split(/\r?\n/);
+  const port = /^\d+$/.test(portLine.trim()) ? Number(portLine.trim()) : 0;
+  if (port < 1 || port > 65535 || !pathLine.trim().startsWith(BROWSER_PATH)) return null;
+  return { port, path: pathLine.trim() };
+}
+
+/** The address to connect to, or null when Chrome left none. An `endpoint` is a port or a ws/http address on this computer. */
+export function endpointOf({ endpoint, dir, readFile } = {}) {
+  if (endpoint !== undefined) return checkEndpoint(endpoint);
+  if (!dir) return null;
+  const found = readActivePort(dir, { readFile });
+  return found ? `ws://127.0.0.1:${found.port}${found.path}` : null;
+}
+
+function checkEndpoint(endpoint) {
+  const hint = '--endpoint is a port, or a ws:// or http:// address on this computer (127.0.0.1 or localhost)';
+  if (typeof endpoint === 'number' || /^\d+$/.test(String(endpoint))) {
+    const port = Number(endpoint);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UsageError(hint);
+    return `http://127.0.0.1:${port}`;
+  }
+  let url;
+  try {
+    url = new URL(String(endpoint));
+  } catch {
+    throw new UsageError(hint);
+  }
+  if (!['ws:', 'http:'].includes(url.protocol) || !LOOPBACK.has(url.hostname)) throw new UsageError(hint);
+  return String(endpoint);
+}
+
+const defaultConnect = async (endpoint, options) => (await import('playwright')).chromium.connectOverCDP(endpoint, options);
+
+/** connect() raced against our own timer. Playwright's 30 s would fire before a person finds the Allow dialog, so it is switched off. */
+async function connectWithin(connect, endpoint, timeoutMs) {
+  let timer;
+  let timedOut = false;
+  const pending = connect(endpoint, { timeout: 0 });
+  const silence = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new NothingSaved(NOT_ALLOWED));
+    }, timeoutMs);
+  });
+  // An answer after we gave up is disconnected, never used.
+  pending.then((late) => { if (timedOut) late.close().catch(() => {}); }, () => {});
+  try {
+    return await Promise.race([pending, silence]);
+  } catch (error) {
+    throw error instanceof NothingSaved ? error : new NothingSaved(NOT_ALLOWED); // the browser's own text never goes into a message
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Read the default context of the connected Chrome through one tab of `url` that is opened and closed here, and return the state cut
+ * down to `origins`. Cookies of the whole profile pass through memory only. `browser.close()` over CDP disconnects; Chrome keeps running.
+ */
+export async function importFromChrome({ connect = defaultConnect, endpoint, url, origins, timeoutMs = CONNECT_TIMEOUT_MS }) {
+  const browser = await connectWithin(connect, endpoint, timeoutMs);
+  try {
+    const context = browser.contexts()[0];
+    if (!context) throw new NothingSaved('Chrome gave no profile to read');
+    const page = await context.newPage();
+    try {
+      try {
+        await page.goto(url, { waitUntil: 'commit' });
+      } catch {
+        throw new NothingSaved('the page did not open in Chrome');
+      }
+      let state;
+      try {
+        state = await context.storageState({ indexedDB: true });
+      } catch {
+        throw new NothingSaved('Chrome could not be read');
+      }
+      return filterState(state, origins);
+    } finally {
+      await page.close().catch(() => {});
+    }
+  } finally {
+    await browser.close().catch(() => {});
+  }
+}
