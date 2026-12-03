@@ -52,6 +52,15 @@ test('a missing node_modules from the real doctor gives --json error.hint as a s
   assert.ok(report.error.hint.includes(skillDir), report.error.hint);
 });
 
+test('a doctor report with no manual fix gives a hint naming the skill doctor with its full path', async () => {
+  const { make, spec, env } = fixture();
+  const dir = path.dirname(make);
+  const doctor = stub(dir, 'doctor', { status: 1, body: { ok: false, missing: [{ id: 'chromium', required: true, why: 'no browser' }] } });
+  const { stdout } = await runNode(make, [spec, '--json'], { env: { ...env, PA_MAKE_TEST_SCRIPTS: JSON.stringify({ ...JSON.parse(env.PA_MAKE_TEST_SCRIPTS), doctor }) } });
+  const report = oneObject(stdout);
+  assert.equal(report.error.hint, `run node ${doctor}`);
+});
+
 test('the text form prints the install command, not [object Object]', async () => {
   const { make, spec, env } = fixture();
   const { status, stdout, stderr } = await runNode(make, [spec], { env });

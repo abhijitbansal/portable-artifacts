@@ -32,9 +32,13 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // make-demo (phase 2, the take) measured 14,428 bytes and 110 lines (`wc -c -l`); the budget is that plus about 3 percent. The
 // growth is the take's step 10 (director only, user's yes, `--again`, what not to open), the new "what works today" wording
 // and one limits pointer; the detail itself lives in references/take.md.
+// make-demo (release 2.6.0: sign-in reuse with from-chrome, take verdict handling) measured 15,442 bytes and 110 lines
+// (`wc -c -l`); the budget is that plus about 3 percent. The sign-in detail already moved to references/signin.md; what stayed is
+// the from-chrome disclosure in Security, the session list in step 3 and the verdict branches of step 10 (approve,
+// approve-with-changes, not-yet).
 const BUDGETS = {
   'make-dashboard': { bytes: 16750, lines: 145 },
-  'make-demo': { bytes: 14861, lines: 111 },
+  'make-demo': { bytes: 15900, lines: 111 },
   'make-diagram': { bytes: 17000, lines: 145 },
   'make-explainer': { bytes: 24150, lines: 150 },
   'make-motion': { bytes: 22400, lines: 129 },
