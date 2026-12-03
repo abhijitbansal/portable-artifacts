@@ -5,8 +5,10 @@
 // date on the page is today's (a test passes a fixed one and gets the same frames every time). `limits` is { filmSeconds, bytes }.
 // `again` is the list of rows that run a second time (takeDir).
 //
-// The take ENDS, keeping the frames so far, with `stopped: { row, reason }` when: a row is an intent row (`not seen yet`); the live
-// control is not the approved one (take-act.mjs: `no match`, `2 matches`, `the control changed: <field>`, ...); a move off the origins
+// A row that is an intent row (`not seen yet`), or whose live control is not the approved one (take-act.mjs ActRefused: `no match`,
+// `2 matches`, `the control changed: <field>`, ...), does not end the take: the rest of its use case is passed over, `skipped` gets
+// { useCase, row, reason } and the take goes on at the next use case (whose first row is a goto). The row is not in `steps`.
+// The take ENDS, keeping the frames so far, with `stopped: { row, reason }` when: a move off the origins
 // was refused (the page is left on the browser's error page); a `look` row was followed by a write to an origin of the demo that scout
 // did not list on any scouted page (the request has gone by then); the page is stuck (a StepTimeout, or a settle that ended
 // 'stuck', its context closed: `the page is stuck`); the page is on an origin that is not the demo's after a row, a server redirect (`the page moved to <origin>`);
@@ -185,9 +187,9 @@ async function textSizeOf(page, box) {
   }
 }
 
-/** One row: null when the take goes on, or the `stopped` it ends with. */
+/** One row: null when the take goes on, or { row, reason, skippable }. Only the intent stop and an ActRefused are skippable. */
 async function runRow(ctx, row) {
-  if (!isMissing(row.intent)) return { row: row.id, reason: NOT_SEEN };
+  if (!isMissing(row.intent)) return { row: row.id, reason: NOT_SEEN, skippable: true };
   const before = { refused: ctx.seen.refused.length, writes: new Map(ctx.seen.writes) };
   const scoutPage = ctx.scout.pages.find((p) => p.id === row.pageId) ?? null;
   let result;
@@ -196,18 +198,26 @@ async function runRow(ctx, row) {
     result = await act(ctx.page, ctx.stepper, row, { signedIn: ctx.signedIn, pointer: ctx.pointer, onFrame: ctx.onFrame, onActStart, scoutPage });
   } catch (error) {
     await keepDownloads(ctx, row);
-    return { row: row.id, reason: reasonOf(error, ctx.signedIn) };
+    return { row: row.id, reason: reasonOf(error, ctx.signedIn), skippable: error instanceof ActRefused };
   }
   ctx.pointer = result.pointer;
   ctx.steps.push(stepEntry(row, result, ctx, await textSizeOf(ctx.page, result.box)));
   await keepDownloads(ctx, row);
-  return stuck(ctx, row, result) ?? movedAway(ctx, row, before) ?? movedOff(ctx, row) ?? sentWrite(ctx, row, before);
+  const after = stuck(ctx, row, result) ?? movedAway(ctx, row, before) ?? movedOff(ctx, row) ?? sentWrite(ctx, row, before);
+  return after && { ...after, skippable: false };
 }
 
+/** Every row in order. A skippable stop is recorded in `ctx.skipped` and the rest of its use case is passed over; any other stop ends the take. */
 async function runRows(ctx, rows) {
+  const skipping = new Set();
   for (const row of rows) {
-    const stopped = await runRow(ctx, row);
-    if (stopped) return stopped;
+    if (skipping.has(row.useCase)) continue;
+    const stop = await runRow(ctx, row);
+    if (!stop) continue;
+    const { skippable, ...stopped } = stop;
+    if (!skippable) return stopped;
+    ctx.skipped.push({ useCase: row.useCase, ...stopped });
+    skipping.add(row.useCase);
   }
   return null;
 }
@@ -240,6 +250,7 @@ function describe(ctx, { hash, startedAt, viewport, stopped, again }) {
     steps: ctx.steps,
     ran: ctx.ran,
     stopped,
+    skipped: ctx.skipped,
     again,
     seen: {
       origins: [...origins].sort(),
@@ -266,7 +277,7 @@ export async function runTake({ browser, spec, scout, rows, hash, state = null, 
     const store = frameStore(path.join(dir, 'frames'));
     const tally = { covered: 0 };
     const onFrame = frameTaker({ page: visit.page, stepper, store, signedIn, mask: spec.mask ?? [], limits: caps, tally });
-    const ctx = { page: visit.page, seen: visit.seen, stepper, store, tally, onFrame, signedIn, origins, scout, dir, pointer: null, steps: [], ran: [], downloads: [], contacted: watchOrigins(visit.context) };
+    const ctx = { page: visit.page, seen: visit.seen, stepper, store, tally, onFrame, signedIn, origins, scout, dir, pointer: null, steps: [], ran: [], skipped: [], downloads: [], contacted: watchOrigins(visit.context) };
     const stopped = await runRows(ctx, rows);
     return describe(ctx, { hash, startedAt: began.toISOString(), viewport, stopped, again });
   } finally {

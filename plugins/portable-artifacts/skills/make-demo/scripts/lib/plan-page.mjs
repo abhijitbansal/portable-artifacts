@@ -152,7 +152,7 @@ function changesTable(rows, ctx) {
 function intentNote(rows) {
   const intents = rows.filter((r) => r.intent !== null);
   if (intents.length === 0) return [];
-  return [{ type: 'callout', tone: 'warn', title: 'Intent rows cannot run yet', text: `${plural(intents.length, 'row')} not seen yet. Each one counts as a change and cannot run until it names a target scout saw.` }];
+  return [{ type: 'callout', tone: 'warn', title: 'Intent rows cannot run yet', text: `${plural(intents.length, 'row')} not seen yet. Each one counts as a change and cannot run until it names a target scout saw; the take skips the rest of this use case here.` }];
 }
 
 function images(rows, ctx) {

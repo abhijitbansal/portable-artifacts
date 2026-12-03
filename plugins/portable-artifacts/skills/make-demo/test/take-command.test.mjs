@@ -308,7 +308,7 @@ test('a second take of the same plan after a row that changes something needs --
   assert.match(again.stdout, /rows run again: .*\bf\b/);
 });
 
-test('--json prints one line { ok, stopped, dir, report }', T, async () => {
+test('--json prints one line { ok, stopped, skipped, dir, report }', T, async () => {
   const dir = copyOf(path.join(work, 'main'), 'json');
   fs.rmSync(path.join(dir, 'take-1'), { recursive: true, force: true });
   fs.rmSync(path.join(dir, 'take-2'), { recursive: true, force: true });
@@ -317,28 +317,46 @@ test('--json prints one line { ok, stopped, dir, report }', T, async () => {
   await quiet();
   assert.equal(r.stdout.trimEnd().split('\n').length, 1);
   const body = JSON.parse(r.stdout);
-  assert.deepEqual(Object.keys(body).sort(), ['dir', 'ok', 'report', 'stopped']);
+  assert.deepEqual(Object.keys(body).sort(), ['dir', 'ok', 'report', 'skipped', 'stopped']);
   assert.equal(body.ok, true);
   assert.equal(body.stopped, null);
+  assert.deepEqual(body.skipped, []);
   assert.equal(body.dir, path.join(dir, 'take-1'));
   assert.match(body.report, /rows run: 5 of 5/);
 });
 
 test('a take that stops early still writes take.json, contact.jpg and the report, then exits 1', T, async () => {
-  const steps = [goto('g', '/take/'), { id: 't', do: 'type', target: by('textbox', 'Your name'), value: 'Ada' }, { id: 'i', do: 'click', intent: 'press the thing that is not on a scouted page' }, goto('g2', '/take/')];
+  const steps = [goto('g', '/take/'), { id: 't', do: 'type', target: by('textbox', 'Your name'), value: 'Ada' }, { id: 'o', do: 'click', target: by('button', 'Send away') }, goto('g2', '/take/')];
   const stop = await approved('stop', demoSpec(steps));
   const r = await run(script('take'), [stop.file, '--answers', stop.answers]);
   assert.equal(r.code, 1, r.stdout + r.stderr);
   await quiet();
   const dir = path.join(stop.dir, 'take-1');
   const take = read(dir, 'take.json');
-  assert.deepEqual(take.stopped, { row: 'i', reason: 'not seen yet' });
-  assert.deepEqual(take.steps.map((s) => s.id), ['g', 't']);
+  assert.deepEqual(take.stopped, { row: 'o', reason: `a move to ${sites.otherOrigin} was refused` });
+  assert.deepEqual(take.skipped, []);
+  assert.deepEqual(take.steps.map((s) => s.id), ['g', 't', 'o']);
   const sheet = fs.readFileSync(path.join(dir, 'contact.jpg'));
   assert.ok(isJpeg(sheet));
   assert.ok(sheet.length < JPEG_LIMIT);
-  assert.match(r.stdout, /rows run: 2 of 4/);
-  assert.match(r.stdout, /stopped: row i, not seen yet/);
+  assert.match(r.stdout, /rows run: 3 of 4/);
+  assert.match(r.stdout, /stopped: row o, a move to .* was refused/);
+});
+
+test('an intent row skips its use case: exit 0, take.json and the report list it, --json carries it, and nothing was sent', T, async () => {
+  const steps = [goto('g', '/take/'), { id: 't', do: 'type', target: by('textbox', 'Your name'), value: 'Ada' }, { id: 'i', do: 'click', intent: 'press the thing that is not on a scouted page' }, goto('g2', '/take/')];
+  const skip = await approved('skip', demoSpec(steps));
+  const r = await run(script('take'), [skip.file, '--answers', skip.answers, '--json']);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  await quiet();
+  const take = read(path.join(skip.dir, 'take-1'), 'take.json');
+  assert.equal(take.stopped, null);
+  assert.deepEqual(take.skipped, [{ useCase: 'uc', row: 'i', reason: 'not seen yet' }]);
+  assert.deepEqual(take.steps.map((s) => s.id), ['g', 't']);
+  const body = JSON.parse(r.stdout);
+  assert.equal(body.ok, true);
+  assert.deepEqual(body.skipped, [{ useCase: 'uc', row: 'i', reason: 'not seen yet' }]);
+  assert.match(body.report, /^skipped: use case uc from row i, not seen yet$/m);
   assert.deepEqual(sites.saves(), []);
 });
 

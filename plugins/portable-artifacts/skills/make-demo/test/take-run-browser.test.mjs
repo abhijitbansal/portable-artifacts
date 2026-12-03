@@ -146,29 +146,32 @@ test('the same plan twice on the fixed fixture gives the same list of frame hash
   assert.deepEqual(second.steps.map(({ id, startFrame, actFrame, settleFrame }) => [id, startFrame, actFrame, settleFrame]), first.steps.map(({ id, startFrame, actFrame, settleFrame }) => [id, startFrame, actFrame, settleFrame]));
 });
 
-test('an intent row as the third row: rows 1 and 2 ran, the take stops on it, and nothing was sent after row 2', T, async () => {
+test('an intent row as the third row: rows 1 and 2 ran, the use case is skipped from it (the only one, so nothing runs after), and nothing was sent after row 2', T, async () => {
   const steps = [goto('g', '/take/'), { id: 't', do: 'type', target: by('textbox', 'Your name'), value: 'Ada' }, { id: 'i', do: 'click', intent: 'press the thing that is not on a scouted page' }, goto('g2', '/take/'), { id: 'f', do: 'click', target: by('button', 'Save note') }];
   const { take: result } = await take(steps);
   assert.deepEqual(stepIds(result), ['g', 't']);
-  assert.deepEqual(result.stopped, { row: 'i', reason: 'not seen yet' });
+  assert.equal(result.stopped, null);
+  assert.deepEqual(result.skipped, [{ useCase: 'uc', row: 'i', reason: 'not seen yet' }]);
   assert.deepEqual(writes(), []);
   assert.ok(sites.requests().every((r) => r.path === '/take/' || r.path === '/favicon.ico'), JSON.stringify(sites.requests()));
 });
 
-test('a button removed between scout and take: the take stops at that row with "no match", and the row after it does not run', T, async () => {
+test('a button removed between scout and take: its use case is skipped from that row with "no match", and the row after it does not run', T, async () => {
   const steps = [goto('g', '/take/'), { id: 'c', do: 'click', target: by('button', 'Reveal') }, goto('g2', '/take/'), { id: 'f', do: 'click', target: by('button', 'Save note') }];
   const { take: result } = await take(steps, { rewrite: (html) => html.replace('<button type="button" id="go">Reveal</button>', '') });
   assert.deepEqual(stepIds(result), ['g']);
-  assert.deepEqual(result.stopped, { row: 'c', reason: 'no match' });
+  assert.equal(result.stopped, null);
+  assert.deepEqual(result.skipped, [{ useCase: 'uc', row: 'c', reason: 'no match' }]);
   assert.deepEqual(sites.saves(), []);
 });
 
-test('a twin of the approved button that scout did not see: the take stops, it does not pick one', T, async () => {
+test('a twin of the approved button that scout did not see: the use case is skipped, the take does not pick one', T, async () => {
   const steps = [goto('g', '/take/'), { id: 'c', do: 'click', target: by('button', 'Reveal') }];
   const { take: result } = await take(steps, { rewrite: (html) => html.replace('<button type="button" id="go">Reveal</button>', '<button type="button" id="go">Reveal</button><button type="button" id="go2">Reveal</button>') });
   assert.deepEqual(stepIds(result), ['g']);
-  assert.match(result.stopped.reason, /^(2 matches|the control changed)/);
-  assert.equal(result.stopped.row, 'c');
+  assert.equal(result.stopped, null);
+  assert.match(result.skipped[0].reason, /^(2 matches|the control changed)/);
+  assert.equal(result.skipped[0].row, 'c');
 });
 
 test('a form whose action moved to another origin: the move is refused, the take stops at that row, and the other origin saw nothing', T, async () => {
@@ -210,6 +213,51 @@ test('a look link to a scouted page that posts to the site on load is not a stop
   assert.equal(result.stopped, null);
   assert.deepEqual(stepIds(result), ['g', 'p', 'w']);
   assert.deepEqual(writes().map((r) => `${r.method} ${r.path}`), ['POST /take/ping']);
+});
+
+// ---- skips: a stop that belongs to one use case ends that use case, not the take ----
+
+const twoUses = (a, b) => {
+  const spec = specOf([], { useCases: [{ id: 'a', title: 'A', steps: a }, { id: 'b', title: 'B', steps: b }] });
+  return { steps: [...a, ...b], plan: planOf([], { spec }) };
+};
+// Use case b opens /take/sneaky.html (a page scout read, with a link to hover), so its rows prove the take went on to it.
+const USE_B = [goto('g2', '/take/sneaky.html'), { id: 'hv', do: 'hover', target: by('link', 'Details') }];
+
+test('an intent row skips to the next use case', T, async () => {
+  const { steps, plan } = twoUses([goto('g', '/take/'), { id: 'i', do: 'click', intent: 'press the thing that is not on a scouted page' }, { id: 't', do: 'wait', value: 1 }], USE_B);
+  const { take: result } = await take(steps, { plan });
+  assert.equal(result.stopped, null);
+  assert.deepEqual(result.skipped, [{ useCase: 'a', row: 'i', reason: 'not seen yet' }]);
+  assert.deepEqual(stepIds(result), ['g', 'g2', 'hv']);
+  const opened = result.steps.find((s) => s.id === 'g2');
+  const first = result.steps.find((s) => s.id === 'g');
+  assert.notEqual(result.frames[opened.settledIndex], result.frames[first.settledIndex], 'the settled frame of b is another page');
+  assert.ok(result.steps.find((s) => s.id === 'hv').box !== null, 'the hover found its link on the sneaky page');
+  assert.deepEqual(writes(), []);
+});
+
+test('a control that changed skips its use case', T, async () => {
+  const { steps, plan } = twoUses([goto('g', '/take/'), { id: 'c', do: 'click', target: by('button', 'Reveal') }, { id: 't', do: 'wait', value: 1 }], USE_B);
+  const { take: result } = await take(steps, { plan, rewrite: (html) => html.replace('<button type="button" id="go">Reveal</button>', '') });
+  assert.equal(result.stopped, null);
+  assert.equal(result.skipped.length, 1);
+  assert.deepEqual({ useCase: result.skipped[0].useCase, row: result.skipped[0].row }, { useCase: 'a', row: 'c' });
+  assert.match(result.skipped[0].reason, /^no match/);
+  assert.deepEqual(stepIds(result), ['g', 'g2', 'hv']);
+});
+
+test('a cap still ends the take', T, async () => {
+  const { steps, plan } = twoUses([goto('g', '/take/'), { id: 'w', do: 'wait', value: 3 }], USE_B);
+  const { take: result } = await take(steps, { plan, limits: { filmSeconds: 1 } });
+  assert.equal(result.stopped.reason, 'film time cap');
+  assert.deepEqual(result.skipped, []);
+  assert.ok(!stepIds(result).includes('g2'), 'use case b did not run');
+});
+
+test('a take with no skip has skipped []', T, async () => {
+  const { take: result } = await take([goto('g', '/take/sneaky.html')]);
+  assert.deepEqual(result.skipped, []);
 });
 
 // ---- downloads ----

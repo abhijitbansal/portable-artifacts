@@ -4,7 +4,7 @@
 // The take must be of this plan (take-plan.mjs), the same check film.mjs makes.
 import { sayLine } from './say-line.mjs';
 import { Refused } from './demo-out.mjs';
-import { planProblems, hostOf } from './take-plan.mjs';
+import { planProblems, hostOf, skippedNotes } from './take-plan.mjs';
 
 const MAX_SECTIONS = 40; // make-explainer's limit
 const TITLE_MAX = 90; // make-explainer's section and page title limit
@@ -52,7 +52,7 @@ export function draftGuide({ spec, rows, take, video }) {
   const head = [{ type: 'motion', video, caption: 'The whole walkthrough, played as a short film.' }];
   if (thirdParty) head.push({ type: 'callout', tone: 'info', title: 'Source', text: `Source: ${host}. Not made by its owner.` });
   const { found, left } = useCaseSections({ spec, rows, take });
-  const notes = [...left];
+  const notes = [...left, ...skippedNotes(take)];
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the guide shows the steps it finished`);
   const total = head.length + found.reduce((sum, uc) => sum + 1 + uc.images.length, 0);
   const trim = total > MAX_SECTIONS;

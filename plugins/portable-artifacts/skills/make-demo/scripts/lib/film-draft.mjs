@@ -6,7 +6,7 @@
 import { sayLine } from './say-line.mjs';
 import { DEFAULT_LOOK } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
-import { planProblems } from './take-plan.mjs';
+import { planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 
 const TITLE_MAX = 40;
@@ -111,7 +111,7 @@ export function draftFilm({ spec, rows, scout, take }) {
   const shots = [...openingShots(spec.opening), ...walked.shots, ...(closes ? [endShot(spec)] : [])];
   const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
   const film = { version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }), voice: { ...VOICE }, music: { ...MUSIC }, shots };
-  const notes = [...walked.left];
+  const notes = [...walked.left, ...skippedNotes(take)];
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the film plays the steps it finished`);
   if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the film has no closing card');
   return { film, notes };

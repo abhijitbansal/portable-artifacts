@@ -3,7 +3,8 @@
 // take.json holds nothing scout.json would not: signed in, names are already masked there, and a stop that came from an error carries
 // the error's name only. It never holds a request body, and signed in it says the frames and the contact sheet are for the user.
 //   takeReport(take, { dir, total, note }) -> string   `total` is the number of rows in the plan (the take does not carry it); `note`,
-//                                                      when given, is one line after the stop line (scout's note, see stepped-cause.mjs)
+//                                                      when given, is one line after the opening lines (after `bytes:`; scout's note, see stepped-cause.mjs)
+// A `skipped:` line per use case the take passed over (take.skipped) follows the opening lines, before the note.
 // Lists show at most LIST_MAX entries; the rest, and any line the byte cap pushes out, are counted in the last line.
 import path from 'node:path';
 import { agentText } from '../../shared/agent-text.mjs';
@@ -60,6 +61,13 @@ function startLines(take, total) {
   ];
 }
 
+/** One `skipped:` line per use case the take passed over, droppable from the end like a list entry. */
+function skippedPiece(skipped) {
+  const shown = skipped.slice(0, LIST_MAX);
+  const lines = shown.map((s) => ({ text: `skipped: use case ${text(s.useCase)} from row ${text(s.row)}, ${text(s.reason, REASON_MAX)}`, rank: ITEM }));
+  return { lines, hidden: skipped.length - shown.length };
+}
+
 function boxLines(take) {
   const covered = take.steps.filter((s) => count(s.covered) > 0);
   const moved = take.steps.filter((s) => s.boxMoved === true);
@@ -75,6 +83,7 @@ function sections(take, { dir, total, note }) {
   const { seen } = take;
   const pieces = [
     { lines: startLines(take, total), hidden: 0 },
+    skippedPiece(take.skipped),
     ...(note ? [{ lines: [essential(text(note, NOTE_MAX))], hidden: 0 }] : []),
     inline(`origins contacted (${seen.origins.length})`, seen.origins),
     listed('non-GET requests', seen.requests, requestLine),
@@ -109,6 +118,9 @@ function fit(pieces) {
 
 /** `take.stopped` for `--json`: null, or { row, reason } with both written out through agentText, as the text report does. */
 export const stoppedJson = (stopped) => (stopped === null ? null : { row: text(stopped.row), reason: text(stopped.reason, REASON_MAX) });
+
+/** `take.skipped` for `--json`: the same entries with every piece of text written out through agentText, as the text report does. */
+export const skippedJson = (skipped) => skipped.map((s) => ({ useCase: text(s.useCase), row: text(s.row), reason: text(s.reason, REASON_MAX) }));
 
 export function takeReport(take, { dir, total, note } = {}) {
   return fit(sections(take, { dir, total, note }));

@@ -183,6 +183,7 @@ test('the plan says intent rows cannot run until they are filled in', () => {
   const note = sections(out, 'callout')[0];
   assert.ok(note);
   assert.match(note.text, /cannot run/);
+  assert.match(note.text, /the take skips the rest of this use case here/);
 });
 
 test('signed out with a picture: one image per pictured page that has a row; the alt is our words; it validates', async () => {

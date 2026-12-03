@@ -87,8 +87,10 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   request there that has its headers and has been open 2 s or more (a stream) is ignored, but a fetch still waiting for its reply is waited for.
   So a long poll (no headers until it has data) on a newly opened page, including the first page scout loads, holds the settle to
   its cap. Scout then notes it (cause `requests`) and the take still runs; it is not a refusal.
-- **No pause.** An unknown screen (an `intent` row), a changed control, a refused move or a sneaky write ends the take, and what
-  was recorded is kept. Retaking the same plan repeats every `change` and `danger` row, which is why it needs `--again`, after
+- **No pause.** A refused move, a sneaky write, a stuck page or a cap ends the take, and what was recorded is kept. An unknown
+  screen (an `intent` row) or a changed control skips the rest of its use case instead and the take goes on at the next one; a
+  skipped use case is not retried in the same take, and `--again` still counts every row whose act began (`ran`), including the
+  rows of a use case that was skipped later. Retaking the same plan repeats every `change` and `danger` row, which is why it needs `--again`, after
   any earlier take of it that ran such a row (or died with frames and no `take.json`).
 - **A sneaky write has gone before the take stops.** The stop for a `look` row that was followed by a write comes after the
   request left (the report says so). It also looks only at writes to the demo's own `origins`, and only after a `look` row:
