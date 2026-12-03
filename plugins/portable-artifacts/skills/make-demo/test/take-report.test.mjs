@@ -71,7 +71,9 @@ test('a skipped use case is one skipped: line with its use case, row and reason;
   const text = takeReport(takeOf({ skipped: [{ useCase: 'a', row: 'x', reason: 'not seen yet' }, { useCase: 'b', row: 'y', reason: 'no match' }] }), { dir: DIR, total: 3 });
   assert.match(text, /^skipped: use case a from row x, not seen yet$/m);
   assert.match(text, /^skipped: use case b from row y, no match$/m);
-  assert.match(text, /stopped: no, every row ran/, 'a skip is not the stop');
+  assert.match(text, /^stopped: no; 2 use cases skipped$/m, 'a skip is not the stop, and not every row ran');
+  assert.ok(!/every row ran/.test(text));
+  assert.match(takeReport(takeOf({ skipped: [{ useCase: 'a', row: 'x', reason: 'r' }] }), { dir: DIR, total: 3 }), /^stopped: no; 1 use case skipped$/m);
 });
 
 test('a skipped reason and ids are written out through agentText, in the report and in skippedJson', () => {

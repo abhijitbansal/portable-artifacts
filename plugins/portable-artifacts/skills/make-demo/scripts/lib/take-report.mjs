@@ -51,7 +51,9 @@ function downloadLine(d) {
 
 function startLines(take, total) {
   const ran = take.steps.length;
-  const stop = take.stopped === null ? 'stopped: no, every row ran' : `stopped: row ${text(take.stopped.row)}, ${text(take.stopped.reason, REASON_MAX)}`;
+  const left = take.skipped.length;
+  const finished = left === 0 ? 'stopped: no, every row ran' : `stopped: no; ${left} use case${left === 1 ? '' : 's'} skipped`;
+  const stop = take.stopped === null ? finished : `stopped: row ${text(take.stopped.row)}, ${text(take.stopped.reason, REASON_MAX)}`;
   return [
     essential(`rows run: ${total === undefined ? ran : `${ran} of ${total}`}`),
     essential(stop),

@@ -74,12 +74,13 @@ to end, then run it again.
   is never a path). A file over 100 MB is deleted and listed as `too large`.
 - `contact.jpg`: the settled frame of each step in a grid of 3 columns, with the step number and id under each, under 1.4 MB.
 
-The printed report is at most 6 KB: rows run of total, where it stopped and why, a `skipped: use case <id> from row <row>, <reason>`
-line for each use case it passed over, film seconds, frames and distinct files, bytes,
+The printed report is at most 6 KB: rows run of total, where it stopped and why (`stopped: no, every row ran`, or
+`stopped: no; N use cases skipped` when the take skipped some, or the stop), film seconds, frames and distinct files, bytes, a
+`skipped: use case <id> from row <row>, <reason>` line for each use case it passed over,
 origins contacted, non-GET requests (method, origin, masked path, count; never a body), refused moves, dialogs, popups,
 downloads, boxes covered, boxes that moved, rows run again and the folder. When scout found the first page did not go still but
-the take may run (cause `loop`, `requests`, `timers` or `error`), a line after the opening lines (rows run, stopped, film time,
-frames, bytes) reads
+the take may run (cause `loop`, `requests`, `timers` or `error`), a line after the `skipped:` lines (which follow the opening
+lines: rows run, stopped, film time, frames, bytes) reads
 `note: the first page did not go still in scout (<cause>); rows may run to the settle cap`: tell the user, since a row may then be
 filmed to the settle cap. Lines it had to drop are counted in its last line; `take.json` has them all.
 

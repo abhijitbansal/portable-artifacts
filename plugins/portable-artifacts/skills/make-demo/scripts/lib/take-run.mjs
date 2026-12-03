@@ -198,6 +198,7 @@ async function runRow(ctx, row) {
     result = await act(ctx.page, ctx.stepper, row, { signedIn: ctx.signedIn, pointer: ctx.pointer, onFrame: ctx.onFrame, onActStart, scoutPage });
   } catch (error) {
     await keepDownloads(ctx, row);
+    if (error instanceof ActRefused && error.pointer !== null) ctx.pointer = error.pointer;
     return { row: row.id, reason: reasonOf(error, ctx.signedIn), skippable: error instanceof ActRefused };
   }
   ctx.pointer = result.pointer;

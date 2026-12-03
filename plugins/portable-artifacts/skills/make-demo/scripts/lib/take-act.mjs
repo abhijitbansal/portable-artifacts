@@ -38,11 +38,15 @@ const SETTLE_TRIES = 3;
 const LENGTH_ONLY_NAME = /^<text \d+>$/;
 const COMPARED = ['role', 'name', 'kind', 'href', 'formAction', 'formMethod'];
 
-/** The act was refused before it touched the page (the control changed, or something covers it). The take stops at this row. */
+/**
+ * The act was refused before it touched the page (the control changed, or something covers it). The take skips the rest of the use case.
+ * `pointer` is set when the refusal came after the pointer glide: where the glide ended (the mouse is there).
+ */
 export class ActRefused extends Error {
   constructor(message) {
     super(message);
     this.name = 'ActRefused';
+    this.pointer = null;
   }
 }
 
@@ -292,7 +296,13 @@ export async function act(page, stepper, row, { signedIn, pointer = null, onFram
   const box = found?.box ?? null;
   if (found) {
     await movePointer(page, frames, at, centre(box));
-    const here = await arrive(page, row, found, { signedIn, scoutPage });
+    let here;
+    try {
+      here = await arrive(page, row, found, { signedIn, scoutPage });
+    } catch (error) {
+      if (error instanceof ActRefused) error.pointer = centre(box); // the glide ended here: the next row starts from it
+      throw error;
+    }
     current = here.current;
     boxMoved = !sameBox(box, here.arrived);
     at = here.arrived ? centre(here.arrived) : centre(box);

@@ -247,6 +247,54 @@ test('a control that changed skips its use case', T, async () => {
   assert.deepEqual(stepIds(result), ['g', 'g2', 'hv']);
 });
 
+/** The boxes (CSS px) of the first element of each selector on a fixture page, read in a plain page of the same browser. */
+async function boxesOn(address, selectors) {
+  const page = await blankContext.newPage();
+  try {
+    await page.goto(`${sites.origin}${address}`);
+    return await page.evaluate((list) => list.map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), selectors);
+  } finally {
+    await page.close();
+  }
+}
+
+test('a use case skipped from a dirtied page: the next use case first settled frame shows its own heading and none of the old page', T, async () => {
+  const a = [goto('g', '/take/'), { id: 't', do: 'type', target: by('textbox', 'Your name'), value: 'Ada' }, { id: 'i', do: 'click', intent: 'press the thing that is not on a scouted page' }, { id: 'w', do: 'wait', value: 1 }];
+  const { steps, plan } = twoUses(a, USE_B);
+  const { take: result, dir } = await take(steps, { plan });
+  assert.equal(result.stopped, null);
+  assert.deepEqual(result.skipped, [{ useCase: 'a', row: 'i', reason: 'not seen yet' }]);
+  assert.deepEqual(stepIds(result), ['g', 't', 'g2', 'hv']);
+  const [heading] = await boxesOn('/take/sneaky.html', ['h1']);
+  const [reveal] = await boxesOn('/take/', ['#go']); // a button of the first page, where the second page has nothing
+  const inside = ([x, y, w, h]) => [x + INSET, y + INSET, w - 2 * INSET, h - 2 * INSET];
+  const jpeg = fs.readFileSync(framePath(dir, result.frames[result.steps.find((s) => s.id === 'g2').settledIndex]));
+  const [onHeading, onReveal] = await spreads(blank, jpeg, 'image/jpeg', [inside(heading), inside(reveal)], SCALE);
+  assert.ok(onHeading > FLAT_SPREAD, `the heading of the second page is drawn (spread ${onHeading})`);
+  assert.ok(onReveal !== null && onReveal <= FLAT_SPREAD, `the first page's button is gone (spread ${onReveal})`);
+});
+
+// A control is inserted before the approved one on the first pointer move, so the approved one is not the one under the glide's end.
+const INSERT_ON_MOVE = `<script>
+  let armed = true;
+  document.addEventListener('mousemove', () => {
+    if (!armed) return;
+    armed = false;
+    setTimeout(() => document.querySelector('form').insertAdjacentHTML('beforebegin', '<form action="/take/flag" method="post"><button type="submit">Flag it</button></form>'), 50);
+  });
+</script>`;
+
+test('a control replaced during the glide skips its use case, and the next use case starts its pointer where the glide stopped', T, async () => {
+  const { steps, plan } = twoUses([goto('g', '/take/'), { id: 's', do: 'click', target: by('button', 'Save note') }], USE_B);
+  const { take: result } = await take(steps, { plan, rewrite: (html) => html.replace('<div class="tall"></div>', `<div class="tall"></div>${INSERT_ON_MOVE}`) });
+  assert.equal(result.stopped, null);
+  assert.equal(result.skipped[0].row, 's');
+  assert.match(result.skipped[0].reason, /^the control changed: /);
+  assert.equal(sites.flags(), 0, 'the control that took its place was not clicked');
+  const [[x, y, w, h]] = await boxesOn('/take/', ['form button']); // the first form's button is Save note
+  assert.deepEqual(result.steps.find((s) => s.id === 'g2').pointer, { x: Math.round(x + w / 2), y: Math.round(y + h / 2) }, 'the pointer is where the glide ended');
+});
+
 test('a cap still ends the take', T, async () => {
   const { steps, plan } = twoUses([goto('g', '/take/'), { id: 'w', do: 'wait', value: 3 }], USE_B);
   const { take: result } = await take(steps, { plan, limits: { filmSeconds: 1 } });
