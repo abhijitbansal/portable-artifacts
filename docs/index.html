@@ -7,8 +7,9 @@ OWN-WORLD: cyanotype (white hairlines on Prussian blue) in dark, whiteprint (dia
 borders, sheet numbers, dimension lines, detail tags, title blocks; redline is the only accent. Archivo condensed caps
 for lettering, JetBrains Mono for measurements and specs.
 STORY: a developer sees real outputs first, understands spec -> file in one glance, and copies the install command.
-FIRST VIEWPORT: left, "PROMPT -> SPEC -> FILE." in condensed caps over one line of copy and the install stamp; right,
-the showreel loop in a dimensioned frame; the cover title block runs underneath.
+FIRST VIEWPORT: the install sheet (current release, the install stamp) opens <main>; the reels follow. The cover keeps
+"PROMPT -> SPEC -> FILE." in condensed caps over one line of copy on the left and the showreel loop in a dimensioned
+frame on the right; the cover title block runs underneath.
 FORM: grounded candidate 5 of 7 (architectural construction set), cover sheet plus six skill sheets with spec-to-plate
 leader lines; seed 149445c2.
 -->
@@ -44,6 +45,7 @@ leader lines; seed 149445c2.
     portable-artifacts
   </a>
   <nav class="sheets" aria-label="Sheets">
+    <a href="#install"><b>i</b>Install</a>
     <a href="#films"><b>00</b>Cover</a>
     <a href="#make-motion"><b>01</b>Film</a>
     <a href="#make-explainer"><b>02</b>Explainer</a>
@@ -63,7 +65,35 @@ leader lines; seed 149445c2.
 
 <main id="main">
 
-  <!-- ===== REEL: how make-motion works, first block on the page ===== -->
+  <!-- ===== INSTALL: the first block on the page ===== -->
+  <section class="sheet reel install-sheet" id="install" aria-labelledby="install-title" data-release="2.6.0">
+    <span class="sheet-no">Install · current release <b>2.6.0</b></span>
+    <header class="reel-head">
+      <h2 class="reel-title" id="install-title">Install</h2>
+      <p>Current release <b>2.6.0</b>. make-demo reuses a saved sign-in, can borrow one from the Chrome you already use, and films a page with a looping background instead of refusing it. Every change is in the <a href="https://github.com/abhijitbansal/portable-artifacts/blob/main/plugins/portable-artifacts/CHANGELOG.md">changelog</a>.</p>
+    </header>
+    <div class="stamp">
+      <div class="stamp-head"><span>Issued for install</span><span>MIT</span></div>
+      <section id="quick-install" aria-label="Install">
+        <div class="grp">
+          <h2 class="grp-h">Claude Code</h2>
+          <div class="code cmds">
+            <div class="cl"><code class="ct">/plugin marketplace add abhijitbansal/portable-artifacts</code><button class="copy" type="button" data-copy="/plugin marketplace add abhijitbansal/portable-artifacts">copy</button></div>
+            <div class="cl"><code class="ct">/plugin install portable-artifacts@portable-artifacts</code><button class="copy" type="button" data-copy="/plugin install portable-artifacts@portable-artifacts">copy</button></div>
+          </div>
+        </div>
+        <div class="grp">
+          <h2 class="grp-h">Codex, Copilot, Gemini CLI and others</h2>
+          <div class="code cmds">
+            <div class="cl"><code class="ct">npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene</code><button class="copy" type="button" data-copy="npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene">copy</button></div>
+          </div>
+        </div>
+      </section>
+      <p class="stamp-foot">Then ask: <code>/make-dashboard from sales.csv</code>. More hosts and options in <a href="https://github.com/abhijitbansal/portable-artifacts/blob/main/plugins/portable-artifacts/USAGE.md">USAGE</a>.</p>
+    </div>
+  </section>
+
+  <!-- ===== REEL: how make-motion works ===== -->
   <section class="sheet reel" id="how-it-works" aria-labelledby="hiw-title">
     <span class="sheet-no">Reel · <b>new</b> how make-motion works</span>
     <header class="reel-head">
@@ -145,26 +175,6 @@ leader lines; seed 149445c2.
           <a href="gallery.html#films">More films</a>
         </figcaption>
       </figure>
-
-      <div class="stamp" id="install">
-        <div class="stamp-head"><span>Issued for install</span><span>MIT</span></div>
-        <section id="quick-install" aria-label="Install">
-          <div class="grp">
-            <h2 class="grp-h">Claude Code</h2>
-            <div class="code cmds">
-              <div class="cl"><code class="ct">/plugin marketplace add abhijitbansal/portable-artifacts</code><button class="copy" type="button" data-copy="/plugin marketplace add abhijitbansal/portable-artifacts">copy</button></div>
-              <div class="cl"><code class="ct">/plugin install portable-artifacts@portable-artifacts</code><button class="copy" type="button" data-copy="/plugin install portable-artifacts@portable-artifacts">copy</button></div>
-            </div>
-          </div>
-          <div class="grp">
-            <h2 class="grp-h">Codex, Copilot, Gemini CLI and others</h2>
-            <div class="code cmds">
-              <div class="cl"><code class="ct">npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene</code><button class="copy" type="button" data-copy="npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene">copy</button></div>
-            </div>
-          </div>
-        </section>
-        <p class="stamp-foot">Then ask: <code>/make-dashboard from sales.csv</code>. More hosts and options in <a href="https://github.com/abhijitbansal/portable-artifacts/blob/main/plugins/portable-artifacts/USAGE.md">USAGE</a>.</p>
-      </div>
     </div>
 
     <dl class="tblock">
@@ -461,7 +471,8 @@ leader lines; seed 149445c2.
       </figure>
     </div>
     <dl class="tblock sk-facts">
-      <div class="wide"><dt>Paths</dt><dd>walkthrough · promo · recording</dd></div>
+      <div><dt>Paths</dt><dd>walkthrough · promo · recording</dd></div>
+      <div><dt>Sign-in</dt><dd>saved, reused · or from your Chrome</dd></div>
       <div><dt>Step labels</dt><dd>look · change · danger</dd></div>
       <div><dt>A range</dt><dd>1 to 60 s</dd></div>
       <div><dt>Ranges</dt><dd>up to 8 · 180 s</dd></div>
