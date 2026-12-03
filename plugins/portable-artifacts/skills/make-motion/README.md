@@ -29,7 +29,7 @@ node <skill-dir>/scripts/make.mjs <skill-dir>/references/examples/v2/gate-desk.j
 node <skill-dir>/scripts/make.mjs <skill-dir>/references/examples/v2/gate-desk.json --out out/gate-desk.mp4
 ```
 
-The first command prints each shot with its start, end and narration, with no browser. The second writes `out/gate-desk.mp4` and the review sheets in `out/gate-desk.sheets/`, one PNG per shot and one strip per cut. A film of your own goes in your project folder as `film.json`, and `make.mjs film.json` writes `out/film.mp4` beside it. To see a film in a page with a scrubber, run `make.mjs film.json --preview --open`. It serves on `127.0.0.1` until you stop it, and when you edit the film it reloads and comes back to the same frame and the same play or pause state.
+The first command prints each shot with its start, end and narration, with no browser. The second writes `out/gate-desk.mp4` and the review sheets in `out/gate-desk.sheets/`, one PNG per shot and one strip per cut. A film of your own goes in your project folder as `film.json`, and `make.mjs film.json` writes `out/film.mp4` beside it. To see a film in a page with a scrubber, run `make.mjs film.json --preview --open`. It serves on `127.0.0.1` until you stop it, and when you edit the film it reloads and comes back to the same frame and the same play or pause state. In a git repository, every folder the tool writes into (`out/`, the sheets, `.voice`, `.clips`, a poster or cutout folder) is checked first: a symlink on its path that leads outside the repository stops the run with one line before anything is written or deleted (pass the folder's real path); a folder with no `.git` is not checked.
 
 From an agent, ask: *"Make an 8-second film: Q3 revenue up 18%, then a bar chart of Q1 to Q3."* In Claude Code or Copilot you can call `/make-motion ...`, and in Codex `$make-motion ...`.
 
@@ -139,7 +139,7 @@ Two renders of the same film and media give the same frames on the same machine,
 
 Node.js 20 or later, ffmpeg, and Chromium (a one-time download by Playwright) or Google Chrome. ffmpeg is found through `$FFMPEG_PATH`, then `PATH`; it is never bundled. The limiter stage of the mastering needs ffmpeg 5.1 or later, and the doctor says so when yours is older.
 
-Installed size, measured with `du -sk node_modules` after `npm ci --ignore-scripts` in a clean copy of this folder: 55304 KiB (about 57 MB). The voice package in `optional/voice` is about 227 MB installed, measured with `du -sk` over the 23 packages of its lockfile in an existing install (221676 KiB), plus a model of about 93 MB (the five pinned files total 92,886,949 bytes) on first use. Both are installed by `doctor.mjs --fix` after it tells you the size and you say yes. The doctor reports the size of the browser and of the cut-out package before it installs them.
+Installed size, measured with `du -sk node_modules` after `npm ci --ignore-scripts` in a clean copy of this folder: 55304 KiB (about 57 MB). The voice package in `optional/voice` is about 313 MB installed, measured with `du -sk` after `npm ci --ignore-scripts` of the 18 packages of its lockfile (305828 KiB, 2026-12-02), plus a model of about 93 MB (the five pinned files total 92,886,949 bytes) on first use. Both are installed by `doctor.mjs --fix` after it tells you the size and you say yes. The doctor reports the size of the browser and of the cut-out package before it installs them.
 
 The dependencies are pinned by the lockfile:
 
@@ -151,7 +151,7 @@ The dependencies are pinned by the lockfile:
 | d3-geo 3.1.1 | ISC | Projecting the map |
 | topojson-client 3.1.0 | ISC | Reading the map files |
 | world-atlas 2.0.2, us-atlas 3.0.1 | ISC | The map data (Natural Earth and US Census TopoJSON) |
-| onnxruntime-node 1.21.0 (`optional/voice`), 1.31.1 (`optional/cutout`) | MIT | Running the voice and the cut-out model |
+| onnxruntime-node 1.31.1 (`optional/voice` and `optional/cutout`) | MIT | Running the voice and the cut-out model |
 | phonemizer 1.2.1 (`optional/voice`) | Apache-2.0 | Turning text into phonemes |
 
 The models: the Kokoro voice model (Apache-2.0, pinned to one commit of `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`) and, for the cut-out tool, MODNet (Apache-2.0). Nothing downloads at render time except those two models, each once.

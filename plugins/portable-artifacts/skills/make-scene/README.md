@@ -43,7 +43,8 @@ Or just ask your agent: *"Show our commits per week per folder as a 3D city,
 with a tour of the busiest weeks."* It writes `scene.json`, validates, builds
 and tells you where the page is (the path, then its `file://` URL on its own
 line). The page goes to `<git root>/.scratch/` for a spec inside a repository,
-else `~/.agent/diagrams/` (`PA_OUTPUT_DIR` or `--out` change it); the default
+else `~/.agent/diagrams/` (`PA_OUTPUT_DIR` or `--out` change it; in a git repository a symlink on the folder's
+path that leads outside it is refused, and a symlink at the page's path is replaced, not written through); the default
 theme is `dusk`. `build.mjs --fragment` writes the scene alone (its CSS, host,
 runtime and mount call) to paste into another page. `validate.mjs` prints
 warnings (a link a city does not draw, a blank title) without failing.
@@ -56,7 +57,12 @@ warnings (a link a city does not draw, a blank title) without failing.
   chart needs make-dashboard. Plain worlds need neither.
 - `rows.mjs git` needs `git` 2.26 or later. It runs no command from the
   repository's own git config: it refuses a partial clone (use a full clone,
-  made without `--filter`) and stops a git call after 60 seconds.
+  made without `--filter`), uses only the absolute entries of your PATH that lie outside the repository (up to the nearest `.git`; see the 2.5.1 limits in the changelog), and stops git after 60 seconds (a filter it started
+  may run on). It reads that config as raw bytes, so a name that is not valid
+  text cannot hide a setting. A bare or mirror clone you name works. The PATH
+  rule covers git only: keep `.`, relative entries and folders of the repository off PATH. This
+  lowers the risk; a sandbox is still the right place for a repository you
+  expect to be hostile.
 - **No browser is needed to validate or build.** Only `scripts/check.mjs` and
   the browser tests use one (Playwright and Chromium; without them they skip
   cleanly). To enable: `node scripts/doctor.mjs --for check --fix dev_deps,chromium`.

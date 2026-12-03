@@ -32,12 +32,16 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // make-demo (phase 2, the take) measured 14,428 bytes and 110 lines (`wc -c -l`); the budget is that plus about 3 percent. The
 // growth is the take's step 10 (director only, user's yes, `--again`, what not to open), the new "what works today" wording
 // and one limits pointer; the detail itself lives in references/take.md.
+// make-dashboard's budget is raised to 17,300 bytes for the one sandbox line (2.5.1) that make-motion and make-dashboard now share with the
+// other three skills: the file measured 16,784 bytes (`wc -c`) with it, 16,750 before.
+// make-demo's budget is raised to 15,400 bytes (and stays at 111 lines) for the same sandbox line, appended to the Security paragraph: the file
+// measured 14,949 bytes (`wc -c`) with it, 14,857 before; the budget is that plus about 3 percent.
 // make-demo (release 2.6.0: sign-in reuse with from-chrome, take verdict handling) measured 15,442 bytes and 110 lines
-// (`wc -c -l`); the budget is that plus about 3 percent. The sign-in detail already moved to references/signin.md; what stayed is
-// the from-chrome disclosure in Security, the session list in step 3 and the verdict branches of step 10 (approve,
-// approve-with-changes, not-yet).
+// (`wc -c -l`) before the 2.5.1 sandbox line was merged in, 15,669 bytes and 110 lines with it; the budget stays 15,900. The
+// sign-in detail already moved to references/signin.md; what stayed is the from-chrome disclosure in Security, the session
+// list in step 3 and the verdict branches of step 10 (approve, approve-with-changes, not-yet).
 const BUDGETS = {
-  'make-dashboard': { bytes: 16750, lines: 145 },
+  'make-dashboard': { bytes: 17300, lines: 145 },
   'make-demo': { bytes: 15900, lines: 111 },
   'make-diagram': { bytes: 17000, lines: 145 },
   'make-explainer': { bytes: 24150, lines: 150 },

@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser, liveBrowsers } from './browser.mjs';
 import { UsageError } from './spec.mjs';
+import { writeFileReplacing } from '../../shared/write-file.mjs';
+import { checkOwnFolder, ensureOwnFolder } from './own-folder.mjs';
 import { MAX_HEIGHT, MAX_BYTES, QUALITIES } from './shot.mjs';
 
 const OLD_PICTURE = /^p\d+\.jpg$/;
@@ -72,6 +74,7 @@ function removeOld(folder) {
  */
 export async function markShots(scout, rows, dir, { launch = launchBrowser, live = liveBrowsers } = {}) {
   const folder = path.join(dir, 'click-plan');
+  checkOwnFolder(folder); // before anything is deleted in it
   removeOld(folder);
   const shown = new Map();
   if (scout.session !== null) return shown;
@@ -80,10 +83,10 @@ export async function markShots(scout, rows, dir, { launch = launchBrowser, live
   if (live().length > 0) throw new UsageError('another headless browser is running (pgrep -fl chrome-headless-shell); wait for it to end, then build again');
   const browser = await launch();
   try {
-    fs.mkdirSync(folder, { recursive: true });
+    ensureOwnFolder(folder);
     for (const page of todo) {
       const picture = await draw(browser, fs.readFileSync(path.join(dir, page.shot)), boxesOf(rows, page.id));
-      fs.writeFileSync(path.join(folder, `${page.id}.jpg`), picture);
+      writeFileReplacing(path.join(folder, `${page.id}.jpg`), picture);
       shown.set(page.id, `click-plan/${page.id}.jpg`);
     }
   } finally {

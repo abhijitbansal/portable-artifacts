@@ -97,6 +97,54 @@ test('run reports exit code, output and timeout', async () => {
   assert.equal(missing.code, 127);
 });
 
+const until = async (ready, what) => {
+  for (let i = 0; i < 100; i += 1) {
+    if (ready()) return;
+    await new Promise((res) => setTimeout(res, 50));
+  }
+  assert.fail(`never happened: ${what}`);
+};
+
+test('run with `incremental` writes the log as the host prints, a plain run only at the end', async () => {
+  const d = tmp();
+  const script = 'process.stdout.write("first\\n"); setTimeout(() => process.stdout.write("second\\n"), 600);';
+  const inc = path.join(d, 'inc.txt');
+  const plain = path.join(d, 'plain.txt');
+  const running = run(['node', '-e', script], { logFile: inc, incremental: true });
+  const waiting = run(['node', '-e', script], { logFile: plain });
+  await until(() => fs.existsSync(inc) && fs.readFileSync(inc, 'utf8').includes('first'), 'the first line in the log while the host runs');
+  assert.equal(fs.existsSync(plain), false, 'a plain run writes its log in one piece at the end');
+  const [a, b] = await Promise.all([running, waiting]);
+  assert.equal(fs.readFileSync(inc, 'utf8'), 'first\nsecond\n');
+  assert.equal(fs.readFileSync(plain, 'utf8'), 'first\nsecond\n');
+  assert.equal(a.out, b.out);
+});
+
+test('run with an abort signal kills the whole process group, keeps what was logged and says interrupted', async () => {
+  const d = tmp();
+  const pidFile = path.join(d, 'gc.pid');
+  const log = path.join(d, 'log.txt');
+  const script = `const c=require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},60000)'],{stdio:'ignore'});require('fs').writeFileSync(${JSON.stringify(pidFile)},String(c.pid));process.stdout.write('started\\n');setTimeout(()=>{},60000);`;
+  const ac = new AbortController();
+  const running = run(['node', '-e', script], { logFile: log, incremental: true, signal: ac.signal });
+  await until(() => fs.existsSync(pidFile) && fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('started'), 'the host started');
+  ac.abort();
+  const r = await running;
+  assert.equal(r.interrupted, true);
+  assert.equal(r.timedOut, false);
+  assert.match(fs.readFileSync(log, 'utf8'), /started/);
+  await new Promise((res) => setTimeout(res, 300));
+  assert.throws(() => process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 0), /ESRCH/);
+});
+
+test('run with a signal that is already aborted starts nothing that lives on; without one nothing is interrupted', async () => {
+  const ac = new AbortController();
+  ac.abort();
+  const r = await run(['node', '-e', 'setTimeout(()=>{},60000)'], { signal: ac.signal });
+  assert.equal(r.interrupted, true);
+  assert.equal((await run(['node', '-e', '1'])).interrupted, false);
+});
+
 test('run drops NODE_USE_SYSTEM_CA from the child environment', async () => {
   const prev = process.env.NODE_USE_SYSTEM_CA;
   process.env.NODE_USE_SYSTEM_CA = '1';
@@ -389,6 +437,82 @@ test('copySkill: a skill whose deps are not installed is copied without node_mod
   assert.equal(fs.existsSync(path.join(work, 'skills/make-bare/node_modules')), false);
 });
 
+// A fake skill folder with packages at the top level and under optional/voice, as make-motion has them.
+function fakeSkillWithDeps() {
+  const src = path.join(tmp(), 'make-fake');
+  for (const rel of ['node_modules/pkg', 'node_modules/@scope/inner', 'optional/voice/node_modules/pkg', 'scripts']) fs.mkdirSync(path.join(src, rel), { recursive: true });
+  fs.writeFileSync(path.join(src, 'SKILL.md'), '# repo copy\n');
+  fs.writeFileSync(path.join(src, 'node_modules/pkg/index.js'), 'top\n');
+  fs.writeFileSync(path.join(src, 'node_modules/@scope/inner/index.js'), 'scoped\n');
+  fs.writeFileSync(path.join(src, 'optional/voice/node_modules/pkg/index.js'), 'voice\n');
+  fs.writeFileSync(path.join(src, 'optional/voice/package.json'), '{}\n');
+  return src;
+}
+
+test('copySkill: top-level and optional packages are linked to the source, and deleting them in the copy leaves the source', () => {
+  const src = fakeSkillWithDeps();
+  const work = tmp();
+  copySkill(src, work);
+  const dst = path.join(work, 'skills/make-fake');
+  for (const rel of ['node_modules/pkg', 'node_modules/@scope/inner', 'optional/voice/node_modules/pkg']) {
+    assert.ok(fs.lstatSync(path.join(dst, rel)).isSymbolicLink(), `${rel} is a link`);
+    assert.equal(fs.realpathSync(path.join(dst, rel)), fs.realpathSync(path.join(src, rel)), `${rel} resolves to the source package`);
+  }
+  assert.ok(!fs.lstatSync(path.join(dst, 'optional/voice/node_modules')).isSymbolicLink(), 'the optional node_modules is a real folder of links');
+  fs.rmSync(path.join(dst, 'node_modules'), { recursive: true, force: true });
+  fs.rmSync(path.join(dst, 'optional/voice/node_modules'), { recursive: true, force: true });
+  assert.equal(fs.readFileSync(path.join(src, 'node_modules/pkg/index.js'), 'utf8'), 'top\n');
+  assert.equal(fs.readFileSync(path.join(src, 'optional/voice/node_modules/pkg/index.js'), 'utf8'), 'voice\n');
+});
+
+test('copySkill: depsFrom and name let one folder carry another folder\'s packages under a chosen name', () => {
+  const deps = fakeSkillWithDeps();
+  const arm = path.join(tmp(), 'arm-b');
+  fs.mkdirSync(arm, { recursive: true });
+  fs.writeFileSync(path.join(arm, 'SKILL.md'), '# arm\n');
+  const work = tmp();
+  copySkill(arm, work, { depsFrom: deps, name: 'make-fake' });
+  const dst = path.join(work, 'skills/make-fake');
+  assert.equal(fs.readFileSync(path.join(dst, 'SKILL.md'), 'utf8'), '# arm\n');
+  assert.equal(fs.existsSync(path.join(work, 'skills/arm-b')), false);
+  assert.equal(fs.realpathSync(path.join(dst, 'node_modules/pkg')), fs.realpathSync(path.join(deps, 'node_modules/pkg')));
+});
+
+test('prepareWorkdir: skillSrc supplies an arm\'s SKILL.md while the packages are linked from the repository folder', () => {
+  const root = tmp();
+  const repoSkill = path.join(root, 'make-fake');
+  fs.cpSync(fakeSkillWithDeps(), repoSkill, { recursive: true });
+  const arm = path.join(tmp(), 'arm-b');
+  fs.mkdirSync(arm, { recursive: true });
+  fs.writeFileSync(path.join(arm, 'SKILL.md'), '# arm\n');
+  const skillCfg = { dir: 'make-fake', spec: 'fake.json' };
+  const { work } = prepareWorkdir({ id: 'x' }, { skillCfg, skillsRoot: root, evalDir, tmpDir: tmp(), skillSrc: arm });
+  const dst = path.join(work, 'skills/make-fake');
+  assert.equal(fs.readFileSync(path.join(dst, 'SKILL.md'), 'utf8'), '# arm\n', 'the arm\'s SKILL.md, not the repository\'s');
+  assert.equal(fs.realpathSync(path.join(dst, 'node_modules/pkg')), fs.realpathSync(path.join(repoSkill, 'node_modules/pkg')));
+  assert.equal(fs.realpathSync(path.join(dst, 'optional/voice/node_modules/pkg')), fs.realpathSync(path.join(repoSkill, 'optional/voice/node_modules/pkg')));
+  const plain = prepareWorkdir({ id: 'y' }, { skillCfg, skillsRoot: root, evalDir, tmpDir: tmp() });
+  assert.equal(fs.readFileSync(path.join(plain.work, 'skills/make-fake/SKILL.md'), 'utf8'), '# repo copy\n', 'no skillSrc: the repository folder');
+});
+
+const hostsFile = JSON.parse(fs.readFileSync(path.join(evalDir, 'hosts.json'), 'utf8'));
+const STREAM_STOP = 'follow the workflow to the end, looking at what you made as it says; stop when the film is rendered and reported.';
+
+test('buildPrompt: a streamed host without an agent file ends its "Do not start" sentence with the look-and-report clause; other hosts are unchanged', () => {
+  const head = 'Read skills/fake/SKILL.md and follow its workflow exactly. The skill\'s scripts are in skills/fake/scripts/ and its dependencies are already installed. Work only inside the current directory. Do not start serve.mjs or preview.mjs (they never exit);';
+  const tail = 'Task: Do X. Save the spec as ./spec.json.';
+  const fake = { dir: 'fake', spec: 'spec.json' };
+  assert.equal(buildPrompt(fake, 'Do X.', hostsFile['claude-stream']), `${head} ${STREAM_STOP} ${tail}`);
+  assert.equal(buildPrompt(fake, 'Do X.', { stream: true }), `${head} ${STREAM_STOP} ${tail}`);
+  assert.equal(buildPrompt(fake, 'Do X.', hostsFile.claude), `${head} stop after validate and build/render. ${tail}`);
+  assert.equal(buildPrompt(fake, 'Do X.', hostsFile['claude-director']), `${head} follow the skill's Director and operator section; stop when the build is done. ${tail}`, 'an agent file wins over stream');
+});
+
+test('prepareWorkdir: a host with no agent file gets no .claude folder, claude-stream included', () => {
+  const { work } = prepareWorkdir({ id: 'x' }, { skillCfg: SKILLS.diagram, skillsRoot, evalDir, tmpDir: tmp(), host: hostsFile['claude-stream'] });
+  assert.equal(fs.existsSync(path.join(work, '.claude')), false);
+});
+
 test('prepareWorkdir: a skill without siblings gets only itself', () => {
   const { work } = prepare({ id: 'dash', prompt: 'x' }, SKILLS.diagram);
   assert.deepEqual(fs.readdirSync(path.join(work, 'skills')), ['make-diagram']);
@@ -558,15 +682,31 @@ test('loadPrompts: no set reads prompts/<skill>.json, a set reads prompts/<skill
   assert.deepEqual(loadPrompts(promptsDir, 'dashboard', 'kinds'), readJson('prompts', 'dashboard-kinds.json'));
 });
 
-test('motion has one prompt set, the version 2 one, and no --set', () => {
-  assert.deepEqual(fs.readdirSync(promptsDir).filter((f) => f.startsWith('motion')), ['motion.json']);
-  assert.throws(() => loadPrompts(promptsDir, 'motion', 'benchmark'), { message: 'unknown --set "benchmark"; available for motion: (none)' });
-  assert.throws(() => loadPrompts(promptsDir, 'motion', 'items'), { message: 'unknown --set "items"; available for motion: (none)' });
+test('motion has its version 2 prompts and one set, budget; the version 1 sets are gone', () => {
+  assert.deepEqual(fs.readdirSync(promptsDir).filter((f) => f.startsWith('motion')).sort(), ['motion-budget.json', 'motion.json']);
+  assert.throws(() => loadPrompts(promptsDir, 'motion', 'benchmark'), { message: 'unknown --set "benchmark"; available for motion: budget' });
+  assert.throws(() => loadPrompts(promptsDir, 'motion', 'items'), { message: 'unknown --set "items"; available for motion: budget' });
+});
+
+// The paired test of the token budget design (docs/superpowers/specs/2026-11-23-motion-token-budget-design.md, 5.2): five of the
+// default prompts, and five briefs with no shot list, whose ids start `film-` (the pass rule compares designed cuts on those).
+test('motion --set budget: five default prompts keep their expectations, five new silent briefs name no shots and no asset', () => {
+  const set = loadPrompts(promptsDir, 'motion', 'budget');
+  const defaults = new Map(loadPrompts(promptsDir, 'motion').map((p) => [p.id, p]));
+  assert.deepEqual(set.map((p) => p.id), ['short-statement-hook', 'short-clipping-highlight', 'short-chart-bar', 'short-viral-vertical', 'short-voiced-pro', 'film-data', 'film-launch', 'film-how', 'film-before-after', 'film-recap']);
+  for (const p of set) {
+    assert.equal(p.seed, undefined, p.id);
+    assert.ok(p.expect.length > 0, p.id);
+    const from = defaults.get(p.id.replace(/^short-/, '')); // ids are unique across sets, so the five carry a prefix
+    if (p.id.startsWith('short-')) assert.deepEqual(p.expect, from.expect, p.id);
+    else assert.match(p.prompt, /silent \(no voice, music or sound\)\. Write your own shot list\.$/, p.id);
+    if (p.id.startsWith('film-')) assert.doesNotMatch(p.prompt, /data\/|shot of|shots:/, p.id);
+  }
 });
 
 test('loadPrompts: an unknown set names the sets that exist, and a set is never joined into a path', () => {
-  assert.throws(() => loadPrompts(promptsDir, 'motion', 'x'), { message: 'unknown --set "x"; available for motion: (none)' });
-  assert.throws(() => loadPrompts(promptsDir, 'motion', '../motion'), { message: 'unknown --set "../motion"; available for motion: (none)' });
+  assert.throws(() => loadPrompts(promptsDir, 'motion', 'x'), { message: 'unknown --set "x"; available for motion: budget' });
+  assert.throws(() => loadPrompts(promptsDir, 'motion', '../motion'), { message: 'unknown --set "../motion"; available for motion: budget' });
   assert.throws(() => loadPrompts(promptsDir, 'scene', 'benchmark'), { message: 'unknown --set "benchmark"; available for scene: (none)' });
   assert.throws(() => loadPrompts(promptsDir, 'dashboard', 'benchmark'), { message: 'unknown --set "benchmark"; available for dashboard: kinds' });
   assert.throws(() => loadPrompts(promptsDir, 'explainer', 'x'), { message: 'unknown --set "x"; available for explainer: features' });
@@ -582,7 +722,7 @@ test('run-eval: an unknown --set exits 2 listing the sets before any host runs; 
   assert.equal(hostLaunched, false, 'no host executable may be launched');
   const motion = runEvalWithFakeHosts(['--host', 'claude', '--skill', 'motion', '--set', 'benchmark']);
   assert.equal(motion.r.status, 2);
-  assert.match(motion.r.stderr, /unknown --set "benchmark"; available for motion: \(none\)/, 'the version 1 benchmark and items sets are gone');
+  assert.match(motion.r.stderr, /unknown --set "benchmark"; available for motion: budget/, 'the version 1 benchmark and items sets are gone');
   assert.equal(motion.hostLaunched, false);
   const known = runEvalWithFakeHosts(['--host', 'claude', '--skill', 'dashboard', '--set', 'kinds']);
   assert.equal(known.r.status, 2);
