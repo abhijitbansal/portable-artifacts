@@ -1,6 +1,6 @@
 # demo.json
 
-One file that says which site to scout and which use cases to plan. `node scripts/validate.mjs <demo.json>` checks it; nothing in it is ever clicked, typed or submitted until the user
+One file that says which site to scout and which use cases to plan. `node <skill-dir>/scripts/validate.mjs <demo.json>` checks it; nothing in it is ever clicked, typed or submitted until the user
 approves the click plan. The schema is closed: a key
 not listed here is an error. A worked file is in `examples/walkthrough.demo.json`.
 

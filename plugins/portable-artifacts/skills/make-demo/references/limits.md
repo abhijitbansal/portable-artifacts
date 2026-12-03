@@ -48,7 +48,7 @@ read it before you rely on a `look` label.
   method (a standard one, else `OTHER`), origin and masked path, with no body. The lists of requests and refused moves have no
   cap, so a page that retries in a loop makes a long `scout.json`.
 - **The start address.** `source.url` is not checked for a danger word and is opened twice: you typed it.
-- **`make.mjs` needs ffmpeg.** It needs ffmpeg even to build the click plan, which cuts no recording; the doctor says so.
+- **A click plan needs no ffmpeg.** `make.mjs` builds it with node, the browser and make-explainer only. `doctor.mjs --for film` adds make-motion; `--for import` adds ffmpeg too, for `import.mjs`.
 - **Site pictures skip the git check.** Scout and build write their pictures without the git-track check that take and import run. They do stop at a folder that is a link or leads out of the repository.
 
 ## Signed-in sites

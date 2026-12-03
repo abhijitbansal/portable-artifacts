@@ -48,7 +48,7 @@ product it is, writes `demo.json`, scouts, writes the steps and hands you the pa
 ## Requirements
 
 - Node.js 20 or later and `npm ci --ignore-scripts` in this folder (Ajv and Playwright).
-- Playwright's own Chromium (`node scripts/doctor.mjs` names the command; an installed Chrome is not used).
+- Playwright's own Chromium (`node make-demo/scripts/doctor.mjs` names the command; an installed Chrome is not used).
 - make-explainer installed beside this skill; it draws the plan page and the guide.
 - make-motion installed beside this skill; it renders the film.
 
