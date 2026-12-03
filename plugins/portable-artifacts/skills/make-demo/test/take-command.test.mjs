@@ -173,7 +173,7 @@ test('no scout.json, or no click-plan.json: exit 1 and the command to run; no br
   fs.rmSync(path.join(dir, 'click-plan.json'));
   const noPlan = await runWatched([path.join(dir, 'demo.json'), '--answers', path.join(dir, 'answers.json')]);
   assert.equal(noPlan.code, 1);
-  assert.ok((noPlan.stdout + noPlan.stderr).includes(`run build first: node ${script('build')} ${path.join(dir, 'demo.json')}`), noPlan.stdout + noPlan.stderr);
+  assert.ok((noPlan.stdout + noPlan.stderr).includes(`run make first: node ${script('make')} ${path.join(dir, 'demo.json')} --json`), noPlan.stdout + noPlan.stderr);
   assert.equal(noPlan.looked, false);
   assert.ok(!fs.existsSync(path.join(dir, 'take-1')));
 });

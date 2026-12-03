@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// node scripts/session.mjs login <url> --name <name> [--origin <origin>]...
-// node scripts/session.mjs from-chrome <url> --name <name> [--origin <origin>]... [--endpoint <ws-url|port>]
-// node scripts/session.mjs list [--origin <origin>]...
-// node scripts/session.mjs forget <name>
+// node <skill-dir>/scripts/session.mjs login <url> --name <name> [--origin <origin>]...
+// node <skill-dir>/scripts/session.mjs from-chrome <url> --name <name> [--origin <origin>]... [--endpoint <ws-url|port>]
+// node <skill-dir>/scripts/session.mjs list [--origin <origin>]...
+// node <skill-dir>/scripts/session.mjs forget <name>
 // Sign in by hand once; the state is kept outside the project (see lib/session-store.mjs) and a demo names it with `session`.
 // `login` opens a visible window of the bundled Chromium, waits until you close it, then saves cookies and storage of the listed origins.
 // `from-chrome` borrows the sign-in of your running Chrome over CDP (Chrome asks you to Allow), copies only the listed origins, and disconnects.
@@ -19,7 +19,7 @@ import { preflight } from '../shared/preflight.mjs';
 import { exitInternal } from './lib/internal-error.mjs';
 
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'node scripts/session.mjs login <url> --name <name> [--origin <origin>]... | from-chrome <url> --name <name> [--origin <origin>]... [--endpoint <ws-url|port>] | list [--origin <origin>]... | forget <name>';
+const USAGE = 'node ' + path.join(SKILL_ROOT, 'scripts', 'session.mjs') + ' login <url> --name <name> [--origin <origin>]... | from-chrome <url> --name <name> [--origin <origin>]... [--endpoint <ws-url|port>] | list [--origin <origin>]... | forget <name>';
 const OPTIONS = { name: { type: 'string' }, origin: { type: 'string', multiple: true }, endpoint: { type: 'string' } };
 const say = (line) => process.stdout.write(`${line}\n`);
 const complain = (line) => process.stderr.write(`${line}\n`);

@@ -227,6 +227,12 @@ test('session.mjs --help prints a usage line on stdout and exits 0; an unknown f
   assert.match(bad.stderr, /usage:/);
 });
 
+test('the usage line names the full script path, not a relative scripts/ path', () => {
+  const help = run(['--help']);
+  assert.ok(help.stdout.includes(`node ${COMMAND} login`), help.stdout);
+  assert.ok(!help.stdout.includes('node scripts/'), help.stdout);
+});
+
 test('session.mjs list shows names, origins and times, and not one cookie value', () => {
   saveSession('shown', { origins: [ORIGIN], state: stateOf([cookie('app.example.test')]) }, env);
   const r = run(['list']);

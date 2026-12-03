@@ -159,7 +159,7 @@ test('a demo.json whose brand changed after the take exits 1 with the film comma
   assert.equal(r.code, 1, r.stdout + r.stderr);
   const body = JSON.parse(r.stdout);
   assert.ok(body.errors.some((e) => e.path === 'take.planKey' && /another plan/.test(e.message)));
-  assert.ok(body.errors.some((e) => /build\.mjs/.test(e.message)), 'the command to plan again');
+  assert.ok(body.errors.some((e) => /to plan again: node .*make\.mjs.* --json$/.test(e.message)), 'the command to plan again');
   assert.ok(!fs.existsSync(path.join(dir, 'guide.json')));
 });
 

@@ -46,7 +46,7 @@ function loadInputs(dir, file) {
   if (scout?.version !== 1 || !Array.isArray(scout.pages)) return { errors: [{ path: 'scout', message: `run scout first: node ${path.join(SKILL_ROOT, 'scripts', 'scout.mjs')} ${file}` }] };
   const clickPlanFile = path.join(dir, 'click-plan.json');
   const clickPlan = readJson(clickPlanFile);
-  if (clickPlan === null || typeof clickPlan !== 'object') return { errors: [{ path: 'clickPlan', message: `run build first: node ${path.join(SKILL_ROOT, 'scripts', 'build.mjs')} ${file}` }] };
+  if (clickPlan === null || typeof clickPlan !== 'object') return { errors: [{ path: 'clickPlan', message: `run make first: node ${path.join(SKILL_ROOT, 'scripts', 'make.mjs')} ${file} --json` }] };
   return { scout, clickPlan, clickPlanFile };
 }
 
