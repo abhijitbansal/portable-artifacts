@@ -80,6 +80,8 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   motion. A request that began before the step's act and has been open 2 s or more (a stream or long poll the page opened) is
   ignored by the settle. A request the act or the settle starts is waited for until it ends, except on a page the act opened: a
   request there that has its headers and has been open 2 s or more (a stream) is ignored, but a fetch still waiting for its reply is waited for.
+  So a long poll (no headers until it has data) on a newly opened page, including the first page scout loads, holds the settle to
+  its cap.
 - **No pause.** An unknown screen (an `intent` row), a changed control, a refused move or a sneaky write ends the take, and what
   was recorded is kept. Retaking the same plan repeats every `change` and `danger` row, which is why it needs `--again`, after
   any earlier take of it that ran such a row (or died with frames and no `take.json`).

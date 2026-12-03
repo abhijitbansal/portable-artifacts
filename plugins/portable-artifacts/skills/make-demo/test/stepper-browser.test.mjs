@@ -558,13 +558,16 @@ test('a page opened by the step: a fetch it starts on load and answers in 3.5 s 
   await context.close();
 });
 
-test('the mark ends with the settle: a later settle with no mark starts its step when it is called', { timeout: 40000 }, async () => {
+test('the mark ends with the settle: a later settle with no mark treats a request begun before it as old', { timeout: 40000 }, async () => {
   const { context, page, stepper } = await open('/plain/');
   stepper.markStep();
   await stepper.settle();
-  await page.goto(sites.origin + '/slow/stream.html', { waitUntil: 'domcontentloaded' });
+  // Begun after the old mark, with no headers for 8 s: it counts only if the old mark is still in force.
+  await page.evaluate(() => { fetch('/slow/late-data?ms=8000'); });
+  const began = Date.now();
   const result = await stepper.settle();
   assert.equal(result.capped, false);
+  assert.ok(Date.now() - began < 6500, `settle waited ${Date.now() - began} ms for a request begun before it`);
   await context.close();
 });
 

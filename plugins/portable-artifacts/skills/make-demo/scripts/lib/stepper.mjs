@@ -335,7 +335,13 @@ async function settleLoop({ stillFrames, maxFrames, maxRealMs }, { page, watch, 
   let used = 0;
   let lastTimersDue = 0;
   let lastEnded = watch.ended;
-  const result = (capped, reason) => ({ frames: used, capped, reason, pendingRequests: watch.counted().length, timersDue: capped ? lastTimersDue : 0 });
+  // The mark is for one settle: once it returns, a later settle with no mark starts its step when it is called. A settle that throws
+  // (a navigation destroyed the page under it) keeps the mark, so the retry still belongs to the same step.
+  const result = (capped, reason) => {
+    const outcome = { frames: used, capped, reason, pendingRequests: watch.counted().length, timersDue: capped ? lastTimersDue : 0 };
+    watch.step = null;
+    return outcome;
+  };
   watch.agingUpTo = watch.step ?? watch.started;
   try {
     while (still < stillFrames && quiet < stillFrames) {
@@ -361,7 +367,6 @@ async function settleLoop({ stillFrames, maxFrames, maxRealMs }, { page, watch, 
     throw error;
   } finally {
     watch.agingUpTo = null;
-    watch.step = null; // the mark is for one settle: a later settle with no mark starts its step when it is called
   }
 }
 
