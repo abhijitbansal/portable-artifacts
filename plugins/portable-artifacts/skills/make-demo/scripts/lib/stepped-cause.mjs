@@ -1,12 +1,14 @@
 // Why the first page did or did not go still under the stepped clock, and what the take does about it. Scout writes the cause into
 // scout.json `stepped`; the take reads it. A video that plays in real time, or a page that hung the stepper (stuck), cannot be filmed
-// frame by frame and the take refuses; any other page that did not go still is filmed, and the report carries a note.
+// frame by frame and the take refuses, as it does a scout that predates the causes (legacy-time) or has no check (missing). Any other
+// page (loop, requests, timers, or an error in scout's own load) is filmed, and the report carries a note; the rows still stop on their own.
 import { agentText } from '../../shared/agent-text.mjs';
 
 const REASON_MAX = 200;
 const CAUSES = new Set(['still', 'loop', 'requests', 'timers', 'video', 'stuck', 'error', 'legacy-time', 'missing']);
-const NOTED = new Set(['loop', 'requests', 'timers']);
+const NOTED = new Set(['loop', 'requests', 'timers', 'error']);
 const NO_CHECK = 'scout.json has no frame by frame check; run scout again';
+const OLD_SCOUT = 'scout again: this scout predates the frame-by-frame causes';
 const refusal = (why) => ({ path: 'scout.stepped', message: `this page cannot be filmed frame by frame; real-time capture is not built yet (scout said: ${why})` });
 
 /** The cause of a `stepped` object from scout.json: the written one, else mapped from the 2.5.0 reason text. */
@@ -37,6 +39,6 @@ export function steppedVerdict(stepped) {
   if (cause === 'still') return { refuse: null, note: null };
   if (NOTED.has(cause)) return { refuse: null, note: `note: the first page did not go still in scout (${cause}); rows may run to the settle cap` };
   if (cause === 'missing') return { refuse: { path: 'scout.stepped', message: NO_CHECK }, note: null };
-  if (cause === 'legacy-time') return { refuse: refusal('did not settle (time)'), note: null };
-  return { refuse: refusal(agentText(stepped.reason ?? 'no reason given', { max: REASON_MAX })), note: null }; // video, stuck, error
+  if (cause === 'legacy-time') return { refuse: { path: 'scout.stepped', message: OLD_SCOUT }, note: null };
+  return { refuse: refusal(agentText(stepped.reason ?? 'no reason given', { max: REASON_MAX })), note: null }; // video, stuck
 }

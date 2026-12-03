@@ -71,9 +71,12 @@ read it before you rely on a `look` label.
 A take runs the approved rows and keeps frames (`references/take.md`). It does what the plan said and nothing else, but:
 
 - **Frame by frame only.** The page's clock is stopped and stepped. A page with a playing video, or one that hangs the stepper
-  (scout's cause `stuck`), cannot be taken yet, and a plan whose `scout.json` says so is refused. A first page that does not go
-  still for another reason (cause `loop`, `requests` or `timers`) is not refused: the take runs and its report starts with a
-  note, `note: the first page did not go still in scout (<cause>); rows may run to the settle cap`. Scout makes that check on the first page only: a later
+  (scout's cause `stuck`), cannot be taken yet, and a plan whose `scout.json` says so is refused, as is an old `scout.json`
+  that predates the causes and says `(time)`, or one with no check at all. A first page that does not go still for another
+  reason (cause `loop`, `requests`, `timers`, or `error` in scout's own load) is not refused: the take runs and its report
+  carries a note after the opening lines (rows run, stopped, film time, frames, bytes),
+  `note: the first page did not go still in scout (<cause>); rows may run to the settle cap`. A row's own stop still applies.
+  Scout makes that check on the first page only: a later
   page that plays a video is not checked before the take. Settled frames are as the stepped clock shows them; a page
   that reads real time in a worker, or plays sound or an animated image, is not stepped.
 - **Background motion counts as still.** A picture that keeps changing while nothing else does (no DOM change, no request, no

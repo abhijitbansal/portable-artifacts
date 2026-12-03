@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { steppedCause, causeOfSettle, steppedVerdict } from '../scripts/lib/stepped-cause.mjs';
 
-const OLD_TIME_TEXT = 'this page cannot be filmed frame by frame; real-time capture is not built yet (scout said: did not settle (time))';
+const OLD_TIME_TEXT = 'scout again: this scout predates the frame-by-frame causes';
 
 // ---- steppedCause: a written cause, else the 2.5.0 reason text ----
 
@@ -77,15 +77,23 @@ test('still has neither a refusal nor a note', () => {
   assert.deepEqual(steppedVerdict({ ok: true, cause: 'still', reason: 'still' }), { refuse: null, note: null });
 });
 
-test('video, stuck and error refuse', () => {
-  for (const cause of ['video', 'stuck', 'error']) {
+test('video and stuck refuse', () => {
+  for (const cause of ['video', 'stuck']) {
     const v = steppedVerdict({ ok: false, cause, reason: 'why' });
     assert.equal(v.refuse.path, 'scout.stepped');
     assert.equal(v.note, null);
   }
 });
 
-test('an old (time) scout refuses with the old text', () => {
+test('an error cause is a note, whether written or mapped from a 2.5.0 "stopped: ..." reason', () => {
+  for (const stepped of [{ ok: false, cause: 'error', reason: 'why' }, { ok: false, reason: 'stopped: Error' }]) {
+    const v = steppedVerdict(stepped);
+    assert.equal(v.refuse, null);
+    assert.equal(v.note, 'note: the first page did not go still in scout (error); rows may run to the settle cap');
+  }
+});
+
+test('an old (time) scout refuses and says to scout again', () => {
   const v = steppedVerdict({ ok: false, reason: 'did not settle (time)' });
   assert.deepEqual(v.refuse, { path: 'scout.stepped', message: OLD_TIME_TEXT });
   assert.equal(v.note, null);

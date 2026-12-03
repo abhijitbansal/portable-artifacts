@@ -209,10 +209,10 @@ test('a stale plan (demo.json changed after the plan page was built): exit 1, no
   assert.deepEqual(fs.readdirSync(dir).filter((n) => n.startsWith('take-')), []);
 });
 
-test('scout says the page cannot be filmed frame by frame: exit 1 with the real-time sentence, no browser looked for', async () => {
+test('scout says the page plays a video: exit 1 with the real-time sentence, no browser looked for', async () => {
   const dir = copyOf(main.dir, 'unsteppable');
   const scout = read(dir, 'scout', 'scout.json');
-  fs.writeFileSync(path.join(dir, 'scout', 'scout.json'), JSON.stringify({ ...scout, stepped: { ok: false, reason: 'did not settle (a timer)', realTime: null } }));
+  fs.writeFileSync(path.join(dir, 'scout', 'scout.json'), JSON.stringify({ ...scout, stepped: { ok: false, reason: 'a video plays in real time', realTime: null } }));
   const r = await runWatched([path.join(dir, 'demo.json'), '--answers', path.join(dir, 'answers.json')]);
   assert.equal(r.code, 1);
   assert.match(r.stdout + r.stderr, REAL_TIME_SENTENCE);
@@ -232,11 +232,14 @@ const withStepped = (name, stepped) => {
 
 test('take runs on a loop-cause scout and prints the note', T, async () => {
   const dir = withStepped('loopcause', { ok: false, cause: 'loop', reason: 'did not settle (frames)', realTime: null, quiet: { pendingRequests: 0, timersDue: 0 } });
-  const r = await run(script('take'), [path.join(dir, 'demo.json'), '--answers', path.join(dir, 'answers.json')]);
-  assert.equal(r.code, 0, r.stdout + r.stderr);
-  await quiet();
-  sites.reset(); // this take saved a note to the site; the next take's count starts from none
-  assert.ok(r.stdout.includes('note: the first page did not go still in scout (loop); rows may run to the settle cap'), r.stdout);
+  try {
+    const r = await run(script('take'), [path.join(dir, 'demo.json'), '--answers', path.join(dir, 'answers.json')]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    await quiet();
+    assert.ok(r.stdout.includes('note: the first page did not go still in scout (loop); rows may run to the settle cap'), r.stdout);
+  } finally {
+    sites.reset(); // this take saved a note to the site; the next take's count starts from none, pass or fail
+  }
 });
 
 test('take refuses a stuck cause', async () => {
@@ -245,6 +248,14 @@ test('take refuses a stuck cause', async () => {
   assert.equal(r.code, 1, r.stdout + r.stderr);
   assert.equal(r.looked, false);
   assert.equal(JSON.parse(r.stdout).errors[0].path, 'scout.stepped');
+});
+
+test('take refuses a 2.5.0 (time) scout and says to scout again', async () => {
+  const dir = withStepped('oldtime', { ok: false, reason: 'did not settle (time)', realTime: null });
+  const r = await runWatched([path.join(dir, 'demo.json'), '--answers', path.join(dir, 'answers.json')]);
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  assert.equal(r.looked, false);
+  assert.match(r.stdout + r.stderr, /scout again: this scout predates the frame-by-frame causes/);
 });
 
 test('another headless browser is live: exit 2, no take folder is left, and the command did look', async () => {

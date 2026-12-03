@@ -75,7 +75,8 @@ to end, then run it again.
 The printed report is at most 6 KB: rows run of total, where it stopped and why, film seconds, frames and distinct files, bytes,
 origins contacted, non-GET requests (method, origin, masked path, count; never a body), refused moves, dialogs, popups,
 downloads, boxes covered, boxes that moved, rows run again and the folder. When scout found the first page did not go still but
-the take may run (cause `loop`, `requests` or `timers`), a line after the stop line reads
+the take may run (cause `loop`, `requests`, `timers` or `error`), a line after the opening lines (rows run, stopped, film time,
+frames, bytes) reads
 `note: the first page did not go still in scout (<cause>); rows may run to the settle cap`: tell the user, since a row may then be
 filmed to the settle cap. Lines it had to drop are counted in its last line; `take.json` has them all.
 
@@ -117,9 +118,10 @@ writes during a `change` row, and a settle that hit its frame cap while the page
 the 20 s real-time cap with the page still open is not a stop either).
 
 Before the browser starts, `take.mjs` also refuses a plan whose `scout.json` says the first page plays a video or is stuck (cause
-`video` or `stuck`), or that has no cause it can read as a still page: "this page cannot be filmed frame by frame; real-time
-capture is not built yet". Tell the user; do not try to get round it. A `scout.json` written by an earlier release that says the
-page did not settle in real time (`(time)`) is refused too: scout again.
+`video` or `stuck`): "this page cannot be filmed frame by frame; real-time capture is not built yet". Tell the user; do not try
+to get round it. It refuses two more cases, each with its own text: a `scout.json` written by an earlier release that says the
+page did not settle in real time (`(time)`) gives "scout again: this scout predates the frame-by-frame causes", and one with no
+frame by frame check gives "scout.json has no frame by frame check; run scout again". Scout again in both. Any other cause is a note.
 
 ## What a take hides
 
