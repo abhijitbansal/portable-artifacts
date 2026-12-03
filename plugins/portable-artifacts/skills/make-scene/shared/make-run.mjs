@@ -144,11 +144,13 @@ async function scriptStage(ctx, stage, args) {
 }
 
 async function checkStage(ctx) {
-  const r = await runChild(ctx.script('check'), [ctx.state.output, '--json'], ctx.signal);
+  const r = await runChild(ctx.script('check'), [ctx.state.output, '--json', ...ctx.flags.check], ctx.signal);
   const body = parseJson(r.stdout);
   if ((r.status !== 0 && r.status !== 1) || body === null) return { ok: false, error: machineError('check', r, body) };
   addFindings(ctx.state, [...(body.errors ?? []).map(mechanical), ...(body.warnings ?? []).map((w) => creative({ message: String(w) }))]);
   if (body.skipped === true) return { skipped: true };
+  if (Array.isArray(body.shots)) ctx.state.shots = body.shots;
+  if (typeof body.shotsError === 'string') addFindings(ctx.state, [creative({ path: 'shots', message: body.shotsError })]);
   return { ok: r.status === 0 && body.ok !== false };
 }
 
@@ -190,6 +192,7 @@ export function formatText(report) {
   for (const f of report.findings) lines.push(`${f.kind}: ${f.path}: ${f.message}${f.fix ? ` (fix: ${f.fix})` : ''}`);
   for (const s of report.stages.filter((x) => x.skipped)) lines.push(`${s.name}: skipped`);
   if (report.output) lines.push(`output: ${report.output}`);
+  for (const shot of report.shots ?? []) lines.push(`shot: ${shot}`);
   return lines.join('\n');
 }
 
@@ -211,7 +214,7 @@ function emit(report, json) {
 
 /**
  * The whole command. `cfg`: { skill, scriptsDir (the skill's scripts folder), extra: [{ name, type, value?, stages }]
- * (the skill's pass-through flags; stages is a list of 'validate' and/or 'build') }.
+ * (the skill's pass-through flags; stages is a list of 'validate', 'build' and/or 'check') }.
  */
 export async function makeMain(argv, cfg) {
   const json = argv.includes('--json');
@@ -240,7 +243,7 @@ export async function makeMain(argv, cfg) {
     const ctx = {
       state, spec, skill: cfg.skill, signal: controller.signal,
       script: (name) => stubs[name] ?? path.join(cfg.scriptsDir, `${name}.mjs`),
-      flags: { validate: stageArgs('validate', parsed.values, table), build: stageArgs('build', parsed.values, table), noCheck: parsed.values['no-check'] === true },
+      flags: { validate: stageArgs('validate', parsed.values, table), build: stageArgs('build', parsed.values, table), check: stageArgs('check', parsed.values, table), noCheck: parsed.values['no-check'] === true },
     };
     await pipeline(ctx);
   } catch (err) {

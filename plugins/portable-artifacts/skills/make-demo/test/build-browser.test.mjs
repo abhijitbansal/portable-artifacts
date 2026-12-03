@@ -250,6 +250,21 @@ test('make --json on {} exits 1 with one JSON object; on a good demo it builds t
   assert.ok(fs.existsSync(report.output));
 });
 
+test('make --json --shots <dir> checks the page once and reports the PNG paths in shots', { timeout: 300000 }, async () => {
+  const dir = copyOfScouted('make-shots');
+  const shotsDir = path.join(dir, 'shots');
+  await quiet();
+  const made = await run(script('make'), [path.join(dir, 'demo.json'), '--json', '--out', path.join(dir, 'out'), '--shots', shotsDir]);
+  await quiet();
+  assert.equal(made.code, 0, made.stdout + made.stderr);
+  const report = JSON.parse(made.stdout.trim());
+  assert.deepEqual(report.stages.map((s) => s.name), ['doctor', 'validate', 'build', 'check']);
+  assert.ok(Array.isArray(report.shots) && report.shots.length >= 1, `shots: ${JSON.stringify(report.shots)}`);
+  for (const shot of report.shots) {
+    assert.ok(path.isAbsolute(shot) && shot.endsWith('.png') && fs.existsSync(shot), `a PNG on disk: ${shot}`);
+  }
+});
+
 test('check passes its arguments to make-explainer: a built plan page passes, a missing file is a usage error', { timeout: 240000 }, async () => {
   const dir = copyOfScouted('check');
   const built = await run(script('build'), [path.join(dir, 'demo.json'), '--out', path.join(dir, 'out'), '--json']);
