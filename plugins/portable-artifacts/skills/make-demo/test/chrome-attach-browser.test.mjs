@@ -169,7 +169,7 @@ test('from-chrome with no sign-in in Chrome saves 0 cookies and says to sign in 
   const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'empty', '--endpoint', String(port)]);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^saved session "empty": 0 cookies/m);
-  assert.match(r.stdout, new RegExp(`not signed in to ${sites.origin.replace(/[.:/]/g, '\\$&')} in Chrome\\? sign in there, then run this again`));
+  assert.match(r.stdout, new RegExp(`not signed in to ${sites.origin.replace(/[\\.:/]/g, '\\$&')} in Chrome\\? sign in there, then run this again`));
 });
 
 test('from-chrome refuses while a headless browser is running, before it asks Chrome anything', async () => {

@@ -167,10 +167,10 @@ const LATE_DATA_MS = 3000;
 const MAX_LATE_DATA_MS = 10000;
 const BLOCK_SCRIPT_MS = 300; // /slow/block.js: an empty script that holds the parser, so a fetch before it starts before domcontentloaded
 
-/** The reply delay: `?ms=` of the request (up to MAX_LATE_DATA_MS), else LATE_DATA_MS. */
+/** The reply delay: `?ms=` of the request as an integer clamped to 1..MAX_LATE_DATA_MS, else LATE_DATA_MS. */
 function lateDelay(req) {
-  const asked = Number(new URL(req.url, 'http://fixture.invalid').searchParams.get('ms'));
-  return Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_LATE_DATA_MS) : LATE_DATA_MS;
+  const asked = Number.parseInt(new URL(req.url, 'http://fixture.invalid').searchParams.get('ms'), 10);
+  return Number.isNaN(asked) || asked < 1 ? LATE_DATA_MS : Math.min(asked, MAX_LATE_DATA_MS);
 }
 
 /** Replies that take time: /slow/late-data answers after `lateDelay` of wall time; /slow/stream sends one chunk and is held open. */
