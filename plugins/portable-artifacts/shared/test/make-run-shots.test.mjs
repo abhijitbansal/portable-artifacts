@@ -61,6 +61,59 @@ test('a skipped check (no browser) leaves out shots', async () => {
   assert.equal(report.stages.find((s) => s.name === 'check').skipped, true);
 });
 
+const SHOTS_ERROR = 'another headless browser is running (123). wait for it';
+const shotsFinding = (report) => report.findings.find((f) => f.path === 'shots');
+
+test('a shots failure that exits the check with 2 is a finding with its reason, not "printed no JSON"', async () => {
+  const { make, spec, env } = fixture({ check: { status: 2, body: { ok: true, viewports: 4, shots: [], shotsError: SHOTS_ERROR } } });
+  const { status, stdout } = await runNode(make, [spec, '--json', '--shots', '/out/shots'], { env });
+  const report = oneObject(stdout);
+  assert.equal('error' in report, false, `no machine error: ${stdout}`);
+  assert.equal(status, 0, stdout);
+  assert.equal(report.ok, true, 'the page check passed');
+  assert.equal(shotsFinding(report).message, SHOTS_ERROR);
+  assert.equal(report.stages.find((s) => s.name === 'check').ok, true);
+});
+
+test('a failed page check with a shots failure keeps the page problem as a mechanical finding and exits 1', async () => {
+  const body = { ok: false, errors: [{ path: '', message: 'overflow at 390px' }], problems: ['overflow at 390px'], shots: [], shotsError: SHOTS_ERROR };
+  const { make, spec, env } = fixture({ check: { status: 2, body } });
+  const { status, stdout } = await runNode(make, [spec, '--json', '--shots', '/out/shots'], { env });
+  const report = oneObject(stdout);
+  assert.equal('error' in report, false, stdout);
+  assert.equal(status, 1);
+  assert.equal(report.findings.find((f) => f.kind === 'mechanical').message, 'overflow at 390px');
+  assert.equal(shotsFinding(report).message, SHOTS_ERROR);
+});
+
+test('a shotsError next to some shots is a creative finding at path shots, and the shots are still reported', async () => {
+  const { make, spec, env } = fixture({ check: { body: { ok: true, views: 4, errors: [], shots: SHOTS, shotsError: 'one shot timed out' } } });
+  const { status, stdout } = await runNode(make, [spec, '--json', '--shots', '/out/shots'], { env });
+  const report = oneObject(stdout);
+  assert.equal(status, 0, stdout);
+  assert.deepEqual(shotsFinding(report), { kind: 'creative', path: 'shots', message: 'one shot timed out' });
+  assert.deepEqual(report.shots, SHOTS);
+});
+
+test('the text form prints one "shot: <path>" line per picture', async () => {
+  const { make, spec, env } = fixture();
+  const { status, stdout } = await runNode(make, [spec, '--shots', '/out/shots'], { env });
+  assert.equal(status, 0, stdout);
+  const lines = stdout.trim().split('\n');
+  for (const shot of SHOTS) assert.ok(lines.includes(`shot: ${shot}`), `missing shot line for ${shot}: ${stdout}`);
+});
+
+test('--shots with --no-check says no pictures were taken instead of exiting 0 in silence', async () => {
+  const { make, spec, env } = fixture();
+  const { status, stdout } = await runNode(make, [spec, '--json', '--no-check', '--shots', '/out/shots'], { env });
+  const report = oneObject(stdout);
+  assert.equal(status, 0, stdout);
+  assert.equal('shots' in report, false);
+  assert.deepEqual(report.stages.map((s) => s.name), ['doctor', 'validate', 'build']);
+  assert.match(shotsFinding(report).message, /--no-check/);
+  assert.equal(shotsFinding(report).kind, 'creative');
+});
+
 test('a skill that does not opt in refuses --shots as an unknown flag', async () => {
   const { make, spec, env } = fixture({ optIn: false });
   const { status, stdout } = await runNode(make, [spec, '--json', '--shots', '/out/shots'], { env });

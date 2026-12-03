@@ -146,12 +146,15 @@ async function scriptStage(ctx, stage, args) {
 async function checkStage(ctx) {
   const r = await runChild(ctx.script('check'), [ctx.state.output, '--json', ...ctx.flags.check], ctx.signal);
   const body = parseJson(r.stdout);
-  if ((r.status !== 0 && r.status !== 1) || body === null) return { ok: false, error: machineError('check', r, body) };
+  // The check raises its own exit code to the screenshot tool's (2 for "another browser is running"), but it still printed
+  // its verdict: a body with shotsError is a verdict plus a shots failure, never machine trouble.
+  const shotsFailed = typeof body?.shotsError === 'string';
+  if ((r.status !== 0 && r.status !== 1 && !shotsFailed) || body === null) return { ok: false, error: machineError('check', r, body) };
   addFindings(ctx.state, [...(body.errors ?? []).map(mechanical), ...(body.warnings ?? []).map((w) => creative({ message: String(w) }))]);
   if (body.skipped === true) return { skipped: true };
   if (Array.isArray(body.shots)) ctx.state.shots = body.shots;
-  if (typeof body.shotsError === 'string') addFindings(ctx.state, [creative({ path: 'shots', message: body.shotsError })]);
-  return { ok: r.status === 0 && body.ok !== false };
+  if (shotsFailed) addFindings(ctx.state, [creative({ path: 'shots', message: body.shotsError })]);
+  return { ok: (shotsFailed || r.status === 0) && body.ok !== false };
 }
 
 /** The stages in order; a stage that cannot go on sets state.error (machine trouble) and the run stops there. */
@@ -168,7 +171,11 @@ async function pipeline(ctx) {
   state.validated = true;
   const built = await stage('build', () => scriptStage(ctx, 'build', flags.build));
   if (typeof built.body?.out === 'string') state.output = built.body.out;
-  if (stopped(built) || flags.noCheck) return;
+  if (stopped(built)) return;
+  if (flags.noCheck) {
+    if (flags.check.length > 0) addFindings(state, [creative({ path: 'shots', message: `${flags.check[0]} was given with --no-check, so the check did not run and no screenshots were taken` })]);
+    return;
+  }
   const checked = await stage('check', () => checkStage(ctx));
   if (checked.error) state.error = checked.error;
 }
