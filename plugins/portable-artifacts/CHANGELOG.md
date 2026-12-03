@@ -26,7 +26,9 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
   it), a scout from before this release whose check said `did not settle (time)` or a missing check. Any other cause that kept
   the first page from going still (a loop, open requests, timers, an error) is a note in the take report, and rows may run
   to the settle cap. Two costs to know: an infinite spinner shows frozen in the film, and a step's own transition longer
-  than 1 s with no DOM change is cut at 1 s.
+  than 1 s with no DOM change is cut at 1 s. That cut covers a canvas or `requestAnimationFrame` draw and a CSS entrance
+  too: a chart that draws in over 2 s is pictured half drawn in the step's settled frame, which the contact sheet, guide
+  and promo use.
 - **make-demo: a scout whose check said `did not settle (time)` asks for a new scout.** Only that 2.5.0 verdict has no
   cause, so the take says `scout again: this scout predates the frame-by-frame causes`. Run `scout.mjs` again and rebuild the
   plan. Older scouts that said `still` or `(frames)` still take.
@@ -52,11 +54,14 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
   localStorage there (IndexedDB is not copied). It closes no other tab, changes none of your browser's settings, gives
   up after 30 s of reading and disconnects without closing Chrome. It saves only the cookies and localStorage of the demo's
   origins (a domain cookie when its domain covers a listed host, a host-only cookie only for that exact host) and prints
-  counts, never a cookie value. The whole profile's cookies pass through memory while it filters. Recording still runs in
+  counts, never a cookie value. When Chrome holds no cookie and no localStorage of those origins it saves nothing,
+  says `not signed in to <origin> in Chrome?` and exits 1, so a saved session of the same name stays as it was. The
+  whole profile's cookies pass through memory while it filters. Recording still runs in
   the bundled headless browser; `login` stays as the second choice. It refuses while a headless browser is live.
 - **`make.mjs --json --shots <dir>` returns the PNG paths.** The shared `make-run` passes `--shots` to the check stage
-  for a skill that lists it, and the report carries them under `shots`; a check that could not take them is a `creative`
-  finding at path `shots`, and `--shots` with `--no-check` says no screenshots were taken. make-demo opts in and no other
+  for a skill that lists it, and the report carries them under `shots`; a check that ran but could not take them is a
+  `creative` finding at path `shots`, a check that skipped (no browser) returns no `shots` and shows only as skipped in
+  `stages`, and `--shots` with `--no-check` says no screenshots were taken. make-demo opts in and no other
   skill changes, so the agent builds and views the plan page in one command.
 - **make-demo: a click plan needs no ffmpeg.** The doctor has three targets: `plan` (Node, the packages, the bundled Chromium
   and make-explainer), `film` (adds make-motion: `doctor.mjs --for film`) and `import` (adds ffmpeg:
@@ -73,7 +78,7 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
 
 - `skills/make-demo/references/take.md` and `limits.md` list what refuses and what is a note, the skip, the reduced-motion
   and frozen-spinner costs and the 1 s transition cut; `references/signin.md` is new.
-- The make-demo `SKILL.md` budget in `bin/test/skill-budget.test.mjs` is 15,900 bytes (the file is 15,828, measured with `wc -c`).
+- The make-demo `SKILL.md` budget in `bin/test/skill-budget.test.mjs` is 15,900 bytes (the file is 15,845, measured with `wc -c`).
 - New tests: the stepper's quiet outcome and request aging, scout causes, the skip, `list --origin`, `from-chrome` (unit, and
   a real-Chromium run over a loopback debugging port with no cookie value in stdout or stderr), the shots passthrough in
   `make-run`, and the doctor targets. Playwright stays pinned at 1.64.0; no dependency was added.
