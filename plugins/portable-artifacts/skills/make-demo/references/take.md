@@ -43,7 +43,7 @@ Exit codes:
 | Code | Meaning |
 |---|---|
 | 0 | every row ran |
-| 1 | the take stopped early, or was refused before it started (spec errors, no `scout.json` or `click-plan.json`, the plan is stale, not approved, scout says the page cannot be filmed frame by frame, the take folder would be tracked by git, a second take needs `--again`) |
+| 1 | the take stopped early, or was refused before it started (spec errors, no `scout.json` or `click-plan.json`, the plan is stale, not approved, scout says the page plays a video or is stuck, the take folder would be tracked by git, a second take needs `--again`) |
 | 2 | usage, a missing `--answers` or unreadable answers file, no saved session, or another headless browser is live |
 
 A refusal before the start writes nothing and starts no browser (a `take-<n>/` made for a take that then exits 2 is removed
@@ -74,8 +74,10 @@ to end, then run it again.
 
 The printed report is at most 6 KB: rows run of total, where it stopped and why, film seconds, frames and distinct files, bytes,
 origins contacted, non-GET requests (method, origin, masked path, count; never a body), refused moves, dialogs, popups,
-downloads, boxes covered, boxes that moved, rows run again and the folder. Lines it had to drop are counted in its last line;
-`take.json` has them all.
+downloads, boxes covered, boxes that moved, rows run again and the folder. When scout found the first page did not go still but
+the take may run (cause `loop`, `requests` or `timers`), a line after the stop line reads
+`note: the first page did not go still in scout (<cause>); rows may run to the settle cap`: tell the user, since a row may then be
+filmed to the settle cap. Lines it had to drop are counted in its last line; `take.json` has them all.
 
 ## Reading the result
 
@@ -114,8 +116,10 @@ Not stops, but listed in the report: dialogs (dismissed), popups (closed), write
 writes during a `change` row, and a settle that hit its frame cap while the page was still animating (`settle.capped` in `take.json`; a settle that ended on
 the 20 s real-time cap with the page still open is not a stop either).
 
-Before the browser starts, `take.mjs` also refuses a plan whose `scout.json` says the page cannot be filmed frame by frame:
-"this page cannot be filmed frame by frame; real-time capture is not built yet". Tell the user; do not try to get round it.
+Before the browser starts, `take.mjs` also refuses a plan whose `scout.json` says the first page plays a video or is stuck (cause
+`video` or `stuck`), or that has no cause it can read as a still page: "this page cannot be filmed frame by frame; real-time
+capture is not built yet". Tell the user; do not try to get round it. A `scout.json` written by an earlier release that says the
+page did not settle in real time (`(time)`) is refused too: scout again.
 
 ## What a take hides
 
@@ -126,5 +130,5 @@ no text from the page that `scout.json` does not hold. What is not covered is in
 
 ## Real time
 
-A take films frame by frame only: the page's clock is stopped and stepped, so a page with a playing video, or one that does not
-settle, cannot be taken. Real-time capture, pause and resume are not built.
+A take films frame by frame only: the page's clock is stopped and stepped, so a page with a playing video, or one that hangs the
+stepper, cannot be taken. A page that only does not go still is taken, with a note. Real-time capture, pause and resume are not built.

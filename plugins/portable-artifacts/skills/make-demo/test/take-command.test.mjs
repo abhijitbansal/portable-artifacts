@@ -223,6 +223,30 @@ test('scout says the page cannot be filmed frame by frame: exit 1 with the real-
   assert.equal(JSON.parse(json.stdout).ok, false);
 });
 
+const withStepped = (name, stepped) => {
+  const dir = copyOf(main.dir, name);
+  const scout = read(dir, 'scout', 'scout.json');
+  fs.writeFileSync(path.join(dir, 'scout', 'scout.json'), JSON.stringify({ ...scout, stepped }));
+  return dir;
+};
+
+test('take runs on a loop-cause scout and prints the note', T, async () => {
+  const dir = withStepped('loopcause', { ok: false, cause: 'loop', reason: 'did not settle (frames)', realTime: null, quiet: { pendingRequests: 0, timersDue: 0 } });
+  const r = await run(script('take'), [path.join(dir, 'demo.json'), '--answers', path.join(dir, 'answers.json')]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  await quiet();
+  sites.reset(); // this take saved a note to the site; the next take's count starts from none
+  assert.ok(r.stdout.includes('note: the first page did not go still in scout (loop); rows may run to the settle cap'), r.stdout);
+});
+
+test('take refuses a stuck cause', async () => {
+  const dir = withStepped('stuckcause', { ok: false, cause: 'stuck', reason: 'did not settle (stuck)', realTime: null, quiet: null });
+  const r = await runWatched([path.join(dir, 'demo.json'), '--answers', path.join(dir, 'answers.json'), '--json']);
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  assert.equal(r.looked, false);
+  assert.equal(JSON.parse(r.stdout).errors[0].path, 'scout.stepped');
+});
+
 test('another headless browser is live: exit 2, no take folder is left, and the command did look', async () => {
   const dir = copyOf(main.dir, 'busy');
   const r = await runWatched([path.join(dir, 'demo.json'), '--answers', path.join(dir, 'answers.json')], { live: true });

@@ -70,8 +70,10 @@ read it before you rely on a `look` label.
 
 A take runs the approved rows and keeps frames (`references/take.md`). It does what the plan said and nothing else, but:
 
-- **Frame by frame only.** The page's clock is stopped and stepped. A page with a playing video, or one that does not settle,
-  cannot be taken yet, and a plan whose `scout.json` says so is refused. Scout makes that check on the first page only: a later
+- **Frame by frame only.** The page's clock is stopped and stepped. A page with a playing video, or one that hangs the stepper
+  (scout's cause `stuck`), cannot be taken yet, and a plan whose `scout.json` says so is refused. A first page that does not go
+  still for another reason (cause `loop`, `requests` or `timers`) is not refused: the take runs and its report starts with a
+  note, `note: the first page did not go still in scout (<cause>); rows may run to the settle cap`. Scout makes that check on the first page only: a later
   page that plays a video is not checked before the take. Settled frames are as the stepped clock shows them; a page
   that reads real time in a worker, or plays sound or an animated image, is not stepped.
 - **Background motion counts as still.** A picture that keeps changing while nothing else does (no DOM change, no request, no
@@ -81,7 +83,7 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   ignored by the settle. A request the act or the settle starts is waited for until it ends, except on a page the act opened: a
   request there that has its headers and has been open 2 s or more (a stream) is ignored, but a fetch still waiting for its reply is waited for.
   So a long poll (no headers until it has data) on a newly opened page, including the first page scout loads, holds the settle to
-  its cap.
+  its cap. Scout then notes it (cause `requests`) and the take still runs; it is not a refusal.
 - **No pause.** An unknown screen (an `intent` row), a changed control, a refused move or a sneaky write ends the take, and what
   was recorded is kept. Retaking the same plan repeats every `change` and `danger` row, which is why it needs `--again`, after
   any earlier take of it that ran such a row (or died with frames and no `take.json`).

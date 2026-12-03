@@ -2,7 +2,8 @@
 // demo file through agentText (invisible characters written as code points, long text cut). It holds nothing take.json does not, and
 // take.json holds nothing scout.json would not: signed in, names are already masked there, and a stop that came from an error carries
 // the error's name only. It never holds a request body, and signed in it says the frames and the contact sheet are for the user.
-//   takeReport(take, { dir, total }) -> string       `total` is the number of rows in the plan (the take does not carry it)
+//   takeReport(take, { dir, total, note }) -> string   `total` is the number of rows in the plan (the take does not carry it); `note`,
+//                                                      when given, is one line after the stop line (scout's note, see stepped-cause.mjs)
 // Lists show at most LIST_MAX entries; the rest, and any line the byte cap pushes out, are counted in the last line.
 import path from 'node:path';
 import { agentText } from '../../shared/agent-text.mjs';
@@ -12,6 +13,7 @@ const LIST_MAX = 12;
 const ITEM_MAX = 80; // one origin, address or row id
 const NAME_MAX = 60; // a download's suggested name
 const REASON_MAX = 200;
+const NOTE_MAX = 200;
 const METHOD_MAX = 20;
 const PATH_MAX = 300;
 const ESSENTIAL = 0; // never dropped
@@ -69,10 +71,11 @@ function boxLines(take) {
   return [{ lines: [essential(coveredLine)], hidden: 0 }, movedPart, again];
 }
 
-function sections(take, { dir, total }) {
+function sections(take, { dir, total, note }) {
   const { seen } = take;
   const pieces = [
     { lines: startLines(take, total), hidden: 0 },
+    ...(note ? [{ lines: [essential(text(note, NOTE_MAX))], hidden: 0 }] : []),
     inline(`origins contacted (${seen.origins.length})`, seen.origins),
     listed('non-GET requests', seen.requests, requestLine),
     listed('refused moves', seen.refused, refusedLine),
@@ -107,6 +110,6 @@ function fit(pieces) {
 /** `take.stopped` for `--json`: null, or { row, reason } with both written out through agentText, as the text report does. */
 export const stoppedJson = (stopped) => (stopped === null ? null : { row: text(stopped.row), reason: text(stopped.reason, REASON_MAX) });
 
-export function takeReport(take, { dir, total } = {}) {
-  return fit(sections(take, { dir, total }));
+export function takeReport(take, { dir, total, note } = {}) {
+  return fit(sections(take, { dir, total, note }));
 }
