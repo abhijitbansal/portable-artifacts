@@ -68,7 +68,8 @@ read it before you rely on a `look` label.
   copied cookies in the bundled Chromium: the import then saves them and scout says it is not signed in.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
 - `from-chrome` that finds no cookie and no localStorage of the origins saves nothing and exits 1, leaving a session of that
-  name as it was; `login` stores an empty sign-in as "0 cookies" with exit 0. The store's folder is outside the project
+  name as it was; any cookie or entry counts, so a signed-out Chrome with a consent cookie or a `theme` entry still replaces
+  it. `login` stores an empty sign-in as "0 cookies" with exit 0. The store's folder is outside the project
   only when the host sets a data folder or has a home folder; the file modes are POSIX and do nothing on Windows.
 
 - A backtick in a typed value is shown as a quote mark on the plan page.
@@ -89,7 +90,8 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
 - **Background motion counts as still.** A picture that keeps changing while nothing else does (no DOM change, no request, no
   timer due) is treated as still after 1 s, so a step's transition that runs longer than 1 s with no DOM change is cut at 1 s.
   The same goes for a canvas or `requestAnimationFrame` draw and a CSS or Web Animations entrance: a chart that draws in over
-  2 s is cut half drawn, and that frame is the step's settled frame, the one the contact sheet, the guide and the promo use.
+  2 s is cut half drawn, and that frame is the step's settled frame, the one the contact sheet and the guide use (and the
+  promo, for a step whose still is its settled frame).
   Infinite animations show frozen at the first frame they reached. Reduced motion is on, so a page that honours it shows less
   motion. A request that began before the step's act and has been open 2 s or more (a stream or long poll the page opened) is
   ignored by the settle. A request the act or the settle starts is waited for until it ends, except on a page the act opened: a

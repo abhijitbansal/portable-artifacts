@@ -27,8 +27,8 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
   the first page from going still (a loop, open requests, timers, an error) is a note in the take report, and rows may run
   to the settle cap. Two costs to know: an infinite spinner shows frozen in the film, and a step's own transition longer
   than 1 s with no DOM change is cut at 1 s. That cut covers a canvas or `requestAnimationFrame` draw and a CSS entrance
-  too: a chart that draws in over 2 s is pictured half drawn in the step's settled frame, which the contact sheet, guide
-  and promo use.
+  too: a chart that draws in over 2 s is pictured half drawn in the step's settled frame, which the contact sheet and
+  guide use, and the promo where a step's still is that frame.
 - **make-demo: a scout whose check said `did not settle (time)` asks for a new scout.** Only that 2.5.0 verdict has no
   cause, so the take says `scout again: this scout predates the frame-by-frame causes`. Run `scout.mjs` again and rebuild the
   plan. Older scouts that said `still` or `(frames)` still take.

@@ -64,7 +64,7 @@ export function filterState(state, origins) {
   };
 }
 
-/** Whether anything of the listed origins would be kept: a cookie, or localStorage with at least one entry. */
+/** Whether the listed origins have a cookie or a localStorage entry in the state; IndexedDB is not counted (from-chrome never reads it). */
 export function hasSignIn(state, origins) {
   const kept = filterState(state, origins);
   return kept.cookies.length > 0 || kept.origins.some((o) => (o.localStorage ?? []).length > 0);
