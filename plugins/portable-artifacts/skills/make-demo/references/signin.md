@@ -1,0 +1,37 @@
+# Signing in for a demo
+
+Read this when step 3 of SKILL.md found no saved session for the demo's origins, or when a reused session has expired. `<skill-dir>` is the folder holding SKILL.md. A demo that needs no sign-in never reaches this file.
+
+## 1. Tell the user, then ask
+
+Scout reads control names and headings on their pages, which can hold private text (a person's name, an account number). It reads no field values, body text or pictures, and masks emails, long numbers and keys. Say that in one message, then offer the two ways below and let them pick. Without their yes, nothing runs.
+
+## 2. First choice: borrow the sign-in from the Chrome they already use
+
+`node <skill-dir>/scripts/session.mjs from-chrome <url> --name <name>` (add `--origin <origin>` for each other origin the site uses).
+
+- They must be signed in to the site in Chrome 144 or later.
+- They open `chrome://inspect/#remote-debugging` in Chrome and turn the toggle on. They click Allow only right after you run the command, and they can turn the toggle off again when it has finished: while it is on, any program on their computer can ask for the Allow dialog.
+- Each run, Chrome shows an Allow dialog and they click Allow; the command waits 60 seconds for it.
+- It copies only the demo's origins into the store, opens one new tab and closes it again, closes no other tab, and does not change their browser's settings. Recording still runs in the bundled browser.
+- If it prints `not signed in to <origin> in Chrome?`, it saved nothing and left any session of that name alone: they sign in to the site in Chrome and run it again.
+
+## 3. Second choice: `login`
+
+Run `node <skill-dir>/scripts/session.mjs login <url> --name <name>` in the background, or have them run it (`--origin <origin>` for each other origin the site uses). A window opens: they sign in and CLOSE it. Quitting the browser saves nothing, and so does closing it with nothing of the site stored (`no sign-in of <origin> when the window closed`); a cookie the page set before they signed in still counts as a sign-in. It gives up after 15 minutes.
+
+## 4. After either command
+
+It prints the name, origins and a cookie count. Add `"session": "<name>"` to `demo.json` and validate again.
+
+## 5. A reused session that has expired
+
+If scout later exits "not signed in" with a session you reused, the sign-in has expired. Offer `from-chrome` or `login` again under the same name (it replaces the file), then run scout again.
+
+## What `from-chrome` reads
+
+It connects once to the running Chrome (stable, default profile; Chrome asks the user to Allow) and keeps the cookies and localStorage of the listed origins only. The whole profile's cookies pass through memory while it filters; nothing else is kept or printed. The command picks the cookies itself: a domain cookie is kept when its domain covers a listed host, a host-only cookie only for that exact host, with no path or port rule. Storage is read in the one tab it opens: every request that tab makes is answered with an empty page, so no request reaches the site and no frame or script of the site runs, except that a service worker the site already installed in this Chrome can answer the tab itself (as when the user opens the site), and it visits each listed origin in turn and reads its localStorage. IndexedDB is not copied; a site that keeps its sign-in only there needs `login`. No other tab is opened or closed, the read stops after 30 seconds, and it disconnects without closing Chrome. It prints counts only. The endpoint is loopback only.
+
+## Where a session is kept
+
+`login` and `from-chrome` write the sign-in state to `demo-sessions/<name>.json` in the plugin data folder when the host sets one, else the user cache folder (`portable-artifacts`), folder mode 0700 and file 0600 (POSIX modes; they do nothing on Windows). Nothing prints its content. A saved session stays until the user asks to remove it with `session.mjs forget <name>`.

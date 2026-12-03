@@ -9,13 +9,14 @@ import { UsageError } from '../../shared/cli.mjs';
 import { SESSION_PATTERN } from './schema.mjs';
 import { isBareOrigin } from './spec.mjs';
 
-const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
 const NAME = new RegExp(SESSION_PATTERN);
 const FILE_VERSION = 1;
 export const LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
-const LOGIN_COMMAND = 'node scripts/session.mjs login <url> --name <name>';
+/** The sign-in command with the script's full path, so the hint works from any folder. */
+export const loginCommand = () => `node ${path.join(SKILL_ROOT, 'scripts', 'session.mjs')} login <url> --name <name>`;
 
 /** The sign-in did not finish, so the store was not touched. The message is fixed text: nothing from the browser goes into it. */
 export class NothingSaved extends Error {
@@ -63,6 +64,12 @@ export function filterState(state, origins) {
   };
 }
 
+/** Whether the listed origins have a cookie, a localStorage entry or an IndexedDB database in the state (only `login` reads IndexedDB). */
+export function hasSignIn(state, origins) {
+  const kept = filterState(state, origins);
+  return kept.cookies.length > 0 || kept.origins.some((o) => (o.localStorage ?? []).length > 0 || (o.indexedDB ?? []).length > 0);
+}
+
 // ---- the store --------------------------------------------------------------------------------------------------------------
 
 /** Keep a state. Written beside and renamed into place. Returns how many cookies were kept (the only thing a command may print of it). */
@@ -96,7 +103,7 @@ function readFile(name, env) {
   try {
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') throw new UsageError(`no saved session named "${name}"; sign in with: ${LOGIN_COMMAND}`);
+    if (error.code === 'ENOENT') throw new UsageError(`no saved session named "${name}"; sign in with: ${loginCommand()}`);
     throw error;
   }
   try {
@@ -105,14 +112,14 @@ function readFile(name, env) {
   } catch {
     // falls through to the same message
   }
-  throw new UsageError(`the saved session "${name}" cannot be read; sign in again with: ${LOGIN_COMMAND}`);
+  throw new UsageError(`the saved session "${name}" cannot be read; sign in again with: ${loginCommand()}`);
 }
 
 /** The stored state cut down to `origins`, for a spec that needs them. Refuses a session saved for fewer origins than the spec visits. */
 export function readSession(name, origins, env = process.env) {
   const saved = readFile(name, env);
   const missing = origins.filter((o) => !saved.origins.includes(o));
-  if (missing.length > 0) throw new UsageError(`the saved session "${name}" does not cover ${missing.join(', ')}; sign in again with --origin for each origin`);
+  if (missing.length > 0) throw new UsageError(`the saved session "${name}" does not cover ${missing.join(', ')}; sign in again, with --origin for each origin: ${loginCommand()}`);
   return filterState(saved.state, origins); // a session saved for A and B does not hand B's cookies to a demo of A
 }
 
@@ -126,8 +133,11 @@ export function forgetSession(name, env = process.env) {
   return true;
 }
 
-/** Name, origins and time of every saved session; never the state. A file that cannot be read is left out. */
-export function listSessions(env = process.env) {
+/**
+ * Name, origins and time of every saved session; never the state. A file that cannot be read is left out.
+ * With `origins`, only sessions saved for every one of them (a session for A and B is listed for A, for B and for A and B).
+ */
+export function listSessions(env = process.env, { origins = [] } = {}) {
   const dir = sessionsDir(env);
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir)
@@ -136,8 +146,8 @@ export function listSessions(env = process.env) {
     .flatMap((f) => {
       const name = f.slice(0, -'.json'.length);
       try {
-        const { origins, savedAt } = readFile(name, env);
-        return [{ name, origins, savedAt }];
+        const { origins: saved, savedAt } = readFile(name, env);
+        return origins.every((o) => saved.includes(o)) ? [{ name, origins: saved, savedAt }] : [];
       } catch {
         return [];
       }
@@ -162,6 +172,7 @@ export function untilClosed(page, { timeoutMs = LOGIN_TIMEOUT_MS } = {}) {
     const watch = (p) => p.on('close', check);
     context.pages().forEach(watch);
     context.on('page', watch);
+    check(); // the window may have closed before the watchers were attached: no close event would ever come
   });
 }
 
@@ -185,6 +196,8 @@ export async function login({ browser, url, origins, untilDone }) {
     } catch {
       throw new NothingSaved('the browser was closed before the sign-in could be read');
     }
+    // An empty file would replace a working session of the same name, so nothing is returned to save.
+    if (!hasSignIn(state, origins)) throw new NothingSaved(`no sign-in of ${origins.join(', ')} when the window closed`);
     return filterState(state, origins);
   } finally {
     await context.close().catch(() => {});

@@ -125,7 +125,7 @@ async function doctorStage(ctx) {
   const required = body.missing.filter((m) => m.required);
   const first = required[0] ?? body.missing[0];
   const message = `${ctx.skill} needs ${required.map((m) => m.id).join(', ')}${first?.why ? `: ${first.why}` : ''}`;
-  return { ok: false, error: { message, hint: manualHint(first?.fix?.manual) ?? `run node ${path.join('scripts', 'doctor.mjs')}` } };
+  return { ok: false, error: { message, hint: manualHint(first?.fix?.manual) ?? `run node ${ctx.script('doctor')}` } };
 }
 
 /** The doctor's fix.manual is an object keyed by platform ({ darwin, linux, win32 }); the hint is the string for this one. */
@@ -144,12 +144,17 @@ async function scriptStage(ctx, stage, args) {
 }
 
 async function checkStage(ctx) {
-  const r = await runChild(ctx.script('check'), [ctx.state.output, '--json'], ctx.signal);
+  const r = await runChild(ctx.script('check'), [ctx.state.output, '--json', ...ctx.flags.check], ctx.signal);
   const body = parseJson(r.stdout);
-  if ((r.status !== 0 && r.status !== 1) || body === null) return { ok: false, error: machineError('check', r, body) };
+  // The check raises its own exit code to the screenshot tool's (2 for "another browser is running"), but it still printed
+  // its verdict: a body with shotsError is a verdict plus a shots failure, never machine trouble.
+  const shotsFailed = typeof body?.shotsError === 'string';
+  if ((r.status !== 0 && r.status !== 1 && !shotsFailed) || body === null) return { ok: false, error: machineError('check', r, body) };
   addFindings(ctx.state, [...(body.errors ?? []).map(mechanical), ...(body.warnings ?? []).map((w) => creative({ message: String(w) }))]);
   if (body.skipped === true) return { skipped: true };
-  return { ok: r.status === 0 && body.ok !== false };
+  if (Array.isArray(body.shots)) ctx.state.shots = body.shots;
+  if (shotsFailed) addFindings(ctx.state, [creative({ path: 'shots', message: body.shotsError })]);
+  return { ok: (shotsFailed || r.status === 0) && body.ok !== false };
 }
 
 /** The stages in order; a stage that cannot go on sets state.error (machine trouble) and the run stops there. */
@@ -166,7 +171,11 @@ async function pipeline(ctx) {
   state.validated = true;
   const built = await stage('build', () => scriptStage(ctx, 'build', flags.build));
   if (typeof built.body?.out === 'string') state.output = built.body.out;
-  if (stopped(built) || flags.noCheck) return;
+  if (stopped(built)) return;
+  if (flags.noCheck) {
+    if (flags.check.length > 0) addFindings(state, [creative({ path: 'shots', message: `${flags.check[0]} was given with --no-check, so the check did not run and no screenshots were taken` })]);
+    return;
+  }
   const checked = await stage('check', () => checkStage(ctx));
   if (checked.error) state.error = checked.error;
 }
@@ -190,6 +199,7 @@ export function formatText(report) {
   for (const f of report.findings) lines.push(`${f.kind}: ${f.path}: ${f.message}${f.fix ? ` (fix: ${f.fix})` : ''}`);
   for (const s of report.stages.filter((x) => x.skipped)) lines.push(`${s.name}: skipped`);
   if (report.output) lines.push(`output: ${report.output}`);
+  for (const shot of report.shots ?? []) lines.push(`shot: ${shot}`);
   return lines.join('\n');
 }
 
@@ -211,7 +221,7 @@ function emit(report, json) {
 
 /**
  * The whole command. `cfg`: { skill, scriptsDir (the skill's scripts folder), extra: [{ name, type, value?, stages }]
- * (the skill's pass-through flags; stages is a list of 'validate' and/or 'build') }.
+ * (the skill's pass-through flags; stages is a list of 'validate', 'build' and/or 'check') }.
  */
 export async function makeMain(argv, cfg) {
   const json = argv.includes('--json');
@@ -240,7 +250,7 @@ export async function makeMain(argv, cfg) {
     const ctx = {
       state, spec, skill: cfg.skill, signal: controller.signal,
       script: (name) => stubs[name] ?? path.join(cfg.scriptsDir, `${name}.mjs`),
-      flags: { validate: stageArgs('validate', parsed.values, table), build: stageArgs('build', parsed.values, table), noCheck: parsed.values['no-check'] === true },
+      flags: { validate: stageArgs('validate', parsed.values, table), build: stageArgs('build', parsed.values, table), check: stageArgs('check', parsed.values, table), noCheck: parsed.values['no-check'] === true },
     };
     await pipeline(ctx);
   } catch (err) {

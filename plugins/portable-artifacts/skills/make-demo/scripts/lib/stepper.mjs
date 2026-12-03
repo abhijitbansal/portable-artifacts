@@ -9,7 +9,7 @@
 //
 // Limits a test shows:
 //  - A page that blocks its thread waiting for Date.now() never ends: each step has a deadline, and past it the context is
-//    closed and step() throws StepTimeout (settle() returns it as capped, reason 'time').
+//    closed and step() throws StepTimeout (settle() returns it as capped, reason 'stuck').
 //  - report() names what still runs in real time: workers, playing video, animated images, SMIL, Web Audio, closed shadow
 //    roots and smooth scrolling. None of them is stepped.
 //  - A document loaded after film time T sees performance.now() near T and Date.now() at startTime + 1000 + T.
@@ -18,6 +18,7 @@
 
 const CLOCK_LEAD_MS = 1000;
 const NETWORK_WAIT_MS = 2000;
+const OLD_REQUEST_MS = 2000;
 const NETWORK_POLL_MS = 5;
 const STEP_DEADLINE_MS = 4000;
 const CLOSE_GRACE_MS = 5000;
@@ -68,7 +69,17 @@ function setupPage() {
   };
   for (const name of ['scrollTo', 'scrollBy', 'scroll']) { smooth(window, name); smooth(Element.prototype, name); }
   smooth(Element.prototype, 'scrollIntoView');
+  // Any change to the DOM sets the flag; settle reads and clears it after each frame (readMutated), to tell background motion from a change.
+  window.__makeDemoMutated = false;
+  new MutationObserver(() => { window.__makeDemoMutated = true; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 }
+
+/** Whether this frame's DOM changed since the last call; clears the flag. */
+const readMutated = () => {
+  const mutated = window.__makeDemoMutated === true;
+  window.__makeDemoMutated = false;
+  return mutated;
+};
 
 /** Add `dt` ms (times the playback rate) to every running animation on the document timeline: the document and open shadow roots. */
 async function syncAnimations(dt) {
@@ -89,6 +100,8 @@ async function syncAnimations(dt) {
   }
   for (const animation of seen) {
     if (animation.playState !== 'running' || animation.timeline !== document.timeline || animation.playbackRate === 0) continue;
+    // An infinite loop is background motion: it holds the first frame it reached, so the picture can settle.
+    if (animation.effect?.getComputedTiming().iterations === Infinity) continue;
     animation.currentTime = (animation.currentTime ?? 0) + dt * animation.playbackRate;
   }
 }
@@ -145,12 +158,47 @@ function withDeadline(promise, ms, label) {
 const liveFrames = (page) => page.frames().filter((frame) => !frame.isDetached());
 const inEveryFrame = (page, fn, arg) => Promise.all(liveFrames(page).map((frame) => frame.evaluate(fn, arg)));
 
-/** Requests started (a running count) and not yet finished (request to its number), so a step can wait for the ones it caused. */
+/**
+ * Requests started (a running count), ended (a running count) and not yet finished (request to { seq, at, responded }: its number,
+ * the wall time it started and whether its headers have come), so a step can wait for the ones it caused. `step` is the request
+ * number at the mark of the current step (markStep, or null); `navSeq` is the number of the last main-frame navigation request.
+ * While a settle runs, `agingUpTo` is the number up to which a request can be background. `counted()` leaves out, once it has been
+ * open OLD_REQUEST_MS (a stream, a long poll):
+ *   - a request at or before `agingUpTo` (it began before the step), and
+ *   - a request on a page the step navigated to (it began after that navigation, which began after the mark) that has its headers.
+ * Every other request is the step's own (its act or its settle) and counts until it ends: a slow fetch still waiting for its headers
+ * is waited for, on a new page too.
+ */
 function watchRequests(page) {
-  const watch = { started: 0, pending: new Map() };
-  page.on('request', (r) => { watch.started += 1; watch.pending.set(r, watch.started); });
-  page.on('requestfinished', (r) => watch.pending.delete(r));
-  page.on('requestfailed', (r) => watch.pending.delete(r));
+  const watch = { started: 0, ended: 0, pending: new Map(), step: null, agingUpTo: null, navSeq: 0 };
+  const end = (r) => { if (watch.pending.delete(r)) watch.ended += 1; };
+  const isMainNavigation = (r) => {
+    try {
+      return r.isNavigationRequest() && r.frame() === page.mainFrame();
+    } catch {
+      return false; // a request with no frame (a popup's first)
+    }
+  };
+  page.on('request', (r) => {
+    watch.started += 1;
+    watch.pending.set(r, { seq: watch.started, at: Date.now(), responded: false });
+    if (isMainNavigation(r)) watch.navSeq = watch.started;
+  });
+  page.on('response', (r) => {
+    const entry = watch.pending.get(r.request());
+    if (entry) entry.responded = true;
+  });
+  page.on('requestfinished', end);
+  page.on('requestfailed', end);
+  const isBackground = ({ seq, at, responded }, now) => {
+    if (watch.agingUpTo === null || now - at < OLD_REQUEST_MS) return false;
+    if (seq <= watch.agingUpTo) return true;
+    return responded && watch.navSeq > watch.agingUpTo && seq > watch.navSeq;
+  };
+  watch.counted = () => {
+    const now = Date.now();
+    return [...watch.pending.values()].filter((entry) => !isBackground(entry, now));
+  };
   return watch;
 }
 
@@ -199,10 +247,18 @@ export async function installStepper(page, { fps = 30, startTime = 0, stepDeadli
     async step(n = 1) {
       for (let i = 0; i < n; i += 1) await guarded(advanceOnce, 'a step');
     },
+    // A step's act begins here, for the next settle(): a request started after this call is the step's own, and the settle waits for
+    // it however long the act ran. A request from before it ages into background (2 s open). If the act opens a page, the requests
+    // of that page age only once they have their headers (a stream), so a slow fetch is still waited for. With no mark, the step
+    // starts when settle() is called (scout's load marks before it opens the page).
+    markStep() {
+      watch.step = watch.started;
+    },
     async report() {
       return sumReports(await inEveryFrame(page, scanRealTime));
     },
-    // `onStep`, when given, is awaited after each advance, before settle's own screenshot (a take stores its frame there).
+    // `onStep`, when given, is awaited after each advance (a take stores its frame there). If it returns a Buffer, that is the picture
+    // settle compares and it takes no shot of its own; any other result leaves settle its own cheap shot.
     async settle({ stillFrames = Math.round(fps * SETTLE_SECONDS), maxFrames = Math.round(fps * SETTLE_CAP_SECONDS), maxRealMs = SETTLE_REAL_CAP_MS, onStep = null } = {}) {
       return settleLoop({ stillFrames, maxFrames, maxRealMs }, { page, watch, guarded, advanceOnce, countTimersDue, onStep });
     },
@@ -230,7 +286,7 @@ function createDriver(page, watch, { fps, stepDeadlineMs }) {
   // Waits only for requests started since the last step: a request that never ends (a stream) must not stall every frame.
   async function waitForNetwork() {
     const deadline = Date.now() + NETWORK_WAIT_MS;
-    const caused = () => [...watch.pending.values()].some((seq) => seq > state.drained);
+    const caused = () => watch.counted().some(({ seq }) => seq > state.drained);
     while (caused() && Date.now() < deadline) await wait(NETWORK_POLL_MS);
   }
 
@@ -262,32 +318,56 @@ function createDriver(page, watch, { fps, stepDeadlineMs }) {
   return { advanceOnce, guarded, now: () => filmMs(state.frames), timerErrors: () => [...state.timerErrors] };
 }
 
-/** Step until the picture is still for `stillFrames` frames with nothing pending, or a cap. Never throws for a stuck page. */
+/**
+ * Step until the page is at rest for `stillFrames` frames, or a cap. Never throws for a stuck page. Two ways to be at rest, both with
+ * no request started, ended or open, and no timer due. Which open requests count is in watchRequests (a stream open 2 s or more is
+ * background); `pendingRequests` is the number that count:
+ *   'still'  the picture is the same every frame;
+ *   'quiet'  the DOM did not change either: pixels that move with no DOM, request or timer activity are background motion.
+ * A reason of 'frames' or 'time' (the real-time cap, page open) is a cap with the page still busy; 'stuck' is a step that missed its
+ * deadline (the context is closed). `onStep()` may return the frame's picture (a Buffer): settle then compares it, and takes none.
+ */
 async function settleLoop({ stillFrames, maxFrames, maxRealMs }, { page, watch, guarded, advanceOnce, countTimersDue, onStep }) {
   const began = Date.now();
   let previous = null;
   let still = 0;
+  let quiet = 0;
   let used = 0;
-  const result = (capped, reason) => ({ frames: used, capped, reason, pendingRequests: watch.pending.size, timersDue: capped ? lastTimersDue : 0 });
   let lastTimersDue = 0;
+  let lastEnded = watch.ended;
+  // The mark is for one settle: once it returns, a later settle with no mark starts its step when it is called. A settle that throws
+  // (a navigation destroyed the page under it) keeps the mark, so the retry still belongs to the same step.
+  const result = (capped, reason) => {
+    const outcome = { frames: used, capped, reason, pendingRequests: watch.counted().length, timersDue: capped ? lastTimersDue : 0 };
+    watch.step = null;
+    return outcome;
+  };
+  watch.agingUpTo = watch.step ?? watch.started;
   try {
-    while (still < stillFrames) {
+    while (still < stillFrames && quiet < stillFrames) {
       if (used >= maxFrames) return result(true, 'frames');
       if (Date.now() - began >= maxRealMs) return result(true, 'time');
       const { startedRequests } = await guarded(advanceOnce, 'a settle step');
       used += 1;
-      if (onStep) await onStep();
-      const shot = await guarded(() => page.screenshot(SETTLE_SHOT), 'a settle screenshot');
+      const mutated = (await guarded(() => inEveryFrame(page, readMutated), 'reading changes')).some(Boolean);
+      const kept = onStep ? await onStep() : undefined;
+      // The take's own cover is drawn and removed inside onStep: that is not the page changing.
+      if (onStep) await guarded(() => inEveryFrame(page, readMutated), 'reading changes');
+      const shot = Buffer.isBuffer(kept) ? kept : await guarded(() => page.screenshot(SETTLE_SHOT), 'a settle screenshot');
       lastTimersDue = await guarded(countTimersDue, 'reading timers');
-      const same = previous !== null && shot.equals(previous) && startedRequests === 0 && watch.pending.size === 0 && lastTimersDue === 0;
-      still = same ? still + 1 : 0;
+      const idle = startedRequests === 0 && watch.counted().length === 0 && watch.ended === lastEnded && lastTimersDue === 0;
+      lastEnded = watch.ended;
+      still = previous !== null && idle && shot.equals(previous) ? still + 1 : 0;
+      quiet = previous !== null && idle && !mutated ? quiet + 1 : 0;
       previous = shot;
     }
+    return result(false, still >= stillFrames ? 'still' : 'quiet');
   } catch (error) {
-    if (error instanceof StepTimeout) return result(true, 'time');
+    if (error instanceof StepTimeout) return result(true, 'stuck');
     throw error;
+  } finally {
+    watch.agingUpTo = null;
   }
-  return result(false, 'still');
 }
 
 /** Start an eased scroll to `y` over `seconds`, driven by requestAnimationFrame so it follows the page clock or real time. */

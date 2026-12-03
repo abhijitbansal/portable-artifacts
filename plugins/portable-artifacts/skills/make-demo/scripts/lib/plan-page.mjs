@@ -7,6 +7,7 @@
 import { agentText } from '../../shared/agent-text.mjs';
 import { maskedAddress } from './digest.mjs';
 import { MAX_HEIGHT } from './shot.mjs';
+import { steppedForm } from './stepped-cause.mjs';
 import { cutLeft } from './text-cut.mjs';
 
 const TEXT_MAX = 80;
@@ -100,7 +101,14 @@ const changeRow = (row, ctx) => [row.n, row.effect, row.useCase, row.do, targetC
 
 // ---- sections ----------------------------------------------------------------------------------------------------------------
 
-function summary(spec, rows, hash) {
+// The third point of the summary: whether the first page went still under the stepped clock, and what the take does about it.
+function steppedPoint(stepped) {
+  const { kind, cause } = steppedForm(stepped);
+  if (kind === 'still') return 'Frame by frame: still.';
+  return kind === 'note' ? `Frame by frame: did not go still (${cause}); the take records it anyway.` : `Frame by frame: cannot be taken (${cause}).`;
+}
+
+function summary(spec, scout, rows, hash) {
   const counts = tally(rows);
   const text = `Nothing has been clicked. Approving this page approves exactly these ${rows.length} rows, bound by the hash ${code(hash)}. After your yes, the take records exactly these rows.`;
   return {
@@ -108,6 +116,7 @@ function summary(spec, rows, hash) {
     points: [
       `Site ${code(new URL(spec.source.url).host)}, rights ${spec.rights}, session ${spec.session ?? 'none'}.`,
       `${counts.look} look, ${counts.change} change, ${counts.danger} danger.`,
+      steppedPoint(scout.stepped),
       'Each danger row has its own approval below.',
       'Answer every approval row before you choose Approve.',
     ],
@@ -143,7 +152,7 @@ function changesTable(rows, ctx) {
 function intentNote(rows) {
   const intents = rows.filter((r) => r.intent !== null);
   if (intents.length === 0) return [];
-  return [{ type: 'callout', tone: 'warn', title: 'Intent rows cannot run yet', text: `${plural(intents.length, 'row')} not seen yet. Each one counts as a change and cannot run until it names a target scout saw.` }];
+  return [{ type: 'callout', tone: 'warn', title: 'Intent rows cannot run yet', text: `${plural(intents.length, 'row')} not seen yet. Each one counts as a change and cannot run until it names a target scout saw; the take skips the rest of this use case here.` }];
 }
 
 function images(rows, ctx) {
@@ -216,7 +225,7 @@ export function planPage(spec, scout, result, pictures = new Map()) {
     meta: { status: 'Needs your approval' },
     ...(spec.generatedBy === undefined ? {} : { generatedBy: spec.generatedBy }),
     sections: [
-      summary(spec, rows, hash),
+      summary(spec, scout, rows, hash),
       ...intentNote(rows),
       ...useCaseTables(spec, rows, ctx),
       ...changesTable(rows, ctx),

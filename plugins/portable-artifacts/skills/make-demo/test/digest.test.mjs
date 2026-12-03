@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { walkTree, controlOf, maskDigest, readControls, CONTROL_CAP } from '../scripts/lib/digest.mjs';
-import { printDigest, PRINT_BYTES } from '../scripts/lib/digest-print.mjs';
+import { printDigest, PRINT_BYTES, steppedLine } from '../scripts/lib/digest-print.mjs';
 
 const box = (x = 0, y = 0, width = 100, height = 20) => ({ x, y, width, height });
 const facts = (over) => ({ tag: 'button', type: null, hrefAttr: null, href: null, newTab: false, download: false, expandable: false, submits: false, formAction: null, formMethod: null, scripted: false, css: 'html > body:nth-of-type(1)', ...over });
@@ -287,4 +287,16 @@ test('printDigest prints the wall note, the video flag and what the page did on 
   assert.match(text, /sockets 1/);
   assert.match(text, /refused move: left to http:\/\/other\.test \(GET \/foreign\/\)/);
   assert.match(text, /refused move: POST http:\/\/h\.test\/pay \(not a GET\)/);
+});
+
+test('steppedLine: still, a note for a page the take films anyway, and cannot be taken for the causes the take refuses', () => {
+  assert.equal(steppedLine({ ok: true, cause: 'still', reason: 'still' }), 'frame by frame: still');
+  for (const cause of ['loop', 'requests', 'timers', 'error']) {
+    assert.equal(steppedLine({ ok: false, cause, reason: 'x' }), `frame by frame: note — ${cause}`, cause);
+  }
+  for (const cause of ['video', 'stuck']) {
+    assert.equal(steppedLine({ ok: false, cause, reason: 'x' }), `frame by frame: cannot be taken — ${cause}`, cause);
+  }
+  assert.equal(steppedLine({ ok: false, reason: 'did not go still (time)' }), 'frame by frame: cannot be taken — legacy-time');
+  assert.equal(steppedLine(undefined), 'frame by frame: cannot be taken — missing');
 });

@@ -163,8 +163,35 @@ function takeRoute(world, req, res, pathname) {
   return true;
 }
 
+const LATE_DATA_MS = 3000;
+const MAX_LATE_DATA_MS = 10000;
+const BLOCK_SCRIPT_MS = 300; // /slow/block.js: an empty script that holds the parser, so a fetch before it starts before domcontentloaded
+
+/** The reply delay: `?ms=` of the request as an integer clamped to 1..MAX_LATE_DATA_MS, else LATE_DATA_MS. */
+function lateDelay(req) {
+  const asked = Number.parseInt(new URL(req.url, 'http://fixture.invalid').searchParams.get('ms'), 10);
+  return Number.isNaN(asked) || asked < 1 ? LATE_DATA_MS : Math.min(asked, MAX_LATE_DATA_MS);
+}
+
+/** Replies that take time: /slow/late-data answers after `lateDelay` of wall time; /slow/stream sends one chunk and is held open. */
+function slowRoute(req, res, pathname) {
+  if (pathname === '/slow/late-data') {
+    setTimeout(() => send(res, 200, 'Late reply arrived', 'text/plain'), lateDelay(req));
+    return true;
+  }
+  if (pathname === '/slow/block.js') {
+    setTimeout(() => send(res, 200, '', TYPES['.js']), BLOCK_SCRIPT_MS);
+    return true;
+  }
+  if (pathname !== '/slow/stream') return false;
+  res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+  res.write('first chunk\n');
+  return true;
+}
+
 /** Pages made by a handler, not read from a file. */
-function dynamicRoute(world, res, pathname) {
+function dynamicRoute(world, req, res, pathname) {
+  if (slowRoute(req, res, pathname)) return true;
   const seen = (p) => world.log.filter((r) => r.path === p).length;
   if (pathname === '/wall/') return send(res, 403, wallPage);
   if (pathname === '/trap/needs-login') return send(res, 302, '', HTML, { location: '/login/' });
@@ -180,7 +207,7 @@ function handleMain(world, req, res) {
   const pathname = pathOf(req);
   if (pathname === null) return send(res, 400, 'bad request', 'text/plain');
   world.log.push({ method: req.method, path: pathname });
-  if (dynamicRoute(world, res, pathname) || loginRoute(world, req, res, pathname) || dangerRoute(world, req, res, pathname) || takeRoute(world, req, res, pathname)) return true;
+  if (dynamicRoute(world, req, res, pathname) || loginRoute(world, req, res, pathname) || dangerRoute(world, req, res, pathname) || takeRoute(world, req, res, pathname)) return true;
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed', 'text/plain');
   const file = fileFor(pathname);
   if (!file) return send(res, 404, NOT_FOUND_PAGE);

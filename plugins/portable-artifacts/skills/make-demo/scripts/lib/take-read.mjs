@@ -1,10 +1,10 @@
 // A take folder read for the film: only what the draft needs from take.json (the ids, verbs, boxes, frame numbers and text sizes of the finished steps, the
-// viewport, whether it was signed in, which plan it was of, where it stopped). Nothing else is read; make-motion's own readTake checks the frames at render.
+// viewport, whether it was signed in, which plan it was of, where it stopped, which use cases it skipped and why). Nothing else is read; make-motion's own readTake checks the frames at render.
 // A take folder that links out of the demo folder, a take.json over 8 MiB (refused by size, before it is read) or one that is not what
 // take.md says is refused with { path, message }.
 import fs from 'node:fs';
 import path from 'node:path';
-import { agentJson } from '../../shared/agent-text.mjs';
+import { agentJson, agentText } from '../../shared/agent-text.mjs';
 import { ID_PATTERN, VERBS } from './schema.mjs';
 import { Refused, isInside } from './demo-out.mjs';
 
@@ -120,8 +120,24 @@ function stoppedOf(stopped) {
   return stopped.row;
 }
 
+const SKIPPED_MAX = 200;
+const REASON_MAX = 200;
+
+/** `skipped`: absent (a take from before skips) reads []; else a list of { useCase, row, reason }, the ids checked and the reason written out through agentText. */
+function skippedOf(raw) {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > SKIPPED_MAX) throw refuse('skipped', `is not a list of at most ${SKIPPED_MAX} entries`);
+  return raw.map((entry, i) => {
+    if (entry === null || typeof entry !== 'object') throw refuse(`skipped[${i}]`, 'is not an object');
+    for (const field of ['useCase', 'row']) {
+      if (typeof entry[field] !== 'string' || !ID.test(entry[field])) throw refuse(`skipped[${i}].${field}`, `${agentJson(entry[field], { max: ECHO_MAX })} is not an id`);
+    }
+    return { useCase: entry.useCase, row: entry.row, reason: agentText(String(entry.reason ?? ''), { max: REASON_MAX }) };
+  });
+}
+
 /**
- * { dir, signedIn, planKey, stoppedAt, frames, viewport: { width, height }, steps: [{ id, do, hasBox, settledIndex, startFrame, actFrame, boxMoved, box, textPx }] } of `<demoDir>/<name>`; a Refused (with { path, message })
+ * { dir, signedIn, planKey, stoppedAt, skipped: [{ useCase, row, reason }], frames, viewport: { width, height }, steps: [{ id, do, hasBox, settledIndex, startFrame, actFrame, boxMoved, box, textPx }] } of `<demoDir>/<name>`; a Refused (with { path, message })
  * when it is not a take of this folder. `frames` are file names under `<dir>/frames`; `settledIndex` is the step's own picture in them.
  * `startFrame` and `actFrame` are film frame numbers (0 to frames.length; frame k is the picture frames[k - 1], as settledIndex is settleFrame - 1; 0 is a page load before the first picture),
  * `boxMoved` whether the control had moved when the pointer arrived (absent reads false). `box` is { x, y, width, height } in CSS px (where the control was when the act began) or null; `textPx` is a number or null. Every number is range-checked and refused, never clamped.
@@ -134,7 +150,8 @@ export function readDemoTake(demoDir, name) {
   if (typeof raw.signedIn !== 'boolean') throw refuse('signedIn', 'is not true or false');
   if (typeof raw.planKey !== 'string') throw refuse('planKey', 'is not a string');
   const stoppedAt = stoppedOf(raw.stopped ?? null);
+  const skipped = skippedOf(raw.skipped);
   const frames = framesOf(raw.frames);
   const viewport = viewportOf(raw.viewport);
-  return { dir: path.join(demoDir, name), signedIn: raw.signedIn, planKey: raw.planKey, stoppedAt, frames, viewport, steps: raw.steps.map(stepOf(frames.length)) };
+  return { dir: path.join(demoDir, name), signedIn: raw.signedIn, planKey: raw.planKey, stoppedAt, skipped, frames, viewport, steps: raw.steps.map(stepOf(frames.length)) };
 }

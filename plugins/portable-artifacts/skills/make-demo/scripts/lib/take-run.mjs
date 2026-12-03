@@ -5,11 +5,13 @@
 // date on the page is today's (a test passes a fixed one and gets the same frames every time). `limits` is { filmSeconds, bytes }.
 // `again` is the list of rows that run a second time (takeDir).
 //
-// The take ENDS, keeping the frames so far, with `stopped: { row, reason }` when: a row is an intent row (`not seen yet`); the live
-// control is not the approved one (take-act.mjs: `no match`, `2 matches`, `the control changed: <field>`, ...); a move off the origins
+// A row that is an intent row (`not seen yet`), or whose live control is not the approved one (take-act.mjs ActRefused: `no match`,
+// `2 matches`, `the control changed: <field>`, ...), does not end the take: the rest of its use case is passed over, `skipped` gets
+// { useCase, row, reason } and the take goes on at the next use case (whose first row is a goto). The row is not in `steps`.
+// The take ENDS, keeping the frames so far, with `stopped: { row, reason }` when: a move off the origins
 // was refused (the page is left on the browser's error page); a `look` row was followed by a write to an origin of the demo that scout
-// did not list on any scouted page (the request has gone by then); the page is stuck (a StepTimeout, or a settle capped by
-// 'time' that left the context closed: `the page is stuck`); the page is on an origin that is not the demo's after a row, a server redirect (`the page moved to <origin>`);
+// did not list on any scouted page (the request has gone by then); the page is stuck (a StepTimeout, or a settle that ended
+// 'stuck', its context closed: `the page is stuck`); the page is on an origin that is not the demo's after a row, a server redirect (`the page moved to <origin>`);
 // 180 s of film time (`film time cap`); 3 GB of distinct frames (`size cap`). Whether the row that stops is in `steps` depends on the stop:
 // a row that never ran (an intent row, a control that is not the approved one) or that was cut off by an error or a cap is NOT in `steps`
 // (the frames it made are in `frames`); a row that ran to its end and was judged afterwards (a refused move, a look row's write, a stuck
@@ -80,6 +82,8 @@ function frameTaker({ page, stepper, store, signedIn, mask, limits, tally }) {
     store.add(picture);
     if (stepper.now() > limits.filmSeconds * MS_PER_SECOND) throw new TakeLimit('film time cap');
     if (store.bytes() > limits.bytes) throw new TakeLimit('size cap');
+    // Nothing was covered, so the picture is the unmasked page: settle compares it instead of taking a shot of its own.
+    return covers ? undefined : picture;
   };
 }
 
@@ -130,12 +134,11 @@ function movedOff(ctx, row) {
 }
 
 /**
- * The settle ended capped by 'time' on a step that missed its deadline: the stepper closed the context (`page.isClosed()`), so the page is
- * stuck. A frame cap (still animating) is not a stop; nor is a settle that ran into its 20 s real-time cap with the page still open (a page
- * that animates is slow to film at scale 3 and can reach that cap before its 240 frames: the take of /slow/poll in take-stops-browser takes
- * 20.0 s in all, against that 20 s cap).
+ * The settle ended 'stuck': a step missed its deadline and the stepper closed the context, so the page is stuck. A frame cap (still
+ * animating) is not a stop; nor is 'time', the 20 s real-time cap with the page still open (a page that animates is slow to film at
+ * scale 3 and can reach that cap before its 240 frames: the take of /slow/poll in take-stops-browser takes 20.0 s in all).
  */
-const stuck = (ctx, row, result) => (result.settle?.capped === true && result.settle.reason === 'time' && ctx.page.isClosed() ? { row: row.id, reason: 'the page is stuck' } : null);
+const stuck = (ctx, row, result) => (result.settle?.reason === 'stuck' ? { row: row.id, reason: 'the page is stuck' } : null);
 
 /**
  * A `look` row that was followed by a write to an origin of the demo that scout did not list on ANY scouted page of scout.json. The
@@ -185,9 +188,9 @@ async function textSizeOf(page, box) {
   }
 }
 
-/** One row: null when the take goes on, or the `stopped` it ends with. */
+/** One row: null when the take goes on, or { row, reason, skippable }. Only the intent stop and an ActRefused are skippable. */
 async function runRow(ctx, row) {
-  if (!isMissing(row.intent)) return { row: row.id, reason: NOT_SEEN };
+  if (!isMissing(row.intent)) return { row: row.id, reason: NOT_SEEN, skippable: true };
   const before = { refused: ctx.seen.refused.length, writes: new Map(ctx.seen.writes) };
   const scoutPage = ctx.scout.pages.find((p) => p.id === row.pageId) ?? null;
   let result;
@@ -196,18 +199,27 @@ async function runRow(ctx, row) {
     result = await act(ctx.page, ctx.stepper, row, { signedIn: ctx.signedIn, pointer: ctx.pointer, onFrame: ctx.onFrame, onActStart, scoutPage });
   } catch (error) {
     await keepDownloads(ctx, row);
-    return { row: row.id, reason: reasonOf(error, ctx.signedIn) };
+    if (error instanceof ActRefused && error.pointer !== null) ctx.pointer = error.pointer;
+    return { row: row.id, reason: reasonOf(error, ctx.signedIn), skippable: error instanceof ActRefused };
   }
   ctx.pointer = result.pointer;
   ctx.steps.push(stepEntry(row, result, ctx, await textSizeOf(ctx.page, result.box)));
   await keepDownloads(ctx, row);
-  return stuck(ctx, row, result) ?? movedAway(ctx, row, before) ?? movedOff(ctx, row) ?? sentWrite(ctx, row, before);
+  const after = stuck(ctx, row, result) ?? movedAway(ctx, row, before) ?? movedOff(ctx, row) ?? sentWrite(ctx, row, before);
+  return after && { ...after, skippable: false };
 }
 
+/** Every row in order. A skippable stop is recorded in `ctx.skipped` and the rest of its use case is passed over; any other stop ends the take. */
 async function runRows(ctx, rows) {
+  const skipping = new Set();
   for (const row of rows) {
-    const stopped = await runRow(ctx, row);
-    if (stopped) return stopped;
+    if (skipping.has(row.useCase)) continue;
+    const stop = await runRow(ctx, row);
+    if (!stop) continue;
+    const { skippable, ...stopped } = stop;
+    if (!skippable) return stopped;
+    ctx.skipped.push({ useCase: row.useCase, ...stopped });
+    skipping.add(row.useCase);
   }
   return null;
 }
@@ -240,6 +252,7 @@ function describe(ctx, { hash, startedAt, viewport, stopped, again }) {
     steps: ctx.steps,
     ran: ctx.ran,
     stopped,
+    skipped: ctx.skipped,
     again,
     seen: {
       origins: [...origins].sort(),
@@ -266,7 +279,7 @@ export async function runTake({ browser, spec, scout, rows, hash, state = null, 
     const store = frameStore(path.join(dir, 'frames'));
     const tally = { covered: 0 };
     const onFrame = frameTaker({ page: visit.page, stepper, store, signedIn, mask: spec.mask ?? [], limits: caps, tally });
-    const ctx = { page: visit.page, seen: visit.seen, stepper, store, tally, onFrame, signedIn, origins, scout, dir, pointer: null, steps: [], ran: [], downloads: [], contacted: watchOrigins(visit.context) };
+    const ctx = { page: visit.page, seen: visit.seen, stepper, store, tally, onFrame, signedIn, origins, scout, dir, pointer: null, steps: [], ran: [], skipped: [], downloads: [], contacted: watchOrigins(visit.context) };
     const stopped = await runRows(ctx, rows);
     return describe(ctx, { hash, startedAt: began.toISOString(), viewport, stopped, again });
   } finally {

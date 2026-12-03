@@ -7,6 +7,7 @@ import { agentJson } from '../../shared/agent-text.mjs';
 import { DEFAULT_LOOK } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { problems } from './film-draft.mjs';
+import { skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
 import { recapShot } from './promo-recap.mjs';
@@ -134,7 +135,7 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const shared = share(chosen);
   const steps = shared.flatMap((u) => u.kept);
   const left = shared.flatMap((u) => u.left);
-  const notes = [...choiceNotes];
+  const notes = [...choiceNotes, ...skippedNotes(take)];
   if (left.length > 0) notes.push(`the promo holds at most ${PROMO_STEPS_MAX} steps: left out ${left.map((s) => s.step.id).join(', ')}`);
   for (const { step, part } of steps) {
     const note = textNote(step, part, take.viewport, format);

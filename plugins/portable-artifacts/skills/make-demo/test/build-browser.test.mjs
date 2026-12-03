@@ -111,7 +111,27 @@ test('build --json prints what make-explainer prints: one object with ok and out
   assert.ok(fs.existsSync(body.out));
 });
 
-test('build with no --out writes the page beside demo.json, so two demos never share a file', { timeout: 180000 }, async () => {
+test('build --json warnings carry the stepped note, and make --json reports it as a creative finding', { timeout: 240000 }, async () => {
+  const dir = copyOfScouted('stepped-note');
+  const scoutFile = path.join(dir, 'scout', 'scout.json');
+  const scout = JSON.parse(fs.readFileSync(scoutFile, 'utf8'));
+  scout.stepped = { ok: false, cause: 'loop', reason: 'did not go still (frames)', realTime: null, quiet: false };
+  fs.writeFileSync(scoutFile, JSON.stringify(scout));
+  const built = await run(script('build'), [path.join(dir, 'demo.json'), '--out', path.join(dir, 'out'), '--json']);
+  assert.equal(built.code, 0, built.stdout + built.stderr);
+  await quiet();
+  const body = JSON.parse(built.stdout.trim());
+  assert.equal(body.ok, true);
+  assert.ok(fs.existsSync(body.out));
+  assert.deepEqual(body.warnings.filter((w) => w.path === 'scout.stepped'), [{ path: 'scout.stepped', message: 'frame by frame: note — loop' }]);
+  const made = await run(script('make'), [path.join(dir, 'demo.json'), '--json', '--no-check', '--out', path.join(dir, 'made')]);
+  assert.equal(made.code, 0, made.stdout + made.stderr);
+  await quiet();
+  const found = JSON.parse(made.stdout.trim()).findings.filter((f) => f.path === 'scout.stepped');
+  assert.deepEqual(found.map((f) => [f.kind, f.message]), [['creative', 'frame by frame: note — loop']]);
+});
+
+test('build with no --out writes the page beside demo.json, so two demos never share a file',{ timeout: 180000 }, async () => {
   const dir = copyOfScouted('default-out');
   const r = await run(script('build'), [path.join(dir, 'demo.json'), '--json']);
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -228,6 +248,21 @@ test('make --json on {} exits 1 with one JSON object; on a good demo it builds t
   assert.equal(report.ok, true);
   assert.deepEqual(report.stages.map((s) => s.name), ['doctor', 'validate', 'build']);
   assert.ok(fs.existsSync(report.output));
+});
+
+test('make --json --shots <dir> checks the page once and reports the PNG paths in shots', { timeout: 300000 }, async () => {
+  const dir = copyOfScouted('make-shots');
+  const shotsDir = path.join(dir, 'shots');
+  await quiet();
+  const made = await run(script('make'), [path.join(dir, 'demo.json'), '--json', '--out', path.join(dir, 'out'), '--shots', shotsDir]);
+  await quiet();
+  assert.equal(made.code, 0, made.stdout + made.stderr);
+  const report = JSON.parse(made.stdout.trim());
+  assert.deepEqual(report.stages.map((s) => s.name), ['doctor', 'validate', 'build', 'check']);
+  assert.ok(Array.isArray(report.shots) && report.shots.length >= 1, `shots: ${JSON.stringify(report.shots)}`);
+  for (const shot of report.shots) {
+    assert.ok(path.isAbsolute(shot) && shot.endsWith('.png') && fs.existsSync(shot), `a PNG on disk: ${shot}`);
+  }
 });
 
 test('check passes its arguments to make-explainer: a built plan page passes, a missing file is a usage error', { timeout: 240000 }, async () => {

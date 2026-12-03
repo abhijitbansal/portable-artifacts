@@ -39,6 +39,7 @@ test('a good take reads: ids, verbs, boxes, textPx, viewport, plan key, signed-i
     signedIn: false,
     planKey: 'demo-abc',
     stoppedAt: null,
+    skipped: [],
     frames: FRAMES,
     viewport: VIEWPORT,
     steps: [
@@ -51,6 +52,22 @@ test('a good take reads: ids, verbs, boxes, textPx, viewport, plan key, signed-i
   assert.equal(stopped.stoppedAt, 'add');
   assert.equal(stopped.signedIn, true);
   assert.ok(!JSON.stringify(stopped).includes('ignore'), 'the stop reason is never read');
+});
+
+test('skipped: absent reads [], a list is read as { useCase, row, reason } with the reason through agentText, anything else is refused at skipped', () => {
+  assert.deepEqual(readDemoTake(demo, 'take-1').skipped, []);
+  makeTake('take-130', take({ skipped: [{ useCase: 'a', row: 'x', reason: 'not seen yet' }] }));
+  assert.deepEqual(readDemoTake(demo, 'take-130').skipped, [{ useCase: 'a', row: 'x', reason: 'not seen yet' }]);
+  makeTake('take-131', take({ skipped: [{ useCase: 'a', row: 'x', reason: 'the control changed\n‮txt.exe' }] }));
+  assert.equal(readDemoTake(demo, 'take-131').skipped[0].reason, 'the control changed\\u{000a}\\u{202e}txt.exe');
+  makeTake('take-132', take({ skipped: 'x' }));
+  refusedAt(() => readDemoTake(demo, 'take-132'), 'take.skipped');
+  makeTake('take-133', take({ skipped: [{ useCase: 'A B', row: 'x', reason: 'r' }] }));
+  refusedAt(() => readDemoTake(demo, 'take-133'), 'take.skipped[0].useCase');
+  makeTake('take-134', take({ skipped: [{ useCase: 'a', row: 'NOT AN ID', reason: 'r' }] }));
+  refusedAt(() => readDemoTake(demo, 'take-134'), 'take.skipped[0].row');
+  makeTake('take-135', take({ skipped: [null] }));
+  refusedAt(() => readDemoTake(demo, 'take-135'), 'take.skipped[0]');
 });
 
 test('a take folder that is a link to a folder outside the demo folder is refused', () => {

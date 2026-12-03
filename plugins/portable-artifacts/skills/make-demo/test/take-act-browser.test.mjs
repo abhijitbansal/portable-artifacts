@@ -144,6 +144,31 @@ test('a goto opens the address under the stepper', T, async () => {
   });
 });
 
+test('a goto to a page that fetches its content on load (3.5 s reply) is settled with the content in it', T, async () => {
+  await run([{ id: 'n', do: 'goto', value: '/slow/load-fetch.html' }], async ({ page }, [result]) => {
+    assert.equal(await text(page, '#out'), 'Late reply arrived');
+    assert.equal(result.settle.capped, false);
+  });
+});
+
+test('a click whose page navigates from a timer to a page that fetches on load: the settle retry still waits for that fetch', T, async () => {
+  sites.reset();
+  sites.rewriteHtml((html) => html.replace("location.assign('next.html')", "location.assign('/slow/load-fetch.html')"));
+  const visit = await openVisit(browser, { viewport: VIEWPORT, origins: [sites.origin], scale: SCALE, posts: true, downloads: true });
+  try {
+    const stepper = await installStepper(visit.page, { fps: 30 });
+    await visit.page.goto(`${sites.origin}/take/`, { waitUntil: 'domcontentloaded' });
+    await stepper.settle();
+    const [row] = rowsFor([{ id: 'z', do: 'click', target: byName('button', 'Leave later') }]);
+    const result = await act(visit.page, stepper, row, { signedIn: false, pointer: null, scoutPage });
+    assert.equal(new URL(visit.page.url()).pathname, '/slow/load-fetch.html');
+    assert.equal(await text(visit.page, '#out'), 'Late reply arrived');
+    assert.equal(result.settle.capped, false);
+  } finally {
+    await visit.context.close();
+  }
+});
+
 test('a click on a link lands on the next page, and the page is read once it has settled', T, async () => {
   await run([{ id: 'l', do: 'click', target: byName('link', 'Next page') }], async ({ page }, [result]) => {
     assert.equal(new URL(page.url()).pathname, '/take/next.html');

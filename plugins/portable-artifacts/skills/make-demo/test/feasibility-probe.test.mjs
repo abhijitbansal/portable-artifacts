@@ -45,9 +45,12 @@ test('/spa/ is steppable when scrolled and hovered', async () => {
   assert.equal(record.verdict, 'no difference found', record.why.join('; '));
 });
 
-test('/canvas/ is steppable', async () => {
+// Settle ends a canvas loop as quiet after 1 s (limits.md: background motion counts as still), so the stepped picture of the 2 s draw
+// is the half-drawn chart while the real runs wait for the finished one: the probe reports that as a difference.
+test('/canvas/ is cut mid-draw by a quiet settle, and the probe says so', async () => {
   const record = await probeSite(browser, entry('canvas', '/canvas/', [scroll(0, 0.5)]), outDir);
-  assert.equal(record.verdict, 'no difference found', record.why.join('; '));
+  assert.equal(record.verdict, 'difference found', record.why.join('; '));
+  assert.ok(record.steps.every((s) => ['still', 'quiet'].includes(s.settle.reason)));
 });
 
 test('/wall/ is not-steppable and the reason names the status', async () => {
@@ -190,11 +193,13 @@ test('a page whose block jumps to a new place forever is not steppable: the step
   assert.equal(record.verdict, 'difference found', whyText(record));
 });
 
-test('a spinner that outlasts every run is compared as it stands and the record says it loops (B3)', { timeout: 120000 }, async () => {
+// Settle now treats an infinite CSS loop as still (the stepper holds it at its first frame), so only the real-time runs, which have no
+// such rule, give up waiting: the stepped run has a settled picture and the real ones do not, so the probe cannot compare them.
+test('a spinner that outlasts every real run settles in the stepped run, and the probe cannot compare them (B3)', { timeout: 120000 }, async () => {
   const record = await probeTrap('stuck', 'stuck');
-  assert.equal(record.verdict, 'no difference found', whyText(record));
-  assert.match(whyText(record), /loops/);
-  assert.ok(record.steps.every((s) => s.settle.capped && s.settleRealTime.capped), 'every run gave up waiting');
+  assert.equal(record.verdict, 'inconclusive', whyText(record));
+  assert.match(whyText(record), /no settled picture/);
+  assert.ok(record.steps.every((s) => !s.settle.capped && s.settleRealTime.capped), 'only the real runs gave up waiting');
 });
 
 test('a control the stepped run never shows is not-steppable, naming the run (B9)', async () => {

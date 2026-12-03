@@ -84,7 +84,7 @@ It refuses, with the path and the cause:
 - A take step the plan does not have, a fact whose `from` is an address scout did not read, a `take.json` that is a link out of
   the demo folder or over 8 MiB, and an `--out` that exists, is not `.json` or sits outside the demo folder.
 
-Notes are not refusals: a use case left out (no finished step), a take that stopped (the row it stopped at), no ending. A film from
+Notes are not refusals: a use case left out (no finished step), a use case skipped (the row it was skipped from and why), a take that stopped (the row it stopped at), no ending. A film from
 a take that stopped plays the steps that finished.
 
 A short vertical promo from the same take is another command, `film.mjs ... --promo`: read `references/promo.md`.

@@ -30,7 +30,7 @@ const baseSpec = (over = {}) => ({
 const stepOf = (id, doVerb, hasBox) => ({ id, do: doVerb, hasBox });
 const STEPS = [stepOf('open', 'goto', false), stepOf('card', 'hover', true), stepOf('buy', 'click', true), stepOf('open2', 'goto', false), stepOf('field', 'type', true)];
 const SCOUT = { pages: [{ url: START }, { url: `${START}cart` }] };
-const takeOf = (spec, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, steps: STEPS, planKey: `demo-${planHash(spec, ROWS)}`, ...over });
+const takeOf = (spec, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, skipped: [], steps: STEPS, planKey: `demo-${planHash(spec, ROWS)}`, ...over });
 const draft = (spec, over = {}, rows = ROWS) => draftFilm({ spec, rows, scout: SCOUT, take: takeOf(spec, over) });
 const sentences = (say) => parseSay(say).tokens.filter((t) => t.sentenceEnd).length;
 const walks = (film) => film.shots.filter((s) => s.show === 'walk');
@@ -105,6 +105,12 @@ test('the lift goes on the last boxed hover, show, type or select step, never a 
   assert.equal(Object.hasOwn(none[1], 'lift'), false, 'a boxed press is not lifted either');
   const noBox = walks(lifts([stepOf('open', 'goto', false), stepOf('card', 'hover', false), stepOf('buy', 'click', true)]));
   assert.equal(Object.hasOwn(noBox[0], 'lift'), false, 'a hover with no box is not lifted');
+});
+
+test('a skipped use case adds one note: use case <id> skipped from row <row>: <reason>', () => {
+  const { notes } = draft(baseSpec(), { skipped: [{ useCase: 'b', row: 'open2', reason: 'not seen yet' }] });
+  assert.ok(notes.includes('use case b skipped from row open2: not seen yet'), notes.join('|'));
+  assert.ok(!draft(baseSpec()).notes.some((n) => /skipped from/.test(n)));
 });
 
 test('a take that stopped names the row only; a use case with no finished step is left out; a missing ending is noted', () => {

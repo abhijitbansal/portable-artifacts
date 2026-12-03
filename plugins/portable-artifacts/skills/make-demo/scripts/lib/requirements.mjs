@@ -2,9 +2,7 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { nodeVersion, nodeModules, browser, ffmpeg, sisterSkill, builderAgent } from '../../shared/doctor.mjs';
-
-export const targets = ['check'];
+import { ALL, nodeVersion, nodeModules, browser, ffmpeg, sisterSkill, builderAgent } from '../../shared/doctor.mjs';
 
 // This skill starts Playwright's bundled Chromium only (scripts/lib/browser.mjs says why), so an installed Google Chrome
 // is not a browser here. The shared browser() check accepts one, so this one asks Playwright where its own Chromium is.
@@ -26,14 +24,22 @@ const bundledBrowser = () => ({
   check: bundledChromiumPresent,
 });
 
-// Every target needs the same things: playwright is a production dependency here, so node_modules keeps it, and scout
-// needs the browser. ffmpeg cuts a recording's ranges (import.mjs). make-explainer draws the plan page and the guide, make-motion renders the film. The builder agent is optional.
-export const requirementsFor = () => [
-  nodeVersion(20),
-  nodeModules({ omitDev: false }),
-  bundledBrowser(),
-  ffmpeg(),
-  sisterSkill('make-explainer'),
-  sisterSkill('make-motion'),
-  builderAgent(),
-];
+// The plan (scout, the click plan page, the take, the guide) needs node, this folder's packages (playwright is a production
+// dependency here, so node_modules keeps it), the browser and make-explainer. A film adds make-motion, which renders it. An
+// import also adds ffmpeg, which cuts a recording's ranges (import.mjs). The builder agent is optional. `check` (the keyword
+// every skill's doctor takes before check.mjs), a spec .json path (what make.mjs passes) and an unknown target give the plan
+// set; --fix passes ALL for every need.
+export const targets = ['check', 'plan', 'film', 'import'];
+
+export const requirementsFor = (spec) => {
+  const all = spec === ALL;
+  return [
+    nodeVersion(20),
+    nodeModules({ omitDev: false }),
+    bundledBrowser(),
+    ...(all || spec === 'import' ? [ffmpeg()] : []),
+    sisterSkill('make-explainer'),
+    ...(all || spec === 'film' || spec === 'import' ? [sisterSkill('make-motion')] : []),
+    builderAgent(),
+  ];
+};

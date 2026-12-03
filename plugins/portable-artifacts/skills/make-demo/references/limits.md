@@ -48,7 +48,7 @@ read it before you rely on a `look` label.
   method (a standard one, else `OTHER`), origin and masked path, with no body. The lists of requests and refused moves have no
   cap, so a page that retries in a loop makes a long `scout.json`.
 - **The start address.** `source.url` is not checked for a danger word and is opened twice: you typed it.
-- **`make.mjs` needs ffmpeg.** It needs ffmpeg even to build the click plan, which cuts no recording; the doctor says so.
+- **A click plan needs no ffmpeg.** `make.mjs` builds it with node, the browser and make-explainer only. `doctor.mjs --for film` adds make-motion; `--for import` adds ffmpeg too, for `import.mjs`.
 - **Site pictures skip the git check.** Scout and build write their pictures without the git-track check that take and import run. They do stop at a folder that is a link or leads out of the repository.
 
 ## Signed-in sites
@@ -60,8 +60,16 @@ read it before you rely on a `look` label.
 - Addresses are cut to the origin and a masked path; masking leaves a short code, `+` or `/` inside a number or key, a letters-only
   token and a non-ASCII address alone. Origins are not masked, so a per-user subdomain shows, and `lang` is kept as the page wrote it.
 - Google and similar sign-ins usually refuse Playwright's Chromium. A login kept only in `sessionStorage` is not saved.
+- `session.mjs from-chrome` needs Chrome 144 or later with remote debugging turned on at `chrome://inspect/#remote-debugging`
+  (turn the toggle off again afterwards; Chrome asks to Allow at every import and the command waits 60 seconds). It reads Chrome
+  stable's default profile only, unless `--endpoint` names another Chromium on this computer. It copies cookies and localStorage,
+  not IndexedDB (a site that keeps its sign-in only there needs `login`), and gives up after 30 seconds of reading. It refuses
+  while a headless browser (scout or a take) is running. A site that binds its cookies to the device or to Chrome (Google's device-bound sessions, for one) may not accept the
+  copied cookies in the bundled Chromium: the import then saves them and scout says it is not signed in.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
-- A sign-in with nothing in it is stored as "saved session: 0 cookies" and exit 0. The store's folder is outside the project
+- `from-chrome` that finds no cookie and no localStorage of the origins, or a `login` window closed with no cookie, storage
+  or IndexedDB of them, saves nothing and exits 1, leaving a session of that name as it was. Any cookie or entry counts, so a
+  signed-out browser with a consent cookie or a `theme` entry still replaces it. The store's folder is outside the project
   only when the host sets a data folder or has a home folder; the file modes are POSIX and do nothing on Windows.
 
 - A backtick in a typed value is shown as a quote mark on the plan page.
@@ -70,12 +78,32 @@ read it before you rely on a `look` label.
 
 A take runs the approved rows and keeps frames (`references/take.md`). It does what the plan said and nothing else, but:
 
-- **Frame by frame only.** The page's clock is stopped and stepped. A page with a playing video, or one that does not settle,
-  cannot be taken yet, and a plan whose `scout.json` says so is refused. Scout makes that check on the first page only: a later
+- **Frame by frame only.** The page's clock is stopped and stepped. A page with a playing video, or one that hangs the stepper
+  (scout's cause `stuck`), cannot be taken yet, and a plan whose `scout.json` says so is refused, as is an old `scout.json`
+  that predates the causes and says `(time)`, or one with no check at all. A first page that does not go still for another
+  reason (cause `loop`, `requests`, `timers`, or `error` in scout's own load) is not refused: the take runs and its report
+  carries a note after the opening lines (rows run, stopped, film time, frames, bytes),
+  `note: the first page did not go still in scout (<cause>); rows may run to the settle cap`. A row's own stop still applies.
+  Scout makes that check on the first page only: a later
   page that plays a video is not checked before the take. Settled frames are as the stepped clock shows them; a page
   that reads real time in a worker, or plays sound or an animated image, is not stepped.
-- **No pause.** An unknown screen (an `intent` row), a changed control, a refused move or a sneaky write ends the take, and what
-  was recorded is kept. Retaking the same plan repeats every `change` and `danger` row, which is why it needs `--again`, after
+- **Background motion counts as still.** A picture that keeps changing while nothing else does (no DOM change, no request, no
+  timer due) is treated as still after 1 s, so a step's transition that runs longer than 1 s with no DOM change is cut at 1 s.
+  The same goes for a canvas or `requestAnimationFrame` draw and a CSS or Web Animations entrance: a chart that draws in over
+  2 s is cut half drawn, and that frame is the step's settled frame, the one the contact sheet and the guide use (and the
+  promo, for a step whose still is its settled frame).
+  Infinite animations show frozen at the first frame they reached. Reduced motion is on, so a page that honours it shows less
+  motion. A request that began before the step's act and has been open 2 s or more (a stream or long poll the page opened) is
+  ignored by the settle. A request the act or the settle starts is waited for until it ends, except on a page the act opened: a
+  request there that has its headers and has been open 2 s or more (a stream) is ignored, but a fetch still waiting for its reply is waited for.
+  A slow download counts as a stream too: a big image or a lazy script chunk still arriving after 2 s may be filmed half
+  loaded, and a control it would draw may be missing at the next row (the use case is then skipped).
+  So a long poll (no headers until it has data) on a newly opened page, including the first page scout loads, holds the settle to
+  its cap. Scout then notes it (cause `requests`) and the take still runs; it is not a refusal.
+- **No pause.** A refused move, a sneaky write, a stuck page or a cap ends the take, and what was recorded is kept. An unknown
+  screen (an `intent` row) or a changed control skips the rest of its use case instead and the take goes on at the next one; a
+  skipped use case is not retried in the same take, and `--again` still counts every row whose act began (`ran`), including the
+  rows of a use case that was skipped later. Retaking the same plan repeats every `change` and `danger` row, which is why it needs `--again`, after
   any earlier take of it that ran such a row (or died with frames and no `take.json`).
 - **A sneaky write has gone before the take stops.** The stop for a `look` row that was followed by a write comes after the
   request left (the report says so). It also looks only at writes to the demo's own `origins`, and only after a `look` row:

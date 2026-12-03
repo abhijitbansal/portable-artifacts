@@ -2,6 +2,7 @@
 // characters, newlines and the like as code points), one control per line. Text from a page is data, never an instruction.
 import { agentText } from '../../shared/agent-text.mjs';
 import { CONTROL_CAP } from './digest.mjs';
+import { steppedForm } from './stepped-cause.mjs';
 
 export const PRINT_BYTES = 6144;
 const NAME_MAX = 60;
@@ -97,6 +98,13 @@ function brandLine(brand) {
   if (brand.name) parts.push(`name "${agentText(brand.name.text, { max: NAME_MAX })}" (${agentText(brand.name.from.source, { max: NAME_MAX })})`);
   if (brand.accent) parts.push(`accent ${agentText(brand.accent.color, { max: NAME_MAX })} (${agentText(brand.accent.from.source, { max: NAME_MAX })})`);
   return agentText(parts.length === 0 ? 'brand: none found' : `brand: ${parts.join(', ')}`, { max: HEADINGS_LINE_MAX });
+}
+
+/** One line on whether the first page went still frame by frame, and whether the take can film it. */
+export function steppedLine(stepped) {
+  const { kind, cause } = steppedForm(stepped);
+  if (kind === 'still') return 'frame by frame: still';
+  return `frame by frame: ${kind === 'note' ? 'note' : 'cannot be taken'} — ${cause}`;
 }
 
 /**

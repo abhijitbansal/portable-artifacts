@@ -87,7 +87,8 @@ function watchPage(page, seen) {
  */
 export async function openVisit(browser, { viewport, origins, state = null, scale = 1, posts = false, downloads = false }) {
   const context = await browser.newContext({
-    viewport, storageState: state ?? undefined, serviceWorkers: 'block', acceptDownloads: downloads, permissions: [],
+    // Reduced motion: a page that honours it shows no background motion, so scout and take see the page at rest.
+    viewport, storageState: state ?? undefined, serviceWorkers: 'block', acceptDownloads: downloads, permissions: [], reducedMotion: 'reduce',
     ...(scale === 1 ? {} : { deviceScaleFactor: scale }),
   });
   const seen = newSeen();

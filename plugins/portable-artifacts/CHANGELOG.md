@@ -6,6 +6,90 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-03
+
+make-demo takes fewer stops and fewer questions: a page with a looping background is filmed instead of refused, a stopped
+use case no longer ends the take, a saved sign-in is reused, and the sign-in can be borrowed from the Chrome you already
+use. Outside make-demo only the shared `make-run` changes: it can pass `--shots` to a skill's check (only make-demo uses it),
+its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
+
+### Behaviour changes to know about
+
+- **make-demo: background animation no longer refuses a take.** Scout and the take now open pages with reduced motion, hold
+  an infinitely repeating CSS animation at the first frame it reached, and call a step settled when the picture still
+  moves but nothing else does for 30 frames in a row (no DOM change, no request started or ended, no counted open request,
+  no timer due within 2 s). A request that was already open when the step began and has been open 2 s or more (a stream or
+  long poll) is background too; one the step caused always counts until it ends, and so does one a newly opened page
+  starts, until it has its reply headers and has been open 2 s. A page with a CSS loop or a canvas loop (no DOM change) is
+  therefore filmed at about 1 s per row, not the 8 s frame cap; a script animation that changes the DOM, a timer or a polling
+  request still runs to the cap, with a note. The take refuses only for a playing video, a stuck page (a step deadline closed
+  it), a scout from before this release whose check said `did not settle (time)` or a missing check. Any other cause that kept
+  the first page from going still (a loop, open requests, timers, an error) is a note in the take report, and rows may run
+  to the settle cap. Two costs to know: an infinite spinner shows frozen in the film, and a step's own transition longer
+  than 1 s with no DOM change is cut at 1 s. That cut covers a canvas or `requestAnimationFrame` draw and a CSS entrance
+  too: a chart that draws in over 2 s is pictured half drawn in the step's settled frame, which the contact sheet and
+  guide use, and the promo where a step's still is that frame.
+- **make-demo: a scout whose check said `did not settle (time)` asks for a new scout.** Only that 2.5.0 verdict has no
+  cause, so the take says `scout again: this scout predates the frame-by-frame causes`. Run `scout.mjs` again and rebuild the
+  plan. Older scouts that said `still` or `(frames)` still take.
+- **make-demo: you see the frame-by-frame verdict before you approve.** The scout digest prints `frame by frame: still` or
+  `frame by frame: note` with the cause, `make.mjs` adds a `creative` finding when the first page did not go still, and the
+  plan page says `Frame by frame: still` or that the take records it anyway.
+- **make-demo: a stopped use case is skipped and the take goes on.** An unseen screen (an `intent` step) or a control that
+  changed since the scout now skips the rest of that use case and continues at the next one, which starts with its own
+  `goto`. `take.json` gains `skipped` (use case, row, reason), the report prints a `skipped:` line for each, and the film,
+  promo and guide drafts add a note for each skipped use case. Every other stop still ends the take: a cap, a stuck page, a
+  refused move, a move to another site or a write a `look` step did not approve.
+- **make-demo: a saved sign-in is reused.** Before asking you to sign in, the agent lists the saved sessions that cover the
+  demo's origins (`session.mjs list` with one `--origin` for each origin of the demo) and uses the one it finds, asking only when
+  several match, and says it stays saved until you ask to forget it. It no longer offers to delete a session after every
+  demo; `session.mjs forget <name>` stays for when you ask.
+- **make-demo: `session.mjs login` closed with no sign-in saves nothing.** It used to store an empty session over one of
+  the same name with exit 0; now it says `no sign-in of <origin> when the window closed; nothing saved` and exits 1.
+  "No sign-in" means no cookie, localStorage entry or IndexedDB database of the origins: a sign-in kept only in IndexedDB
+  still counts, and so does a consent or CSRF cookie the page set before you signed in, which still replaces the session.
+  A window closed before `login` began watching it no longer waits out
+  the 15 minutes.
+- **make-demo: `session.mjs from-chrome` borrows the sign-in from your running Chrome.**
+  `session.mjs from-chrome <url> --name <name>` needs Chrome 144 or later with the remote-debugging toggle on
+  (`chrome://inspect/#remote-debugging`) and a click on Chrome's Allow dialog each time (it waits 60 s). Turn the toggle
+  off again when the import is done. It connects over a loopback address only and opens one new tab, which it closes
+  again. Every request that tab makes is answered with an empty page, so no request reaches the site and no frame or
+  script of the site runs, with one exception: a service worker the site already installed in your Chrome can answer
+  that tab itself, as it does when you open the site. It visits each listed origin in that tab and reads its
+  localStorage there (IndexedDB is not copied). It closes no other tab, changes none of your browser's settings, gives
+  up after 30 s of reading and disconnects without closing Chrome. It saves only the cookies and localStorage of the demo's
+  origins (a domain cookie when its domain covers a listed host, a host-only cookie only for that exact host) and prints
+  counts, never a cookie value. When Chrome holds no cookie and no localStorage of those origins it saves nothing,
+  says `not signed in to <origin> in Chrome?` and exits 1, so a saved session of the same name stays as it was. The
+  whole profile's cookies pass through memory while it filters. Recording still runs in
+  the bundled headless browser; `login` stays as the second choice. It refuses while a headless browser is live.
+- **`make.mjs --json --shots <dir>` returns the PNG paths.** The shared `make-run` passes `--shots` to the check stage
+  for a skill that lists it, and the report carries them under `shots`; a check that ran but could not take them is a
+  `creative` finding at path `shots`, a check that skipped (no browser) returns no `shots` and shows only as skipped in
+  `stages`, and `--shots` with `--no-check` says no screenshots were taken. make-demo opts in and no other
+  skill changes, so the agent builds and views the plan page in one command.
+- **make-demo: a click plan needs no ffmpeg.** The doctor has three targets: `plan` (Node, the packages, the bundled Chromium
+  and make-explainer), `film` (adds make-motion: `doctor.mjs --for film`) and `import` (adds ffmpeg:
+  `doctor.mjs --for import`). `make.mjs` asks for `plan`.
+- **Hints name `make.mjs` with its full path.** The retired `build.mjs` and the relative `node scripts/session.mjs` are
+  gone from error hints, and `make-run`'s doctor hint names the skill's doctor by full path.
+- **make-demo: SKILL.md has fewer round trips.** The page's approval is the yes to record, so the separate "record?" question
+  is gone; the director runs `make.mjs --shots` itself (never handed to `artifact-builder`) and views the PNGs it lists; the answers step no longer reruns
+  `make.mjs` (the take's own gate recomputes the plan and refuses a changed one); `approve-with-changes` returns to the
+  steps, scouting again if the address, origins, session or pages changed. The sign-in detail moved to
+  `skills/make-demo/references/signin.md`.
+
+### Docs and tests
+
+- `skills/make-demo/references/take.md` and `limits.md` list what refuses and what is a note, the skip, the reduced-motion
+  and frozen-spinner costs and the 1 s transition cut; `limits.md` also says a download still arriving after 2 s on a newly
+  opened page is treated as a stream, so the page may be filmed half loaded; `references/signin.md` is new.
+- The make-demo `SKILL.md` budget in `bin/test/skill-budget.test.mjs` is 15,900 bytes (the file is 15,893, measured with `wc -c`).
+- New tests: the stepper's quiet outcome and request aging, scout causes, the skip, `list --origin`, `from-chrome` (unit, and
+  a real-Chromium run over a loopback debugging port with no cookie value in stdout or stderr), the shots passthrough in
+  `make-run`, and the doctor targets. Playwright stays pinned at 1.64.0; no dependency was added.
+
 ## [2.5.1] - 2026-12-02
 
 A security patch for what the tools read and write, rolled up from the 2.4.1 and 2.4.2 patches, with the review-answer storage fix and an update of make-motion's on-demand voice package (`onnxruntime-node` 1.31.1, which removes `tar` from the tree). The tools no longer run commands from a repository's own git config or git PATH, and they no longer write through a symlink a repository ships. If you run a page builder, make-explainer `gather`, make-scene `rows.mjs git`, make-motion or `bin/install.mjs --project` on a repository you did not make yourself (a download, an unpacked archive, a shared checkout, a pull-request branch), upgrade. This lowers the risk; it does not make a hostile repository safe, and a sandbox is still the right place for a repository you expect to be hostile. make-demo (2.5.0) is touched by both halves: the git check it makes before a take or an import now runs as hardened as the page builders' (it ran the repository's own `core.fsmonitor` command), and the folders and files it writes beside `demo.json` follow the rule below. Its other behaviour and the rest of 2.5.0 are unchanged.

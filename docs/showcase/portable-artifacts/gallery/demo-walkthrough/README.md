@@ -21,8 +21,7 @@ Run each from `<demo>`, one at a time, with `SOURCE_DATE_EPOCH=1795996800` set. 
 ```
 node <skill>/scripts/validate.mjs <demo>/demo.json
 node <skill>/scripts/scout.mjs <demo>/demo.json
-node <skill>/scripts/make.mjs <demo>/demo.json --json
-node <skill>/scripts/check.mjs <demo>/click-plan.html --shots <demo>/shots
+node <skill>/scripts/make.mjs <demo>/demo.json --json --shots <demo>/shots
 node <me>/scripts/answers.mjs <demo>/click-plan.json <demo>/plan-answers.json
 node <skill>/scripts/take.mjs <demo>/demo.json --answers <demo>/plan-answers.json
 node <skill>/scripts/film.mjs <demo>/demo.json --take take-1

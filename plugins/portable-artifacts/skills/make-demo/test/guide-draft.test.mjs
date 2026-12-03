@@ -25,7 +25,7 @@ const baseSpec = (over = {}) => ({
 const frame = (i) => `${i.toString(16).padStart(16, '0')}.jpg`;
 const FRAMES = Array.from({ length: 5 }, (_, i) => frame(i));
 const STEPS = ROWS.map((r, i) => ({ id: r.id, do: r.do, hasBox: true, settledIndex: i }));
-const takeOf = (spec, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, frames: FRAMES, steps: STEPS, planKey: `demo-${planHash(spec, ROWS)}`, ...over });
+const takeOf = (spec, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, skipped: [], frames: FRAMES, steps: STEPS, planKey: `demo-${planHash(spec, ROWS)}`, ...over });
 const draft = (spec, over = {}) => draftGuide({ spec, rows: ROWS, take: takeOf(spec, over), video: 'film.mp4' });
 const types = (guide) => guide.sections.map((s) => s.type);
 
@@ -82,12 +82,18 @@ test('a use case with no finished step is left out and noted; a take that stoppe
   assert.ok(notes.some((n) => /stopped at row open2/.test(n)));
 });
 
+test('a skipped use case adds one note: use case <id> skipped from row <row>: <reason>', () => {
+  const { notes } = draft(baseSpec(), { skipped: [{ useCase: 'b', row: 'open2', reason: 'not seen yet' }] });
+  assert.ok(notes.includes('use case b skipped from row open2: not seen yet'), notes.join('|'));
+  assert.ok(!draft(baseSpec()).notes.some((n) => /skipped from/.test(n)));
+});
+
 test('past 40 sections only the last step of each use case keeps its image, and a note says so', () => {
   const rows = Array.from({ length: 45 }, (_, i) => row(`s${i}`, 'a', { do: 'goto', target: null, control: null, address: START }));
   const spec = baseSpec({ useCases: [{ id: 'a', title: 'Long one', steps: [] }] });
   const frames = Array.from({ length: 45 }, (_, i) => frame(i));
   const steps = rows.map((r, i) => ({ id: r.id, do: 'goto', hasBox: false, settledIndex: i }));
-  const take = { dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, frames, steps, planKey: `demo-${planHash(spec, rows)}` };
+  const take = { dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, skipped: [], frames, steps, planKey: `demo-${planHash(spec, rows)}` };
   const { guide, notes } = draftGuide({ spec, rows, take, video: 'film.mp4' });
   assert.deepEqual(types(guide), ['motion', 'steps', 'image']);
   assert.equal(guide.sections[1].items.length, 45, 'every step stays in the list');

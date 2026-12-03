@@ -70,11 +70,12 @@ const INSERT_ON_MOVE = `<script>
   });
 </script>`;
 
-test('a control that is replaced during the pointer glide is not clicked: the take stops at that row and the other control sends nothing', T, async () => {
+test('a control that is replaced during the pointer glide is not clicked: its use case is skipped from that row and the other control sends nothing', T, async () => {
   const steps = [goto('g', '/take/'), { id: 's', do: 'click', target: by('button', 'Save note') }];
   const result = await take(steps, { rewrite: (html) => html.replace('<div class="tall"></div>', `<div class="tall"></div>${INSERT_ON_MOVE}`) });
-  assert.equal(result.stopped.row, 's');
-  assert.match(result.stopped.reason, /^the control changed: /);
+  assert.equal(result.stopped, null);
+  assert.equal(result.skipped[0].row, 's');
+  assert.match(result.skipped[0].reason, /^the control changed: /);
   assert.equal(sites.flags(), 0, 'the control that took its place was not clicked');
   assert.deepEqual(sites.saves(), []);
   assert.deepEqual(stepIds(result), ['g']);
@@ -106,7 +107,7 @@ test('a page that busy-waits on the stopped clock: the take stops at that row wi
   const result = await take([goto('g', '/take/'), goto('b', '/busy/'), { id: 'w', do: 'wait', value: 1 }]);
   assert.deepEqual(result.stopped, { row: 'b', reason: 'the page is stuck' });
   assert.deepEqual(stepIds(result), ['g', 'b']);
-  assert.deepEqual([result.steps[1].settle.capped, result.steps[1].settle.reason], [true, 'time']);
+  assert.deepEqual([result.steps[1].settle.capped, result.steps[1].settle.reason], [true, 'stuck']);
 });
 
 test('a page that is still animating when the settle is capped (by frames, or by the 20 s real-time cap with the page open) is not a stop', T, async () => {
@@ -129,6 +130,7 @@ test('ran lists every row whose act began, a row cut off by a cap too; steps doe
 test('ran does not list a row that was refused before its act: a control that is gone', T, async () => {
   const steps = [goto('g', '/take/'), { id: 'c', do: 'click', target: by('button', 'Reveal') }];
   const result = await take(steps, { rewrite: (html) => html.replace('<button type="button" id="go">Reveal</button>', '') });
-  assert.deepEqual(result.stopped, { row: 'c', reason: 'no match' });
+  assert.equal(result.stopped, null);
+  assert.deepEqual(result.skipped, [{ useCase: 'uc', row: 'c', reason: 'no match' }]);
   assert.deepEqual(result.ran, [{ id: 'g', effect: 'look' }]);
 });

@@ -5,9 +5,10 @@
 // It runs only a plan the owner approved: the answers go through make-explainer's answers.mjs, the plan is recomputed from demo.json and
 // scout.json, and the verdict and every danger row's own approval must be `approve` (take-gate.mjs). Nothing is clicked before that.
 // --again lets a second take of the same plan run after a first that ran a row that changes something: ask the user first. --json prints
-// one line { ok, stopped, dir, report } instead of the report (stopped's row and reason go through agentText, as in the report). A take that stops early still writes take.json, the sheet and the report.
-// exit 0 every row ran, 1 the take stopped early or was refused (the plan is stale, not approved, scout says the page cannot be filmed
-// frame by frame, the take folder would be tracked by git), 2 usage, no saved session, or another headless browser is live
+// one line { ok, stopped, skipped, dir, report } instead of the report (the row and reason of stopped and of each skipped entry go through agentText, as in the report). A take that stops early still writes take.json, the sheet and the report.
+// An intent row or a changed control skips the rest of its use case (`skipped`, listed in the report) and the take goes on: that is not a stop.
+// exit 0 every row ran or was skipped by use case, 1 the take stopped early or was refused (the plan is stale, not approved, scout says the page plays a video,
+// hung the stepper, is an old (time) scout or has no stepped check, the take folder would be tracked by git; a page that only did not go still is filmed, with a note in the report), 2 usage, no saved session, or another headless browser is live
 //
 // Imports only built-ins and shared/ up here: ajv and Playwright load after preflight has found node_modules.
 import fs from 'node:fs';
@@ -18,6 +19,7 @@ import { printResult } from '../shared/errors.mjs';
 import { agentText, escapeJsonInvisible } from '../shared/agent-text.mjs';
 import { preflight } from '../shared/preflight.mjs';
 import { exitInternal } from './lib/internal-error.mjs';
+import { steppedVerdict } from './lib/stepped-cause.mjs';
 
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = 'node scripts/take.mjs <demo.json> --answers <file> [--again] [--json]';
@@ -44,16 +46,8 @@ function loadInputs(dir, file) {
   if (scout?.version !== 1 || !Array.isArray(scout.pages)) return { errors: [{ path: 'scout', message: `run scout first: node ${path.join(SKILL_ROOT, 'scripts', 'scout.mjs')} ${file}` }] };
   const clickPlanFile = path.join(dir, 'click-plan.json');
   const clickPlan = readJson(clickPlanFile);
-  if (clickPlan === null || typeof clickPlan !== 'object') return { errors: [{ path: 'clickPlan', message: `run build first: node ${path.join(SKILL_ROOT, 'scripts', 'build.mjs')} ${file}` }] };
+  if (clickPlan === null || typeof clickPlan !== 'object') return { errors: [{ path: 'clickPlan', message: `run make first: node ${path.join(SKILL_ROOT, 'scripts', 'make.mjs')} ${file} --json` }] };
   return { scout, clickPlan, clickPlanFile };
-}
-
-/** The refusal when scout did not find the page steady under the stepped clock (real time is not built yet), else null. */
-function steppedRefusal(scout) {
-  if (scout.stepped?.ok === true) return null;
-  if (scout.stepped === undefined || scout.stepped === null) return { path: 'scout.stepped', message: 'scout.json has no frame by frame check; run scout again' };
-  const why = agentText(scout.stepped.reason ?? 'no reason given', { max: REASON_MAX });
-  return { path: 'scout.stepped', message: `this page cannot be filmed frame by frame; real-time capture is not built yet (scout said: ${why})` };
 }
 
 /** make-explainer's answers.mjs on the answers file: its parsed --json result. A file it cannot read is usage (exit 2), not a refusal. */
@@ -105,8 +99,8 @@ async function take(file, values) {
   if (!checked.ok) return stop(checked.errors, { json, label: file });
   const inputs = loadInputs(dir, file);
   if (inputs.errors) return stop(inputs.errors, { json, label: file });
-  const refusal = steppedRefusal(inputs.scout);
-  if (refusal) return stop([refusal], { json, label: file });
+  const { refuse, note } = steppedVerdict(inputs.scout.stepped);
+  if (refuse) return stop([refuse], { json, label: file });
   const answers = await readAnswers(inputs.clickPlanFile, values.answers);
   const { gate } = await import('./lib/take-gate.mjs');
   const gated = gate({ spec, scout: inputs.scout, clickPlan: inputs.clickPlan, answers });
@@ -121,9 +115,9 @@ async function take(file, values) {
   }
   const state = await prepare(spec, folder);
   const taken = await film({ spec, scout: inputs.scout, gated, state, folder });
-  const { takeReport, stoppedJson } = await import('./lib/take-report.mjs');
-  const report = takeReport(taken, { dir: folder.dir, total: gated.rows.length });
-  if (json) say(escapeJsonInvisible(JSON.stringify({ ok: taken.stopped === null, stopped: stoppedJson(taken.stopped), dir: folder.dir, report })));
+  const { takeReport, stoppedJson, skippedJson } = await import('./lib/take-report.mjs');
+  const report = takeReport(taken, { dir: folder.dir, total: gated.rows.length, note });
+  if (json) say(escapeJsonInvisible(JSON.stringify({ ok: taken.stopped === null, stopped: stoppedJson(taken.stopped), skipped: skippedJson(taken.skipped), dir: folder.dir, report })));
   else say(report);
   process.exitCode = taken.stopped === null ? 0 : 1;
 }

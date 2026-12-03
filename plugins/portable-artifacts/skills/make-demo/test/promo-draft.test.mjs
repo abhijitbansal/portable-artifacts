@@ -30,7 +30,7 @@ const baseSpec = (over = {}) => ({
   ...over,
 });
 const SCOUT = { pages: [{ url: START }, { url: `${START}cart` }] };
-const takeOf = (spec, rows, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, frames: FRAMES, viewport: VIEW, steps: STEPS, planKey: `demo-${planHash(spec, rows)}`, ...over });
+const takeOf = (spec, rows, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, skipped: [], frames: FRAMES, viewport: VIEW, steps: STEPS, planKey: `demo-${planHash(spec, rows)}`, ...over });
 const promo = (spec, over = {}, options = {}, rows = ROWS) => draftPromo({ spec, rows, scout: SCOUT, take: takeOf(spec, rows, over) }, options);
 const screens = (film) => film.shots.filter((s) => s.show === 'screen');
 const FULL = baseSpec({ opening: { hook: 'Buying is *quick*.', facts: [{ text: 'Three clicks', value: 3, from: 'user' }] }, ending: { ask: 'Try it today' }, brand: { name: 'Shop', accent: '#1f6feb' } });
@@ -148,6 +148,12 @@ test('page text that would show under 26 px is named in the notes', () => {
   const steps = STEPS.map((s) => (s.id === 'buy' ? { ...s, box: { x: 20, y: 20, width: 900, height: 300 }, textPx: 12 } : s));
   const { notes } = promo(FULL, { steps });
   assert.ok(notes.some((n) => /^step buy: page text shows at about \d+ px, under 26/.test(n)), notes.join('|'));
+});
+
+test('a skipped use case adds one note: use case <id> skipped from row <row>: <reason>', () => {
+  const { notes } = promo(baseSpec(), { skipped: [{ useCase: 'b', row: 'pay', reason: 'no match' }] });
+  assert.ok(notes.includes('use case b skipped from row pay: no match'), notes.join('|'));
+  assert.ok(!promo(baseSpec()).notes.some((n) => /skipped from/.test(n)));
 });
 
 test('a take that stopped names the row; a missing ending is noted', () => {

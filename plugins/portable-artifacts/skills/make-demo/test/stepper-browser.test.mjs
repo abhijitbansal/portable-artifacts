@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { startSites } from './fixtures/sites/server.mjs';
 import { chromium } from 'playwright';
 import { launchBrowser, liveBrowsers } from '../scripts/lib/browser.mjs';
+import { openVisit } from '../scripts/lib/visit.mjs';
 import * as stepperModule from '../scripts/lib/stepper.mjs';
 
 const { installStepper, scrollTo } = stepperModule;
@@ -123,7 +124,7 @@ test('a transition with a delay waits the delay in film time', async () => {
   await context.close();
 });
 
-test('an infinite animation keeps going after 90 frames and the page can see its time', async () => {
+test('an infinite animation is held at the first frame it reached: steps do not advance it', async () => {
   const { context, page, stepper } = await open('/plain/');
   await page.evaluate(() => {
     const style = document.createElement('style');
@@ -139,8 +140,8 @@ test('an infinite animation keeps going after 90 frames and the page can see its
   const early = await transform();
   await stepper.step(89);
   const time = await page.evaluate(() => document.getAnimations().find((a) => a.animationName === 'pa-spin').currentTime);
-  assert.ok(Math.abs(time - 3000) <= 1, `animation time ${time}`);
-  assert.notEqual(await transform(), early);
+  assert.ok(time <= 1, `animation time ${time}`);
+  assert.equal(await transform(), early);
   await context.close();
 });
 
@@ -390,7 +391,7 @@ test('settle() on a page that busy-waits on Date.now() ends capped, never hangs 
   const { context, stepper } = await open('/busy/');
   const began = Date.now();
   const result = await stepper.settle();
-  assert.deepEqual([result.capped, result.reason], [true, 'time']);
+  assert.deepEqual([result.capped, result.reason], [true, 'stuck']);
   assert.ok(Date.now() - began < 20000, `took ${Date.now() - began} ms`);
   await context.close();
 });
@@ -452,6 +453,178 @@ test('an animation that starts in an off-screen cross-site frame does not stop t
   const time = await far.evaluate(() => window.slide?.currentTime);
   assert.ok(time > 300 && time < 420, `the animation, started at 300 ms of film, reads ${time} at 667 ms`);
   await context.close();
+});
+
+// ---- Settle ignores background motion ----
+
+const QUIET_FRAMES_MAX = 40;
+const OLD_STREAM_AGE_MS = 2500;
+
+test('settles an infinite CSS loop as still', async () => {
+  const { context, stepper } = await open('/loop/');
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.ok(['still', 'quiet'].includes(result.reason), result.reason);
+  assert.ok(result.frames < 60, `frames ${result.frames}`);
+  await context.close();
+});
+
+test('settles a rAF canvas loop as quiet', async () => {
+  const { context, stepper } = await open('/canvas/');
+  const result = await stepper.settle();
+  assert.equal(result.reason, 'quiet');
+  assert.equal(result.capped, false);
+  assert.ok(result.frames <= QUIET_FRAMES_MAX, `frames ${result.frames}`);
+  await context.close();
+});
+
+test('settles the 60 s finite slide as quiet', async () => {
+  const { context, stepper } = await open('/anim/');
+  const result = await stepper.settle();
+  assert.equal(result.reason, 'quiet');
+  assert.equal(result.capped, false);
+  assert.ok(result.frames <= QUIET_FRAMES_MAX, `frames ${result.frames}`);
+  await context.close();
+});
+
+test('a 300 ms transition a click causes is in the settled frame', async () => {
+  const { context, page, stepper } = await open('/loop/transition.html');
+  const jpeg = () => page.screenshot({ type: 'jpeg', quality: 90 });
+  const before = await jpeg();
+  await page.click('#go');
+  let last = null;
+  const result = await stepper.settle({ onStep: async () => { last = await jpeg(); return last; } });
+  assert.equal(result.capped, false);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('panel')).opacity), '1');
+  assert.ok(!last.equals(before), 'the last kept picture shows the panel');
+  await context.close();
+});
+
+test('a reply the step caused is waited for', { timeout: 30000 }, async () => {
+  const { context, page, stepper } = await open('/slow/fetch.html');
+  stepper.markStep();
+  await page.click('#go');
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.match(await page.textContent('#out'), /Late reply arrived/);
+  await context.close();
+});
+
+const LONG_ACT_MS = 2500;
+const SLOW_REPLY_MS = 6000;
+
+test('a request started during an act that lasts over 2 s is still waited for', { timeout: 40000 }, async () => {
+  const { context, page, stepper } = await open(`/slow/fetch.html?ms=${SLOW_REPLY_MS}`);
+  stepper.markStep();
+  await page.click('#go');
+  await new Promise((resolve) => setTimeout(resolve, LONG_ACT_MS));
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.match(await page.textContent('#out'), /Late reply arrived/);
+  await context.close();
+});
+
+test('a stream the page load opened does not block a settle that starts at once', { timeout: 40000 }, async () => {
+  const { context, stepper } = await open('/slow/stream.html');
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.equal(result.pendingRequests, 0, 'the load stream is background once it is 2 s old');
+  await context.close();
+});
+
+/** What a goto row does: mark the step, then open the page without waiting for load. */
+async function gotoStep(path) {
+  const context = await browser.newContext({ viewport: VIEWPORT });
+  const page = await context.newPage();
+  const stepper = await installStepper(page, { fps: 30 });
+  stepper.markStep();
+  await page.goto(sites.origin + path, { waitUntil: 'domcontentloaded' });
+  return { context, page, stepper };
+}
+
+test('a page opened by the step: a stream it opens on load does not block settle', { timeout: 40000 }, async () => {
+  const { context, stepper } = await gotoStep('/slow/stream.html');
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.equal(result.pendingRequests, 0);
+  await context.close();
+});
+
+test('a page opened by the step: a fetch it starts on load and answers in 3.5 s is waited for', { timeout: 40000 }, async () => {
+  const { context, page, stepper } = await gotoStep('/slow/load-fetch.html');
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.match(await page.textContent('#out'), /Late reply arrived/);
+  await context.close();
+});
+
+test('the mark ends with the settle: a later settle with no mark treats a request begun before it as old', { timeout: 40000 }, async () => {
+  const { context, page, stepper } = await open('/plain/');
+  stepper.markStep();
+  await stepper.settle();
+  // Begun after the old mark, with no headers for 8 s: it counts only if the old mark is still in force.
+  await page.evaluate(() => { fetch('/slow/late-data?ms=8000'); });
+  const began = Date.now();
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.ok(Date.now() - began < 6500, `settle waited ${Date.now() - began} ms for a request begun before it`);
+  await context.close();
+});
+
+test('a stream open before the step does not block settle', { timeout: 30000 }, async () => {
+  const { context, stepper } = await open('/slow/stream.html');
+  await new Promise((resolve) => setTimeout(resolve, OLD_STREAM_AGE_MS));
+  const result = await stepper.settle();
+  assert.equal(result.capped, false);
+  assert.equal(result.pendingRequests, 0, 'the old stream is not counted');
+  await context.close();
+});
+
+test("the real-time cap with the page open is 'time', not 'stuck'", { timeout: 30000 }, async () => {
+  const { context, page, stepper } = await open('/slow/poll');
+  const result = await stepper.settle({ maxRealMs: 3000, maxFrames: 10000 });
+  assert.equal(result.reason, 'time');
+  assert.equal(result.capped, true);
+  assert.equal(page.isClosed(), false);
+  await context.close();
+});
+
+test("a busy-wait page is 'stuck'", { timeout: 30000 }, async () => {
+  const { context, stepper } = await open('/busy/');
+  const result = await stepper.settle();
+  assert.equal(result.reason, 'stuck');
+  assert.equal(result.capped, true);
+  await context.close();
+});
+
+test('a Buffer from onStep replaces the compare shot', async () => {
+  const { context, page, stepper } = await open('/plain/');
+  let shots = 0;
+  const take = page.screenshot.bind(page);
+  page.screenshot = (...args) => { shots += 1; return take(...args); };
+  const result = await stepper.settle({ onStep: async () => page.screenshot({ type: 'jpeg', quality: 90 }) });
+  assert.equal(shots, result.frames);
+  await context.close();
+});
+
+test('onStep that returns nothing leaves settle its own compare shot', async () => {
+  const { context, page, stepper } = await open('/plain/');
+  let shots = 0;
+  const take = page.screenshot.bind(page);
+  page.screenshot = (...args) => { shots += 1; return take(...args); };
+  const result = await stepper.settle({ onStep: async () => undefined });
+  assert.equal(shots, result.frames);
+  await context.close();
+});
+
+test('openVisit sets reduced motion', async () => {
+  const visit = await openVisit(browser, { viewport: VIEWPORT, origins: [sites.origin] });
+  try {
+    await visit.page.goto(sites.origin + '/plain/');
+    assert.equal(await visit.page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
+  } finally {
+    await visit.context.close();
+  }
 });
 
 test('report() on a plain page is empty', async () => {

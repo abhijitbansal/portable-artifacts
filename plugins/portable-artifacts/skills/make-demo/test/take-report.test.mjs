@@ -1,7 +1,7 @@
 // takeReport: the text a director reads after a take. Pure: no browser, no file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { takeReport, stoppedJson, REPORT_BYTES } from '../scripts/lib/take-report.mjs';
+import { takeReport, stoppedJson, skippedJson, REPORT_BYTES } from '../scripts/lib/take-report.mjs';
 
 const DIR = '/work/demo/take-1';
 const ORIGIN = 'http://127.0.0.1:4100';
@@ -22,6 +22,7 @@ const takeOf = (over = {}) => ({
   frames: Array.from({ length: 60 }, (_, i) => `${String(i % 3).repeat(16)}.jpg`),
   steps: [step('g', { do: 'goto', effect: 'look' }), step('t'), step('f')],
   stopped: null,
+  skipped: [],
   again: [],
   seen: { origins: [ORIGIN, OTHER], requests: [], refused: [], dialogs: 0, popups: 0, downloads: [], errors: 0 },
   bytes: 123456,
@@ -63,6 +64,28 @@ test('--json: stoppedJson is null for a finished take, and for a stop it writes 
   assert.equal(hostile.row, 'a\\u{000a}b');
   assert.equal(hostile.reason, 'the control changed: name\\u{000a}\\u{202e}txt.exe');
   assert.ok(stoppedJson({ row: 'r', reason: 'x'.repeat(1000) }).reason.length < 260, 'a long reason is cut');
+});
+
+test('a skipped use case is one skipped: line with its use case, row and reason; none prints no line', () => {
+  assert.ok(!/skipped:/.test(takeReport(takeOf(), { dir: DIR, total: 3 })));
+  const text = takeReport(takeOf({ skipped: [{ useCase: 'a', row: 'x', reason: 'not seen yet' }, { useCase: 'b', row: 'y', reason: 'no match' }] }), { dir: DIR, total: 3 });
+  assert.match(text, /^skipped: use case a from row x, not seen yet$/m);
+  assert.match(text, /^skipped: use case b from row y, no match$/m);
+  assert.match(text, /^stopped: no; 2 use cases skipped$/m, 'a skip is not the stop, and not every row ran');
+  assert.ok(!/every row ran/.test(text));
+  assert.match(takeReport(takeOf({ skipped: [{ useCase: 'a', row: 'x', reason: 'r' }] }), { dir: DIR, total: 3 }), /^stopped: no; 1 use case skipped$/m);
+});
+
+test('a skipped reason and ids are written out through agentText, in the report and in skippedJson', () => {
+  const skipped = [{ useCase: 'a\nb', row: 'x', reason: 'the control changed: name\n‮txt.exe' }];
+  const text = takeReport(takeOf({ skipped }), { dir: DIR, total: 3 });
+  assert.ok(!text.includes('‮'));
+  assert.match(text, /skipped: use case a\\u\{000a\}b from row x, the control changed: name\\u\{000a\}\\u\{202e\}txt\.exe/);
+  assert.deepEqual(skippedJson([]), []);
+  const json = skippedJson(skipped);
+  assert.deepEqual(Object.keys(json[0]), ['useCase', 'row', 'reason']);
+  assert.ok(!/[\n‮]/.test(json[0].useCase + json[0].reason));
+  assert.ok(skippedJson([{ useCase: 'a', row: 'r', reason: 'x'.repeat(1000) }])[0].reason.length < 260, 'a long reason is cut');
 });
 
 test('non-GET requests are listed as method, origin, masked path and count, never a body; so are refused moves, dialogs, popups, errors', () => {

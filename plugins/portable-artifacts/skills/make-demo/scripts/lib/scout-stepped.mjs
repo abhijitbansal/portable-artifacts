@@ -1,7 +1,8 @@
-// The first page once more, under the stepped clock: does it settle, or why not. A page that does not settle, or that plays a video,
-// cannot be filmed frame by frame (a later phase); that is kept in scout.json as `stepped`, and a later phase reads it. A failure here
+// The first page once more, under the stepped clock: does it settle, or why not. The answer is kept in scout.json as `stepped`, with a
+// cause (stepped-cause.mjs); the take refuses a page that plays a video or hangs the stepper, and only notes the rest. A failure here
 // never fails the scout. What the page sent in this second load is added to the first page (mergeSteppedSeen), so it is listed once.
-import { installStepper } from './stepper.mjs';
+import { installStepper, StepTimeout } from './stepper.mjs';
+import { causeOfSettle } from './stepped-cause.mjs';
 import { openVisit, listRequests } from './visit.mjs';
 import { maskText } from './mask.mjs';
 
@@ -29,8 +30,9 @@ export function mergeSteppedSeen(entry, seen) {
 }
 
 /**
- * { stepped, seen }. `stepped` is { ok, reason, realTime }: realTime is what the page still runs in real time (counts and flags), or
- * null when the load failed. `seen` is what the page did in this load (see visit.mjs), or null when no visit was opened.
+ * { stepped, seen }. `stepped` is { ok, cause, reason, realTime, quiet }: `cause` is why the page did or did not go still (see
+ * stepped-cause.mjs; `ok` is true for `still` only), realTime is what the page still runs in real time (counts and flags), `quiet` is
+ * what the settle was still waiting for ({ pendingRequests, timersDue }); both are null when the load failed. `seen` is what the page did in this load (see visit.mjs), or null when no visit was opened.
  */
 export async function steppedLoad(browser, { url, origins, viewport, state, signedIn }) {
   let visit = null;
@@ -38,14 +40,17 @@ export async function steppedLoad(browser, { url, origins, viewport, state, sign
     visit = await openVisit(browser, { viewport, origins, state });
     const stepper = await installStepper(visit.page, { fps: FPS, startTime: Date.now() });
     // Not `load`: under a stopped clock a playing video (a MediaStream) keeps `load` from firing, and settle() waits for what is left.
+    stepper.markStep(); // like a goto row: the load's slow fetches are waited for, a stream it opens is background
     await visit.page.goto(url, { waitUntil: 'domcontentloaded', timeout: GOTO_MS });
     const settle = await stepper.settle();
-    const realTime = await stepper.report();
-    if (realTime.playingVideos > 0) return { stepped: { ok: false, reason: 'a video plays in real time', realTime }, seen: visit.seen };
-    if (settle.capped) return { stepped: { ok: false, reason: `did not settle (${settle.reason})`, realTime }, seen: visit.seen };
-    return { stepped: { ok: true, reason: 'still', realTime }, seen: visit.seen };
+    const realTime = settle.reason === 'stuck' ? null : await stepper.report(); // a stuck settle closed the page: nothing to ask
+    const cause = causeOfSettle(settle, realTime);
+    const quiet = { pendingRequests: settle.pendingRequests, timersDue: settle.timersDue };
+    const reason = { still: 'still', video: 'a video plays in real time' }[cause] ?? `did not settle (${settle.reason})`;
+    return { stepped: { ok: cause === 'still', cause, reason, realTime, quiet }, seen: visit.seen };
   } catch (error) {
-    return { stepped: { ok: false, reason: failureReason(error, signedIn), realTime: null }, seen: visit?.seen ?? null };
+    const cause = error instanceof StepTimeout ? 'stuck' : 'error';
+    return { stepped: { ok: false, cause, reason: failureReason(error, signedIn), realTime: null, quiet: null }, seen: visit?.seen ?? null };
   } finally {
     await visit?.context.close().catch(() => {});
   }

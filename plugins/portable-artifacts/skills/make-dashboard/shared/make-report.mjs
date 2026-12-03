@@ -2,6 +2,7 @@
 // make-motion's make.mjs keeps its own richer report; the four page skills share this core:
 //   ok, output, stages, findings, and `error: { message, hint }` only when the machine or the command line stopped the run.
 //   A stage is { name, ok, seconds } (plus skipped: true for one that could not run for want of a browser).
+//   `shots` (absolute PNG paths) appears only when a skill opted in to --shots and its check ran and took them.
 //   A finding is { kind, path, message } (plus fix, a short instruction, only where the validator named one).
 //   kind "mechanical": a JSON path the operator may change as the message says; "creative": the director decides.
 // The run state is a plain accumulator: newRun(), then runStage(...) per stage, then reportOf(state). Impure only in
@@ -59,6 +60,7 @@ export function reportOf(state) {
     output: outputIfWritten(state.output),
     stages: state.stages,
     findings: state.findings,
+    ...(Array.isArray(state.shots) ? { shots: state.shots } : {}),
     ...(state.error === null ? {} : { error: state.error }),
   };
 }

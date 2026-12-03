@@ -16,6 +16,9 @@ export function planProblems({ spec, rows, take }) {
   return errors;
 }
 
+/** One draft note per use case the take skipped (readDemoTake has written the reason out through agentText). */
+export const skippedNotes = (take) => take.skipped.map((s) => `use case ${s.useCase} skipped from row ${s.row}: ${s.reason}`);
+
 /** True when the signed-in notice must print: take.json says `signedIn`, or demo.json has a `session` (the bound field; take.json is not trusted). */
 export const isSignedIn = ({ spec, take }) => take.signedIn === true || spec.session !== undefined;
 

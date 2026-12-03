@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slow reply</title>
+<style>body { margin: 0; padding: 32px; font: 20px/1.5 system-ui, sans-serif; color: #1c2430; background: #fbfaf7; }</style>
+</head>
+<body>
+<h1>Slow reply</h1>
+<button type="button" id="go">Load report</button>
+<p id="out"></p>
+<script>
+document.getElementById('go').addEventListener('click', async () => {
+  const res = await fetch('/slow/late-data' + location.search); // ?ms=<n> sets the reply delay
+  document.getElementById('out').textContent = await res.text();
+});
+</script>
+</body>
+</html>

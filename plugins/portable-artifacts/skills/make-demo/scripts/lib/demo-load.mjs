@@ -8,7 +8,7 @@ import { quoteArg } from '../../shared/doctor.mjs';
 /** Print `errors` (with the command to plan again when the take is of another plan) and set the exit code to 1. */
 export function stop(errors, { json, demo, skillRoot }) {
   const again = errors.some((e) => e.path === 'take.planKey' || e.path.startsWith('take.steps'));
-  const hint = again ? [{ path: 'take', message: `to plan again: node ${quoteArg(path.join(skillRoot, 'scripts', 'build.mjs'))} ${quoteArg(demo)}` }] : [];
+  const hint = again ? [{ path: 'take', message: `to plan again: node ${quoteArg(path.join(skillRoot, 'scripts', 'make.mjs'))} ${quoteArg(demo)} --json` }] : [];
   printResult({ ok: false, errors: [...errors, ...hint] }, { json, label: demo });
   process.exitCode = 1;
 }
