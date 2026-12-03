@@ -11,9 +11,9 @@ Scout reads control names and headings on their pages, which can hold private te
 `node <skill-dir>/scripts/session.mjs from-chrome <url> --name <name>` (add `--origin <origin>` for each other origin the site uses).
 
 - They must be signed in to the site in Chrome 144 or later.
-- The first time, they open `chrome://inspect/#remote-debugging` in Chrome and turn the toggle on.
+- They open `chrome://inspect/#remote-debugging` in Chrome and turn the toggle on. They click Allow only right after you run the command, and they can turn the toggle off again when it has finished: while it is on, any program on their computer can ask for the Allow dialog.
 - Each run, Chrome shows an Allow dialog and they click Allow; the command waits 60 seconds for it.
-- It copies only the demo's origins into the store, opens and closes one tab of the site, closes no other tab, and does not change their browser's settings. Recording still runs in the bundled browser.
+- It copies only the demo's origins into the store, opens one new tab and closes it again, closes no other tab, and does not change their browser's settings. Recording still runs in the bundled browser.
 - If it prints `not signed in to <origin> in Chrome?`, they sign in to the site in Chrome and run it again.
 
 ## 3. Second choice: `login`
@@ -30,7 +30,7 @@ If scout later exits "not signed in" with a session you reused, the sign-in has 
 
 ## What `from-chrome` reads
 
-It connects once to the running Chrome (stable, default profile; Chrome asks the user to Allow) and keeps the cookies and storage of the listed origins only. The whole profile's cookies pass through memory while it filters; nothing else is kept or printed. The command picks the cookies itself: a domain cookie is kept when its domain covers a listed host, a host-only cookie only for that exact host, with no path or port rule. Storage is read through Playwright, which may run its read in an already-open tab of that same site (possibly a private window or another profile) or, rarely, in a tab it opens for another origin the page moved to; only the listed origins' storage is saved. No tab is closed except the one the command opened, and it disconnects without closing Chrome. It prints counts only. The endpoint is loopback only.
+It connects once to the running Chrome (stable, default profile; Chrome asks the user to Allow) and keeps the cookies and localStorage of the listed origins only. The whole profile's cookies pass through memory while it filters; nothing else is kept or printed. The command picks the cookies itself: a domain cookie is kept when its domain covers a listed host, a host-only cookie only for that exact host, with no path or port rule. Storage is read in the one tab it opens: every request that tab makes is answered with an empty page, so nothing is sent to the site and no frame or script of the site runs, and it visits each listed origin in turn and reads its localStorage. IndexedDB is not copied; a site that keeps its sign-in only there needs `login`. No other tab is opened or closed, the read stops after 30 seconds, and it disconnects without closing Chrome. It prints counts only. The endpoint is loopback only.
 
 ## Where a session is kept
 

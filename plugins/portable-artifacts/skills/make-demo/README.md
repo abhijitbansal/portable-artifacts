@@ -11,10 +11,14 @@ any agent that can run shell commands.
   `look`, `opening`, `ending` and `brand` shape the film.
 - **Scout reads, never acts**: it follows only plain links it classes `look`, refuses a move to another site, and lists the
   requests a page sends on its own. It also proposes a brand (a name and an accent), which the plan shows for your yes.
-- **Sign in by hand**: `session.mjs login` opens a window; you sign in and close it. The state is kept outside the project
+- **Sign in**: a saved session that covers the demo's origins is reused. Otherwise `session.mjs from-chrome` borrows the sign-in
+  from the Chrome you already use (Chrome 144 or later, remote debugging on, one click on Allow; turn it off again afterwards) or
+  `session.mjs login` opens a window where you sign in and close it. The state is kept outside the project
   and a plan made with it holds control names and headings only (emails, long numbers and keys masked), no pictures.
 - **A plan page**: made with make-explainer, one approval per `danger` step and an overall verdict.
 - **A take**: `take.mjs` runs the approved plan once, frame by frame, and keeps 3x pictures, a contact sheet and a report.
+  A looping background does not refuse it, and a use case that stops on an unseen screen or a changed control is skipped while the
+  take goes on.
 - **A draft film**: `film.mjs` writes a make-motion film from the take, with no model: one walk shot per use case, one sentence per
   step, the whole page in view with a lift on one step. The sentences are placeholders for the agent to rewrite.
 - **A guide**: `guide.mjs` writes a make-explainer spec from the take and the rendered MP4; `build.mjs` of make-explainer builds it.
@@ -30,8 +34,7 @@ cd make-demo && npm ci --ignore-scripts && cd -     # one-time
 node make-demo/scripts/doctor.mjs                   # what is missing, and how to fix it
 node make-demo/scripts/validate.mjs demo.json
 node make-demo/scripts/scout.mjs    demo.json       # writes scout/scout.json beside demo.json
-node make-demo/scripts/make.mjs     demo.json       # builds click-plan.html beside it
-node make-demo/scripts/check.mjs    click-plan.html --shots shots
+node make-demo/scripts/make.mjs     demo.json --shots shots   # builds click-plan.html beside it, checks it, writes shots/*.png
 ```
 
 After you approve the plan, the take, the film and the guide each have a command: `take.mjs <demo.json> --answers
