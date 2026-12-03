@@ -131,7 +131,9 @@ const readLocalStorage = () => {
 
 /**
  * Storage of each listed origin, read in `page`: it visits `<origin>/` and reads localStorage there. Every request of the page is answered
- * with an empty document, so no request reaches the site, no frame or script of the site runs, and a redirect never happens. IndexedDB is not read.
+ * with an empty document, so no request reaches the site, no frame or script of the site runs, and a redirect never happens.
+ * Not covered: page.route does not see what a service worker the site installed in this Chrome answers (deferred, see
+ * the 2.6.0 notes). IndexedDB is not read.
  */
 async function readStorage(page, origins) {
   try {

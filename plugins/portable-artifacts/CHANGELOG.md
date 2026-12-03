@@ -46,8 +46,9 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
   `session.mjs from-chrome <url> --name <name>` needs Chrome 144 or later with the remote-debugging toggle on
   (`chrome://inspect/#remote-debugging`) and a click on Chrome's Allow dialog each time (it waits 60 s). Turn the toggle
   off again when the import is done. It connects over a loopback address only and opens one new tab, which it closes
-  again. That tab never loads the site's own pages: every request it makes is answered with an empty page, so nothing is
-  sent to the site and no frame or script of the site runs. It visits each listed origin in that tab and reads its
+  again. Every request that tab makes is answered with an empty page, so no request reaches the site and no frame or
+  script of the site runs, with one exception: a service worker the site already installed in your Chrome can answer
+  that tab itself, as it does when you open the site. It visits each listed origin in that tab and reads its
   localStorage there (IndexedDB is not copied). It closes no other tab, changes none of your browser's settings, gives
   up after 30 s of reading and disconnects without closing Chrome. It saves only the cookies and localStorage of the demo's
   origins (a domain cookie when its domain covers a listed host, a host-only cookie only for that exact host) and prints
