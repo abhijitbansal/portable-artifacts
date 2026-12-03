@@ -6,8 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { UsageError } from '../shared/cli.mjs';
 import {
-  sessionFile, saveSession, readSession, forgetSession, listSessions, filterState, login, NothingSaved,
+  sessionFile, saveSession, readSession, forgetSession, listSessions, filterState, login, NothingSaved, SKILL_ROOT,
 } from '../scripts/lib/session-store.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -132,6 +133,28 @@ test('listSessions gives name, origins and savedAt, and never the state', () => 
   assert.ok(!Number.isNaN(Date.parse(row.savedAt)));
 });
 
+test('listSessions filters by origins: a session is listed only when it covers every origin asked for', () => {
+  const x = 'https://x.test';
+  const y = 'https://y.test';
+  const solo = { ...env, CLAUDE_PLUGIN_DATA: fs.mkdtempSync(path.join(data, 'filter-')) };
+  saveSession('a', { origins: [x], state: stateOf([]) }, solo);
+  saveSession('b', { origins: [x, y], state: stateOf([]) }, solo);
+  const names = (origins) => listSessions(solo, { origins }).map((r) => r.name);
+  assert.deepEqual(names([y]), ['b']);
+  assert.deepEqual(names([x]), ['a', 'b']);
+  assert.deepEqual(names([x, y]), ['b']);
+  assert.deepEqual(names([]), ['a', 'b'], 'no origin asked for: all of them');
+  assert.deepEqual(names(['https://z.test']), []);
+});
+
+test('the sign-in hint names the full script path', () => {
+  const full = path.join(SKILL_ROOT, 'scripts', 'session.mjs');
+  assert.throws(() => readSession('missing', [ORIGIN], env), (e) => e instanceof UsageError && e.message.includes(full));
+  fs.mkdirSync(path.dirname(sessionFile('broken', env)), { recursive: true });
+  fs.writeFileSync(sessionFile('broken', env), 'not json');
+  assert.throws(() => readSession('broken', [ORIGIN], env), (e) => e instanceof UsageError && e.message.includes(full));
+});
+
 test('listSessions on a store that does not exist yet is empty', () => {
   assert.deepEqual(listSessions({ ...env, CLAUDE_PLUGIN_DATA: path.join(data, 'nowhere') }), []);
 });
@@ -206,6 +229,25 @@ test('session.mjs list shows names, origins and times, and not one cookie value'
   assert.match(r.stdout, /shown/);
   assert.ok(r.stdout.includes(ORIGIN));
   assert.ok(!r.stdout.includes(SECRET) && !r.stderr.includes(SECRET));
+});
+
+test('session.mjs list --origin shows only the sessions that cover every origin given, and refuses a bad origin', () => {
+  const other = 'https://listed-other.test';
+  saveSession('only-app', { origins: [ORIGIN], state: stateOf([cookie('app.example.test')]) }, env);
+  saveSession('app-and-other', { origins: [ORIGIN, other], state: stateOf([cookie('app.example.test')]) }, env);
+  const both = run(['list', '--origin', ORIGIN]);
+  assert.equal(both.status, 0);
+  assert.match(both.stdout, /only-app/);
+  assert.match(both.stdout, /app-and-other/);
+  const narrow = run(['list', '--origin', other]);
+  assert.equal(narrow.status, 0);
+  assert.ok(!narrow.stdout.includes('only-app'));
+  assert.match(narrow.stdout, /app-and-other/);
+  assert.ok(!narrow.stdout.includes(SECRET));
+  const none = run(['list', '--origin', 'https://nobody.test']);
+  assert.equal(none.status, 0);
+  assert.match(none.stdout, /no saved sessions/);
+  assert.equal(run(['list', '--origin', 'https://app.example.test/path']).status, 2);
 });
 
 test('session.mjs list on an empty store says there are none', () => {

@@ -9,13 +9,14 @@ import { UsageError } from '../../shared/cli.mjs';
 import { SESSION_PATTERN } from './schema.mjs';
 import { isBareOrigin } from './spec.mjs';
 
-const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
 const NAME = new RegExp(SESSION_PATTERN);
 const FILE_VERSION = 1;
 export const LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
-const LOGIN_COMMAND = 'node scripts/session.mjs login <url> --name <name>';
+/** The sign-in command with the script's full path, so the hint works from any folder. */
+export const loginCommand = () => `node ${path.join(SKILL_ROOT, 'scripts', 'session.mjs')} login <url> --name <name>`;
 
 /** The sign-in did not finish, so the store was not touched. The message is fixed text: nothing from the browser goes into it. */
 export class NothingSaved extends Error {
@@ -96,7 +97,7 @@ function readFile(name, env) {
   try {
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') throw new UsageError(`no saved session named "${name}"; sign in with: ${LOGIN_COMMAND}`);
+    if (error.code === 'ENOENT') throw new UsageError(`no saved session named "${name}"; sign in with: ${loginCommand()}`);
     throw error;
   }
   try {
@@ -105,7 +106,7 @@ function readFile(name, env) {
   } catch {
     // falls through to the same message
   }
-  throw new UsageError(`the saved session "${name}" cannot be read; sign in again with: ${LOGIN_COMMAND}`);
+  throw new UsageError(`the saved session "${name}" cannot be read; sign in again with: ${loginCommand()}`);
 }
 
 /** The stored state cut down to `origins`, for a spec that needs them. Refuses a session saved for fewer origins than the spec visits. */
@@ -126,8 +127,11 @@ export function forgetSession(name, env = process.env) {
   return true;
 }
 
-/** Name, origins and time of every saved session; never the state. A file that cannot be read is left out. */
-export function listSessions(env = process.env) {
+/**
+ * Name, origins and time of every saved session; never the state. A file that cannot be read is left out.
+ * With `origins`, only sessions saved for every one of them (a session for A and B is listed for A, for B and for A and B).
+ */
+export function listSessions(env = process.env, { origins = [] } = {}) {
   const dir = sessionsDir(env);
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir)
@@ -136,8 +140,8 @@ export function listSessions(env = process.env) {
     .flatMap((f) => {
       const name = f.slice(0, -'.json'.length);
       try {
-        const { origins, savedAt } = readFile(name, env);
-        return [{ name, origins, savedAt }];
+        const { origins: saved, savedAt } = readFile(name, env);
+        return origins.every((o) => saved.includes(o)) ? [{ name, origins: saved, savedAt }] : [];
       } catch {
         return [];
       }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node scripts/session.mjs login <url> --name <name> [--origin <origin>]...
-// node scripts/session.mjs list
+// node scripts/session.mjs list [--origin <origin>]...
 // node scripts/session.mjs forget <name>
 // Sign in by hand once; the state is kept outside the project (see lib/session-store.mjs) and a demo names it with `session`.
 // `login` opens a visible window of the bundled Chromium, waits until you close it, then saves cookies and storage of the listed origins.
@@ -17,7 +17,7 @@ import { preflight } from '../shared/preflight.mjs';
 import { exitInternal } from './lib/internal-error.mjs';
 
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'node scripts/session.mjs login <url> --name <name> [--origin <origin>]... | list | forget <name>';
+const USAGE = 'node scripts/session.mjs login <url> --name <name> [--origin <origin>]... | list [--origin <origin>]... | forget <name>';
 const OPTIONS = { name: { type: 'string' }, origin: { type: 'string', multiple: true } };
 const say = (line) => process.stdout.write(`${line}\n`);
 const complain = (line) => process.stderr.write(`${line}\n`);
@@ -58,9 +58,10 @@ async function login(values, rest) {
   }
 }
 
-async function list() {
-  const { listSessions } = await import('./lib/session-store.mjs');
-  const sessions = listSessions();
+async function list(values) {
+  const { listSessions, checkOrigins } = await import('./lib/session-store.mjs');
+  const origins = values.origin === undefined ? [] : checkOrigins(values.origin);
+  const sessions = listSessions(process.env, { origins });
   if (sessions.length === 0) say('no saved sessions');
   for (const s of sessions) say(`${agentText(s.name)}  ${agentText(String(s.savedAt))}  ${s.origins.map((o) => agentText(String(o))).join(', ')}`);
 }
@@ -84,7 +85,7 @@ try {
     const { NothingSaved } = await import('./lib/session-store.mjs');
     try {
       if (command === 'login') await login(values, rest);
-      else if (command === 'list') await list();
+      else if (command === 'list') await list(values);
       else await forget(rest);
     } catch (e) {
       if (!(e instanceof NothingSaved)) throw e;
