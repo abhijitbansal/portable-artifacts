@@ -91,6 +91,7 @@ test('signed out: prints each page, then the path of scout.json; writes the pict
   assert.match(r.stdout, /^p1 /m);
   assert.match(r.stdout, /^p2 /m);
   assert.equal(r.stdout.match(/^brand: /gm).length, 1, 'one brand line, for the first page only');
+  assert.match(lines.at(-2), /^frame by frame: /, 'the verdict line sits after the digests, before the path');
   const scout = JSON.parse(fs.readFileSync(out, 'utf8'));
   assert.ok('brand' in scout && scout.brand !== null, 'scout.json has a root brand (own rights, so not null)');
   assert.ok(scout.pages.length >= 2, 'the start page and the named page at least');
@@ -103,14 +104,15 @@ test('signed out: prints each page, then the path of scout.json; writes the pict
   assert.equal(r.stderr, '');
 });
 
-test('--json prints one line { ok, out, pages, errors } and no digest', { timeout: 180000 }, async () => {
+test('--json prints one line { ok, out, pages, stepped, errors } and no digest', { timeout: 180000 }, async () => {
   sites.reset();
   const file = demo('json', '/scout/docs');
   const r = await run([file, '--json']);
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.stdout.trimEnd().split('\n').length, 1);
   const body = JSON.parse(r.stdout);
-  assert.deepEqual(Object.keys(body).sort(), ['errors', 'ok', 'out', 'pages']);
+  assert.deepEqual(Object.keys(body).sort(), ['errors', 'ok', 'out', 'pages', 'stepped']);
+  assert.match(body.stepped, /^frame by frame: /);
   assert.equal(body.ok, true);
   assert.equal(body.out, path.join(path.dirname(file), 'scout', 'scout.json'));
   assert.equal(body.pages, JSON.parse(fs.readFileSync(body.out, 'utf8')).pages.length);

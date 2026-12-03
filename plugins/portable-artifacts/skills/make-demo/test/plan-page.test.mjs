@@ -62,6 +62,14 @@ test('the plan says nothing has been clicked, shows the hash, says recording is 
   assert.equal(out.sections.at(-1).type, 'verdict');
 });
 
+test('the summary says, as its third point, whether the page goes still frame by frame', () => {
+  const point = (stepped) => build(dangerSpec(), { ...dangerScout(), stepped }).sections[0].points[2];
+  assert.equal(point({ ok: true, cause: 'still', reason: 'still' }), 'Frame by frame: still.');
+  assert.equal(point({ ok: false, cause: 'loop', reason: 'did not go still (frames)' }), 'Frame by frame: did not go still (loop); the take records it anyway.');
+  assert.equal(point({ ok: false, cause: 'video', reason: 'a video plays in real time' }), 'Frame by frame: cannot be taken (video).');
+  assert.equal(point({ ok: false, reason: 'did not go still (time)' }), 'Frame by frame: cannot be taken (legacy-time).');
+});
+
 test('a session name and the rights are in the summary', () => {
   const out = build(loginSpec(), loginScout());
   assert.match(out.sections[0].points.join(' '), /session fixture/);

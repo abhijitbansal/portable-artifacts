@@ -3,7 +3,7 @@
 // Opens the demo site read-only and writes scout/scout.json (and, signed out, one picture per page) beside demo.json. It never
 // clicks, types or submits, and follows only links it classes as `look`. It prints the digest of each page, then the path of
 // scout.json. With a `session` in demo.json nothing a page holds is printed or kept: names are masked, there is no picture.
-// --json prints one line { ok, out, pages, errors } and no digest.
+// --json prints one line { ok, out, pages, stepped, errors } and no digest; `stepped` is the frame-by-frame verdict line.
 // exit 0 ok, 1 the spec or the start page is not usable (nothing written), 2 usage, no saved session, or another headless browser is live
 //
 // Imports only built-ins and shared/ up here: Playwright and ajv load after preflight has found node_modules.
@@ -45,18 +45,18 @@ async function readSpec(file, json) {
   return null;
 }
 
-function report({ scout, out, file, json }) {
+async function report({ scout, out, file, json }) {
+  const { printDigest, steppedLine } = await import('./lib/digest-print.mjs');
   const problems = scout.pages.map((page, i) => ({ page, i })).filter(({ page }) => page.controls.length === 0 && page.wall !== null);
   if (json) {
-    jsonLine({ ok: true, out, pages: scout.pages.length, errors: problems.map(({ page, i }) => ({ path: `pages[${i}]`, message: `${page.id}: ${agentText(page.wall, { max: LINE_MAX })}` })) });
+    jsonLine({ ok: true, out, pages: scout.pages.length, stepped: steppedLine(scout.stepped), errors: problems.map(({ page, i }) => ({ path: `pages[${i}]`, message: `${page.id}: ${agentText(page.wall, { max: LINE_MAX })}` })) });
     return;
   }
-  return import('./lib/digest-print.mjs').then(({ printDigest }) => {
-    say(scout.pages.map((page, i) => printDigest(page, i === 0 ? { brand: scout.brand } : {})).join('\n\n'));
-    say(out);
-    const note = scratchIgnoreNote(file);
-    if (note) say(note);
-  });
+  say(scout.pages.map((page, i) => printDigest(page, i === 0 ? { brand: scout.brand } : {})).join('\n\n'));
+  say(steppedLine(scout.stepped));
+  say(out);
+  const note = scratchIgnoreNote(file);
+  if (note) say(note);
 }
 
 async function scout(file, json) {

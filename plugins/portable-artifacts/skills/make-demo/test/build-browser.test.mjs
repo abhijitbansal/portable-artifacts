@@ -111,7 +111,27 @@ test('build --json prints what make-explainer prints: one object with ok and out
   assert.ok(fs.existsSync(body.out));
 });
 
-test('build with no --out writes the page beside demo.json, so two demos never share a file', { timeout: 180000 }, async () => {
+test('build --json warnings carry the stepped note, and make --json reports it as a creative finding', { timeout: 240000 }, async () => {
+  const dir = copyOfScouted('stepped-note');
+  const scoutFile = path.join(dir, 'scout', 'scout.json');
+  const scout = JSON.parse(fs.readFileSync(scoutFile, 'utf8'));
+  scout.stepped = { ok: false, cause: 'loop', reason: 'did not go still (frames)', realTime: null, quiet: false };
+  fs.writeFileSync(scoutFile, JSON.stringify(scout));
+  const built = await run(script('build'), [path.join(dir, 'demo.json'), '--out', path.join(dir, 'out'), '--json']);
+  assert.equal(built.code, 0, built.stdout + built.stderr);
+  await quiet();
+  const body = JSON.parse(built.stdout.trim());
+  assert.equal(body.ok, true);
+  assert.ok(fs.existsSync(body.out));
+  assert.deepEqual(body.warnings.filter((w) => w.path === 'scout.stepped'), [{ path: 'scout.stepped', message: 'frame by frame: note — loop' }]);
+  const made = await run(script('make'), [path.join(dir, 'demo.json'), '--json', '--no-check', '--out', path.join(dir, 'made')]);
+  assert.equal(made.code, 0, made.stdout + made.stderr);
+  await quiet();
+  const found = JSON.parse(made.stdout.trim()).findings.filter((f) => f.path === 'scout.stepped');
+  assert.deepEqual(found.map((f) => [f.kind, f.message]), [['creative', 'frame by frame: note — loop']]);
+});
+
+test('build with no --out writes the page beside demo.json, so two demos never share a file',{ timeout: 180000 }, async () => {
   const dir = copyOfScouted('default-out');
   const r = await run(script('build'), [path.join(dir, 'demo.json'), '--json']);
   assert.equal(r.code, 0, r.stdout + r.stderr);

@@ -33,7 +33,14 @@ export function causeOfSettle(settle, realTime) {
   return 'loop';
 }
 
-/** { refuse, note }: `refuse` is { path, message } or null; `note` is the line for the take report, or null. */
+/** { kind, cause } for what the owner is told before the take: kind is 'still', 'note' (filmed anyway) or 'refuse' (the take stops), as steppedVerdict decides. */
+export function steppedForm(stepped) {
+  const cause = steppedCause(stepped);
+  if (cause === 'still') return { kind: 'still', cause };
+  return { kind: steppedVerdict(stepped).refuse === null ? 'note' : 'refuse', cause };
+}
+
+/** { refuse, note }:`refuse` is { path, message } or null; `note` is the line for the take report, or null. */
 export function steppedVerdict(stepped) {
   const cause = steppedCause(stepped);
   if (cause === 'still') return { refuse: null, note: null };
