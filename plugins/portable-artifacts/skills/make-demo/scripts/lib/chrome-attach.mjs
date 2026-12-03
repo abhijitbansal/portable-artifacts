@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { UsageError } from '../../shared/cli.mjs';
-import { NothingSaved, filterState } from './session-store.mjs';
+import { NothingSaved } from './session-store.mjs';
 
 export const CHROME_NOT_OPEN = 'Chrome is not open for this, or remote debugging is off: open chrome://inspect/#remote-debugging in Chrome 144 or later, turn it on, then run this again.';
 export const ALLOW_PROMPT = 'Chrome will ask to allow remote debugging: choose Allow.';
@@ -12,6 +12,9 @@ export const ALLOW_PROMPT = 'Chrome will ask to allow remote debugging: choose A
 export const NO_ANSWER = 'no answer from Chrome: look for the Allow dialog in a Chrome window, then run this again';
 export const NOT_ALLOWED = 'Chrome did not allow the connection';
 export const CONNECT_TIMEOUT_MS = 60000;
+/** After Allow, the whole read (tab, visits, cookies) gets this long; a tab that never settles must not hold the command forever. */
+export const READ_TIMEOUT_MS = 30000;
+export const READ_TOO_SLOW = 'Chrome took too long to answer';
 
 /** Nothing listens on the port (Chrome is closed, a stale DevToolsActivePort, remote debugging off). The text is fixed; the command prints it. */
 export class ChromeNotOpen extends Error {
@@ -115,11 +118,62 @@ async function connectWithin(connect, endpoint, timeoutMs) {
   }
 }
 
+const EMPTY_PAGE = { status: 200, contentType: 'text/html', body: '<!doctype html><title></title>' };
+
+/** localStorage of the page's origin as Playwright saves it; a page that may not use storage gives none. Runs in the page. */
+const readLocalStorage = () => {
+  try {
+    return Object.keys(localStorage).map((name) => ({ name, value: localStorage.getItem(name) }));
+  } catch {
+    return [];
+  }
+};
+
 /**
- * Read the default context of the connected Chrome through one tab of `url` that is opened and closed here, and return the state cut
- * down to `origins`. Cookies of the whole profile pass through memory only. `browser.close()` over CDP disconnects; Chrome keeps running.
+ * Storage of each listed origin, read in `page`: it visits `<origin>/` and reads localStorage there. Every request of the page is answered
+ * with an empty document, so no request reaches the site, no frame or script of the site runs, and a redirect never happens. IndexedDB is not read.
  */
-export async function importFromChrome({ connect = defaultConnect, endpoint, url, origins, timeoutMs = CONNECT_TIMEOUT_MS }) {
+async function readStorage(page, origins) {
+  try {
+    await page.route('**/*', (route) => route.fulfill(EMPTY_PAGE));
+  } catch {
+    throw new NothingSaved('Chrome could not be read');
+  }
+  const found = [];
+  for (const origin of origins) {
+    try {
+      await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+    } catch {
+      throw new NothingSaved('the page did not open in Chrome');
+    }
+    let entries = [];
+    try {
+      entries = await page.evaluate(readLocalStorage);
+    } catch {
+      // storage that cannot be read counts as none
+    }
+    if (entries.length > 0) found.push({ origin, localStorage: entries });
+  }
+  return found;
+}
+
+/** Cookies of the whole profile (in memory only), cut to the ones the origins would be sent. */
+async function readCookies(context, origins) {
+  let all;
+  try {
+    all = await context.cookies();
+  } catch {
+    throw new NothingSaved('Chrome could not be read');
+  }
+  return cookiesOf(all, origins);
+}
+
+/**
+ * Read the default context of the connected Chrome through one tab, opened and closed here, and return cookies and localStorage cut down to
+ * `origins`. The tab never loads a site's own page (see readStorage), and no other tab is opened or closed. The whole read is cut at
+ * `readTimeoutMs`. `browser.close()` over CDP disconnects; Chrome keeps running.
+ */
+export async function importFromChrome({ connect = defaultConnect, endpoint, origins, timeoutMs = CONNECT_TIMEOUT_MS, readTimeoutMs = READ_TIMEOUT_MS }) {
   const browser = await connectWithin(connect, endpoint, timeoutMs);
   try {
     const context = browser.contexts()[0];
@@ -130,21 +184,16 @@ export async function importFromChrome({ connect = defaultConnect, endpoint, url
     } catch {
       throw new NothingSaved('Chrome did not open a tab for the page');
     }
+    let timer;
+    const tooSlow = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new NothingSaved(READ_TOO_SLOW)), readTimeoutMs);
+    });
+    const work = (async () => ({ origins: await readStorage(page, origins), cookies: await readCookies(context, origins) }))();
+    work.catch(() => {}); // when the timer wins, closing the tab ends this too
     try {
-      try {
-        await page.goto(url, { waitUntil: 'commit' });
-      } catch {
-        throw new NothingSaved('the page did not open in Chrome');
-      }
-      let state;
-      try {
-        state = await context.storageState({ indexedDB: true });
-      } catch {
-        throw new NothingSaved('Chrome could not be read');
-      }
-      // The whole profile's cookies are in `state`: keep those cookiesOf picks; storage is cut to the origins by filterState.
-      return { ...filterState(state, origins), cookies: cookiesOf(state.cookies ?? [], origins) };
+      return await Promise.race([work, tooSlow]);
     } finally {
+      clearTimeout(timer);
       await page.close().catch(() => {});
     }
   } finally {

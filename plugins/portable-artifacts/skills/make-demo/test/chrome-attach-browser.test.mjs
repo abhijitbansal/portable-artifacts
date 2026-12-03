@@ -65,6 +65,7 @@ test('from-chrome copies the sign-in of the listed origin, leaves other sites ou
   const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 't', '--endpoint', String(port)]);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^saved session "t": [1-9]\d* cookies/m);
+  assert.match(r.stdout, /turn Remote debugging off again at chrome:\/\/inspect\/#remote-debugging/);
   assert.ok(!r.stdout.includes(SESSION_VALUE) && !r.stderr.includes(SESSION_VALUE), 'no cookie value printed');
   for (const text of [r.stdout, r.stderr]) assert.ok(!text.includes('theme') && !text.includes('other-secret') && !text.includes(SESSION_VALUE), 'no session content on either stream');
 
@@ -78,6 +79,72 @@ test('from-chrome copies the sign-in of the listed origin, leaves other sites ou
   assert.equal(await second.evaluate(() => 1 + 1), 2, 'the browser still answers');
   await page.close();
   await second.close();
+});
+
+/** Put one localStorage entry on `origin` through a tab of the person's browser, then close the tab: no tab stays open on that origin. */
+async function seedStorage(origin, pathname, name, value) {
+  const tab = await context.newPage();
+  await tab.goto(`${origin}${pathname}`);
+  await tab.evaluate(([n, v]) => localStorage.setItem(n, v), [name, value]);
+  await tab.close();
+}
+
+/** Run from-chrome and count the tabs that opened in the browser while it ran. */
+async function runCountingTabs(args) {
+  const opened = [];
+  const onPage = (p) => opened.push(p);
+  context.on('page', onPage);
+  const tabsBefore = context.pages().length;
+  const r = await run(args);
+  await new Promise((resolve) => setTimeout(resolve, 300)); // a late page event
+  context.off('page', onPage);
+  return { ...r, opened: opened.length, tabsBefore, tabsAfter: context.pages().length };
+}
+
+const namesOf = (state, origin) => (state.origins.find((o) => o.origin === origin)?.localStorage ?? []).map((e) => e.name).sort();
+
+test('from-chrome saves the storage of every listed origin although no tab of the person is on it, in one tab, with no request to either site', async () => {
+  await seedStorage(sites.origin, '/plain/', 'tokenA', 'secret-a');
+  await seedStorage(sites.otherOrigin, '/foreign/', 'tokenB', 'secret-b');
+  sites.reset();
+  const r = await runCountingTabs(['from-chrome', `${sites.origin}/plain/`, '--name', 'two', '--origin', sites.origin, '--origin', sites.otherOrigin, '--endpoint', String(port)]);
+  assert.equal(r.status, 0, r.stderr);
+  const state = readSession('two', [sites.origin, sites.otherOrigin], env);
+  assert.ok(namesOf(state, sites.origin).includes('tokenA'), 'storage of the first origin'); // the profile may hold more on it (the first test's theme)
+  assert.deepEqual(namesOf(state, sites.otherOrigin), ['tokenB'], 'storage of the second origin');
+  assert.equal(r.opened, 1, 'its own tab and no second one');
+  assert.equal(r.tabsAfter, r.tabsBefore, 'and it is closed');
+  assert.deepEqual(sites.requests(), [], 'nothing was sent to either site');
+  for (const text of [r.stdout, r.stderr]) assert.ok(!/secret-a|secret-b|tokenA|tokenB/.test(text), 'no storage printed');
+});
+
+test('from-chrome saves the storage of the address even when the site would redirect it to another origin, and never asks the site', async () => {
+  await seedStorage(sites.origin, '/plain/', 'tokenA', 'secret-a');
+  sites.reset();
+  const r = await runCountingTabs(['from-chrome', `${sites.origin}/scout/bounce`, '--name', 'hop', '--endpoint', String(port)]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(namesOf(readSession('hop', [sites.origin], env), sites.origin).includes('tokenA'));
+  assert.equal(r.opened, 1);
+  assert.deepEqual(sites.requests(), [], 'the redirect was never asked for');
+});
+
+test('from-chrome on a page with a cross-origin frame opens no second tab and reads nothing of the frame\'s origin', async () => {
+  const frameOrigin = `http://localhost:${new URL(sites.origin).port}`; // localhost and 127.0.0.1 are different origins
+  await seedStorage(frameOrigin, '/plain/', 'third', 'third-party-secret');
+  await seedStorage(sites.origin, '/plain/', 'tokenA', 'secret-a');
+  const user = await context.newPage();
+  await user.goto(`${sites.origin}/oop/`);
+  await user.waitForSelector('#far', { state: 'attached' });
+  await new Promise((resolve) => setTimeout(resolve, 500)); // the frame loads
+  sites.reset();
+  const r = await runCountingTabs(['from-chrome', `${sites.origin}/oop/`, '--name', 'framed', '--endpoint', String(port)]);
+  await user.close();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.opened, 1, 'only its own tab, not one for the frame\'s origin');
+  assert.deepEqual(sites.requests(), [], 'the page and its frame were never loaded');
+  const state = readSession('framed', [sites.origin], env);
+  assert.ok(namesOf(state, sites.origin).includes('tokenA'));
+  assert.ok(!JSON.stringify(state).includes('third-party-secret'));
 });
 
 test('from-chrome picks cookies by domain: a .parent cookie and a non-root Path cookie are saved for a subdomain demo, a host-only parent cookie is not', async () => {

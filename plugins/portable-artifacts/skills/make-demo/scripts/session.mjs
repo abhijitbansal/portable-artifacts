@@ -64,7 +64,7 @@ async function login(values, rest) {
 async function fromChrome(values, rest) {
   // Playwright's protocol log (DEBUG=pw:protocol) would print every cookie of the whole profile to stderr. Cleared before Playwright loads.
   delete process.env.DEBUG;
-  const { url, name, origins } = await loginArgs('from-chrome', values, rest);
+  const { name, origins } = await loginArgs('from-chrome', values, rest);
   const store = await import('./lib/session-store.mjs');
   const attach = await import('./lib/chrome-attach.mjs');
   const endpoint = attach.endpointOf({ endpoint: values.endpoint, dir: attach.chromeUserDataDir() });
@@ -78,7 +78,7 @@ async function fromChrome(values, rest) {
   say(attach.ALLOW_PROMPT);
   let state;
   try {
-    state = await attach.importFromChrome({ endpoint, url, origins });
+    state = await attach.importFromChrome({ endpoint, origins });
   } catch (e) {
     if (!(e instanceof attach.ChromeNotOpen)) throw e;
     say(attach.CHROME_NOT_OPEN); // nothing listens on that port: no Allow dialog to look for
@@ -88,6 +88,7 @@ async function fromChrome(values, rest) {
   const cookies = store.saveSession(name, { origins, state });
   say(store.savedLine(name, cookies, origins));
   if (cookies === 0) say(`not signed in to ${origins.join(', ')} in Chrome? sign in there, then run this again`);
+  say('you can turn Remote debugging off again at chrome://inspect/#remote-debugging');
 }
 
 async function list(values) {

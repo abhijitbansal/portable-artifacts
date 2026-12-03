@@ -6,11 +6,14 @@ import path from 'node:path';
 import { UsageError } from '../shared/cli.mjs';
 import { NothingSaved } from '../scripts/lib/session-store.mjs';
 import {
-  CHROME_NOT_OPEN, ALLOW_PROMPT, ChromeNotOpen, cookiesOf, chromeUserDataDir, readActivePort, endpointOf, importFromChrome,
+  CHROME_NOT_OPEN, ALLOW_PROMPT, READ_TOO_SLOW, ChromeNotOpen, cookiesOf, chromeUserDataDir, readActivePort, endpointOf, importFromChrome,
 } from '../scripts/lib/chrome-attach.mjs';
 
 const ORIGIN = 'https://app.example.test';
+const ENDPOINT = 'ws://127.0.0.1:1/devtools/browser/x';
 const cookie = (domain, value) => ({ name: 'sid', value, domain, path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Lax' });
+/** The arguments of importFromChrome for a test, with the fields a test changes. */
+const job = (extra = {}) => ({ endpoint: ENDPOINT, origins: [ORIGIN], ...extra });
 
 test('the fixed texts are the ones the spec gives', () => {
   assert.equal(CHROME_NOT_OPEN, 'Chrome is not open for this, or remote debugging is off: open chrome://inspect/#remote-debugging in Chrome 144 or later, turn it on, then run this again.');
@@ -53,15 +56,26 @@ test('endpointOf refuses an endpoint that is not on this computer or not a port 
   }
 });
 
-/** A fake of what connectOverCDP gives: one default context with one tab already open, and a log of what was closed. */
-function fakeChrome(state) {
-  const log = { pagesOpened: [], pagesClosed: 0, browserClosed: 0, userTabClosed: 0, storageStateArgs: [] };
+/**
+ * A fake of what connectOverCDP gives: one default context with one tab of the person already open, and a log of what was done.
+ * The context has cookies() but no storageState(): the import must read storage through its own tab, so calling storageState() throws.
+ * `storage` maps an origin to the localStorage entries a page on it would show; `pageOptions` changes the tab (a goto that never ends).
+ */
+function fakeChrome({ cookies = [], storage = {}, pageOptions = {} } = {}) {
+  const log = { pagesOpened: 0, pagesClosed: 0, browserClosed: 0, userTabClosed: 0, routes: [], visited: [], gotoOptions: [], routeHandler: null };
   const context = {
-    newPage: async () => ({
-      goto: async (url) => { log.pagesOpened.push(url); },
-      close: async () => { log.pagesClosed += 1; },
-    }),
-    storageState: async (options) => { log.storageStateArgs.push(options); return state; },
+    newPage: async () => {
+      log.pagesOpened += 1;
+      let at = '';
+      return {
+        route: async (pattern, handler) => { log.routes.push(pattern); log.routeHandler = handler; },
+        goto: async (url, options) => { log.visited.push(url); log.gotoOptions.push(options); at = new URL(url).origin; },
+        evaluate: async () => storage[at] ?? [],
+        close: async () => { log.pagesClosed += 1; },
+        ...pageOptions,
+      };
+    },
+    cookies: async () => cookies,
     pages: () => [{ close: async () => { log.userTabClosed += 1; } }],
   };
   const browser = { contexts: () => [context], close: async () => { log.browserClosed += 1; } };
@@ -71,16 +85,51 @@ function fakeChrome(state) {
 test('importFromChrome keeps only the origin\'s cookies, closes only its own page, and disconnects once', async () => {
   const { log, connect } = fakeChrome({
     cookies: [cookie('.example.test', 'mine'), cookie('other.test', 'theirs')],
-    origins: [{ origin: ORIGIN, localStorage: [{ name: 'theme', value: 'dark' }] }, { origin: 'https://other.test', localStorage: [] }],
+    storage: { [ORIGIN]: [{ name: 'theme', value: 'dark' }], 'https://other.test': [{ name: 'x', value: 'y' }] },
   });
-  const state = await importFromChrome({ connect, endpoint: 'ws://127.0.0.1:1/devtools/browser/x', url: `${ORIGIN}/`, origins: [ORIGIN] });
+  const state = await importFromChrome(job({ connect }));
   assert.deepEqual(state.cookies.map((c) => c.value), ['mine']);
-  assert.deepEqual(state.origins.map((o) => o.origin), [ORIGIN]);
-  assert.deepEqual(log.pagesOpened, [`${ORIGIN}/`]);
-  assert.deepEqual(log.storageStateArgs, [{ indexedDB: true }]);
+  assert.deepEqual(state.origins, [{ origin: ORIGIN, localStorage: [{ name: 'theme', value: 'dark' }] }]);
+  assert.equal(log.pagesOpened, 1, 'one tab');
   assert.equal(log.pagesClosed, 1, 'the page it opened');
   assert.equal(log.userTabClosed, 0, 'no tab of the person');
   assert.equal(log.browserClosed, 1, 'disconnected once');
+});
+
+test('importFromChrome visits every listed origin in its one tab, so a site with no open tab and a second origin both keep their storage', async () => {
+  const other = 'https://auth.example.test';
+  const { log, connect } = fakeChrome({ storage: { [ORIGIN]: [{ name: 'a', value: '1' }], [other]: [{ name: 'b', value: '2' }], 'https://third.test': [{ name: 'c', value: '3' }] } });
+  const state = await importFromChrome(job({ connect, origins: [ORIGIN, other] }));
+  assert.deepEqual(log.visited, [`${ORIGIN}/`, `${other}/`], 'each listed origin once, in order, and nothing else');
+  assert.deepEqual(state.origins.map((o) => o.origin), [ORIGIN, other]);
+  assert.equal(log.pagesOpened, 1, 'no second tab');
+});
+
+test('importFromChrome answers every request of its tab with an empty page, so nothing reaches the site', async () => {
+  const { log, connect } = fakeChrome();
+  await importFromChrome(job({ connect }));
+  assert.deepEqual(log.routes, ['**/*']);
+  const seen = [];
+  await log.routeHandler({
+    fulfill: async (response) => seen.push(['fulfill', response]),
+    continue: async () => seen.push(['continue']),
+    fallback: async () => seen.push(['fallback']),
+    abort: async () => seen.push(['abort']),
+  });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0][0], 'fulfill');
+  assert.equal(seen[0][1].status, 200);
+  assert.match(seen[0][1].body, /^<!doctype html>/i);
+});
+
+test('importFromChrome leaves out an origin with no storage, and one whose storage cannot be read', async () => {
+  const other = 'https://auth.example.test';
+  const { connect } = fakeChrome({ storage: { [ORIGIN]: [{ name: 'a', value: '1' }] } });
+  let state = await importFromChrome(job({ connect, origins: [ORIGIN, other] }));
+  assert.deepEqual(state.origins.map((o) => o.origin), [ORIGIN]);
+  const blocked = fakeChrome({ pageOptions: { evaluate: async () => { throw new Error('SecurityError: storage is disabled'); } } });
+  state = await importFromChrome(job({ connect: blocked.connect }));
+  assert.deepEqual(state.origins, []);
 });
 
 test('cookiesOf: a domain cookie covers the host and its subdomains, a host-only cookie only its own host, with no path or port rule', () => {
@@ -96,21 +145,18 @@ test('cookiesOf: a domain cookie covers the host and its subdomains, a host-only
   assert.deepEqual(cookiesOf([c('.example.test'), c('.other.test')], [ORIGIN, 'https://x.other.test']).length, 2, 'any of several origins');
 });
 
-test('importFromChrome keeps what cookiesOf keeps (a path-scoped cookie too), reads no cookie by URL, and cuts storage to the origins', async () => {
-  const { log, connect } = fakeChrome({
+test('importFromChrome keeps what cookiesOf keeps (a path-scoped cookie too)', async () => {
+  const { connect } = fakeChrome({
     cookies: [cookie('example.test', 'host-only-parent'), cookie('.example.test', 'mine'), { ...cookie('app.example.test', 'admin-path'), path: '/admin' }],
-    origins: [{ origin: ORIGIN, localStorage: [] }, { origin: 'https://other.test', localStorage: [] }],
   });
-  const state = await importFromChrome({ connect, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] }); // the fake context has no cookies(): calling it would throw
+  const state = await importFromChrome(job({ connect }));
   assert.deepEqual(state.cookies.map((c) => c.value), ['mine', 'admin-path']);
-  assert.deepEqual(state.origins.map((o) => o.origin), [ORIGIN]);
-  assert.equal(log.browserClosed, 1);
 });
 
 test('importFromChrome connects with no Playwright timeout of its own', async () => {
   let seen;
-  const { connect } = fakeChrome({ cookies: [], origins: [] });
-  await importFromChrome({ connect: async (endpoint, options) => { seen = options; return connect(); }, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] });
+  const { connect } = fakeChrome();
+  await importFromChrome(job({ connect: async (endpoint, options) => { seen = options; return connect(); } }));
   assert.equal(seen.timeout, 0);
   assert.equal(seen.noDefaults, true, 'Playwright must not override the person\'s downloads, focus or media settings');
 });
@@ -118,7 +164,7 @@ test('importFromChrome connects with no Playwright timeout of its own', async ()
 test('importFromChrome: a connect that never answers ends with NothingSaved at timeoutMs', async () => {
   const started = Date.now();
   await assert.rejects(
-    importFromChrome({ connect: () => new Promise(() => {}), endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN], timeoutMs: 50 }),
+    importFromChrome(job({ connect: () => new Promise(() => {}), timeoutMs: 50 })),
     (e) => e instanceof NothingSaved && /Chrome did not allow the connection; nothing saved/.test(e.message),
   );
   assert.ok(Date.now() - started < 2000);
@@ -126,50 +172,70 @@ test('importFromChrome: a connect that never answers ends with NothingSaved at t
 
 test('importFromChrome: a connect error that is not a refusal is NothingSaved, with nothing from the error in it', async () => {
   await assert.rejects(
-    importFromChrome({ connect: async () => { throw new Error('socket hang up cookie=hunter2'); }, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] }),
+    importFromChrome(job({ connect: async () => { throw new Error('socket hang up cookie=hunter2'); } })),
     (e) => e instanceof NothingSaved && e.message === 'Chrome did not allow the connection; nothing saved',
   );
 });
 
 test('importFromChrome: nothing listening on the port is ChromeNotOpen, with fixed text', async () => {
   await assert.rejects(
-    importFromChrome({ connect: async () => { throw new Error('connect ECONNREFUSED 127.0.0.1:9 cookie=hunter2'); }, endpoint: 'ws://127.0.0.1:9/x', url: `${ORIGIN}/`, origins: [ORIGIN] }),
+    importFromChrome(job({ connect: async () => { throw new Error('connect ECONNREFUSED 127.0.0.1:9 cookie=hunter2'); } })),
     (e) => e instanceof ChromeNotOpen && e.message === CHROME_NOT_OPEN && !e.message.includes('hunter2'),
   );
   await assert.rejects(
-    importFromChrome({ connect: async () => { throw Object.assign(new Error('x'), { code: 'ECONNREFUSED' }); }, endpoint: 'ws://127.0.0.1:9/x', url: `${ORIGIN}/`, origins: [ORIGIN] }),
+    importFromChrome(job({ connect: async () => { throw Object.assign(new Error('x'), { code: 'ECONNREFUSED' }); } })),
     ChromeNotOpen,
   );
 });
 
 test('importFromChrome: a browser that answers after the time ran out is disconnected', async () => {
-  const { log, connect } = fakeChrome({ cookies: [], origins: [] });
+  const { log, connect } = fakeChrome();
   let release;
   const late = new Promise((resolve) => { release = resolve; });
-  await assert.rejects(
-    importFromChrome({ connect: () => late, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN], timeoutMs: 20 }),
-    NothingSaved,
-  );
+  await assert.rejects(importFromChrome(job({ connect: () => late, timeoutMs: 20 })), NothingSaved);
   release(await connect());
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(log.browserClosed, 1);
-  assert.deepEqual(log.pagesOpened, [], 'it read nothing');
+  assert.deepEqual(log.visited, [], 'it read nothing');
+});
+
+test('importFromChrome: a navigation that never ends is cut at readTimeoutMs, with a fixed line, the tab closed and Chrome disconnected', async () => {
+  const { log, connect } = fakeChrome({ pageOptions: { goto: () => new Promise(() => {}) } });
+  const started = Date.now();
+  await assert.rejects(
+    importFromChrome(job({ connect, readTimeoutMs: 50 })),
+    (e) => e instanceof NothingSaved && e.message === `${READ_TOO_SLOW}; nothing saved`,
+  );
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(log.pagesClosed, 1, 'its own tab');
+  assert.equal(log.userTabClosed, 0);
+  assert.equal(log.browserClosed, 1);
 });
 
 test('importFromChrome: a page that will not open ends with NothingSaved, and the browser is still disconnected', async () => {
-  const log = { closed: 0, pageClosed: 0 };
-  const context = { newPage: async () => ({ goto: async () => { throw new Error('boom'); }, close: async () => { log.pageClosed += 1; } }), storageState: async () => ({}) };
-  const browser = { contexts: () => [context], close: async () => { log.closed += 1; } };
-  await assert.rejects(importFromChrome({ connect: async () => browser, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] }), NothingSaved);
-  assert.equal(log.closed, 1);
-  assert.equal(log.pageClosed, 1);
+  const { log, connect } = fakeChrome({ pageOptions: { goto: async () => { throw new Error('boom'); } } });
+  await assert.rejects(importFromChrome(job({ connect })), NothingSaved);
+  assert.equal(log.browserClosed, 1);
+  assert.equal(log.pagesClosed, 1);
 });
 
 test('importFromChrome: a browser with no context ends with NothingSaved', async () => {
   const log = { closed: 0 };
   const browser = { contexts: () => [], close: async () => { log.closed += 1; } };
-  await assert.rejects(importFromChrome({ connect: async () => browser, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] }), NothingSaved);
+  await assert.rejects(importFromChrome(job({ connect: async () => browser })), NothingSaved);
   assert.equal(log.closed, 1);
+});
+
+test('importFromChrome: cookies that cannot be read end with NothingSaved, with nothing from the error in it', async () => {
+  const { log, connect } = fakeChrome();
+  const browser = await connect();
+  browser.contexts()[0].cookies = async () => { throw new Error('Protocol error cookie=hunter2'); };
+  await assert.rejects(
+    importFromChrome(job({ connect: async () => browser })),
+    (e) => e instanceof NothingSaved && !e.message.includes('hunter2'),
+  );
+  assert.equal(log.browserClosed, 1);
+  assert.equal(log.pagesClosed, 1);
 });
 
 test('importFromChrome: a tab that cannot be opened ends with NothingSaved, and the browser is still disconnected', async () => {
@@ -177,7 +243,7 @@ test('importFromChrome: a tab that cannot be opened ends with NothingSaved, and 
   const context = { newPage: async () => { throw new Error('Target closed cookie=hunter2'); } };
   const browser = { contexts: () => [context], close: async () => { log.closed += 1; } };
   await assert.rejects(
-    importFromChrome({ connect: async () => browser, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] }),
+    importFromChrome(job({ connect: async () => browser })),
     (e) => e instanceof NothingSaved && !e.message.includes('hunter2'),
   );
   assert.equal(log.closed, 1);
