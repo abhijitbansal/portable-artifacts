@@ -18,7 +18,7 @@ Scout reads control names and headings on their pages, which can hold private te
 
 ## 3. Second choice: `login`
 
-Run `node <skill-dir>/scripts/session.mjs login <url> --name <name>` in the background, or have them run it (`--origin <origin>` for each other origin the site uses). A window opens: they sign in and CLOSE it. Quitting the browser saves nothing, and so does closing it with no sign-in (`no sign-in of <origin> when the window closed`). It gives up after 15 minutes.
+Run `node <skill-dir>/scripts/session.mjs login <url> --name <name>` in the background, or have them run it (`--origin <origin>` for each other origin the site uses). A window opens: they sign in and CLOSE it. Quitting the browser saves nothing, and so does closing it with nothing of the site stored (`no sign-in of <origin> when the window closed`); a cookie the page set before they signed in still counts as a sign-in. It gives up after 15 minutes.
 
 ## 4. After either command
 

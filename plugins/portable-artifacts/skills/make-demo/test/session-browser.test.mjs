@@ -69,7 +69,7 @@ test('login still reads the state after untilDone closed the last page of the co
   assert.ok(state.origins.some((o) => o.origin === sites.origin && o.localStorage.some((e) => e.name === 'theme')));
 });
 
-test('login without a sign-in saves nothing: NothingSaved, so a saved session of that name is not replaced', async () => {
+test('login with nothing of the origins stored ends with NothingSaved, so the command saves nothing', async () => {
   sites.reset();
   await assert.rejects(
     login({ browser, url: `${sites.origin}/login/`, origins: [sites.origin], untilDone: async () => {} }),

@@ -46,7 +46,9 @@ its doctor hint is a full path, and `--shots` with `--no-check` is a finding.
   demo; `session.mjs forget <name>` stays for when you ask.
 - **make-demo: `session.mjs login` closed with no sign-in saves nothing.** It used to store an empty session over one of
   the same name with exit 0; now it says `no sign-in of <origin> when the window closed; nothing saved` and exits 1.
-  A sign-in kept only in IndexedDB still counts. A window closed before `login` began watching it no longer waits out
+  "No sign-in" means no cookie, localStorage entry or IndexedDB database of the origins: a sign-in kept only in IndexedDB
+  still counts, and so does a consent or CSRF cookie the page set before you signed in, which still replaces the session.
+  A window closed before `login` began watching it no longer waits out
   the 15 minutes.
 - **make-demo: `session.mjs from-chrome` borrows the sign-in from your running Chrome.**
   `session.mjs from-chrome <url> --name <name>` needs Chrome 144 or later with the remote-debugging toggle on
