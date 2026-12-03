@@ -56,6 +56,9 @@ node <skill-dir>/scripts/doctor.mjs --json --for spec.json  # any skill; make-ex
 node <skill-dir>/scripts/doctor.mjs --json --for check      # make-dashboard, make-demo, make-diagram, make-explainer and make-scene: Playwright and a browser, before check.mjs
 node <skill-dir>/scripts/doctor.mjs --json --for voiceover  # make-motion: the voice package, before a voiceover
 node <skill-dir>/scripts/doctor.mjs --json --for cutout     # make-motion: onnxruntime-node, before cutout.mjs
+node <skill-dir>/scripts/doctor.mjs --json --for plan       # make-demo: the click plan needs no ffmpeg and no make-motion (the default)
+node <skill-dir>/scripts/doctor.mjs --json --for film       # make-demo: adds make-motion, before film.mjs
+node <skill-dir>/scripts/doctor.mjs --json --for import     # make-demo: adds make-motion and ffmpeg, before import.mjs
 node <skill-dir>/scripts/doctor.mjs --fix node_modules      # install the named ids (comma-separated)
 ```
 
@@ -69,7 +72,7 @@ network) comes back to you as the exact command to run yourself; in Claude Code
 type it after an exclamation mark, its shell prefix. On no the agent does what it can without the item, for
 example make-motion still writes `film.json`, runs `make.mjs --outline` and hands you the
 build command. `--for` takes a spec `.json` in every skill (make-explainer and
-make-scene add sister skills from it), `check` (make-dashboard, make-demo, make-diagram, make-explainer and make-scene), and `voiceover` or `cutout` (make-motion). Unknown or
+make-scene add sister skills from it), `check` (make-dashboard, make-demo, make-diagram, make-explainer and make-scene), `voiceover` or `cutout` (make-motion), `plan` (make-demo: the click plan, the default), and `film` or `import` (make-demo; each adds the sister skill that renders the film, and `import` adds ffmpeg). Unknown or
 misspelled arguments exit 2 and list the accepted ones. `--fix` takes the same
 `--for` the diagnosis used: it resolves ids against that target, so an id the
 target does not list (say `chromium` with a spec that has no check step) is

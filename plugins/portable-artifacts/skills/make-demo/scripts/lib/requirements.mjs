@@ -26,9 +26,10 @@ const bundledBrowser = () => ({
 
 // The plan (scout, the click plan page, the take, the guide) needs node, this folder's packages (playwright is a production
 // dependency here, so node_modules keeps it), the browser and make-explainer. A film adds make-motion, which renders it. An
-// import also adds ffmpeg, which cuts a recording's ranges (import.mjs). The builder agent is optional. A spec .json path
-// (what make.mjs passes) and an unknown target give the plan set; --fix passes ALL for every need.
-export const targets = ['plan', 'film', 'import'];
+// import also adds ffmpeg, which cuts a recording's ranges (import.mjs). The builder agent is optional. `check` (the keyword
+// every skill's doctor takes before check.mjs), a spec .json path (what make.mjs passes) and an unknown target give the plan
+// set; --fix passes ALL for every need.
+export const targets = ['check', 'plan', 'film', 'import'];
 
 export const requirementsFor = (spec) => {
   const all = spec === ALL;

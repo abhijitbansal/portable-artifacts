@@ -12,9 +12,9 @@ const byId = (list, id) => list.find((r) => r.id === id);
 const ids = (target) => requirementsFor(target).map((r) => r.id);
 const PLAN = ['node', 'node_modules', 'chromium', 'make-explainer', 'builder_agent'];
 
-test('the doctor targets are plan, film and import; the plan needs neither ffmpeg nor make-motion', () => {
-  assert.deepEqual(targets, ['plan', 'film', 'import']);
-  for (const target of [undefined, 'plan', '/x/demo.json']) assert.deepEqual(ids(target), PLAN, String(target));
+test('the doctor targets are check, plan, film and import; check and the plan need neither ffmpeg nor make-motion', () => {
+  assert.deepEqual(targets, ['check', 'plan', 'film', 'import']);
+  for (const target of [undefined, 'check', 'plan', '/x/demo.json']) assert.deepEqual(ids(target), PLAN, String(target));
   assert.ok(!ids('plan').includes('ffmpeg') && !ids('plan').includes('make-motion'));
 });
 

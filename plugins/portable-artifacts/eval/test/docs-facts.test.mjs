@@ -57,7 +57,7 @@ function documentedSkills(text, target) {
 
 test('README says which skills take each doctor --for keyword, as the code defines them', async () => {
   const byTarget = await doctorTargets();
-  assert.deepEqual(Object.keys(byTarget).sort(), ['check', 'cutout', 'voiceover']);
+  assert.deepEqual(Object.keys(byTarget).sort(), ['check', 'cutout', 'film', 'import', 'plan', 'voiceover']);
   for (const [target, skills] of Object.entries(byTarget)) {
     assert.deepEqual(documentedSkills(README, target), [...skills].sort(), `README, \`--for ${target}\``);
   }
