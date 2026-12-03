@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startSites } from './fixtures/sites/server.mjs';
 import { launchBrowser, liveBrowsers } from '../scripts/lib/browser.mjs';
-import { login, saveSession, readSession, sessionFile, untilClosed } from '../scripts/lib/session-store.mjs';
+import { login, saveSession, readSession, sessionFile, untilClosed, NothingSaved } from '../scripts/lib/session-store.mjs';
 
 const COMMAND = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'scripts', 'session.mjs');
 const SESSION_VALUE = 'fixture-session';
@@ -69,10 +69,12 @@ test('login still reads the state after untilDone closed the last page of the co
   assert.ok(state.origins.some((o) => o.origin === sites.origin && o.localStorage.some((e) => e.name === 'theme')));
 });
 
-test('login without a sign-in has no cookie to keep', async () => {
+test('login without a sign-in saves nothing: NothingSaved, so a saved session of that name is not replaced', async () => {
   sites.reset();
-  const state = await login({ browser, url: `${sites.origin}/login/`, origins: [sites.origin], untilDone: async () => {} });
-  assert.equal(state.cookies.length, 0);
+  await assert.rejects(
+    login({ browser, url: `${sites.origin}/login/`, origins: [sites.origin], untilDone: async () => {} }),
+    (e) => e instanceof NothingSaved && /no sign-in of .* when the window closed; nothing saved/.test(e.message),
+  );
 });
 
 test('untilClosed resolves when the last page of the context closes, and not before', async () => {

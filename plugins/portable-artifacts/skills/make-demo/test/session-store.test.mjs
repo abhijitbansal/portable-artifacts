@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { UsageError } from '../shared/cli.mjs';
 import {
-  sessionFile, saveSession, readSession, forgetSession, listSessions, filterState, hasSignIn, login, NothingSaved, SKILL_ROOT,
+  sessionFile, saveSession, readSession, forgetSession, listSessions, filterState, hasSignIn, untilClosed, login, NothingSaved, SKILL_ROOT,
 } from '../scripts/lib/session-store.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -199,6 +199,13 @@ test('hasSignIn: true with a kept cookie or kept storage, false when nothing of 
   assert.equal(hasSignIn(stateOf([]), [ORIGIN]), false, 'nothing');
   assert.equal(hasSignIn(stateOf([cookie('other.test')], [{ origin: 'https://other.test', localStorage: [{ name: 'k', value: 'v' }] }]), [ORIGIN]), false, 'only another site');
   assert.equal(hasSignIn(stateOf([], [{ origin: ORIGIN, localStorage: [] }]), [ORIGIN]), false, 'an origin with empty storage');
+  assert.equal(hasSignIn(stateOf([], [{ origin: ORIGIN, localStorage: [], indexedDB: [{ name: 'firebaseLocalStorageDb', version: 1, stores: [] }] }]), [ORIGIN]), true, 'IndexedDB only (login reads it)');
+});
+
+test('untilClosed resolves at once when the window is already closed as it starts', async () => {
+  const context = { pages: () => [], on: () => {} };
+  const page = { context: () => context };
+  await untilClosed(page, { timeoutMs: 200 });
 });
 
 // ---- login with a browser that is gone --------------------------------------------------------------------------------------
@@ -217,7 +224,7 @@ test('login: a browser that is gone when the state is read gives NothingSaved, a
 test('login does not wait for the page to finish loading: a slow sign-in page must not close in the person\'s face', async () => {
   const seen = [];
   const page = { goto: async (url, options) => { seen.push(options?.waitUntil); } };
-  const context = { newPage: async () => page, storageState: async () => ({ cookies: [], origins: [] }), close: async () => {} };
+  const context = { newPage: async () => page, storageState: async () => stateOf([cookie('app.example.test')]), close: async () => {} };
   await login({ browser: { newContext: async () => context }, url: 'https://app.example.test/', origins: [ORIGIN], untilDone: async () => {} });
   assert.deepEqual(seen, ['commit']);
 });

@@ -64,10 +64,10 @@ export function filterState(state, origins) {
   };
 }
 
-/** Whether the listed origins have a cookie or a localStorage entry in the state; IndexedDB is not counted (from-chrome never reads it). */
+/** Whether the listed origins have a cookie, a localStorage entry or an IndexedDB database in the state (only `login` reads IndexedDB). */
 export function hasSignIn(state, origins) {
   const kept = filterState(state, origins);
-  return kept.cookies.length > 0 || kept.origins.some((o) => (o.localStorage ?? []).length > 0);
+  return kept.cookies.length > 0 || kept.origins.some((o) => (o.localStorage ?? []).length > 0 || (o.indexedDB ?? []).length > 0);
 }
 
 // ---- the store --------------------------------------------------------------------------------------------------------------
@@ -172,6 +172,7 @@ export function untilClosed(page, { timeoutMs = LOGIN_TIMEOUT_MS } = {}) {
     const watch = (p) => p.on('close', check);
     context.pages().forEach(watch);
     context.on('page', watch);
+    check(); // the window may have closed before the watchers were attached: no close event would ever come
   });
 }
 
@@ -195,6 +196,8 @@ export async function login({ browser, url, origins, untilDone }) {
     } catch {
       throw new NothingSaved('the browser was closed before the sign-in could be read');
     }
+    // An empty file would replace a working session of the same name, so nothing is returned to save.
+    if (!hasSignIn(state, origins)) throw new NothingSaved(`no sign-in of ${origins.join(', ')} when the window closed`);
     return filterState(state, origins);
   } finally {
     await context.close().catch(() => {});
