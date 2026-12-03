@@ -6,7 +6,7 @@ import path from 'node:path';
 import { UsageError } from '../shared/cli.mjs';
 import { NothingSaved } from '../scripts/lib/session-store.mjs';
 import {
-  CHROME_NOT_OPEN, ALLOW_PROMPT, ChromeNotOpen, chromeUserDataDir, readActivePort, endpointOf, importFromChrome,
+  CHROME_NOT_OPEN, ALLOW_PROMPT, ChromeNotOpen, cookiesOf, chromeUserDataDir, readActivePort, endpointOf, importFromChrome,
 } from '../scripts/lib/chrome-attach.mjs';
 
 const ORIGIN = 'https://app.example.test';
@@ -54,10 +54,9 @@ test('endpointOf refuses an endpoint that is not on this computer or not a port 
 });
 
 /** A fake of what connectOverCDP gives: one default context with one tab already open, and a log of what was closed. */
-function fakeChrome(state, urlCookies = state.cookies) {
-  const log = { pagesOpened: [], pagesClosed: 0, browserClosed: 0, userTabClosed: 0, storageStateArgs: [], cookieUrls: [] };
+function fakeChrome(state) {
+  const log = { pagesOpened: [], pagesClosed: 0, browserClosed: 0, userTabClosed: 0, storageStateArgs: [] };
   const context = {
-    cookies: async (urls) => { log.cookieUrls.push(urls); return urlCookies; },
     newPage: async () => ({
       goto: async (url) => { log.pagesOpened.push(url); },
       close: async () => { log.pagesClosed += 1; },
@@ -73,25 +72,39 @@ test('importFromChrome keeps only the origin\'s cookies, closes only its own pag
   const { log, connect } = fakeChrome({
     cookies: [cookie('.example.test', 'mine'), cookie('other.test', 'theirs')],
     origins: [{ origin: ORIGIN, localStorage: [{ name: 'theme', value: 'dark' }] }, { origin: 'https://other.test', localStorage: [] }],
-  }, [cookie('.example.test', 'mine')]);
+  });
   const state = await importFromChrome({ connect, endpoint: 'ws://127.0.0.1:1/devtools/browser/x', url: `${ORIGIN}/`, origins: [ORIGIN] });
   assert.deepEqual(state.cookies.map((c) => c.value), ['mine']);
   assert.deepEqual(state.origins.map((o) => o.origin), [ORIGIN]);
   assert.deepEqual(log.pagesOpened, [`${ORIGIN}/`]);
-  assert.deepEqual(log.cookieUrls, [[ORIGIN]], 'cookies come from the browser\'s own URL matching');
   assert.deepEqual(log.storageStateArgs, [{ indexedDB: true }]);
   assert.equal(log.pagesClosed, 1, 'the page it opened');
   assert.equal(log.userTabClosed, 0, 'no tab of the person');
   assert.equal(log.browserClosed, 1, 'disconnected once');
 });
 
-test('importFromChrome takes cookies by the browser\'s URL matching: a host-only parent-domain cookie is not saved, a domain cookie is', async () => {
-  const { connect } = fakeChrome(
-    { cookies: [cookie('example.test', 'host-only-parent'), cookie('.example.test', 'mine')], origins: [] },
-    [cookie('.example.test', 'mine')], // what Chrome's cookies([url]) answers: it never sends a host-only parent cookie to a subdomain
-  );
-  const state = await importFromChrome({ connect, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] });
-  assert.deepEqual(state.cookies.map((c) => c.value), ['mine']);
+test('cookiesOf: a domain cookie covers the host and its subdomains, a host-only cookie only its own host, with no path or port rule', () => {
+  const c = (domain, path = '/') => ({ name: 'sid', value: domain + path, domain, path });
+  const kept = (cookies, origin = ORIGIN) => cookiesOf(cookies, [origin]).map((x) => x.value);
+  assert.deepEqual(kept([c('.example.test')]), ['.example.test/'], 'a .parent domain cookie covers the subdomain');
+  assert.deepEqual(kept([c('.app.example.test')]), ['.app.example.test/'], 'and the host itself');
+  assert.deepEqual(kept([c('example.test')]), [], 'a host-only cookie of the parent host is not sent to the subdomain');
+  assert.deepEqual(kept([c('app.example.test')]), ['app.example.test/'], 'a host-only cookie of the exact host is kept');
+  assert.deepEqual(kept([c('app.example.test', '/admin'), c('.example.test', '/wp-admin')]), ['app.example.test/admin', '.example.test/wp-admin'], 'any path');
+  assert.deepEqual(kept([c('.ample.test'), c('www.example.test'), c('.other.test'), c('')]), [], 'other hosts, a lookalike suffix and no domain');
+  assert.deepEqual(kept([c('app.example.test')], 'http://app.example.test:3000'), ['app.example.test/'], 'no port rule');
+  assert.deepEqual(cookiesOf([c('.example.test'), c('.other.test')], [ORIGIN, 'https://x.other.test']).length, 2, 'any of several origins');
+});
+
+test('importFromChrome keeps what cookiesOf keeps (a path-scoped cookie too), reads no cookie by URL, and cuts storage to the origins', async () => {
+  const { log, connect } = fakeChrome({
+    cookies: [cookie('example.test', 'host-only-parent'), cookie('.example.test', 'mine'), { ...cookie('app.example.test', 'admin-path'), path: '/admin' }],
+    origins: [{ origin: ORIGIN, localStorage: [] }, { origin: 'https://other.test', localStorage: [] }],
+  });
+  const state = await importFromChrome({ connect, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] }); // the fake context has no cookies(): calling it would throw
+  assert.deepEqual(state.cookies.map((c) => c.value), ['mine', 'admin-path']);
+  assert.deepEqual(state.origins.map((o) => o.origin), [ORIGIN]);
+  assert.equal(log.browserClosed, 1);
 });
 
 test('importFromChrome connects with no Playwright timeout of its own', async () => {
@@ -111,7 +124,7 @@ test('importFromChrome: a connect that never answers ends with NothingSaved at t
   assert.ok(Date.now() - started < 2000);
 });
 
-test('importFromChrome: a refused connection is the same NothingSaved, with nothing from the error in it', async () => {
+test('importFromChrome: a connect error that is not a refusal is NothingSaved, with nothing from the error in it', async () => {
   await assert.rejects(
     importFromChrome({ connect: async () => { throw new Error('socket hang up cookie=hunter2'); }, endpoint: 'ws://127.0.0.1:1/x', url: `${ORIGIN}/`, origins: [ORIGIN] }),
     (e) => e instanceof NothingSaved && e.message === 'Chrome did not allow the connection; nothing saved',

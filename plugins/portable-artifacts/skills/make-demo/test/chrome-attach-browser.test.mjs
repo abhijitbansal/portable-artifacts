@@ -30,7 +30,7 @@ before(async () => {
   data = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-chrome-data-'));
   env = { ...process.env, CLAUDE_PLUGIN_DATA: data };
   sites = await startSites();
-  context = await chromium.launchPersistentContext(profile, { channel: 'chromium', args: ['--remote-debugging-port=0'] });
+  context = await chromium.launchPersistentContext(profile, { channel: 'chromium', args: ['--remote-debugging-port=0', '--host-resolver-rules=MAP *.test 127.0.0.1'] });
   port = Number(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
 });
 after(async () => {
@@ -78,6 +78,23 @@ test('from-chrome copies the sign-in of the listed origin, leaves other sites ou
   assert.equal(await second.evaluate(() => 1 + 1), 2, 'the browser still answers');
   await page.close();
   await second.close();
+});
+
+test('from-chrome picks cookies by domain: a .parent cookie and a non-root Path cookie are saved for a subdomain demo, a host-only parent cookie is not', async () => {
+  const demo = `http://app.parent.test:${new URL(sites.origin).port}`; // *.test is mapped to loopback by the browser's resolver rules
+  await context.clearCookies();
+  await context.addCookies([
+    { name: 'hostonly', value: 'parent-secret', url: 'http://parent.test/' },
+    { name: 'wide', value: 'domain-secret', domain: '.parent.test', path: '/' },
+    { name: 'admin', value: 'admin-secret', domain: 'app.parent.test', path: '/admin' },
+    { name: 'elsewhere', value: 'other-secret', domain: 'other.test', path: '/' },
+  ]);
+  const r = await run(['from-chrome', `${demo}/plain/`, '--name', 'sub', '--endpoint', String(port)]);
+  assert.equal(r.status, 0, r.stderr);
+  const names = readSession('sub', [demo], env).cookies.map((c) => c.name).sort();
+  assert.deepEqual(names, ['admin', 'wide']);
+  for (const text of [r.stdout, r.stderr]) assert.ok(!/parent-secret|domain-secret|admin-secret|other-secret/.test(text), 'no cookie value printed');
+  await context.clearCookies();
 });
 
 test('from-chrome with no sign-in in Chrome saves 0 cookies and says to sign in there', async () => {

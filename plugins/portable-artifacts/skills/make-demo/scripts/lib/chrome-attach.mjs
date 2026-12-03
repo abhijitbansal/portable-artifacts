@@ -71,6 +71,22 @@ function checkEndpoint(endpoint) {
   return String(endpoint);
 }
 
+/**
+ * The cookies the demo's origins would be sent: a domain cookie (".example.test") covers that host and its subdomains, a host-only cookie
+ * (no leading dot) only its exact host. No path rule (a sign-in cookie may sit under /admin) and no port rule. Stricter than the store's
+ * own filter, which also lets a parent's host-only cookie through; Playwright's context.cookies(urls) is no better, so it is not used.
+ */
+export function cookiesOf(cookies, origins) {
+  const hosts = origins.map((o) => new URL(o).hostname);
+  return cookies.filter((c) => {
+    const domain = String(c.domain ?? '');
+    if (domain === '' || domain === '.') return false;
+    if (!domain.startsWith('.')) return hosts.includes(domain);
+    const bare = domain.slice(1);
+    return hosts.some((host) => host === bare || host.endsWith(domain));
+  });
+}
+
 const defaultConnect = async (endpoint, options) => (await import('playwright')).chromium.connectOverCDP(endpoint, options);
 
 /** connect() raced against our own timer. Playwright's 30 s would fire before a person finds the Allow dialog, so it is switched off. */
@@ -120,16 +136,14 @@ export async function importFromChrome({ connect = defaultConnect, endpoint, url
       } catch {
         throw new NothingSaved('the page did not open in Chrome');
       }
-      let cookies;
       let state;
       try {
-        // Cookies by the browser's own URL matching (domain, path and host-only rules); storageState is used for the origins' storage only.
-        cookies = await context.cookies(origins);
         state = await context.storageState({ indexedDB: true });
       } catch {
         throw new NothingSaved('Chrome could not be read');
       }
-      return filterState({ ...state, cookies }, origins);
+      // The whole profile's cookies are in `state`: keep those cookiesOf picks; storage is cut to the origins by filterState.
+      return { ...filterState(state, origins), cookies: cookiesOf(state.cookies ?? [], origins) };
     } finally {
       await page.close().catch(() => {});
     }
