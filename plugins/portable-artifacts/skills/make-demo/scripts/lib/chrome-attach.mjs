@@ -12,6 +12,15 @@ export const ALLOW_PROMPT = 'Chrome will ask to allow remote debugging: choose A
 export const NO_ANSWER = 'no answer from Chrome: look for the Allow dialog in a Chrome window, then run this again';
 export const NOT_ALLOWED = 'Chrome did not allow the connection';
 export const CONNECT_TIMEOUT_MS = 60000;
+
+/** Nothing listens on the port (Chrome is closed, a stale DevToolsActivePort, remote debugging off). The text is fixed; the command prints it. */
+export class ChromeNotOpen extends Error {
+  constructor() {
+    super(CHROME_NOT_OPEN);
+    this.name = 'ChromeNotOpen';
+  }
+}
+
 const BROWSER_PATH = '/devtools/browser/';
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -68,7 +77,8 @@ const defaultConnect = async (endpoint, options) => (await import('playwright'))
 async function connectWithin(connect, endpoint, timeoutMs) {
   let timer;
   let timedOut = false;
-  const pending = connect(endpoint, { timeout: 0 });
+  // noDefaults: this is the person's everyday browser, so Playwright must not redirect its downloads or force focus and media settings.
+  const pending = connect(endpoint, { timeout: 0, noDefaults: true });
   const silence = new Promise((_, reject) => {
     timer = setTimeout(() => {
       timedOut = true;
@@ -80,7 +90,10 @@ async function connectWithin(connect, endpoint, timeoutMs) {
   try {
     return await Promise.race([pending, silence]);
   } catch (error) {
-    throw error instanceof NothingSaved ? error : new NothingSaved(NOT_ALLOWED); // the browser's own text never goes into a message
+    if (error instanceof NothingSaved) throw error;
+    // The error is looked at here and never printed. Refused outright means nothing is listening; anything else is Chrome not answering yes.
+    if (error?.code === 'ECONNREFUSED' || /ECONNREFUSED/.test(String(error?.message))) throw new ChromeNotOpen();
+    throw new NothingSaved(NOT_ALLOWED);
   } finally {
     clearTimeout(timer);
   }
@@ -95,20 +108,28 @@ export async function importFromChrome({ connect = defaultConnect, endpoint, url
   try {
     const context = browser.contexts()[0];
     if (!context) throw new NothingSaved('Chrome gave no profile to read');
-    const page = await context.newPage();
+    let page;
+    try {
+      page = await context.newPage();
+    } catch {
+      throw new NothingSaved('Chrome did not open a tab for the page');
+    }
     try {
       try {
         await page.goto(url, { waitUntil: 'commit' });
       } catch {
         throw new NothingSaved('the page did not open in Chrome');
       }
+      let cookies;
       let state;
       try {
+        // Cookies by the browser's own URL matching (domain, path and host-only rules); storageState is used for the origins' storage only.
+        cookies = await context.cookies(origins);
         state = await context.storageState({ indexedDB: true });
       } catch {
         throw new NothingSaved('Chrome could not be read');
       }
-      return filterState(state, origins);
+      return filterState({ ...state, cookies }, origins);
     } finally {
       await page.close().catch(() => {});
     }

@@ -62,6 +62,8 @@ async function login(values, rest) {
 
 /** Borrow the sign-in of the running Chrome. The import must not race scout or a take, so a live headless browser stops it. */
 async function fromChrome(values, rest) {
+  // Playwright's protocol log (DEBUG=pw:protocol) would print every cookie of the whole profile to stderr. Cleared before Playwright loads.
+  delete process.env.DEBUG;
   const { url, name, origins } = await loginArgs('from-chrome', values, rest);
   const store = await import('./lib/session-store.mjs');
   const attach = await import('./lib/chrome-attach.mjs');
@@ -74,7 +76,15 @@ async function fromChrome(values, rest) {
   const { liveBrowsers } = await import('./lib/browser.mjs');
   if (liveBrowsers().length > 0) throw new store.NothingSaved('a headless browser is running (scout or a take); wait for it to finish, then run this again');
   say(attach.ALLOW_PROMPT);
-  const state = await attach.importFromChrome({ endpoint, url, origins });
+  let state;
+  try {
+    state = await attach.importFromChrome({ endpoint, url, origins });
+  } catch (e) {
+    if (!(e instanceof attach.ChromeNotOpen)) throw e;
+    say(attach.CHROME_NOT_OPEN); // nothing listens on that port: no Allow dialog to look for
+    process.exitCode = 1;
+    return;
+  }
   const cookies = store.saveSession(name, { origins, state });
   say(store.savedLine(name, cookies, origins));
   if (cookies === 0) say(`not signed in to ${origins.join(', ')} in Chrome? sign in there, then run this again`);
@@ -114,9 +124,12 @@ try {
       if (!(e instanceof NothingSaved)) throw e;
       complain(e.message);
       process.exitCode = 1;
-      if (command === 'from-chrome' && e.message.startsWith('Chrome did not allow the connection')) {
-        // A connection still waiting for the dialog would keep the process alive: leave once the lines are written.
-        process.stderr.write(`${(await import('./lib/chrome-attach.mjs')).NO_ANSWER}\n`, () => process.exit(1));
+      if (command === 'from-chrome') {
+        const { NOT_ALLOWED, NO_ANSWER } = await import('./lib/chrome-attach.mjs');
+        if (e.message.startsWith(NOT_ALLOWED)) {
+          // A connection still waiting for the dialog would keep the process alive: leave once the lines are written.
+          process.stderr.write(`${NO_ANSWER}\n`, () => process.exit(1));
+        }
       }
     }
   }

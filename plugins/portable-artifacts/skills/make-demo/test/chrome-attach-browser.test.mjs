@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -65,7 +66,7 @@ test('from-chrome copies the sign-in of the listed origin, leaves other sites ou
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^saved session "t": [1-9]\d* cookies/m);
   assert.ok(!r.stdout.includes(SESSION_VALUE) && !r.stderr.includes(SESSION_VALUE), 'no cookie value printed');
-  assert.ok(!r.stdout.includes('theme') && !r.stdout.includes('other-secret'));
+  for (const text of [r.stdout, r.stderr]) assert.ok(!text.includes('theme') && !text.includes('other-secret') && !text.includes(SESSION_VALUE), 'no session content on either stream');
 
   const state = readSession('t', [sites.origin], env);
   assert.ok(state.cookies.some((c) => c.name === 'sid' && c.value === SESSION_VALUE), 'the sign-in cookie');
@@ -113,12 +114,40 @@ test('from-chrome without an endpoint prints the Chrome-not-open text and exits 
   }
 });
 
-test('from-chrome against an address nothing answers on saves nothing, exits 1, and says where to look for the dialog', async () => {
+test('from-chrome against a port nothing listens on (a stale DevToolsActivePort) prints the Chrome-not-open text and exits 1', async () => {
   const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'refused', '--endpoint', 'ws://127.0.0.1:1/devtools/browser/none']);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /Chrome did not allow the connection; nothing saved/);
-  assert.ok(r.stderr.includes(NO_ANSWER), r.stderr);
+  assert.ok(r.stdout.includes(CHROME_NOT_OPEN), r.stdout);
+  assert.ok(!r.stderr.includes(NO_ANSWER), 'no Allow-dialog hint when nothing is listening');
   assert.throws(() => readSession('refused', [sites.origin], env), /no saved session/);
+});
+
+test('from-chrome against a browser that answers and hangs up saves nothing, exits 1, and says where to look for the dialog', async () => {
+  const server = net.createServer((socket) => socket.destroy());
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'hangup', '--endpoint', `ws://127.0.0.1:${server.address().port}/devtools/browser/x`]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /Chrome did not allow the connection; nothing saved/);
+    assert.ok(r.stderr.includes(NO_ANSWER), r.stderr);
+    assert.throws(() => readSession('hangup', [sites.origin], env), /no saved session/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('from-chrome with DEBUG=pw:protocol in the environment still prints no cookie value on either stream', async () => {
+  sites.reset();
+  const page = await context.newPage();
+  await page.goto(`${sites.origin}/login/`);
+  await page.fill('#user', 'maria');
+  await page.fill('#pass', 'not-a-real-password');
+  await Promise.all([page.waitForURL('**/login/home'), page.click('button[type=submit]')]);
+  await context.addCookies([{ name: 'sid', value: 'other-secret', domain: 'other.test', path: '/' }]);
+  const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'debugged', '--endpoint', String(port)], { DEBUG: 'pw:protocol,pw:api' });
+  await page.close();
+  assert.equal(r.status, 0, r.stderr);
+  for (const text of [r.stdout, r.stderr]) assert.ok(!text.includes(SESSION_VALUE) && !text.includes('other-secret'), 'a protocol log would hold the whole profile\'s cookies');
 });
 
 test('from-chrome refuses an endpoint that is not on this computer, with exit 2', async () => {
