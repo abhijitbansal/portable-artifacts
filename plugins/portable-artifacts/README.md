@@ -5,6 +5,26 @@ from open-source parts, by any coding agent.**
 
 What changed in each release: [`CHANGELOG.md`](CHANGELOG.md).
 
+## Quick install
+
+Current release: **2.6.0** ([what changed](CHANGELOG.md)).
+
+Claude Code:
+
+```bash
+/plugin marketplace add abhijitbansal/portable-artifacts
+/plugin install portable-artifacts@portable-artifacts
+```
+
+Codex, Copilot, Gemini CLI and other agents:
+
+```bash
+npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene
+```
+
+Then ask your agent for something, such as `/make-dashboard from sales.csv`. Hosts, dependencies and requirements are
+in [Install](#install) below.
+
 Six agent skills that do what hosted "artifact" features do, without a cloud,
 an account or a particular model:
 
