@@ -85,10 +85,11 @@ async function fromChrome(values, rest) {
     process.exitCode = 1;
     return;
   }
+  say('you can turn Remote debugging off again at chrome://inspect/#remote-debugging');
+  // Nothing of the origins in Chrome: an empty file would replace a working session of the same name, so the store is left alone.
+  if (!store.hasSignIn(state, origins)) throw new store.NothingSaved(`not signed in to ${origins.join(', ')} in Chrome? sign in there, then run this again`);
   const cookies = store.saveSession(name, { origins, state });
   say(store.savedLine(name, cookies, origins));
-  if (cookies === 0) say(`not signed in to ${origins.join(', ')} in Chrome? sign in there, then run this again`);
-  say('you can turn Remote debugging off again at chrome://inspect/#remote-debugging');
 }
 
 async function list(values) {

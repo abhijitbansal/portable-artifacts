@@ -14,7 +14,7 @@ Scout reads control names and headings on their pages, which can hold private te
 - They open `chrome://inspect/#remote-debugging` in Chrome and turn the toggle on. They click Allow only right after you run the command, and they can turn the toggle off again when it has finished: while it is on, any program on their computer can ask for the Allow dialog.
 - Each run, Chrome shows an Allow dialog and they click Allow; the command waits 60 seconds for it.
 - It copies only the demo's origins into the store, opens one new tab and closes it again, closes no other tab, and does not change their browser's settings. Recording still runs in the bundled browser.
-- If it prints `not signed in to <origin> in Chrome?`, they sign in to the site in Chrome and run it again.
+- If it prints `not signed in to <origin> in Chrome?`, it saved nothing and left any session of that name alone: they sign in to the site in Chrome and run it again.
 
 ## 3. Second choice: `login`
 

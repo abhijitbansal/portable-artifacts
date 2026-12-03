@@ -64,6 +64,12 @@ export function filterState(state, origins) {
   };
 }
 
+/** Whether anything of the listed origins would be kept: a cookie, or localStorage with at least one entry. */
+export function hasSignIn(state, origins) {
+  const kept = filterState(state, origins);
+  return kept.cookies.length > 0 || kept.origins.some((o) => (o.localStorage ?? []).length > 0);
+}
+
 // ---- the store --------------------------------------------------------------------------------------------------------------
 
 /** Keep a state. Written beside and renamed into place. Returns how many cookies were kept (the only thing a command may print of it). */

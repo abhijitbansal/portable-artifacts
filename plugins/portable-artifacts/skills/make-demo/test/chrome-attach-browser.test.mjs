@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { startSites } from './fixtures/sites/server.mjs';
 import { liveBrowsers } from '../scripts/lib/browser.mjs';
-import { readSession } from '../scripts/lib/session-store.mjs';
+import { readSession, saveSession } from '../scripts/lib/session-store.mjs';
 import { CHROME_NOT_OPEN, NO_ANSWER } from '../scripts/lib/chrome-attach.mjs';
 
 const COMMAND = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'scripts', 'session.mjs');
@@ -164,12 +164,26 @@ test('from-chrome picks cookies by domain: a .parent cookie and a non-root Path 
   await context.clearCookies();
 });
 
-test('from-chrome with no sign-in in Chrome saves 0 cookies and says to sign in there', async () => {
+test('from-chrome with no sign-in in Chrome saves nothing, exits 1, says to sign in there, and leaves a saved session of that name alone', async () => {
+  const blank = `http://blank.test:${new URL(sites.origin).port}`; // no cookie and no storage of this origin in the profile
+  saveSession('kept', { origins: [blank], state: { cookies: [{ name: 'sid', value: 'earlier', domain: 'blank.test', path: '/' }], origins: [] } }, env);
   await context.clearCookies(); // the one browser of the file, signed out
-  const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'empty', '--endpoint', String(port)]);
+  const r = await run(['from-chrome', `${blank}/plain/`, '--name', 'kept', '--endpoint', String(port)]);
+  assert.equal(r.status, 1, r.stdout);
+  assert.doesNotMatch(r.stdout, /saved session/);
+  assert.match(r.stderr, new RegExp(`not signed in to ${blank.replace(/[\\.:/]/g, '\\$&')} in Chrome\\? sign in there, then run this again; nothing saved`));
+  assert.ok(readSession('kept', [blank], env).cookies.some((c) => c.value === 'earlier'), 'the earlier session is still there');
+});
+
+test('from-chrome with storage and no cookie saves it, exits 0, and does not say "not signed in"', async () => {
+  const token = `http://token.test:${new URL(sites.origin).port}`;
+  await seedStorage(token, '/plain/', 'jwt', 'token-secret');
+  await context.clearCookies();
+  const r = await run(['from-chrome', `${token}/plain/`, '--name', 'token', '--endpoint', String(port)]);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^saved session "empty": 0 cookies/m);
-  assert.match(r.stdout, new RegExp(`not signed in to ${sites.origin.replace(/[\\.:/]/g, '\\$&')} in Chrome\\? sign in there, then run this again`));
+  assert.match(r.stdout, /^saved session "token": 0 cookies/m);
+  assert.doesNotMatch(r.stdout + r.stderr, /not signed in/);
+  assert.deepEqual(namesOf(readSession('token', [token], env), token), ['jwt']);
 });
 
 test('from-chrome refuses while a headless browser is running, before it asks Chrome anything', async () => {

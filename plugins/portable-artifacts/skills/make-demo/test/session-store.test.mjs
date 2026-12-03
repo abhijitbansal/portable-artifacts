@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { UsageError } from '../shared/cli.mjs';
 import {
-  sessionFile, saveSession, readSession, forgetSession, listSessions, filterState, login, NothingSaved, SKILL_ROOT,
+  sessionFile, saveSession, readSession, forgetSession, listSessions, filterState, hasSignIn, login, NothingSaved, SKILL_ROOT,
 } from '../scripts/lib/session-store.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -191,6 +191,14 @@ test('filterState does not change its input', () => {
   const before = JSON.stringify(state);
   filterState(state, [ORIGIN]);
   assert.equal(JSON.stringify(state), before);
+});
+
+test('hasSignIn: true with a kept cookie or kept storage, false when nothing of the listed origins is left', () => {
+  assert.equal(hasSignIn(stateOf([cookie('.example.test')]), [ORIGIN]), true, 'a cookie');
+  assert.equal(hasSignIn(stateOf([], [{ origin: ORIGIN, localStorage: [{ name: 'token', value: 'v' }] }]), [ORIGIN]), true, 'storage only');
+  assert.equal(hasSignIn(stateOf([]), [ORIGIN]), false, 'nothing');
+  assert.equal(hasSignIn(stateOf([cookie('other.test')], [{ origin: 'https://other.test', localStorage: [{ name: 'k', value: 'v' }] }]), [ORIGIN]), false, 'only another site');
+  assert.equal(hasSignIn(stateOf([], [{ origin: ORIGIN, localStorage: [] }]), [ORIGIN]), false, 'an origin with empty storage');
 });
 
 // ---- login with a browser that is gone --------------------------------------------------------------------------------------
