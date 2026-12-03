@@ -113,14 +113,19 @@ def test_install_then_reels_then_cover_then_six_sheets_then_notes_and_register_i
 
 def test_install_sheet_holds_the_quick_install_block_and_names_the_current_release():
     version = json.loads(PLUGIN_JSON.read_text(encoding="utf-8"))["version"]
-    sheet = _section(_text(PAGE), "install")
-    assert '<section id="quick-install"' in sheet, "the copy-button block lives in the install sheet"
-    opening = re.search(r'<section\b[^>]*\bid="install"[^>]*>', _text(PAGE))
+    page = _text(PAGE)
+    opening = re.search(r'<section\b[^>]*\bid="install"[^>]*>', page)
     assert opening and f'data-release="{version}"' in opening.group(0), "the install sheet names the version in plugin.json"
-    shown = re.findall(r"<b>(\d+\.\d+\.\d+)</b>", sheet)
-    assert shown and set(shown) == {version}, f"every release shown on the install sheet is {version}: {shown}"
-    assert _text(PAGE).count('id="quick-install"') == 1
-    assert '<a href="#install">' in _text(PAGE), "the sheet index links the install sheet"
+    end = page.index('<section class="sheet', opening.end())  # the next sheet; the nested quick-install has no class
+    sheet = page[opening.start():end]
+    assert '<section id="quick-install"' in sheet and 'class="stamp-foot"' in sheet, "the whole stamp lives in the install sheet"
+    labels = re.findall(r"<b>(\d+\.\d+\.\d+)</b>", sheet)
+    assert labels == [version, version], f"both release labels on the install sheet say {version}: {labels}"
+    stray = set(re.findall(r"(?<![\w.])\d+\.\d+\.\d+(?![\w.])", sheet)) - {version}
+    assert not stray, f"a release other than {version} on the install sheet: {stray}"
+    assert page.count('id="quick-install"') == 1
+    nav = re.search(r'<nav class="sheets"[^>]*>(.*?)</nav>', page, re.S)
+    assert nav and '<a href="#install">' in nav.group(1), "the sheet index links the install sheet"
 
 
 def test_plugin_readme_opens_with_quick_install_naming_the_current_release():

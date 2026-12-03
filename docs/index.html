@@ -6,7 +6,7 @@ dark neon bento grid and the cream editorial page dev tools ship by default.
 OWN-WORLD: cyanotype (white hairlines on Prussian blue) in dark, whiteprint (diazo blue on white) in light; drawing
 borders, sheet numbers, dimension lines, detail tags, title blocks; redline is the only accent. Archivo condensed caps
 for lettering, JetBrains Mono for measurements and specs.
-STORY: a developer sees real outputs first, understands spec -> file in one glance, and copies the install command.
+STORY: a developer copies the install command first, then sees real outputs and understands spec -> file in one glance.
 FIRST VIEWPORT: the install sheet (current release, the install stamp) opens <main>; the reels follow. The cover keeps
 "PROMPT -> SPEC -> FILE." in condensed caps over one line of copy on the left and the showreel loop in a dimensioned
 frame on the right; the cover title block runs underneath.
@@ -66,24 +66,24 @@ leader lines; seed 149445c2.
 <main id="main">
 
   <!-- ===== INSTALL: the first block on the page ===== -->
-  <section class="sheet reel install-sheet" id="install" aria-labelledby="install-title" data-release="2.6.0">
+  <section class="sheet reel" id="install" aria-labelledby="install-title" data-release="2.6.0">
     <span class="sheet-no">Install · current release <b>2.6.0</b></span>
     <header class="reel-head">
       <h2 class="reel-title" id="install-title">Install</h2>
-      <p>Current release <b>2.6.0</b>. make-demo reuses a saved sign-in, can borrow one from the Chrome you already use, and films a page with a looping background instead of refusing it. Every change is in the <a href="https://github.com/abhijitbansal/portable-artifacts/blob/main/plugins/portable-artifacts/CHANGELOG.md">changelog</a>.</p>
+      <p>Current release <b>2.6.0</b>. make-demo reuses a saved sign-in, can borrow one from the Chrome you already use, and films a page with a looping CSS or canvas background instead of refusing it. Every change is in the <a href="https://github.com/abhijitbansal/portable-artifacts/blob/main/plugins/portable-artifacts/CHANGELOG.md">changelog</a>.</p>
     </header>
     <div class="stamp">
       <div class="stamp-head"><span>Issued for install</span><span>MIT</span></div>
-      <section id="quick-install" aria-label="Install">
+      <section id="quick-install" aria-label="Install commands">
         <div class="grp">
-          <h2 class="grp-h">Claude Code</h2>
+          <h3 class="grp-h">Claude Code</h3>
           <div class="code cmds">
             <div class="cl"><code class="ct">/plugin marketplace add abhijitbansal/portable-artifacts</code><button class="copy" type="button" data-copy="/plugin marketplace add abhijitbansal/portable-artifacts">copy</button></div>
             <div class="cl"><code class="ct">/plugin install portable-artifacts@portable-artifacts</code><button class="copy" type="button" data-copy="/plugin install portable-artifacts@portable-artifacts">copy</button></div>
           </div>
         </div>
         <div class="grp">
-          <h2 class="grp-h">Codex, Copilot, Gemini CLI and others</h2>
+          <h3 class="grp-h">Codex, Copilot, Gemini CLI and others</h3>
           <div class="code cmds">
             <div class="cl"><code class="ct">npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene</code><button class="copy" type="button" data-copy="npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo make-diagram make-explainer make-motion make-scene">copy</button></div>
           </div>
