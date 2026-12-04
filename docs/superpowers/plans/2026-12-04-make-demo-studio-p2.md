@@ -100,7 +100,7 @@ test is in the task named.
 
 | File | Responsibility | Task |
 |---|---|---|
-| `engine/kinds/walk-sound.mjs` (new) | `walkStepEvents`: click acts, hover acts, camera moves over 0.4 zoom, in shot seconds | 1 |
+| `engine/kinds/walk-sound.mjs` (new) | `walkStepEvents`: click acts, hover acts, camera moves over 0.3 zoom (ruling: 0.4 in the spec; studio pushes cap at about 1.45x), in shot seconds | 1 |
 | `engine/kinds/walk.mjs` | register `stepEvents`; the `spot` schema, `steeringFields` and refusals | 1, 4 |
 | `scripts/v2/sound/events.mjs` | the `step` events (walk hook) and `open` events (shot after a cut, by its kind), each only for a look whose sounds name them; `prepared` option | 1, 3 |
 | `scripts/v2/sound/cues.mjs` | `TIE_RANK` step and open, `cueFor`, sounds checks, `prepared`, sample marks, gains, `clearOfOnsets`, `ducksCues` | 1, 2, 3 |
@@ -145,7 +145,7 @@ test is in the task named.
   - `walkStepEvents(shot, ctx) -> Array<{ t: number, step: 'click' | 'hover' | 'move' }>`, in `walk-sound.mjs`. It is
     sorted by `t`, in shot seconds. `ctx` is `{ look, mode, timing, at, canvas, viralInsets, prepared }`, where
     `prepared` is the shot's take data. The function returns `[]` when `ctx.prepared?.steps` is not an array.
-  - `MOVE_ZOOM = 0.4`.
+  - `MOVE_ZOOM = 0.3` (orchestrator ruling during Task 1: the spec says 0.4, but studio's context width 0.69 caps every push at 1/0.69, about 1.45x, so 0.4 never fires).
   - Walk's registration gains `stepEvents: walkStepEvents`.
   - `soundEvents(film, timeline, { kinds, prepared = {} })`, where `prepared` maps shot id to take data. It adds events
     `{ kind: 'step', t, shot, step }`, in film seconds.
@@ -701,9 +701,9 @@ Not dispatched to an implementer. The render and the full suite are browser runs
   - **Loudness.** The JSON report's `audio.lufs` is within `LOUDNESS_TOLERANCE_LU` (1, `voice/master.mjs:44`) of -16. The
     master measures with ebur128 and applies one static gain; there is no loudnorm pass (`voice/master.mjs:12`). Record
     `audio.lufs`, `audio.truePeakDb` and `audio.cues`.
-  - **Cues.** `audio.cues` is at least 3: two clicks, the hover tick and the closing chime, less any that `MIN_CUE_GAP`
-    dropped. This film plays no whoosh, because its chapter card opens the film and so has no cut. It plays no swoosh,
-    because no move exceeds 0.4 zoom on the 960x540 take. Tasks 1 and 3 test both cues.
+  - **Cues.** `audio.cues` is at least 3: two clicks, the hover tick, two swooshes (the first push and the last pull, about 0.335
+    zoom each, over the 0.3 threshold) and the closing chime, less any that `MIN_CUE_GAP` dropped. This film plays no
+    whoosh, because its chapter card opens the film and so has no cut. Task 3 tests the whoosh.
   - **Picture.** No finding about cut text. Read any creative composition finding on the chapter card (`dead-space`,
     `scale-contrast`; `engine/review/frame.mjs:617`); these record, they do not block. View the sheets (the fixture take is invented, so viewing is allowed):
     - the spot on hover is sharp inside a blurred, washed picture, and its outline has round corners;
@@ -752,7 +752,7 @@ Not dispatched to an implementer. The render and the full suite are browser runs
     - the notices rows must not start with a bare backticked name (`cuts-notices.test.mjs:24`);
   - "What exists", including the final studio `sounds`, `kinds.walk.spot` and `kinds.statement.chapter` values;
   - "Phase 2 findings that reach phase 3". At least:
-    - no swoosh on the 960x540 fixture, while the 1440x810 capture pushes to about 1.45x;
+    - the swoosh threshold is 0.3 zoom (ruling), so the 960x540 fixture sounds two swooshes; recheck on the 1440x810 capture;
     - `pop` is vendored with no trigger;
     - the kicker comes from `kicker`, not `label`;
     - docs for `spot`, the chapter card and studio sound are phase 3 Task 5's;
