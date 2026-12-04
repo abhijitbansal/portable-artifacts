@@ -47,7 +47,7 @@ function kickerNode(shot, ctx, at) {
   const layout = layoutText({ text: setCase(look, 'label', shot.kicker), font, maxWidth: canvas.w, align: 'center', measure });
   const capLine = at.y + at.layout.lines[0].y - CAP_HEIGHT * at.font.size;
   const y = capLine - KICKER.gap * unit - layout.lines[0].y;
-  return node('text', `${shot.id}.kicker`, { x: 0, y, layout, font, fill: look.palette.ink2, role: 'kicker' });
+  return node('text', `${shot.id}.kicker`, { x: 0, y, layout, font, fill: look.palette.ink2, role: 'kicker', furniture: true }); // a label: the review's size and hero rules leave it out
 }
 
 // A wash over one emphasised run: a rectangle path over the run's band, revealed left to right.

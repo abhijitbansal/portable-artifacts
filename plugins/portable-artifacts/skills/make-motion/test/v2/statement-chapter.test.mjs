@@ -7,7 +7,12 @@ import { registries } from '../../engine/registry.mjs';
 import { sample } from '../../engine/time/track.mjs';
 import { sizeAt } from '../../engine/kinds/shared.mjs';
 import { blockInkWidth } from '../../engine/kinds/chapter.mjs';
-import { expandShot, all, textNode, measure } from './helpers/kinds.mjs';
+import { auditFrame } from '../../engine/review/frame.mjs';
+import { regionMarkIds } from '../../engine/review/regions.mjs';
+import { lookOfShot } from '../../engine/graph/film.mjs';
+import { safeRectFor } from '../../scripts/v2/review.mjs';
+import { snapshotOf } from './helpers/bar.mjs';
+import { expandShot, all, textNode, measure, filmOf, filmFor } from './helpers/kinds.mjs';
 
 const studio = () => registries.looks.get('studio');
 const SAY = 'Every project, on one *board*.';
@@ -81,6 +86,20 @@ test('a long line wraps inside 74% of the width and never zooms out', () => {
   assert.ok(hero.props.layout.lines.length > 1, 'wraps');
   hero.props.layout.lines.forEach((line) => assert.ok(line.width <= 0.74 * WIDTH + 1e-6, `line ${line.width}`));
   assert.ok(r.camera[0][1].zoom >= 1);
+});
+
+// The hero-ratio findings the frame review (auditFrame, every rule) gives a one-shot film at the start, middle and end.
+function heroFindings(look, shot) {
+  const film = filmOf([shot], look, '16:9', { mode: 'pro' });
+  const built = filmFor([shot], look, '16:9', { mode: 'pro' });
+  const canvas = { w: 1920, h: 1080 };
+  const shotLook = lookOfShot(film, 0);
+  const ctx = { look: shotLook, canvas, mode: registries.modes.get('pro'), shotId: shot.id, shotIndex: 0, isFirstShot: true, safe: safeRectFor(canvas, shotLook), regionMarks: regionMarkIds(shot), background: built.backgrounds[0] };
+  return [0, built.duration / 2, built.duration].flatMap((t) => auditFrame(snapshotOf(built.sampleShot(0, t)), { ...ctx, t }).filter((f) => f.rule === 'hero'));
+}
+
+test('a chapter card with a kicker raises no hero-ratio finding in the review', () => {
+  assert.deepEqual(heroFindings('studio', shotOf({ kicker: 'Chapter one' })), []);
 });
 
 test('on is refused on a chapter card; keynote draws devices as before', () => {
