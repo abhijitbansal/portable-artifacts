@@ -62,6 +62,15 @@ test('a 4:3 take: a push onto a box below the fold frames picture, never ground'
   assert.ok(window[3] > 1080, `the push went down the picture: ${window}`);
 });
 
+test('a lift in a bleed shot in a still look expands without throwing', () => {
+  const data = handTake([30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [760, 100, 120, 60]]);
+  const out = expandWalk(filmIn(data, PUSHING, { lift: [{ step: 's1' }] }), { w: data });
+  const ids = [];
+  const collect = (n) => { ids.push(n.id); n.children?.forEach(collect); };
+  out.nodes.forEach(collect);
+  assert.ok(ids.includes('w.lift0.dim') && ids.includes('w.lift0'), ids.join(', '));
+});
+
 test('the review notes the crop', () => {
   const data = fourThree();
   const film = filmIn(data, 'studio');

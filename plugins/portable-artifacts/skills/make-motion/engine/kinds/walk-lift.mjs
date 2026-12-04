@@ -91,7 +91,8 @@ function windowOutline([x, y, w, h], radius) {
 function dimNode(id, { ctx, span, look, geo }) {
   if (!registries.devices.get('focus').supports(ctx.look)) return [];
   const lift = scrimLook(ctx, look.lift);
-  const outline = windowOutline(geo.outer, chromeOf(geo.frame, ctx.unit).radius);
+  const radius = geo.frame === 'bleed' ? 0 : chromeOf(geo.frame, ctx.unit).radius; // bleed has no chrome: square corners
+  const outline = windowOutline(geo.outer, radius);
   const scrim = paperScrim({ id: `${id}.focus`, cover: [outline], at: span.start + MOVE, dur: MOVE, opacity: lift.devices.focus.dim ?? DEFAULT_DIM, look: lift });
   return [node('group', `${id}.dim`, {}, { tracks: { opacity: windowTrack(span.start, span.end, MOVE) }, children: [scrim] })];
 }
