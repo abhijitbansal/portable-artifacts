@@ -17,7 +17,7 @@ export const DEFAULT_LOOK = 'keynote'; // the recording draft, the recap and sti
 export const FILM_LOOK = 'studio'; // the 16:9 film draft, when demo.json names no look
 /** The look the recap and stills use: studio is a film look, so a demo.json that names it still gets keynote there. */
 export const stillsLook = (spec) => (spec.look === 'desk' ? 'desk' : 'keynote');
-export const STUDIO_NOTE = 'look "studio" is experimental: it renders, but it is experimental and may change';
+export const STUDIO_NOTE = 'look "studio" is experimental: it is not in make-motion\'s look list and may change';
 export const ACCENT_PATTERN = '^#[0-9a-f]{6}$';
 
 // 40 characters, as make-motion's take.mjs and walk.mjs accept (a test compares the two): a longer id would pass here and fail at the film.

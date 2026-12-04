@@ -140,6 +140,7 @@ What a finding means for a draft film:
 | `<n> steps, <m> sentences: give each step a sentence or an at` | Make the sentence count in `say` equal the step count |
 | `lift on step <id>: the take has no box for it` | Remove that lift, or name a step that has a box |
 | `spot on step <id>: the take has no box for it` | Studio only. Remove that spot, or name a step that has a box |
+| `the take is <w>x<h> page px, not the film's shape: frame "bleed" fills the frame from the take's top, so <n>% of its height is out of frame` | Studio only. The `demo.json` `viewport` is not 16:9, so the film cuts the page. Keep the default 1440 by 810 or set another 16:9 viewport, scout and take again; or name `keynote` or `desk` |
 | `a stop onto a step is parked: ...` | Keynote and desk only. Use `{ "to": "whole" }` or no stop. Lift the step you want read |
 | `look "studio" draws no lift: leave lift out` | Studio only. Use a `spot` on the step, never a `lift`. A lift and a spot on one step is refused too |
 | `page text of <n> px shows at <m> px at its stop; push closer or spot it` | The page's text shows under 26 px at that stop. Add a `spot` (keynote and desk: `lift`) on that step. A `creative` finding |

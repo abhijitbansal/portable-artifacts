@@ -225,8 +225,12 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 `film.mjs` drafts the film by fixed rules, with no model (`references/walkthrough.md`). What it does not do:
 
 - **The default look is `studio`, which is experimental.** `film.mjs` drafts a studio film unless `demo.json` names `keynote` or
-  `desk`, and the draft carries a note saying so. The look renders, but it is not one of make-motion's listed looks and may change.
-  A film that must not change under an upgrade names its look.
+  `desk`, and the draft carries a note saying so (`look "studio" is experimental: it is not in make-motion's look list and may
+  change`). A film that must not change under an upgrade names its look.
+- **Studio crops a take that is not 16:9.** Its walk shot fills the frame from the take's top, so a `demo.json` `viewport` of another
+  shape (1280 by 800, say) loses a share of its height or width. make-motion's review reports it: `the take is <w>x<h> page px, not
+  the film's shape: frame "bleed" fills the frame from the take's top, so <n>% of its height is out of frame`. Keep the default
+  1440 by 810 or set another 16:9 viewport and take again, or name `keynote` or `desk`.
 - **One voice and one bed, 16:9, walkthrough only.** The sentences are plain placeholders built from control names, for the agent
   to rewrite. Every draft has the made voice `af_heart` and the `drift` bed. The studio draft also has captions and sound on (the
   camera moves, clicks and hovers are heard); a named `keynote` or `desk` draft has no sound cues. The voice needs make-motion's
@@ -283,9 +287,9 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 - **Two forms.** A 16:9 promo with no `look` or `look: "studio"` is the studio promo (walk excerpts, experimental). A 9:16 promo,
   or a 16:9 one with a named `keynote` or `desk`, is stills. At 9:16 a `studio` look falls back to keynote, with a note.
-- **The studio promo plays at most 2 steps of each use case,** from at most 2 use cases, with a spot where the film has a lift, and
-  a chapter card between the two. What it leaves out is named in the notes. It runs about 15 to 25 s by design, not measured on
-  every take. It speaks page text (control names, typed values), and captions show it.
+- **The studio promo plays at most 2 steps of each use case,** from at most 2 use cases, with a spot on the last `hover`, `show`, `type`
+  or `select` step of its 2-step excerpt (none when the excerpt has none), and a chapter card between the two. What it leaves out is
+  named in the notes. It is aimed at 15 to 25 s, not checked by the code. It speaks page text (control names, typed values), and captions show it.
 - **A studio promo has no recap board, no part and no 26 px note.** It plays the real page, and the camera chooses the closeness.
 - **Stills, not live action.** In the stills form, one `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded
   motion, no close-up that moves. A tall film that fills its frame is not built.

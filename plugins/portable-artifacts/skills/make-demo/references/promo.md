@@ -35,7 +35,7 @@ inside the demo folder. A second promo needs `--out <new name>.json`.
 - The closing `end` card, when `demo.json` has `ending` (a third party's promo always closes on its source credit).
 - The root: look `studio`, one hard cut at every seam, captions on, sound on, the made voice (`af_heart`) and the `pulse` music bed.
   The accent is `brand.accent`, except for a third party. A note says the studio look is experimental.
-- It runs about 15 to 25 s (not measured on every take). The hook, a card and the close are short; an excerpt takes the time of its
+- It is aimed at 15 to 25 s, not checked by the code. The hook, a card and the close are short; an excerpt takes the time of its
   two steps and their sentences.
 
 The walk's words are control names and typed values, so the studio promo speaks page text, and captions show it.
