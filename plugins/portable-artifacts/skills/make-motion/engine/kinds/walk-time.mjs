@@ -61,7 +61,7 @@ const hasDrawnBox = (box, viewport) => box !== null && box.width > 0 && box.heig
 
 /**
  * What stops `shot`'s steps from being played on `data`, as { path, message } with the path from the shot: a step id the
- * take lacks, steps out of the take's order, a lift on a step the take has no box for (none, no area, or wholly off the page), and (for a shot with a say) some
+ * take lacks, steps out of the take's order, a lift or a spot on a step the take has no box for (none, no area, or wholly off the page), and (for a shot with a say) some
  * steps without `at` while the sentence count is not the step count.
  */
 export function walkProblems(shot, timing, data) {
@@ -79,6 +79,11 @@ export function walkProblems(shot, timing, data) {
   (shot.lift ?? []).forEach((lift, i) => {
     if (byId.get(lift.step) !== undefined && !hasDrawnBox(byId.get(lift.step).box, data.viewport)) {
       problems.push({ path: `lift[${i}].step`, message: `lift on step ${lift.step}: the take has no box for it` });
+    }
+  });
+  (shot.spot ?? []).forEach((spot, i) => {
+    if (byId.get(spot.step) !== undefined && !hasDrawnBox(byId.get(spot.step).box, data.viewport)) {
+      problems.push({ path: `spot[${i}].step`, message: `spot on step ${spot.step}: the take has no box for it` });
     }
   });
   const sentences = timing.sentences?.length ?? 0;

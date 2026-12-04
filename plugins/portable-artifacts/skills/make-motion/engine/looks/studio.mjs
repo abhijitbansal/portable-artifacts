@@ -37,6 +37,9 @@ export const studio = {
       pushPad: 76, snap: 0.1, // pad, width and snap tuned on the gate film so no push hold slices a line of the fixture page
       context: { width: 0.69, height: 0.45, boxMargin: 1 }, // no `last`: in bleed, keynote's 0.99 width is zoom ~1.01, a push that moves nothing
       cursor: { size: 0.03, arc: 0.14, arcMax: 60, sizePower: 0.55 },
+      // a spot (kinds/walk-spot.mjs): the step's box sharp in a picture blurred by `blur` and washed in paper at `wash`, outlined in
+      // the accent; blur, radius and line are canvas px at 1080p, rowMargin is page px; it fades over `fade` s and holds `hold` s
+      spot: { blur: 7, wash: 0.6, radius: 14, line: 2, lineAlpha: 0.55, fade: 0.5, hold: 2.5, rowMargin: 16 },
     },
   },
 };

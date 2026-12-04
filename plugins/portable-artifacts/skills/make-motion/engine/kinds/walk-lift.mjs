@@ -39,7 +39,7 @@ const windowTrack = (from, to, fall = 0) => track([
 const upAndBack = (start, end, peak = 1) => track([{ t: 0, v: 0 }, { t: start, v: 0 }, { t: start + MOVE, v: peak, ease: MOVE_EASE }, { t: end - MOVE, v: peak }, { t: end, v: 0, ease: MOVE_EASE }]);
 
 // [x, y, w, h] on the drawn picture to the take's own pixels (clip): the picture is drawn at `image`, the take has `picture`.
-const clipOf = ([x, y, w, h], image, picture) => {
+export const clipOf = ([x, y, w, h], image, picture) => {
   const [kx, ky] = [picture.width / image[2], picture.height / image[3]];
   return [(x - image[0]) * kx, (y - image[1]) * ky, w * kx, h * ky];
 };
@@ -98,7 +98,7 @@ function dimNode(id, { ctx, span, look, geo }) {
 }
 
 // `box` ([x, y, w, h] on the drawn picture) grown by LIFT_GROW page px on each side, kept inside the picture.
-function grownBox([x, y, w, h], { image, viewport }) {
+export function grownBox([x, y, w, h], { image, viewport }) {
   const grow = (LIFT_GROW * image[2]) / viewport.width;
   const [left, top] = [Math.max(image[0], x - grow), Math.max(image[1], y - grow)];
   return [left, top, Math.min(image[0] + image[2], x + w + grow) - left, Math.min(image[1] + image[3], y + h + grow) - top];

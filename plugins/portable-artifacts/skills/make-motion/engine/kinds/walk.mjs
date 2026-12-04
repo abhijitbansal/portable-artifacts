@@ -19,6 +19,7 @@ import { walkDevices } from './walk-marks.mjs';
 import { liftsOf, walkSetup, walkLayout } from './walk-layout.mjs';
 import { studioCamera } from './walk-push.mjs';
 import { walkReview } from './walk-review.mjs';
+import { spotNodes } from './walk-spot.mjs';
 import { walkStepEvents } from './walk-sound.mjs';
 import { WALK_AT_MAX, walkMinSeconds } from './walk-time.mjs';
 
@@ -26,6 +27,7 @@ const KIND = 'walk';
 const STEPS_MAX = 40;
 const STOPS_MAX = 12;
 const LIFTS_MAX = 4;
+const SPOTS_MAX = 6;
 const TITLE_MAX = 40;
 const ID_PATTERN = '^[a-z][a-z0-9-]{0,39}$';
 const STOP_PATTERN = `^(whole|${STEP_PREFIX}[a-z][a-z0-9-]{0,39})$`;
@@ -76,6 +78,7 @@ function nameProblems(shot) {
   return [
     ...(shot.stops ?? []).flatMap((stop, i) => (stop.to === 'whole' ? [] : unknown(idOf(stop.to), `stops.${i}.to`))),
     ...(shot.lift ?? []).flatMap((l, i) => unknown(l.step, `lift.${i}.step`)),
+    ...(shot.spot ?? []).flatMap((sp, i) => unknown(sp.step, `spot.${i}.step`)),
   ];
 }
 
@@ -98,6 +101,7 @@ function farProblems(shot) {
     ...shot.steps.flatMap((s, i) => far(s.at, `steps.${i}.at`)),
     ...(shot.stops ?? []).flatMap((s, i) => far(s.at, `stops.${i}.at`)),
     ...(shot.lift ?? []).flatMap((l, i) => far(l.at, `lift.${i}.at`)),
+    ...(shot.spot ?? []).flatMap((sp, i) => far(sp.at, `spot.${i}.at`)),
   ];
 }
 
@@ -106,6 +110,7 @@ function anchorProblems(shot, at) {
     ...shot.steps.flatMap((s, i) => anchorProblem(s.at, `steps.${i}.at`, at)),
     ...(shot.stops ?? []).flatMap((s, i) => anchorProblem(s.at, `stops.${i}.at`, at)),
     ...(shot.lift ?? []).flatMap((l, i) => anchorProblem(l.at, `lift.${i}.at`, at)),
+    ...(shot.spot ?? []).flatMap((sp, i) => anchorProblem(sp.at, `spot.${i}.at`, at)),
   ];
 }
 
@@ -141,8 +146,16 @@ function studioProblems(shot, look) {
 const liftProblems = (shot, look) => (!supportsKind(look, KIND) || kindData(look, KIND).lift !== undefined ? []
   : (shot.lift ?? []).map((_, i) => ({ path: `lift.${i}.step`, message: `look "${look.name}" draws no lift: leave lift out` })));
 
+// A look whose walk data has no `spot` draws none: a shot's `spot` is refused. A step may have a lift or a spot, not both.
+function spotProblems(shot, look) {
+  if (!supportsKind(look, KIND)) return [];
+  if (kindData(look, KIND).spot === undefined) return (shot.spot ?? []).map((_, i) => ({ path: `spot.${i}.step`, message: `look "${look.name}" draws no spot: leave spot out` }));
+  const lifted = new Set((shot.lift ?? []).map((l) => l.step));
+  return (shot.spot ?? []).flatMap((sp, i) => (lifted.has(sp.step) ? [{ path: `spot.${i}.step`, message: `step "${sp.step}" has a lift and a spot; keep one` }] : []));
+}
+
 function shotProblems(shot, { look, at, format, recording } = {}) {
-  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...bleedProblems(shot, look), ...endProblems(shot), ...pushProblems(shot, look), ...studioProblems(shot, look), ...liftProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
+  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...bleedProblems(shot, look), ...endProblems(shot), ...pushProblems(shot, look), ...studioProblems(shot, look), ...liftProblems(shot, look), ...spotProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
 }
 
 // `walkMinSeconds` with the look's lifts and its studio camera; a shot whose anchors do not parse has no minimum (the validator says so).
@@ -171,7 +184,7 @@ function expandWalk(shot, ctx) {
   const cam = layeredCamera(camera, `shot "${shot.id}" overlays`);
   const overlay = cursorNodes(shot, ctx, setup, cam);
   return {
-    nodes: [...placeDevices([fieldNode(shot, ctx), ...laid.nodes, ...liftNodes(shot, ctx, setup, cam)], devices), ...overlay],
+    nodes: [...placeDevices([fieldNode(shot, ctx), ...laid.nodes, ...spotNodes(shot, ctx, setup), ...liftNodes(shot, ctx, setup, cam)], devices), ...overlay],
     camera,
     boxes: laid.boxes,
     hero: `${shot.id}.screen`,
@@ -202,11 +215,12 @@ registries.kinds.add(KIND, {
       frame: { enum: [...WALK_FRAMES] },
       stops: { type: 'array', maxItems: STOPS_MAX, items: { type: 'object', additionalProperties: false, required: ['to'], properties: { to: { type: 'string', pattern: STOP_PATTERN }, at: ANCHOR } } },
       lift: { type: 'array', maxItems: LIFTS_MAX, items: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', pattern: ID_PATTERN }, at: ANCHOR } } },
+      spot: { type: 'array', maxItems: SPOTS_MAX, items: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', pattern: ID_PATTERN }, box: { enum: ['row', 'self'] }, at: ANCHOR } } },
       title: { type: 'string', minLength: 1, pattern: NOT_BLANK, maxLength: TITLE_MAX },
     },
   },
   srcFields: [], // the take folder is read by scripts/v2/take.mjs, never resolved as a picture
-  steeringFields: ['steps', 'frame', 'stops', 'lift'],
+  steeringFields: ['steps', 'frame', 'stops', 'lift', 'spot'],
   heroTarget: 'screen',
   targets: (shot) => ['screen', ...(shot.steps ?? []).map((s) => `${STEP_PREFIX}${s.id}`)],
   ids: (shot) => [`${shot.id}.screen`],
