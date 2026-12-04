@@ -37,15 +37,20 @@ test('a studio walk frame on a camera move differs from its sharp frame; the tou
   const { film, timeline, prepared } = loaded;
   const built = buildFilm({ film, timeline, measure, canvas: canvasOf(film.format), prepared });
   const fps = timeline.fps;
-  const moving = Array.from({ length: timeline.frameCount }, (_, i) => i).find((i) => built.blurAt(i / fps) !== null);
-  assert.notEqual(moving, undefined, 'the gate film has a blurred frame');
+  // the middle of the first run of blurred frames: its first frame only just passes minSpeed (the move eases in), so the mean
+  // barely differs from the sharp frame there (about 0.14 at frame 166)
+  const blurred = Array.from({ length: timeline.frameCount }, (_, i) => i).filter((i) => built.blurAt(i / fps) !== null);
+  assert.ok(blurred.length > 0, 'the gate film has a blurred frame');
+  const run = blurred.findIndex((i, k) => k > 0 && i !== blurred[k - 1] + 1);
+  const moving = blurred[Math.floor((run === -1 ? blurred.length : run) / 2)];
   const tour = timeline.shots[film.shots.findIndex((s) => s.id === 'tour')];
   const first = Math.round(tour.start * fps);
   assert.equal(built.blurAt(first / fps), null, 'the tour\'s first frame is sharp');
 
   const session = await openSession(loaded);
   t.after(() => session.close());
-  assert.ok(await blurDifference(session.page, moving) > 0.5, 'a blurred frame differs from its sharp frame');
+  const difference = await blurDifference(session.page, moving);
+  assert.ok(difference > 0.5, `a blurred frame differs from its sharp frame: frame ${moving}, difference ${difference}`);
   assert.equal(await blurDifference(session.page, first), 0, 'a frame that is not blurred draws the same either way');
   assert.deepEqual(session.errors, []);
 });
