@@ -90,10 +90,23 @@ test('verifyBeforeSave: a warn outcome returns the unconfirmed line', async () =
   assert.equal(await verify(seams({ outcome: { action: 'warn', kind: 'did not load' } })), 'saved, but could not confirm the sign-in: did not load');
 });
 
-test('verifyBeforeSave: a check that throws still closes the browser', async () => {
-  const s = seams({ outcome: new Error('boom') });
-  await assert.rejects(verify(s), /boom/);
+test('verifyBeforeSave: a check that throws saves with a warning that holds none of the error, and still closes the browser', async () => {
+  const s = seams({ outcome: new Error('boom sid=secret') });
+  assert.equal(await verify(s), 'saved, but could not confirm the sign-in: the check could not run');
   assert.equal(s.log.closed, 1);
+});
+
+test('verifyBeforeSave: a browser that will not start saves with a warning', async () => {
+  const s = seams();
+  const launch = async () => { throw new Error('no browser could start'); };
+  assert.equal(await verify({ ...s, launch }), 'saved, but could not confirm the sign-in: the check could not run');
+});
+
+test('verifyBeforeSave: a live-browser lookup that fails (no pgrep) launches nothing and saves with a warning', async () => {
+  const s = seams();
+  const live = () => { throw new Error('pgrep could not run'); };
+  assert.equal(await verify({ ...s, live }), 'saved, but could not confirm the sign-in: the check could not run');
+  assert.equal(s.log.launched, 0);
 });
 
 test('verifyBeforeSave skips a sign-in address without launching, and a live headless browser without launching', async () => {

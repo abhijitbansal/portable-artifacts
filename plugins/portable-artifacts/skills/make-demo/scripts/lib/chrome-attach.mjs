@@ -7,7 +7,7 @@ import { UsageError } from '../../shared/cli.mjs';
 import { NothingSaved } from './session-store.mjs';
 
 export const CHROME_NOT_OPEN = 'Chrome is not open for this, or remote debugging is off: open chrome://inspect/#remote-debugging in Chrome 144 or later, turn it on, then run this again.';
-export const CHROME_PORT_UNREADABLE = 'Chrome\'s DevToolsActivePort file exists but this program may not read it (a macOS privacy or security setting?): ask the user for the port shown at chrome://inspect/#remote-debugging (usually 9222), then run this again with --endpoint ws://127.0.0.1:<port>/devtools/browser';
+export const CHROME_PORT_UNREADABLE = 'this program may not read Chrome\'s DevToolsActivePort (permission denied; on a Mac a privacy or security setting can do this): ask the user for the port shown at chrome://inspect/#remote-debugging (usually 9222), then run this again with --endpoint ws://127.0.0.1:<port>/devtools/browser';
 export const ALLOW_PROMPT = 'Chrome will ask to allow remote debugging: choose Allow.';
 /** Printed after a refusal or a silence: Chrome shows its dialog in a window the person may not be looking at. */
 export const NO_ANSWER = 'no answer from Chrome: look for the Allow dialog in a Chrome window, then run this again';

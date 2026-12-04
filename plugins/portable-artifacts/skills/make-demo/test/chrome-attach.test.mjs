@@ -18,7 +18,7 @@ const job = (extra = {}) => ({ endpoint: ENDPOINT, origins: [ORIGIN], ...extra }
 test('the fixed texts are the ones the spec gives', () => {
   assert.equal(CHROME_NOT_OPEN, 'Chrome is not open for this, or remote debugging is off: open chrome://inspect/#remote-debugging in Chrome 144 or later, turn it on, then run this again.');
   assert.equal(ALLOW_PROMPT, 'Chrome will ask to allow remote debugging: choose Allow.');
-  assert.equal(CHROME_PORT_UNREADABLE, 'Chrome\'s DevToolsActivePort file exists but this program may not read it (a macOS privacy or security setting?): ask the user for the port shown at chrome://inspect/#remote-debugging (usually 9222), then run this again with --endpoint ws://127.0.0.1:<port>/devtools/browser');
+  assert.equal(CHROME_PORT_UNREADABLE, 'this program may not read Chrome\'s DevToolsActivePort (permission denied; on a Mac a privacy or security setting can do this): ask the user for the port shown at chrome://inspect/#remote-debugging (usually 9222), then run this again with --endpoint ws://127.0.0.1:<port>/devtools/browser');
 });
 
 test('chromeUserDataDir gives the stable Chrome folder per platform, and null with no home', () => {

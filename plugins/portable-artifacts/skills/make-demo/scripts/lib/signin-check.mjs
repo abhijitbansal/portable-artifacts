@@ -45,13 +45,26 @@ export const loginRefusal = (origins) => (outcome) => outcome.reason === 'left'
  */
 export async function verifyBeforeSave({ url, origins, state, refuse, launch = launchBrowser, live = liveBrowsers, check = checkSignIn }) {
   if (!shouldCheck(url)) return null;
-  if (live().length > 0) return unconfirmedLine('a headless browser is running');
-  const browser = await launch();
+  // A check that cannot run (no pgrep, no browser, a crash) is an unclear result: the sign-in is saved with a warning, never lost.
+  // The error is not printed: it can hold what the browser said about the copied state.
+  const couldNotRun = unconfirmedLine('the check could not run');
+  let busy;
+  try {
+    busy = live().length > 0;
+  } catch {
+    return couldNotRun; // fails closed for launching: nothing starts
+  }
+  if (busy) return unconfirmedLine('a headless browser is running');
   let outcome;
   try {
-    outcome = await check({ browser, url, origins, state });
-  } finally {
-    await browser.close().catch(() => {});
+    const browser = await launch();
+    try {
+      outcome = await check({ browser, url, origins, state });
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  } catch {
+    return couldNotRun;
   }
   if (outcome.action === 'refuse') throw new NothingSaved(refuse(outcome));
   return outcome.action === 'warn' ? unconfirmedLine(outcome.kind) : null;

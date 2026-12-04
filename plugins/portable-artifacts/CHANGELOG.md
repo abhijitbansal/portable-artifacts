@@ -17,18 +17,19 @@ cannot read Chrome's port file. Fixes [#21](https://github.com/abhijitbansal/por
 - **make-demo: `session.mjs from-chrome` and `login` check the sign-in before they save it.** Until now any cookie of the
   site counted as a sign-in, so analytics cookies on a parent domain made an expired session look saved, and the failure
   only showed up later when scout said `not signed in`. After copying, both commands now open the start address once in the
-  bundled headless browser, read-only with scout's guards (GET only, same origin, no downloads), and print only the kind of
-  result:
+  bundled headless browser, signed in, through scout's own page visit, and print only the kind of result:
   - The page asks for a sign-in: nothing is saved, and a session of that name is left alone.
   - The page goes to another origin (an expired single sign-on bouncing to its identity provider): nothing is saved.
-  - The check cannot tell (the page did not load, a bot check, an error status): the session is saved, with the line
-    `saved, but could not confirm the sign-in: <kind>`.
+  - The check cannot tell (the page did not load, a bot check, an error status, the check could not run): the session is
+    saved, with the line `saved, but could not confirm the sign-in: <kind>`.
   - The check is skipped when the address is itself a sign-in page, as before.
-  This visit is the one request these commands send to the site. The tab that `from-chrome` opens in Chrome still sends
-  none.
+  The check is a full page load, as scout's is: the page's subresources and its own requests (non-GET ones included) run
+  as for any visitor, and only a move of the page itself off the origins or not a GET is refused. For `from-chrome` it is a
+  new visit to the site; the tab it opens in Chrome still sends none. A site that does not accept copied cookies (device-
+  bound sessions) is now refused at import instead of at scout: use `login` for it.
 - **make-demo: an unreadable `DevToolsActivePort` gets its own message.** `from-chrome` printed "Chrome is not open" when
-  Chrome's port file existed but this process could not read it (reported from an agent host on a managed Mac, `EPERM`).
-  It now says so and names the fix: ask for the port shown at `chrome://inspect/#remote-debugging` (usually 9222) and run
+  this process was denied reading Chrome's port file (reported from an agent host on a managed Mac, `EPERM`). It now says
+  so (for `EPERM` and `EACCES`) and names the fix: ask for the port shown at `chrome://inspect/#remote-debugging` (usually 9222) and run
   again with `--endpoint ws://127.0.0.1:<port>/devtools/browser`. `signin.md` documents `--endpoint`.
 
 ### Fixed
