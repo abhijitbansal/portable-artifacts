@@ -9,6 +9,9 @@ const CONSENT_PATTERN = /we value your privacy|accept (all )?cookies|cookie (con
 const CHALLENGE_FRAME = /challenges\.cloudflare\.com|hcaptcha\.com|recaptcha|turnstile|arkoselabs|funcaptcha|datadome|perimeterx/i;
 const SIGN_IN_PATH = /\/(log-?in|sign-?in|signin|auth|sso|consent|captcha|challenge|verify)(\/|$|\?)/i;
 
+/** True when the address itself is a sign-in, consent or challenge path (/login/, /sso/x, /auth?next=/). */
+export const isSignInPath = (url) => SIGN_IN_PATH.test(new URL(url).pathname);
+
 /** The reason wallReason gives for a consent notice over half the view: scout takes a note of it and goes on. */
 export const CONSENT_COVER_REASON = 'a consent notice covers half the view';
 

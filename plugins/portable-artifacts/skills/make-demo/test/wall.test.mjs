@@ -18,6 +18,11 @@ test('wallKind drops what the page said: the quoted title, the host and the path
   assert.equal(wall.wallKind(null), null);
 });
 
+test('isSignInPath is true for /login/, /sign-in, /sso/x and /auth?next=/, false for /plain/ and /login-help', () => {
+  for (const url of ['https://a.test/login/', 'https://a.test/sign-in', 'https://a.test/sso/x', 'https://a.test/auth?next=/']) assert.equal(wall.isSignInPath(url), true, url);
+  for (const url of ['https://a.test/plain/', 'https://a.test/login-help']) assert.equal(wall.isSignInPath(url), false, url);
+});
+
 test('isConsentNote is true for the half-view consent notice and no other reason', () => {
   const reason = wall.wallReason({ statuses: [200], title: 'Shop', headings: [], probe: { textLength: 5000, sample: '', controls: 9, consentCover: true } });
   assert.equal(wall.isConsentNote(reason), true);
