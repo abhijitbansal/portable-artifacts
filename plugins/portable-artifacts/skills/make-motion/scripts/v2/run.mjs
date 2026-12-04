@@ -403,7 +403,7 @@ export async function makeSound(loaded, timeline, state, io, work, clips = [], {
       const muted = noMusic && planned !== null;
       const music = muted ? { ...planned, summary: { ...planned.summary, muted: true } } : planned;
       const drawn = music?.timeline ?? timeline;
-      const cues = steps.planCues(film, drawn);
+      const cues = steps.planCues(film, drawn, { prepared: loaded.prepared });
       io.signal?.throwIfAborted();
       // Nothing planned is nothing to put in the film: no audio, as the render reports it (review Minor 10).
       // the extra audio files, then each clip's own sound at its shot (clips.mjs; cut only when a render will mix it)

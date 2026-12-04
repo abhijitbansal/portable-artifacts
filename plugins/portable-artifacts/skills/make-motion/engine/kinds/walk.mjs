@@ -19,6 +19,7 @@ import { walkDevices } from './walk-marks.mjs';
 import { liftsOf, walkSetup, walkLayout } from './walk-layout.mjs';
 import { studioCamera } from './walk-push.mjs';
 import { walkReview } from './walk-review.mjs';
+import { walkStepEvents } from './walk-sound.mjs';
 import { WALK_AT_MAX, walkMinSeconds } from './walk-time.mjs';
 
 const KIND = 'walk';
@@ -214,7 +215,8 @@ registries.kinds.add(KIND, {
   review: walkReview,
   minSeconds,
   expand: (shot, ctx) => expandWalk(unmarked(shot), ctx),
-  // no `events` hook: the sound plan is not given the prepared take, so it cannot time a stop's arrival; walk stops are silent
+  // no `events` hook (that one is device events, which a look's sounds.device must name): the sound plan reads the walk through `stepEvents`, given the prepared take
+  stepEvents: walkStepEvents,
   lookData: true, // a look ships it only with a kinds.walk entry (engine/looks/index.mjs listedKinds)
   prepared: true,
   numbered: false,

@@ -1,12 +1,14 @@
 // The film's own events as data, in film seconds: what the cue plan (cues.mjs) asks a look to sound. Pure: no clock,
 // no randomness; every time is read off the timeline (engine/script/timing.mjs), never estimated here.
 //
-// An event is { kind, t, shot, cut?, dur?, direction?, device? }:
+// An event is { kind, t, shot, cut?, dur?, direction?, device?, step? }:
 //   cut       the first frame of each shot after the first (`cut` names the cut as resolved: the shot's, else the
 //             film's root cut, else "cut"; `dur` its window in seconds, `direction` its direction or null)
 //   device    each `on` entry's resolved time (`device` is its `do`)
 //   emphasis  the first word of each run of emphasised words (one event per run), when it is heard
 //   land      the moment a shot's figure reaches its value, for a kind that says when (its `landing(shot, timing)`)
+//   step      a kind's step events (its `stepEvents(shot, ctx)`: click, hover or move, in shot seconds, from the shot's prepared
+//             take: a walk's clicks, hovers and camera moves), only for a look whose `sounds.step` is a table; `step` names which
 // and a kind's own events (its `events(shot, timing)`: device events in shot seconds, such as a list's items, each
 // naming a device the kind declares in `eventDevices`).
 import { registries } from '../../../engine/registry.mjs';
@@ -16,6 +18,7 @@ import { resolveLook } from '../../../engine/graph/film.mjs';
 import { resolveShotCut } from '../../../engine/cuts/resolve.mjs';
 import { isHidden } from '../../../engine/kinds/shared.mjs';
 import { canvasSize } from '../../../engine/formats.mjs';
+import { DEFAULT_MODE } from '../spec.mjs';
 
 const event = (fields) => Object.freeze(fields);
 
@@ -69,6 +72,24 @@ function kindEvents(shot, entry, kinds) {
   });
 }
 
+const STEP_EVENTS = Object.freeze(['click', 'hover', 'move']);
+
+// A kind's step events (`stepEvents(shot, ctx)` -> [{ t, step }], t in shot seconds, step one of STEP_EVENTS), asked only of a look
+// whose sounds name steps (`sounds.step`) and for a shot with its prepared take (the walk times its acts from it).
+function stepEvents(shot, entry, { kinds, film, look, canvas, prepared }) {
+  if (look.sounds?.step === null || typeof look.sounds?.step !== 'object' || Array.isArray(look.sounds.step)) return [];
+  if (typeof shot.show !== 'string' || !kinds.has(shot.show)) return [];
+  const kind = kinds.get(shot.show);
+  if (typeof kind.stepEvents !== 'function' || prepared[shot.id] === undefined) return [];
+  const mode = registries.modes.get(film.mode ?? DEFAULT_MODE);
+  const ctx = { look, mode, timing: entry, at: (ref) => resolveAnchor(ref, entry), canvas, viralInsets: null, prepared: prepared[shot.id] };
+  return kind.stepEvents(shot, ctx).map((e) => {
+    if (!STEP_EVENTS.includes(e?.step)) throw new RangeError(`kind "${shot.show}" sent the step event ${JSON.stringify(e?.step)}; step events are ${STEP_EVENTS.join(', ')}`);
+    if (!Number.isFinite(e.t)) throw new RangeError(`kind "${shot.show}" sent the step event "${e.step}" at ${JSON.stringify(e.t)}, which is not a time in seconds`);
+    return event({ kind: 'step', t: entry.start + e.t, shot: entry.id, step: e.step });
+  });
+}
+
 // a kind's landing may read the film's look (chart-time.mjs: a look that holds its finished chart lands it earlier)
 function landEvents(shot, entry, kinds, look) {
   if (typeof shot.show !== 'string' || !kinds.has(shot.show)) return [];
@@ -79,17 +100,18 @@ function landEvents(shot, entry, kinds, look) {
 
 /**
  * The events of `film` on `timeline` (buildTimeline's), sorted by time. At the same time they keep the order shot by
- * shot, then cut, devices in `on` order, the kind's own events, emphasis, landing, so the cue plan's "keep the first" is deterministic.
- * `kinds` is the kinds registry whose `landing` hooks are asked (default: the shared one).
+ * shot, then cut, devices in `on` order, the kind's own events, its step events, emphasis, landing, so the cue plan's "keep the first" is deterministic.
+ * `kinds` is the kinds registry whose `landing` and `stepEvents` hooks are asked (default: the shared one); `prepared` maps a
+ * shot id to its take data (default: none, so no step events).
  */
-export function soundEvents(film, timeline, { kinds = registries.kinds } = {}) {
+export function soundEvents(film, timeline, { kinds = registries.kinds, prepared = {} } = {}) {
   const look = resolveLook(film);
   const [w, h] = canvasSize(film);
   const canvas = { w, h };
   const events = film.shots.flatMap((shot, index) => {
     const entry = timeline.shots[index];
     if (entry?.id !== shot.id) throw new RangeError(`timeline shot ${index} is ${JSON.stringify(entry?.id)}, the film's shot is "${shot.id}"`);
-    return [...cutEvents(film, index, entry, look), ...deviceEvents(shot, entry, { kinds, look, canvas }), ...kindEvents(shot, entry, kinds), ...emphasisEvents(entry), ...landEvents(shot, entry, kinds, look)];
+    return [...cutEvents(film, index, entry, look), ...deviceEvents(shot, entry, { kinds, look, canvas }), ...kindEvents(shot, entry, kinds), ...stepEvents(shot, entry, { kinds, film, look, canvas, prepared }), ...emphasisEvents(entry), ...landEvents(shot, entry, kinds, look)];
   });
   return Object.freeze([...events].sort((a, b) => a.t - b.t));
 }

@@ -13,7 +13,7 @@ import { mulberry32 } from '../../engine/seeded.mjs';
 const RATE = 48000;
 const HEADER = 44;
 const BASE_PLAIN_SHA = 'c307781a0561c3881242a5dcdd3aae187424cf173f671aa0b4765424fd6d6198'; // pop at 1 s, click at 2 s, seed 1, 3 s: the bytes before variants existed
-const BASE_ALL_ONCE_SHA = '604a5ddbd779f1c7f668cb78e1b23475071c80db0bc324124caee6f4251e18c9'; // every known cue once, seed 12345: measured on b32d5f0, before variants existed
+const BASE_ALL_ONCE_SHA = '6e3d544a9e5774f690b9e02340d3be5273c8eb32b8bf82b2926091065406ff65'; // every known cue once, seed 12345, tick included (the cue added after b32d5f0; the same film without tick still hashes to 604a5ddb…, the pin measured on b32d5f0 before variants existed)
 const dir = mkdtempSync(path.join(tmpdir(), 'sound-variants-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -132,7 +132,7 @@ test('a film that plays every cue once keeps its bytes, the new voices and the r
   const out = path.join(dir, 'all-once.wav');
   const cues = KNOWN_CUES.map((cue, i) => ({ t: 0.5 + i * 1.5, cue, gainDb: -(i % 4) * 3, pan: ((i % 5) - 2) / 2 }));
   await renderCues(cues, { seconds: 0.5 + KNOWN_CUES.length * 1.5 + 2, seed: 12345, out });
-  assert.equal(KNOWN_CUES.length, 13);
+  assert.equal(KNOWN_CUES.length, 14);
   assert.equal(createHash('sha256').update(readFileSync(out)).digest('hex'), BASE_ALL_ONCE_SHA);
 });
 

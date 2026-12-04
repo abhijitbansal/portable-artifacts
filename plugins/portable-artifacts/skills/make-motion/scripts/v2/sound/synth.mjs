@@ -1,5 +1,5 @@
 // The cue voices of version 2 and the cue track. The synthesisers of cue-synth.mjs (read-only, moved here from version 1)
-// voice the cues they already have; sub, paper, marker and the riser are new, pure sample generators seeded from the film
+// voice the cues they already have; tick, sub, paper, marker and the riser are new, pure sample generators seeded from the film
 // seed through engine/seeded.mjs. renderCues lays a cue list (cues.mjs planCues) into one stereo track of the film's
 // length. Nothing here reads a clock or Math.random: the same cues and seed give the same bytes.
 import { CUE_LAYERS, CUE_VARIANTS, SAMPLE_RATE, cueWav, pinkNoise, variantRatio } from './cue-synth.mjs';
@@ -24,6 +24,8 @@ const FNV_PRIME = 0x01000193;
 const SUB = Object.freeze({ seconds: 0.35, from: 90, to: 40, attack: 0.004, decay: 6 });
 // White noise band-passed at `hz`, a fast attack and a decay with time constant `tau`: a sheet of paper moved.
 const PAPER = Object.freeze({ seconds: 0.12, hz: 2500, q: 0.7, attack: 0.002, tau: 0.035 });
+// a hover arrival (the studio walk): a short high band of noise, a very fast attack and decay
+const TICK = Object.freeze({ seconds: 0.03, hz: 3200, q: 4, attack: 0.0005, tau: 0.006 });
 // White noise through a narrow band rising from `from` to `to` Hz, in over `attack` and out over `release`: a squeak.
 const MARKER = Object.freeze({ seconds: 0.18, from: 1800, to: 4200, q: 8, attack: 0.015, release: 0.04 });
 // the board eraser (the erase cut): a soft broad band of noise sweeping down, the felt across the board
@@ -106,6 +108,12 @@ function paper(noise, ratio = 1) {
   return levelled(filtered.map((x, i) => x * Math.min(1, (i * DT) / PAPER.attack) * Math.exp(-(i * DT) / PAPER.tau)));
 }
 
+function tick(noise, ratio = 1) {
+  const length = frames(TICK.seconds);
+  const filtered = bandPass(() => noise() * 2 - 1, length, () => TICK.hz * ratio, TICK.q);
+  return levelled(filtered.map((x, i) => x * Math.min(1, (i * DT) / TICK.attack) * Math.exp(-(i * DT) / TICK.tau)));
+}
+
 function marker(noise, ratio = 1) {
   const length = frames(MARKER.seconds);
   const filtered = bandPass(() => noise() * 2 - 1, length, (u) => sweep(MARKER.from * ratio, MARKER.to * ratio, u), MARKER.q);
@@ -169,7 +177,7 @@ function eraser(noise, ratio = 1) {
   }));
 }
 
-const NEW_VOICES = Object.freeze({ sub, paper, marker, erase: eraser });
+const NEW_VOICES = Object.freeze({ tick, sub, paper, marker, erase: eraser });
 
 /** Every cue name a synth here can voice: the version 1 cues, then the new ones. */
 export const KNOWN_CUES = Object.freeze([...Object.keys(CUE_LAYERS), ...Object.keys(NEW_VOICES)]);

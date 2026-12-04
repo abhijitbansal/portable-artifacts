@@ -16,7 +16,7 @@ const GAP_EPSILON = 1e-9; // so two cues exactly MIN_CUE_GAP apart are not split
 const CUE_PAN = 0;
 // Which cue wins when two fall within MIN_CUE_GAP: the more specific event (a number landing, then a device, then an
 // emphasis, then a cut); between equal ranks the earlier one stays. An explicit list's cues all rank the same.
-const TIE_RANK = Object.freeze({ cut: 0, emphasis: 1, device: 2, land: 3 });
+const TIE_RANK = Object.freeze({ cut: 0, emphasis: 1, device: 2, step: 2, land: 3 });
 const EXPLICIT_RANK = 0;
 // "word:<text>" (any word form but the index one, "word:<n>" with an optional offset): across the whole film it must name
 // one shot's word, or the cue says to use the index form.
@@ -39,7 +39,7 @@ function soundsOf(look, kinds) {
   const { sounds } = look;
   if (sounds === null || typeof sounds !== 'object') throw new RangeError(`look "${look.name}" has no sounds; a look must name the cue each event makes`);
   validateLook(look);
-  const tables = [['cut', sounds.cut], ['device', sounds.device]];
+  const tables = [['cut', sounds.cut], ['device', sounds.device], ['step', sounds.step]];
   for (const [part, table] of tables) {
     for (const [key, cue] of Object.entries(table ?? {})) if (cue !== null) checkCue(cue, `look "${look.name}": sounds.${part}.${key}`);
   }
@@ -67,6 +67,7 @@ const entryOf = (table, key) => (table !== null && typeof table === 'object' && 
 function cueFor(ev, sounds) {
   if (ev.kind === 'cut') return entryOf(sounds.cut, ev.cut);
   if (ev.kind === 'device') return entryOf(sounds.device, ev.device);
+  if (ev.kind === 'step') return entryOf(sounds.step, ev.step);
   return sounds[ev.kind] ?? null;
 }
 
@@ -128,8 +129,8 @@ function explicitCues(film, timeline) {
   });
 }
 
-function plannedCues(film, timeline, sounds, kinds) {
-  return soundEvents(film, timeline, { kinds })
+function plannedCues(film, timeline, sounds, kinds, prepared) {
+  return soundEvents(film, timeline, { kinds, prepared })
     .map((ev) => ({ t: ev.t, cue: cueFor(ev, sounds), rank: TIE_RANK[ev.kind] }))
     .filter((c) => c.cue !== null);
 }
@@ -155,13 +156,13 @@ function placed(cues, timeline) {
  * film seconds or an anchor across the whole film (word:<n> and sentence:<n> count across it); a word named by its text
  * must be spoken in one shot only, else word:<n> names it. Without one, cues are planned only when the mode's
  * `cues` is true or the film says "sound": "on". Either way the look's sounds are checked. `looks`, `modes` and `kinds` are
- * the registries (default: the shared ones). An unknown cue name is an error listing the known names.
+ * the registries (default: the shared ones); `prepared` maps a shot id to its take data (a walk's steps are sounded only with it). An unknown cue name is an error listing the known names.
  */
-export function planCues(film, timeline, { looks = registries.looks, modes = registries.modes, kinds = registries.kinds } = {}) {
+export function planCues(film, timeline, { looks = registries.looks, modes = registries.modes, kinds = registries.kinds, prepared = {} } = {}) {
   const mode = modes.get(film.mode ?? DEFAULT_MODE);
   const explicit = Array.isArray(film.cues); // the author's own list is itself an opt-in, in any mode
   if (film.sound === 'off' || (!explicit && mode.cues !== true && film.sound !== 'on')) return Object.freeze([]);
   const sounds = soundsOf(looks.get(film.look ?? mode.defaultLook), kinds);
-  const cues = explicit ? explicitCues(film, timeline) : plannedCues(film, timeline, sounds, kinds);
+  const cues = explicit ? explicitCues(film, timeline) : plannedCues(film, timeline, sounds, kinds, prepared);
   return Object.freeze(placed(cues, timeline).map(({ t, cue }) => Object.freeze({ t, cue, gainDb: CUE_GAIN_DB, pan: CUE_PAN })));
 }
