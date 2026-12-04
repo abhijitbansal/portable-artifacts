@@ -1,5 +1,5 @@
 // The contact sheet of a take: the settled frame of each step in a grid of three columns, each THUMB_WIDTH px wide, with the step's number
-// and id under it, written to <dir>/contact.jpg under 1.4 MB (the quality is lowered as shot.mjs does). The frames are 3x JPEGs (3840 px
+// and id under it, written to <dir>/contact.jpg under 1.4 MB (the quality is lowered as shot.mjs does). The frames are 3x JPEGs (4320 px
 // wide at the default viewport), so they are scaled down in a page that can reach nothing: every request is aborted, and a data: URL
 // (which is not a request) is how a frame gets in. A step id is text under its picture, never markup.
 //   contactSheet(browser, take, dir) -> Promise<path of contact.jpg>

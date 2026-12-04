@@ -41,7 +41,9 @@ makes a take stale. Skip any the user already answered. Each is optional.
   number) plays as a number shot; one without plays as a statement. `from` says where the fact comes from: `user` (the user's own
   words) or the address of a page that scout read.
 - **The ask.** The words on the closing card, up to 60 characters. `ending.say` is an optional line before it, up to 120.
-- **The look.** `keynote` or `desk`. Default `keynote`.
+- **The look.** `studio`, `keynote` or `desk`. Default `studio`, which is experimental and draws a directed film with chapter cards,
+  a camera that pushes to each step and a spot on one of them. `keynote` and `desk` keep the window frame, the use case title and
+  the lift.
 
 Draft three openings and recommend one, with the reason. Give each as a hook and its facts. Then write the user's choice into
 `demo.json` and run `validate.mjs`.
@@ -49,7 +51,7 @@ Draft three openings and recommend one, with the reason. Give each as a hook and
 **Never invent a fact.** A number, a name or a claim comes from the user's words or from a page scout read, and `from` says
 which. If the user gave no facts, write a hook only. Signed in, every fact is `from: "user"`: you did not read the pages.
 
-No opening means the film starts on the first walk shot. No ending means no closing card, and `film.mjs` says so; a third party's film still closes on its source credit.
+No opening means the film starts on the first walk shot (in studio, on the first chapter card). No ending means no closing card, and `film.mjs` says so; a third party's film still closes on its source credit.
 
 ## The draft film
 
@@ -63,14 +65,21 @@ steps in each walk shot, every note, and the make-motion command to run next. Ad
 
 What it writes, with no model:
 
-- A film, 16:9, in the look of `demo.json` (default `keynote`). The accent is `brand.accent`. A made voice (`af_heart`) reads
-  each shot's `say`, over the `drift` music bed. No sound cues.
+- A film, 16:9, in the look of `demo.json` (default `studio`, experimental: the draft says so in a note). The accent is
+  `brand.accent`. A made voice (`af_heart`) reads each shot's `say`, over the `drift` music bed.
 - The opening: a `statement` shot `hook`, then one shot per fact (`fact-1`, ...).
-- One `walk` shot per use case that has a finished step, named `uc-<use case id>`. Its `title` is the use case title, its `src` the
-  take folder, and its `steps` the finished steps of that use case. The whole page is in view. A lift goes on the last boxed
-  `hover`, `show`, `type` or `select` step, and never on a click. A use case with none of those has no lift.
-- Seams into and out of the product are hard cuts (`cut`). The film's first shot takes none, so with no opening the first walk
-  shot has no cut.
+- One `walk` shot per use case that has a finished step, named `uc-<use case id>`. Its `src` is the take folder and its `steps` the
+  finished steps of that use case.
+- In `studio` (the default) each such use case first gets a chapter card, a `statement` shot `ch-<use case id>` that says the use
+  case's title as one sentence. The walk shot fills the frame (`frame: "bleed"`) and has no `title`. A spot, which holds one
+  step's box sharp and washes the rest, goes on the last boxed `hover`, `show`, `type` or `select` step, and never on a click; a
+  use case with none of those has no spot. The camera pushes to every step by itself, so there are no `stops`. The film sets
+  `captions` and `sound` on, so the camera moves, clicks and hovers are heard, and the camera moves blur as they go. Every seam is
+  one hard cut (the film's own `cut`; no shot carries one).
+- In a named `keynote` or `desk`, the walk shot keeps the window frame and its `title` (the use case title), with the whole page
+  in view and no chapter card. A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
+  step, never on a click; a use case with none of those has no lift. The film has no captions and no sound cues. Seams into and
+  out of the product are hard cuts: the first walk shot after an opening and the closing card each carry a `cut`.
 - One sentence per step in `say`, built from the step's verb, control name and value (`Click Pricing.`). A control name or typed
   value can hold full stops, stars or brackets: they are replaced by spaces, so a name can never add a sentence or markup.
 - The closing `end` shot `close`, when `demo.json` has `ending`. For `own` and `permitted`, its `mark` is the brand name. For
@@ -87,7 +96,8 @@ It refuses, with the path and the cause:
 Notes are not refusals: a use case left out (no finished step), a use case skipped (the row it was skipped from and why), a take that stopped (the row it stopped at), no ending. A film from
 a take that stopped plays the steps that finished.
 
-A short vertical promo from the same take is another command, `film.mjs ... --promo`: read `references/promo.md`.
+A short promo from the same take is another command, `film.mjs ... --promo` (9:16 stills by default, a studio promo at 16:9): read
+`references/promo.md`.
 
 ## Edit the words
 
@@ -100,6 +110,8 @@ Do not run a script to edit it.
 - The voice reads every `say` aloud, so write for the ear. Read a word with two pronunciations with make-motion's `--phonemes` and
   respell it in `say`. A walk shot cannot play in a film narrated by one recording: keep the made voice, or remove `voice`. The
   user may ask for no voice, another voice (`make.mjs --list voices`), another bed (`pulse`, `tape`) or none: change `film.json`.
+- A studio chapter card is a one-sentence `statement`: rewrite its `say` as a short title for the viewer, one sentence with a full
+  stop at the end. Captions show the spoken words, so a placeholder left in shows on screen.
 - To redraft after you changed `demo.json`, run `film.mjs` again with `--out <new name>.json`. It never overwrites `film.json`.
 - Signed in, write the words from the user's own words and the step list, not from the frames: you may not open them.
 
@@ -111,28 +123,35 @@ node <make-motion>/scripts/make.mjs <demo>/film.json --outline --json
 node <make-motion>/scripts/make.mjs <demo>/film.json --out <demo>/film.mp4 --json
 ```
 
-The doctor reports the voice install when it is missing. Ask once, as make-motion's `SKILL.md` says (its size, what it writes);
-on yes run its `--fix <ids> --for <demo>/film.json`. On no, remove `voice` from `film.json` and say the film has music only.
+A studio film speaks, so the doctor reports the voice install when it is missing (`doctor.mjs --for voiceover` lists it alone). Ask
+once, as make-motion's `SKILL.md` says (its size, what it writes: about 313 MB, plus a 93 MB model on first use); on yes run its
+`--fix <ids> --for <demo>/film.json`. On no, remove `voice` from `film.json` and say the film has no narration (the captions, the
+bed and the sound cues stay).
 
 The first checks the film without a browser. The second checks, reviews each shot in a browser, writes the sheets and renders the
 MP4 to `<demo>/film.mp4` (the report's `output` names it). Run one headless browser at a time. Fix each `mechanical` finding at its `path` and run again.
 Read make-motion's `SKILL.md` for the report and `references/walk.md` for the walk shot.
 
-What a finding means for a draft film (whole view and lifts only):
+What a finding means for a draft film:
 
 | Message | What to do |
 |---|---|
 | `take step "<id>" is not in this shot's steps: the film jumps across it` | Add that step to `steps`, in the take's order, with a sentence for it. Or accept the jump |
 | `<n> steps, <m> sentences: give each step a sentence or an at` | Make the sentence count in `say` equal the step count |
 | `lift on step <id>: the take has no box for it` | Remove that lift, or name a step that has a box |
-| `a stop onto a step is parked: ...` | Use `{ "to": "whole" }` or no stop. Lift the step you want read |
+| `spot on step <id>: the take has no box for it` | Studio only. Remove that spot, or name a step that has a box |
+| `a stop onto a step is parked: ...` | Keynote and desk only. Use `{ "to": "whole" }` or no stop. Lift the step you want read |
+| `look "studio" draws no lift: leave lift out` | Studio only. Use a `spot` on the step, never a `lift`. A lift and a spot on one step is refused too |
+| `page text of <n> px shows at <m> px at its stop; push closer or spot it` | The page's text shows under 26 px at that stop. Add a `spot` (keynote and desk: `lift`) on that step. A `creative` finding |
 | `walk needs a wide frame (16:9) for now` | Keep the format `16:9` |
 | An error at `shots[<i>].src` | The take failed make-motion's own check (a frame, a header, a size). It names the field. Take again; never edit `take.json` |
 | `kind "walk" is not supported by look "<look>"` | Use a look that supports `walk`, as the message lists, and tell the user |
 
-Page text shows at about its CSS size at 1080p on a 1280-wide take (a 960-wide take shows it about 1.3 times larger), so small
-product text stays small. Lift the step the
-viewer must read, in `film.json`: add `"lift": [{ "step": "<id>" }]` (up to 4, a step with a box). A `creative` finding is your call.
+The take is 1440 CSS px wide by default (3x, so frames of 4320 by 2430). In studio the camera pushes onto each step, so the text
+there is larger than the page's. In keynote and desk the whole page is in view, where page text shows at about its CSS size at
+1080p (measured at a 1280-wide take: 0.94 times in keynote; not measured again at 1440), so small product text stays small. Point
+at the step the viewer must read, in `film.json`: in studio add `"spot": [{ "step": "<id>" }]` (up to 6, a step with a box); in
+keynote or desk add `"lift": [{ "step": "<id>" }]` (up to 4, a step with a box). A `creative` finding is your call.
 
 ## The user's yes 2
 

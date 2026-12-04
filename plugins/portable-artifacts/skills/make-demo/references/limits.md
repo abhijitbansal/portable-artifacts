@@ -141,6 +141,13 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   `--again` reads.
 - **A take stopped by its size cap cannot be filmed.** make-motion refuses a take whose distinct frames weigh over 3 GiB. Shorten
   the take or lower the viewport, then take again.
+- **The viewport is 1440 by 810 unless `demo.json` sets one.** The take captures at 3x, so frames are 4320 by 2430. Scout reads the same viewport, so the plan's control names and boxes come from the layout the take films.
+  The 3 GB cap on distinct frames is unchanged, and a 1440-wide frame weighs more than a 1280-wide one, so a long take reaches it
+  sooner. The sign-in check and the mark drawing on the plan's pictures keep their own 1280 by 720 page.
+- **Scout again after an upgrade.** A demo scouted before the 1440 by 810 default holds its plan from the 1280 by 720 layout. The
+  take compares each control with the plan, and a page that lays out differently at 1440 can move or rename a control. Run scout
+  again after upgrading, then `make.mjs`; if the plan changed, the take's gate refuses the old answers and the reviewer answers the
+  new page. A `demo.json` with its own `viewport` is not affected.
 - **A server redirect.** The take sees the first hop of a request only. A redirect to another origin is followed, and the take
   stops after that row with `the page moved to <origin>`; the first request of the new origin has gone by then.
 - **A refused form.** A form that moved to another origin since scout is refused, and the page is left on the browser's error
@@ -181,8 +188,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 - **16:9 only.** A tall canvas is refused: "walk needs a wide frame (16:9) for now".
 - **Not with one recording.** A film narrated by one recording is refused: its shots cannot stretch to their steps.
-- **Only `keynote` and `desk`, and parked there.** `walk` is parked in both looks until its look gate passes. Every other look
-  refuses it.
+- **Only `keynote`, `desk` and `studio`.** `walk` is parked in `keynote` and `desk` until its look gate passes, and the draft
+  film uses `studio` (experimental) unless the demo names one of those two. Every other look refuses it.
 - **No captured parts.** A lift is a crop of the step's frame, so it is no sharper than the frame. It never scales past the
   take's own pixels: at a stop that already shows the take's resolution, a lift only dims the rest.
 - **Marks are on a step's whole box.** A highlight, circle or underline goes on the step's box, not on one number inside it.
@@ -203,10 +210,12 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **A box with no area keeps the picture whole.** A step whose box has no width or height, or lies off the page, has its marks
   and stops on the whole picture.
 - **At most 4 takes a film**, counted by how `src` is spelled, and checked when the render starts, after the voice is made.
-- **A stop onto a step is refused.** `step:<id>` stops give `a stop onto a step is parked`: a push can cut a row of the page. The
-  walk plays the whole view and lifts only. A look turns pushes back on with `kinds.walk.pushes`; only the `studio` look
-  (experimental) does, and keynote and desk keep pushes parked.
-- **Walk stops make no sound in this phase.**
+- **A stop onto a step is refused in keynote and desk.** `step:<id>` stops give `a stop onto a step is parked`: a push can cut a row
+  of the page. There the walk plays the whole view and lifts only. A look turns pushes back on with `kinds.walk.pushes`; only the
+  `studio` look (experimental) does: its camera pushes to every step with a box and blurs while it moves (4 sub-frames over 120
+  px/s at 30 fps, about 4 times the render cost of a sharp frame), and it spots a step where keynote and desk lift.
+- **Sound by look.** Keynote and desk walk shots make no sound. In `studio` with `sound: "on"` (the draft's default) a walk sounds its
+  clicks, hovers and camera moves.
 - **The text finding on a 3x take is narrow.** The push is capped at the take's own resolution, where text shows at three times
   its page size, so the finding "page text of <n> px shows at <m> px at its stop" fires at a stop only for text under about 9 px.
 - **A push hold can slice a line of text.** On takes other than the fixture's, a push hold can slice a line of text at the frame's edge: the take holds no text positions.
@@ -215,20 +224,29 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 `film.mjs` drafts the film by fixed rules, with no model (`references/walkthrough.md`). What it does not do:
 
+- **The default look is `studio`, which is experimental.** `film.mjs` drafts a studio film unless `demo.json` names `keynote` or
+  `desk`, and the draft carries a note saying so. The look renders, but it is not one of make-motion's listed looks and may change.
+  A film that must not change under an upgrade names its look.
 - **One voice and one bed, 16:9, walkthrough only.** The sentences are plain placeholders built from control names, for the agent
-  to rewrite. Every draft has the made voice `af_heart` and the `drift` bed, and no sound cues. The voice needs make-motion's
-  voiceover install (about 320 MB, once); without it the film renders only after `voice` is removed. There is no choice of voice
-  or bed in `demo.json`: change them in `film.json`.
-- **Whole view only.** No stop pushes in. Page text shows at about its CSS size at 1080p on a 1280-wide take (measured 0.94 times
-  in keynote, 1.01 in desk; 1.26 and 1.35 on a 960-wide take), so small text stays small. The lift is the only closer look: one per use case, on the last boxed `hover`, `show`, `type` or `select`
+  to rewrite. Every draft has the made voice `af_heart` and the `drift` bed. The studio draft also has captions and sound on (the
+  camera moves, clicks and hovers are heard); a named `keynote` or `desk` draft has no sound cues. The voice needs make-motion's
+  voiceover install (about 313 MB, plus a 93 MB model on first use; the doctor's measured figure); without it the film renders only
+  after `voice` is removed. There is no choice of voice or bed in `demo.json`: change them in `film.json`.
+- **Studio: a directed film, drafted once.** Each use case that plays opens on a chapter card, then a walk shot that fills the
+  frame (`frame: "bleed"`) with a spot where the keynote form has a lift. The camera pushes to every step by itself and blurs as it
+  moves. The draft makes no `stops`, `title` or `lift`; a lift is refused in studio.
+- **Keynote and desk: whole view only.** No stop pushes in. Page text shows at about its CSS size at 1080p (measured 0.94 times
+  in keynote, 1.01 in desk on a 1280-wide take; not measured again at the 1440 default), so small text stays small. The lift is the only closer look: one per use case, on the last boxed `hover`, `show`, `type` or `select`
   step, never on a click, and none when the use case has no such step.
-- **A lift on a small link reads weak.** The rule picks the step by its verb, not its size. When the last hover is a nav link or a
-  short text link, the page dims and a small pill rises with little to read (phase 4 trial). Move or remove the lift in `film.json`.
+- **A lift or spot on a small link reads weak.** The rule picks the step by its verb, not its size. When the last hover is a nav link or a
+  short text link, the page dims (keynote and desk) or washes (studio) and there is little to read (phase 4 trial). Move or remove it in `film.json`.
 - **Hard cuts.** The seams into and out of the product are plain cuts. A dissolve laid the opening's type over the page and a fade
-  dipped to blank in the look gate. The film does not open from a named thing on the page.
+  dipped to blank in the look gate. The film does not open from a named thing on the page. In studio the film's own `cut` makes every
+  seam one hard cut; in keynote and desk the first walk shot after an opening and the closing card carry their own.
 - **One walk shot per use case, unless its sentences are too long.** make-motion caps a shot's `say` at 400 characters, so
-  `film.mjs` splits a long use case into consecutive walk shots (`uc-<id>`, `uc-<id>-2`, ...), each with the use case title and
-  its own lift. Only the film's first walk shot gets the hard cut when an opening comes before it.
+  `film.mjs` splits a long use case into consecutive walk shots (`uc-<id>`, `uc-<id>-2`, ...), each with its own lift (keynote and
+  desk, with the use case title) or spot (studio; one chapter card per use case, before the first). Only the film's first walk shot
+  gets the hard cut when an opening comes before it (keynote and desk).
 - **Brand is a name and an accent.** They come from `og:site_name`, the title and `theme-color` of the first page. No logo, no
   colour read from the page's own styles. A site without `theme-color` gives no accent.
 - **A third party's film has no brand.** It gets the mark `Source: <host>` and no accent, and it always closes on a card with the
@@ -263,13 +281,20 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 `film.mjs --promo` writes a promo by fixed rules (`references/promo.md`). What it does not do:
 
-- **Stills, not live action.** One `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded
+- **Two forms.** A 16:9 promo with no `look` or `look: "studio"` is the studio promo (walk excerpts, experimental). A 9:16 promo,
+  or a 16:9 one with a named `keynote` or `desk`, is stills. At 9:16 a `studio` look falls back to keynote, with a note.
+- **The studio promo plays at most 2 steps of each use case,** from at most 2 use cases, with a spot where the film has a lift, and
+  a chapter card between the two. What it leaves out is named in the notes. It runs about 15 to 25 s by design, not measured on
+  every take. It speaks page text (control names, typed values), and captions show it.
+- **A studio promo has no recap board, no part and no 26 px note.** It plays the real page, and the camera chooses the closeness.
+- **Stills, not live action.** In the stills form, one `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded
   motion, no close-up that moves. A tall film that fills its frame is not built.
 - **A bed, not cuts on the beat.** The `pulse` bed follows the cuts. Another bed (`drift`, `tape`) or a track of your own is set by hand in
   `promo.json`. `music.snap` is by hand
-  only, with the user's own track and no `say` anywhere, as make-motion requires.
-- **No voice and no sound cues.** The hook is shown as words. A voice is added by hand.
-- **At most 6 steps from at most 2 use cases.** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
+  only, with the user's own track and no `say` anywhere, as make-motion requires, so never in the studio promo, which has a voice.
+- **Voice and sound by form.** The studio promo has the made voice, captions and sound cues, and needs make-motion's voice install.
+  The stills have no voice and no sound cues: the hook is shown as words, and a voice is added by hand.
+- **At most 6 steps from at most 2 use cases (stills).** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
 - **Facts are left out.** The hook is `opening.hook` only, and with no `opening` there is no hook.
 - **A step is skipped, not clamped.** A step with no box, or with less than half its box on screen, is left out with a note. A take with
   no step that has a box is refused.
@@ -277,7 +302,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   before it in the same use case. Two frames that differ by a hover glow both stay, and the recap can still show one page more than once.
 - **The part is the box, grown.** It grows to 320 CSS px wide at 9:16 (480 at 16:9), so a small link reads as a wide strip of the page.
   At 9:16 the enlarged panel is tall, so most of it is the page around the box.
-- **No captions.** A still carries no words; with no voice, the viewer reads only the page.
+- **Stills have no captions.** A still carries no words; with no voice, the viewer reads only the page. The studio promo has captions on.
 - **The 26 px note is an estimate.** It uses the take's `textPx` (the main frame only) and the box, with no frame opened. It names a
   step; it does not drop it.
 - **The recap needs 2 steps.** It is a `free` shot of up to 6 frames on a grid with a line through them in order. Dropping a shot by
@@ -286,13 +311,14 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   `9:16` or `16:9` only.
 - **Same trust as the film.** The take is trusted at its plan key, the promo never overwrites a file, `--out` sits directly in the demo
   folder, and a signed-in take gets a notice. Its frames, sheets and MP4 stay unopened by the model.
-- **`walk` stays parked.** The promo uses `screen` stills, so it is not held up by the `walk` look gate.
+- **The stills use `screen`, not `walk`,** so they are not held up by the `walk` look gate. The studio promo uses `walk`, which only
+  the experimental `studio` look draws.
 - **The take's viewport is trusted.** It is range-checked, not compared with the frames' size: an edited `viewport` points every
   part at the wrong place, with no error.
 - **Odd boxes.** A box larger than the screen counts as mostly off screen and is skipped; a box of a fraction of a pixel grows to
   the whole frame. One box over 16384 px refuses the whole take, as the film does.
-- **Short promos.** 2 steps give about 12 s; 1 step about 7 s.
-- **Very wide pages.** A viewport much wider than tall gives thin recap tiles.
+- **Short stills promos.** 2 steps give about 12 s; 1 step about 7 s.
+- **Very wide pages.** A viewport much wider than tall gives thin recap tiles (stills).
 - **desk at 9:16: one long word in the ask.** desk's closing card on a tall frame wraps the ask at spaces but cannot fit one long
   word: a web address over about 13 characters (`harbor.example`) runs outside the safe area, and make-motion refuses it as a
   `mechanical` finding at `close`. Break the address, shorten the ask in `promo.json`, or set `look` to `keynote`, which fits it.
