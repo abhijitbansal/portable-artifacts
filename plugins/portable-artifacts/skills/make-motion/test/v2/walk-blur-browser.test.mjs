@@ -42,7 +42,8 @@ test('a studio walk frame on a camera move differs from its sharp frame; the tou
   const blurred = Array.from({ length: timeline.frameCount }, (_, i) => i).filter((i) => built.blurAt(i / fps) !== null);
   assert.ok(blurred.length > 0, 'the gate film has a blurred frame');
   const run = blurred.findIndex((i, k) => k > 0 && i !== blurred[k - 1] + 1);
-  const moving = blurred[Math.floor((run === -1 ? blurred.length : run) / 2)];
+  const firstRun = blurred.slice(0, run === -1 ? blurred.length : run);
+  const moving = firstRun[Math.floor(firstRun.length / 2)];
   const tour = timeline.shots[film.shots.findIndex((s) => s.id === 'tour')];
   const first = Math.round(tour.start * fps);
   assert.equal(built.blurAt(first / fps), null, 'the tour\'s first frame is sharp');
@@ -52,5 +53,10 @@ test('a studio walk frame on a camera move differs from its sharp frame; the tou
   const difference = await blurDifference(session.page, moving);
   assert.ok(difference > 0.5, `a blurred frame differs from its sharp frame: frame ${moving}, difference ${difference}`);
   assert.equal(await blurDifference(session.page, first), 0, 'a frame that is not blurred draws the same either way');
+  // no blurred frame is held as a copy of the one before it (the render copies a held frame instead of drawing it)
+  const [from, to] = [firstRun[0], firstRun.at(-1)];
+  const held = await session.page.evaluate(([a, b]) => window.__heldFlags(a, b, true), [from, to]);
+  assert.equal(held.length, firstRun.length);
+  assert.deepEqual(held.filter(Boolean), [], `no frame of ${from}..${to} is held`);
   assert.deepEqual(session.errors, []);
 });

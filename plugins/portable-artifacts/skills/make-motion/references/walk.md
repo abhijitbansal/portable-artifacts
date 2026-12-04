@@ -131,8 +131,9 @@ sets it, and keynote and desk keep pushes parked. The rest of this section says 
   `steps[<n>]`.
 - **Motion blur (`studio`).** A look with `motionBlur` draws a walk frame whose camera moves faster than `minSpeed` canvas px per
   second (at 1080p) as the mean of `subframes` sub-frames over half a frame (studio: 4 sub-frames over 120 px/s, which is 4 px a frame at
-  30 fps), so a push or a pull-back streaks instead of stepping. A blurred frame costs about 4 times a sharp one to render. The first and
-  last frame of a walk shot stay sharp (their sub-frames would leave the shot), and so does every frame in a cut window. Keynote and desk set no `motionBlur` and draw as before.
+  30 fps), so a push or a pull-back streaks instead of stepping. A blurred frame costs about 4 times a sharp one to render. The first
+  frame of a walk shot stays sharp (its sub-frames would start before the shot), and so does every frame in a cut window and every
+  frame whose sub-frames would cross into one. Keynote and desk set no `motionBlur` and draw as before.
 
 ## Cursor and lift
 

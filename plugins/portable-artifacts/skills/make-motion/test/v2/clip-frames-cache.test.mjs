@@ -57,6 +57,17 @@ test('the count cap still holds for small frames', async () => {
   assert.equal(loadedCount(frames, 60), 48);
 });
 
+test('prepare(state, more) keeps the frames of every sub-state, not only the main one, when the cache is full', async () => {
+  stubPage(3840, 2160);
+  const frames = createClipFrames([clip(3840, 2160)]);
+  for (let n = 0; n < 12; n++) await frames.prepare(stateShowing(n)); // the cache is at its pixel cap
+  const subs = Array.from({ length: 12 }, (_, k) => stateShowing(51 + k));
+  await frames.prepare(stateShowing(50), subs);
+  const shown = [50, ...subs.map((_, k) => 51 + k)];
+  assert.deepEqual(shown.filter((n) => !isLoaded(frames, n)), [], 'every frame the main state and the sub-states show is loaded');
+  assert.equal(loadedCount(frames, 12), 0, 'the old frames made way');
+});
+
 test('a frame the draw is showing is never evicted for pixels', async () => {
   stubPage(3840, 2160);
   const frames = createClipFrames([clip(3840, 2160)]);
