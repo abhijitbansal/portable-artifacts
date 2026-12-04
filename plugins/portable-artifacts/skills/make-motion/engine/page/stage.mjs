@@ -7,7 +7,7 @@
 // postNotice: { reason, failed, dropped } (failed: a shader that would not build; dropped: effects the look asked for).
 // __seek draws frames 0 .. frameCount - 1: __seek(i, { captions, overlays, progress }) leaves out the film's captions or
 // its overlays (a logo and a progress bar over every cut: engine/page/overlay-layer.mjs) and, for tests, draws a cut at
-// `progress`. __snapshotOverlays(i) reports the overlays with their boxes (they are never in __snapshot) and
+// `progress`; blur: false draws a motion-blurred frame (the look's motionBlur) without its sub-frames. __snapshotOverlays(i) reports the overlays with their boxes (they are never in __snapshot) and
 // window.__overlayCanvases (a number) counts the pictures the overlays made for a shader cut: 0 without one.
 import { registries } from '../registry.mjs';
 import '../fields/index.mjs';
@@ -89,10 +89,13 @@ function stateKeyOf(state, look) {
 // what frame i looks like once the post pass has run, the 2D key plus the grain pattern when there is grain.
 // The film's overlays (the bar moves every frame) are in the captureKey alone, never the drawKey: the stillness rule asks
 // whether the film itself holds still, and a bar that is always moving must not hide that.
-function frameKeys({ frameState, fps, grainNow, look, overlays }) {
+// A motion-blurred frame (built.blurAt) is drawn from sub-frames its state does not hold, so its key carries the frame: no
+// blurred frame is held as a copy of its neighbour (render.mjs, workers.mjs).
+function frameKeys({ frameState, fps, grainNow, look, overlays, blurred }) {
   const drawKey = (i) => {
     const state = frameState(i);
-    return hasAnimatedField(state.sampled) ? `${stateKeyOf(state, look)}|frame${i}` : stateKeyOf(state, look);
+    const key = hasAnimatedField(state.sampled) ? `${stateKeyOf(state, look)}|frame${i}` : stateKeyOf(state, look);
+    return blurred(i) ? `${key}|blur${i}` : key;
   };
   const overlayKey = (i) => (overlays.has ? `${drawKey(i)}|overlay:${overlays.key(i / fps)}` : drawKey(i));
   const captureKey = (i) => (grainNow() > 0 ? `${overlayKey(i)}|grain${grainPhase(i / fps)}` : overlayKey(i));
@@ -171,8 +174,9 @@ function installApi({ fps, draw, post, source, measure, frameState, keys, setGra
   // captions: false leaves the film's captions out of the frame (a poster), the rest drawn as laid out; overlays: false
   // leaves out the film's logo and progress bar (a poster, the loop check); progress (tests only) draws a frame inside a
   // cut window at that progress of the cut instead of its own
-  window.__seek = (i, { captions = true, overlays: withOverlays = true, progress } = {}) => {
-    const { cut, overlay } = draw(i, { captions, overlays: withOverlays, progress });
+  // blur: false draws a motion-blurred frame (the look's motionBlur) as its single sharp frame
+  window.__seek = (i, { captions = true, overlays: withOverlays = true, progress, blur = true } = {}) => {
+    const { cut, overlay } = draw(i, { captions, overlays: withOverlays, progress, blur });
     post.render(source, i / fps, cut ?? undefined, overlay ?? undefined);
   };
   window.__cutCanvases = cutPictures.made; // how many second pictures the cuts have made, for tests
@@ -256,7 +260,7 @@ async function init() {
   // Draws frame i into the source, then the film's overlays over it (never inside a cut's pictures). Returns { cut,
   // overlay }: the shader cut the post pass is to run over the source, or null (inside a shader cut's window the source
   // holds the incoming picture alone), and then the overlays' own picture for the post pass to lay over the cut's result.
-  const draw = (i, { captions = true, overlays: withOverlays = true, progress } = {}) => {
+  const draw = (i, { captions = true, overlays: withOverlays = true, progress, blur = true } = {}) => {
     const plain = captions ? frameState(i) : withoutCaptions(frameState(i));
     const state = progress === undefined || plain.cut === undefined ? plain : { ...plain, cut: { ...plain.cut, p: progress } };
     // frame frameCount is the instant the film ends: it can be sampled but there is no frame to draw
@@ -267,6 +271,14 @@ async function init() {
       if (showOverlays) overlays.onto(ctx, t);
       return NO_CUT;
     };
+    const blurTimes = blur ? built.blurAt(t) : null;
+    if (blurTimes !== null) {
+      // the mean of the frame's sub-frames (engine/graph/motion-blur.mjs), each whole and at its own second
+      const subs = blurTimes.map((s) => (captions ? built.frameAt(s) : withoutCaptions(built.frameAt(s))));
+      resetContext(ctx);
+      ctx.drawImage(accumulator.mean((layer, k) => drawShot(layer, { ...subs[k], t: blurTimes[k] }), blurTimes.length), 0, 0);
+      return finished();
+    }
     if (state.smear !== undefined) {
       drawSmeared(state, t);
       return finished();
@@ -285,7 +297,7 @@ async function init() {
     cutPictures.compose(ctx, state, cutRecipe(state.cut, canvas, look, groundsOf(state)), t, captions);
     return finished();
   };
-  const keys = frameKeys({ frameState, fps, grainNow: () => grain, look, overlays });
+  const keys = frameKeys({ frameState, fps, grainNow: () => grain, look, overlays, blurred: (i) => built.blurAt(i / fps) !== null });
   // the overlays alone at frame i, with their boxes, for the review (`--inspect`) and the tests; none leave __snapshot
   const overlaySnapshot = (i) => {
     frameState(i); // checks i is a frame of the film (it throws otherwise), as snapshotShot does; the overlays are sampled at i / fps
@@ -303,7 +315,9 @@ async function init() {
     // and every caller await it). A film without clips keeps the synchronous __seek.
     const drawNow = window.__seek;
     window.__seek = async (i, options) => {
-      await clipFrames.prepare(frameState(i));
+      const state = frameState(i); // checks i is a frame of the film before blurAt reads its time
+      const subTimes = options?.blur === false ? null : built.blurAt(i / fps);
+      await clipFrames.prepare(state, subTimes === null ? [] : subTimes.map(built.frameAt));
       drawNow(i, options);
     };
   }

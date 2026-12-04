@@ -232,6 +232,7 @@ registries.kinds.add(KIND, {
   // no `events` hook (that one is device events, which a look's sounds.device must name): the sound plan reads the walk through `stepEvents`, given the prepared take
   stepEvents: walkStepEvents,
   lookData: true, // a look ships it only with a kinds.walk entry (engine/looks/index.mjs listedKinds)
+  blursCamera: true, // its camera moves take the look's motion blur (look.motionBlur: engine/graph/motion-blur.mjs)
   prepared: true,
   numbered: false,
   showsWords: false, // its narration is not its picture: captioned (engine/captions)

@@ -1,7 +1,7 @@
 // The render page's video clip frames. /film.json lists the film's clips ({ src, count, width, height, from, fps }); the
 // server serves frame n of the k-th at /clip/<k>/<n> (scripts/v2/clips.mjs decoded them with ffmpeg, so the same film
 // always draws the same frames). Before a frame is drawn, prepare(state) loads every clip frame its nodes show (the
-// incoming and outgoing shots of a cut, each smear sample) and keeps a bounded cache; frames(src, n) hands the draw a
+// incoming and outgoing shots of a cut, each smear sample, each sub-frame of a motion-blurred frame) and keeps a bounded cache; frames(src, n) hands the draw a
 // loaded frame and throws for one that is not loaded, so a missing frame is an error, never a blank picture.
 import { frameIndexOf } from '../kinds/media-clip.mjs';
 
@@ -44,8 +44,9 @@ export function createClipFrames(clips) {
       if (!bitmap) throw new Error(`clip "${src}": frame ${n} was not loaded before the draw`);
       return bitmap;
     },
-    async prepare(state) {
-      const wanted = shownFrames(treesOf(state));
+    // loads, and keeps from eviction, the frames `state` shows and those of each state in `more` (a motion-blurred frame's sub-frames)
+    async prepare(state, more = []) {
+      const wanted = [state, ...more].flatMap((s) => shownFrames(treesOf(s)));
       const keep = new Set(wanted.map(({ src, n }) => key(src, n)));
       for (const { src, n } of wanted) {
         if (!index.has(src)) throw new Error(`clip "${src}" is not one of the film's clips`);

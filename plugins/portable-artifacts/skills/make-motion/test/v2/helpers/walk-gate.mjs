@@ -36,8 +36,8 @@ export const PUSHED = Object.freeze({
 // The film as loadFilm builds it, but with the tour shot's stops and lift of PUSHED and no validation (the validator refuses a
 // step stop now): defaults, the prepared take and the timeline, as loadFilm does them.
 const withPushed = (s) => ({ ...s, stops: [...PUSHED.stops], lift: [...PUSHED.lift] });
-// `edit(shot)` returns the walk shot to use (the same unvalidated path).
-function loadEdited(file, edit) {
+// `edit(shot)` returns the walk shot to use (the same unvalidated path): { film, prepared, timeline }.
+export function loadGateFilm(file, edit) {
   const specPath = path.join(EXAMPLES_DIR, file);
   const raw = JSON.parse(readFileSync(specPath, 'utf8'));
   const spec = { ...raw, shots: raw.shots.map((s) => (s.show === 'walk' ? edit(s) : s)) };
@@ -51,7 +51,7 @@ function loadEdited(file, edit) {
  * `edit(shot)` returns an edited walk shot (for a variation on the fixture, for example a later `at` on a step).
  */
 export function gateTour(file, { pushed = false, edit } = {}) {
-  const loaded = pushed ? loadEdited(file, withPushed) : edit === undefined ? loadFilm(path.join(EXAMPLES_DIR, file)) : loadEdited(file, edit);
+  const loaded = pushed ? loadGateFilm(file, withPushed) : edit === undefined ? loadFilm(path.join(EXAMPLES_DIR, file)) : loadGateFilm(file, edit);
   const index = loaded.film.shots.findIndex((s) => s.show === 'walk');
   const ctx = shotContext({ film: loaded.film, index, timeline: loaded.timeline, canvas: canvasOf(loaded.film.format), measure, assets: new Map(), prepared: loaded.prepared });
   const shot = loaded.film.shots[index];

@@ -22,6 +22,7 @@ export const studio = {
   camera: { drift: 0, style: 'locked' }, // at zoom 1 the take is exactly canvas-wide: any drift shows ground
   strictKinds: true,
   post: { grain: 0, halftone: 0, bloom: 0 },
+  motionBlur: { subframes: 4, minSpeed: 120 }, // a walk's camera moves: the mean of 4 sub-frames over half a frame while the camera runs over 120 canvas px/s at 1080p (4 px a frame at 30 fps)
   // a walk's clicks, hover arrivals and big camera moves (walk-sound.mjs); `open`: a whoosh on a cut into a chapter card (`peaks` places it)
   // and a chime `share` of the way into the closing card; `gains`: dB on CUE_GAIN_DB (scripts/v2/sound/cues.mjs); `samples`: click, tick,
   // whoosh, swoosh, chime and pop play the vendored CC0 recordings (scripts/v2/sound/samples.mjs) rather than the synth; `onsetGap`: a

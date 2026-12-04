@@ -25,6 +25,7 @@ import { withLookEmphasis } from '../kinds/emphasis-fallback.mjs';
 import { overlayNodes } from '../overlays/index.mjs';
 import { localMatrix } from '../page/bounds.mjs';
 import { camera as trackCamera, applyCamera, layeredCamera, pointThroughCamera } from './camera.mjs';
+import { subframeTimes, cameraSpeed } from './motion-blur.mjs';
 
 const DEFAULT_MODE = 'pro';
 const DEFAULT_SEED = 1;
@@ -317,6 +318,7 @@ function expandOne({ film, timeline, index, canvas, measure, assets, look: filmL
     // a look with `hand` data draws the shot with the drawing hand (engine/hand); any other look: the nodes as they are
     nodes: handLayer(groundLayer(withCaptions(out, shot, kind, ctx, film, cam), ctx), timing, ctx),
     cam,
+    blurs: kind.blursCamera === true, // the kind's camera moves take the look's motion blur (buildFilm's blurAt)
     background: out.background ?? DEFAULT_BACKGROUND,
     hero: heroNode && box ? { id: heroNode.id, box, pose: heroNode.props } : null,
     cut,
@@ -357,7 +359,7 @@ function smearedFrame(shot, args, frame) {
  *   zone (see shotContext) and the prepared data by shot id (scripts/v2/prepare; a kind with `prepared: true` needs its
  *   shot's entry)
  * @returns {{ duration: number, frameCount: number, look: object, frameAt(t): { background: string, sampled: object[] },
- *   sampleAt(t): object[], sampleShot(index, t): object[], backgrounds: string[] }}
+ *   sampleAt(t): object[], sampleShot(index, t): object[], blurAt(t): number[] | null, backgrounds: string[] }}
  */
 export function buildFilm({ film: given, timeline, measure, assets = new Map(), canvas, viralInsets = null, prepared = {} }) {
   if (!given || !Array.isArray(given.shots)) throw new Error('buildFilm: film must have a shots array');
@@ -416,6 +418,24 @@ export function buildFilm({ film: given, timeline, measure, assets = new Map(), 
     return { background: shot.background, sampled: shot.cut.entry.apply(args) };
   };
 
+  /**
+   * The film seconds of the sub-frames frame time `t` is drawn from (the look's motionBlur, engine/graph/motion-blur.mjs), or
+   * null when it is drawn as it is: the look has no motionBlur, `t` is inside a cut window (the opening one included) or the
+   * shot's kind does not blur its camera (`blursCamera`), a sub-frame falls outside the shot or inside a cut window, or the
+   * camera moves no faster than minSpeed.
+   */
+  const blurAt = (t) => {
+    const blur = look.motionBlur;
+    const index = shotIndexAt(t);
+    const shot = shots[index];
+    if (blur === undefined || shot.blurs !== true) return null;
+    const inWindow = (s) => windowOf(shot.cut, shot.cutDur, shotTime(s, shot.start), look, shots[index - 1]?.duration) !== null;
+    if (inWindow(t)) return null;
+    const times = subframeTimes(t, timeline.fps, blur.subframes);
+    if (times.some((s) => s < shot.start || s >= shot.start + shot.duration || inWindow(s))) return null;
+    return cameraSpeed(shot.cam, shotTime(t, shot.start), timeline.fps, canvas) > blur.minSpeed ? times : null;
+  };
+
   // The film's overlays (engine/overlays), built once and sampled at film time with no camera: they belong to the film, so
   // they are in no shot's nodes, no outgoing picture and no smear layer. [] for a film that asks for none.
   const overlays = overlayNodes({ film, look, canvas, timeline, assets, viralInsets });
@@ -426,6 +446,7 @@ export function buildFilm({ film: given, timeline, measure, assets = new Map(), 
     frameCount: timeline.frameCount,
     look,
     frameAt,
+    blurAt,
     overlayAt,
     hasOverlays: overlays.length > 0,
     sampleAt: (t) => {
