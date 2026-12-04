@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { draftPromo, PROMO_STEPS_MAX } from '../scripts/lib/promo-draft.mjs';
+import { draftFilm } from '../scripts/lib/film-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { Refused } from '../scripts/lib/demo-out.mjs';
 import { STUDIO_NOTE } from '../scripts/lib/schema.mjs';
@@ -290,12 +291,12 @@ test('a 16:9 promo with no look is the studio promo: hook, walk excerpts of at m
   for (const w of walks) {
     assert.ok(w.steps.length <= 2, w.id);
     assert.equal(w.frame, 'bleed');
-    assert.deepEqual(w.spot, [{ step: w.steps.at(-1).id }]);
+    assert.equal(w.spot.length, 1);
     assert.equal(sentences(w.say), w.steps.length, w.say);
     assert.equal(w.src, 'take-3');
   }
   assert.deepEqual(walks.map((w) => w.steps.map((s) => s.id)), [['card', 'buy'], ['field']]);
-  assert.deepEqual(film.shots[2], { id: 'ch-b', show: 'statement', say: 'Check the cart' });
+  assert.deepEqual(film.shots[2], { id: 'ch-b', show: 'statement', say: 'Check the cart.' });
   assert.equal(film.look, 'studio');
   assert.equal(film.format, '16:9');
   assert.equal(film.accent, '#1f6feb');
@@ -307,6 +308,28 @@ test('a 16:9 promo with no look is the studio promo: hook, walk excerpts of at m
   assert.equal(film.shots.some((s) => s.show === 'screen' || s.show === 'free'), false);
   assert.equal(film.shots.some((s) => Object.hasOwn(s, 'cut')), false, 'the seams come from the film cut');
   assert.equal(notes[0], STUDIO_NOTE);
+});
+
+test('a studio promo excerpt ending on a click spots the hover before it, or nothing', () => {
+  const { film } = promo(FULL, {}, WIDE);
+  const [a, b] = walksOf(film);
+  assert.deepEqual(a.steps.map((s) => s.id), ['card', 'buy'], 'a ends on the click buy');
+  assert.deepEqual(a.spot, [{ step: 'card' }], 'the hover card, not the click');
+  assert.deepEqual(b.spot, [{ step: 'field' }], 'a type step is spotted');
+  const { spec, rows, steps } = many(2);
+  const clicks = walksOf(promo(spec, { steps }, WIDE, rows).film)[0];
+  assert.deepEqual(clicks.steps.map((s) => s.id), ['s0', 's1']);
+  assert.equal(Object.hasOwn(clicks, 'spot'), false, 'two clicks: no spot');
+});
+
+test('a studio promo chapter card says the same line as the film\'s', () => {
+  const spec = baseSpec({ useCases: [{ id: 'a', title: 'buy a thing', steps: [] }, { id: 'b', title: 'pay,', steps: [] }, { id: 'c', title: '🛒', steps: [] }] });
+  const filmCards = Object.fromEntries(draftFilm({ spec, rows: ROWS, scout: SCOUT, take: takeOf(spec, ROWS) }).film.shots.filter((s) => s.id.startsWith('ch-')).map((s) => [s.id, s.say]));
+  for (const [uses, id, say] of [[['a', 'b'], 'ch-b', 'Pay.'], [['a', 'c'], 'ch-c', 'C.']]) {
+    const card = promo(spec, {}, { ...WIDE, uses }).film.shots.find((s) => s.id === id);
+    assert.equal(card.say, say);
+    assert.equal(card.say, filmCards[id]);
+  }
 });
 
 test('the studio promo has no opening or ending shots when the demo has none, and uses lists the excerpt lengths', () => {

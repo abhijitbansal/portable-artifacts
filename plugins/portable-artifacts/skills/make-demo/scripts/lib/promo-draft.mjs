@@ -1,16 +1,17 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // At 16:9 with the studio look (the default there) it is the studio promo instead: the hook, a directed `walk` of the first 2 usable steps of each chosen use case
-// (a chapter card between), the close, with the made voice and the pulse bed (see studioPromo). Everything below is the stills form: every other format and look,
-// drawn in keynote or desk (studio draws no stills).
+// (a chapter card between), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
+// control names and typed values are spoken and, with captions on, burned on screen. Everything below is the stills form: every other format and look,
+// drawn in keynote or desk (studio draws no stills); the stills write no page text.
 // It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
 // readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. The first two use cases that have a usable step are used (or the
-// ones --uses names), at most 6 steps in all, shared between the two (up to 3 each, then the free slots go to whichever has more). Page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
+// ones --uses names), at most 6 steps in all, shared between the two (up to 3 each, then the free slots go to whichever has more). In the stills form page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
 // typed value is written. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
 import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
-import { sayLine, sayable } from './say-line.mjs';
-import { VOICE, problems, withoutCut } from './film-draft.mjs';
+import { sayLine } from './say-line.mjs';
+import { VOICE, chapterCard, liftOf, problems, withoutCut } from './film-draft.mjs';
 import { skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
@@ -137,23 +138,26 @@ function closingNotes({ spec, take, hasHook, closes }) {
   return notes;
 }
 
-// The studio form: per chosen use case, a walk of its first STUDIO_STEPS usable steps (a chapter card before every one but the first), spot on the last.
-// The seams come from the film's `cut`, so no shot carries one.
+// The studio form: per chosen use case, a walk of its first STUDIO_STEPS usable steps (a chapter card, the film's own, before every one but the first).
+// The spot goes on the excerpt's last hover, show, type or select step (the film's lift rule), else none. The seams come from the film's `cut`, so no shot has one.
 function studioShots(excerpts, { rows, take, hasHook, closes, spec }) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const src = take.dir.split(/[\\/]/).at(-1);
-  const walks = excerpts.flatMap(({ useCase, excerpt }, k) => [
-    ...(k > 0 ? [{ id: `ch-${useCase.id}`, show: 'statement', say: sayable(useCase.title) }] : []),
-    {
-      id: `uc-${useCase.id}`,
-      show: 'walk',
-      src,
-      frame: 'bleed',
-      say: excerpt.map(({ step }) => sayLine(byId.get(step.id))).join(' '),
-      steps: excerpt.map(({ step }) => ({ id: step.id })),
-      spot: [{ step: excerpt.at(-1).step.id }],
-    },
-  ]);
+  const walks = excerpts.flatMap(({ useCase, excerpt }, k) => {
+    const spot = liftOf(excerpt.map(({ step }) => step));
+    return [
+      ...(k > 0 ? [chapterCard(useCase)] : []),
+      {
+        id: `uc-${useCase.id}`,
+        show: 'walk',
+        src,
+        frame: 'bleed',
+        say: excerpt.map(({ step }) => sayLine(byId.get(step.id))).join(' '),
+        steps: excerpt.map(({ step }) => ({ id: step.id })),
+        ...(spot ? { spot: [{ step: spot.id }] } : {}),
+      },
+    ];
+  });
   return [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...walks, ...(closes ? [withoutCut(endShot(spec))] : [])];
 }
 

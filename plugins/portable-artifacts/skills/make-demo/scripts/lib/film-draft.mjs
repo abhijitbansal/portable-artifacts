@@ -46,7 +46,7 @@ function openingShots(opening) {
 }
 
 // The last finished step of the use case that has a box and shows a card, a field or a panel; else none.
-const liftOf = (steps) => steps.findLast((s) => s.hasBox && LIFTABLE.has(s.do));
+export const liftOf = (steps) => steps.findLast((s) => s.hasBox && LIFTABLE.has(s.do));
 
 // The studio form: a full-bleed shot, no title (the chapter card names the use case), and a spot where the keynote form has a lift (the studio
 // look refuses a lift). The seam cuts come from the film's own `cut`, so the shot has none.
@@ -65,7 +65,7 @@ function studioWalkShot({ id, steps, lines, src }) {
 
 // One sentence, no markup: the use case title through `sayable`, capitalised, ending in one `.`. A title with no letter or digit says the use
 // case id instead, and a trailing , ' or - (which `sayable` keeps) is dropped so the period does not follow it.
-function chapterCard(useCase) {
+export function chapterCard(useCase) {
   const named = HAS_WORD.test(useCase.title) ? useCase.title : useCase.id;
   const title = sayable(named).replace(TRAILING_MARK, '');
   return { id: `ch-${useCase.id}`, show: 'statement', say: `${title.charAt(0).toUpperCase()}${title.slice(1)}.` };
