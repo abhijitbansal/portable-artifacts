@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 import { startSites } from './fixtures/sites/server.mjs';
 import { liveBrowsers } from '../scripts/lib/browser.mjs';
 import { readSession, saveSession } from '../scripts/lib/session-store.mjs';
-import { CHROME_NOT_OPEN, NO_ANSWER } from '../scripts/lib/chrome-attach.mjs';
+import { CHROME_NOT_OPEN, CHROME_PORT_UNREADABLE, NO_ANSWER, chromeUserDataDir } from '../scripts/lib/chrome-attach.mjs';
 
 const COMMAND = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'scripts', 'session.mjs');
 const SESSION_VALUE = 'fixture-session';
@@ -103,7 +103,37 @@ async function runCountingTabs(args) {
 
 const namesOf = (state, origin) => (state.origins.find((o) => o.origin === origin)?.localStorage ?? []).map((e) => e.name).sort();
 
-test('from-chrome saves the storage of every listed origin although no tab of the person is on it, in one tab, with no request to either site', async () => {
+test('from-chrome with the session saves after the check visit', async () => {
+  sites.reset();
+  await context.clearCookies();
+  const page = await context.newPage();
+  await page.goto(`${sites.origin}/login/`);
+  await page.fill('#user', 'maria');
+  await page.fill('#pass', 'not-a-real-password');
+  await Promise.all([page.waitForURL('**/login/home'), page.click('button[type=submit]')]);
+  const r = await run(['from-chrome', `${sites.origin}/account/home`, '--name', 'checked', '--endpoint', String(port)]);
+  await page.close();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^saved session "checked": [1-9]\d* cookies/m);
+  assert.doesNotMatch(r.stdout, /could not confirm/);
+  assert.equal(sites.requests().filter((q) => q.path === '/account/home').length, 1, 'the check visit opened the start page once, and the Chrome tab did not');
+  assert.ok(readSession('checked', [sites.origin], env).cookies.some((c) => c.value === SESSION_VALUE));
+  await context.clearCookies();
+});
+
+test('from-chrome with only a stray cookie (no session) refuses: the start page asks for a sign-in', async () => {
+  sites.reset();
+  await context.clearCookies();
+  await context.addCookies([{ name: 'analytics', value: 'a1', domain: '127.0.0.1', path: '/' }]);
+  const r = await run(['from-chrome', `${sites.origin}/account/home`, '--name', 'stray', '--endpoint', String(port)]);
+  await context.clearCookies();
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /not signed in to .* in Chrome\? .*nothing saved/);
+  assert.doesNotMatch(r.stdout, /saved session/);
+  assert.throws(() => readSession('stray', [sites.origin], env), /no saved session/);
+});
+
+test('from-chrome saves the storage of every listed origin although no tab of the person is on it: the Chrome tab sends nothing', async () => {
   await seedStorage(sites.origin, '/plain/', 'tokenA', 'secret-a');
   await seedStorage(sites.otherOrigin, '/foreign/', 'tokenB', 'secret-b');
   sites.reset();
@@ -114,18 +144,27 @@ test('from-chrome saves the storage of every listed origin although no tab of th
   assert.deepEqual(namesOf(state, sites.otherOrigin), ['tokenB'], 'storage of the second origin');
   assert.equal(r.opened, 1, 'its own tab and no second one');
   assert.equal(r.tabsAfter, r.tabsBefore, 'and it is closed');
-  assert.deepEqual(sites.requests(), [], 'nothing was sent to either site');
+  // The only request is the check visit of the start page, from the bundled browser: the Chrome tab sent none, and nothing of the second origin.
+  const seen = sites.requests();
+  assert.ok(seen.every((q) => q.server !== 'other' && q.path !== '/foreign/'), `no request to the other origin: ${JSON.stringify(seen)}`);
+  assert.equal(seen.filter((q) => q.path === '/plain/').length, 1, '/plain/ was requested once: by the check visit, not by the Chrome tab');
   for (const text of [r.stdout, r.stderr]) assert.ok(!/secret-a|secret-b|tokenA|tokenB/.test(text), 'no storage printed');
 });
 
-test('from-chrome saves the storage of the address even when the site would redirect it to another origin, and never asks the site', async () => {
+test('from-chrome refuses when the start page goes to another origin (an SSO bounce), and the Chrome tab never asks the site', async () => {
   await seedStorage(sites.origin, '/plain/', 'tokenA', 'secret-a');
   sites.reset();
   const r = await runCountingTabs(['from-chrome', `${sites.origin}/scout/bounce`, '--name', 'hop', '--endpoint', String(port)]);
-  assert.equal(r.status, 0, r.stderr);
-  assert.ok(namesOf(readSession('hop', [sites.origin], env), sites.origin).includes('tokenA'));
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(r.stderr.includes(`the start page went to ${sites.otherOrigin}`), r.stderr);
+  assert.ok(r.stderr.includes('nothing saved'), r.stderr);
   assert.equal(r.opened, 1);
-  assert.deepEqual(sites.requests(), [], 'the redirect was never asked for');
+  // The check visit's own browser follows the server's redirect once (a server redirect goes out before the guard can refuse it, see visit.mjs);
+  // the Chrome tab answers every request itself, so a second request of either kind would be the tab's.
+  const seen = sites.requests();
+  assert.equal(seen.filter((q) => q.path === '/scout/bounce').length, 1, 'the start page was asked for once, by the check visit');
+  assert.ok(seen.filter((q) => q.path === '/foreign/').length <= 1, 'the redirect was followed at most once');
+  assert.throws(() => readSession('hop', [sites.origin], env), /no saved session/);
 });
 
 test('from-chrome on a page with a cross-origin frame opens no second tab and reads nothing of the frame\'s origin', async () => {
@@ -141,7 +180,9 @@ test('from-chrome on a page with a cross-origin frame opens no second tab and re
   await user.close();
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.opened, 1, 'only its own tab, not one for the frame\'s origin');
-  assert.deepEqual(sites.requests(), [], 'the page and its frame were never loaded');
+  // The check visit loads the page and its frame once each; the Chrome tab answers everything itself, so a second request would be the tab's.
+  const seen = sites.requests();
+  for (const asked of ['/oop/', '/oop/inner']) assert.equal(seen.filter((q) => q.path === asked).length, 1, `${asked} was requested once, by the check visit`);
   const state = readSession('framed', [sites.origin], env);
   assert.ok(namesOf(state, sites.origin).includes('tokenA'));
   assert.ok(!JSON.stringify(state).includes('third-party-secret'));
@@ -182,6 +223,7 @@ test('from-chrome with storage and no cookie saves it, exits 0, and does not say
   const r = await run(['from-chrome', `${token}/plain/`, '--name', 'token', '--endpoint', String(port)]);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^saved session "token": 0 cookies/m);
+  assert.match(r.stdout, /^saved, but could not confirm the sign-in: did not load/m);
   assert.doesNotMatch(r.stdout + r.stderr, /not signed in/);
   assert.deepEqual(namesOf(readSession('token', [token], env), token), ['jwt']);
 });
@@ -207,6 +249,22 @@ test('from-chrome without an endpoint prints the Chrome-not-open text and exits 
     const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'none'], { HOME: home, LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
     assert.equal(r.status, 1);
     assert.ok(r.stdout.includes(CHROME_NOT_OPEN), r.stdout);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('from-chrome with a DevToolsActivePort it may not read prints the unreadable text, not the Chrome-not-open text, and exits 1', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-chrome-home-'));
+  const portFile = path.join(chromeUserDataDir({ homedir: home }), 'DevToolsActivePort');
+  fs.mkdirSync(path.dirname(portFile), { recursive: true });
+  fs.writeFileSync(portFile, '9222\n/devtools/browser/abc\n');
+  fs.chmodSync(portFile, 0o000);
+  try {
+    const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'unreadable'], { HOME: home });
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes(CHROME_PORT_UNREADABLE), r.stdout);
+    assert.ok(!r.stdout.includes(CHROME_NOT_OPEN), r.stdout);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

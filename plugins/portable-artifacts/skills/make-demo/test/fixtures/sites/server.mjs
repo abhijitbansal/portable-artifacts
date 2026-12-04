@@ -103,7 +103,8 @@ function loginRoute(world, req, res, pathname) {
     return send(res, 303, '', HTML, { location: '/login/', 'set-cookie': sessionCookie('', 'Max-Age=0') });
   }
   if (pathname === '/login/late') return send(res, 200, JSON.stringify({ line: `Billing contact: ${PRIVATE_SEEDS[0]}` }), TYPES['.json']);
-  if (pathname !== '/login/home') return false;
+  // /account/home is /login/home outside the sign-in paths: the sign-in check skips an address under /login/, so it needs a start page that is not one.
+  if (pathname !== '/login/home' && pathname !== '/account/home') return false;
   if (!world.signedIn || !hasSession(req)) return send(res, 302, '', HTML, { location: '/login/' });
   return send(res, 200, loginHome());
 }

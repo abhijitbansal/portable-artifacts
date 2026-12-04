@@ -7,6 +7,7 @@ import { UsageError } from '../../shared/cli.mjs';
 import { NothingSaved } from './session-store.mjs';
 
 export const CHROME_NOT_OPEN = 'Chrome is not open for this, or remote debugging is off: open chrome://inspect/#remote-debugging in Chrome 144 or later, turn it on, then run this again.';
+export const CHROME_PORT_UNREADABLE = 'this program may not read Chrome\'s DevToolsActivePort (permission denied; on a Mac a privacy or security setting can do this): ask the user for the port shown at chrome://inspect/#remote-debugging (usually 9222), then run this again with --endpoint ws://127.0.0.1:<port>/devtools/browser';
 export const ALLOW_PROMPT = 'Chrome will ask to allow remote debugging: choose Allow.';
 /** Printed after a refusal or a silence: Chrome shows its dialog in a window the person may not be looking at. */
 export const NO_ANSWER = 'no answer from Chrome: look for the Allow dialog in a Chrome window, then run this again';
@@ -21,6 +22,14 @@ export class ChromeNotOpen extends Error {
   constructor() {
     super(CHROME_NOT_OPEN);
     this.name = 'ChromeNotOpen';
+  }
+}
+
+/** DevToolsActivePort is there but the operating system will not let this program read it. The text is fixed; the command prints it. */
+export class PortFileUnreadable extends Error {
+  constructor() {
+    super(CHROME_PORT_UNREADABLE);
+    this.name = 'PortFileUnreadable';
   }
 }
 
@@ -40,7 +49,8 @@ export function readActivePort(dir, { readFile = fs.readFileSync } = {}) {
   let text;
   try {
     text = String(readFile(path.join(dir, 'DevToolsActivePort'), 'utf8'));
-  } catch {
+  } catch (error) {
+    if (error?.code === 'EPERM' || error?.code === 'EACCES') throw new PortFileUnreadable();
     return null;
   }
   const [portLine = '', pathLine = ''] = text.split(/\r?\n/);

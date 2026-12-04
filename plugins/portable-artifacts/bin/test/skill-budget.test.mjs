@@ -40,9 +40,12 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // (`wc -c -l`) before the 2.5.1 sandbox line was merged in, 15,669 bytes and 110 lines with it, and 15,893 bytes and 110 lines at release; the budget stays 15,900. The
 // sign-in detail already moved to references/signin.md; what stayed is the from-chrome disclosure in Security, the session
 // list in step 3 and the verdict branches of step 10 (approve, approve-with-changes, not-yet).
+// make-demo (release 2.6.1) adds one sentence to the from-chrome disclosure in Security: both sign-in commands now open the start
+// address once before saving. The file measured 16,005 bytes and 110 lines (`wc -c -l`) with it, 15,893 before; the budget is that
+// plus about 3 percent.
 const BUDGETS = {
   'make-dashboard': { bytes: 17300, lines: 145 },
-  'make-demo': { bytes: 15900, lines: 111 },
+  'make-demo': { bytes: 16500, lines: 111 },
   'make-diagram': { bytes: 17000, lines: 145 },
   'make-explainer': { bytes: 24150, lines: 150 },
   'make-motion': { bytes: 22400, lines: 129 },

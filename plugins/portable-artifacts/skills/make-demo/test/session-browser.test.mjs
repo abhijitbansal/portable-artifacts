@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startSites } from './fixtures/sites/server.mjs';
 import { launchBrowser, liveBrowsers } from '../scripts/lib/browser.mjs';
+import { verifyBeforeSave } from '../scripts/lib/signin-check.mjs';
 import { login, saveSession, readSession, sessionFile, untilClosed, NothingSaved } from '../scripts/lib/session-store.mjs';
 
 const COMMAND = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'scripts', 'session.mjs');
@@ -103,6 +104,48 @@ test('untilClosed ends with an error when the time is up', async () => {
   } finally {
     await context.close();
   }
+});
+
+/** The file's one browser, with a close that does nothing: verifyBeforeSave closes what it launched, and the later tests still need this one. */
+const sharedBrowser = () => new Proxy(browser, {
+  get: (target, key) => {
+    if (key === 'close') return async () => {};
+    const value = target[key];
+    return typeof value === 'function' ? value.bind(target) : value;
+  },
+});
+
+test('verifyBeforeSave refuses a state with no session at /account/home, accepts the signed-in state, and skips a sign-in address', async () => {
+  sites.reset();
+  const signedIn = await login({ browser, url: `${sites.origin}/login/`, origins: [sites.origin], untilDone: signInByForm });
+  const job = (state, url) => ({
+    url,
+    origins: [sites.origin],
+    state,
+    refuse: (outcome) => `refused: ${outcome.reason}`,
+    launch: async () => sharedBrowser(),
+    live: () => [],
+  });
+  await assert.rejects(
+    verifyBeforeSave(job({ cookies: [{ name: 'analytics', value: 'a1', domain: '127.0.0.1', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' }], origins: [] }, `${sites.origin}/account/home`)),
+    (e) => e instanceof NothingSaved && e.message === 'refused: not signed in; nothing saved',
+  );
+  assert.equal(await verifyBeforeSave(job(signedIn, `${sites.origin}/account/home`)), null);
+  sites.reset();
+  assert.equal(await verifyBeforeSave(job({ cookies: [], origins: [] }, `${sites.origin}/login/`)), null);
+  assert.deepEqual(sites.requests(), [], 'a sign-in address is not visited');
+});
+
+test('verifyBeforeSave with a live headless browser returns the warning and launches nothing', async () => {
+  const warning = await verifyBeforeSave({
+    url: `${sites.origin}/account/home`,
+    origins: [sites.origin],
+    state: { cookies: [], origins: [] },
+    refuse: () => 'never',
+    launch: async () => { throw new Error('launched'); },
+    live: () => ['4242 chrome-headless-shell'],
+  });
+  assert.equal(warning, 'saved, but could not confirm the sign-in: a headless browser is running');
 });
 
 test('no command prints the cookie: list and forget on a stored session show no part of it', async () => {

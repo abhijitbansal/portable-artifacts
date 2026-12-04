@@ -6,7 +6,7 @@ body:
     id: skill
     attributes:
       label: Skill
-      options: [make-dashboard, make-diagram, make-explainer, make-motion, make-scene, installer, new skill, other]
+      options: [make-dashboard, make-demo, make-diagram, make-explainer, make-motion, make-scene, installer, new skill, other]
     validations:
       required: true
   - type: textarea
