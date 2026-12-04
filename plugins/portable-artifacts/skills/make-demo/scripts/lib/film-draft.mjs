@@ -3,8 +3,8 @@
 // one sentence per finished step, and a closing `end` card. The words from the page (control names, typed values) pass through `sayLine`, so
 // they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
 // fields (a step, origins, mask, session, brand) changed after the take gives another hash and is refused.
-import { sayLine } from './say-line.mjs';
-import { DEFAULT_LOOK } from './schema.mjs';
+import { sayLine, sayable } from './say-line.mjs';
+import { FILM_LOOK, STUDIO_NOTE } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
@@ -21,6 +21,7 @@ const VOICE = { name: 'af_heart' };
 const MUSIC = { bed: 'drift' };
 
 const cut = (text, max) => [...text].slice(0, max).join('').trim();
+const withoutCut = ({ cut: _seam, ...shot }) => shot; // studio's seams come from the film's `cut`
 
 /** The plan and fact problems of a draft ({ path, message } list); the promo reuses them. */
 export function problems({ spec, rows, scout, take }) {
@@ -44,6 +45,27 @@ function openingShots(opening) {
 
 // The last finished step of the use case that has a box and shows a card, a field or a panel; else none.
 const liftOf = (steps) => steps.findLast((s) => s.hasBox && LIFTABLE.has(s.do));
+
+// The studio form: a full-bleed shot, no title (the chapter card names the use case), and a spot where the keynote form has a lift (the studio
+// look refuses a lift). The seam cuts come from the film's own `cut`, so the shot has none.
+function studioWalkShot({ id, steps, lines, src }) {
+  const spot = liftOf(steps);
+  return {
+    id,
+    show: 'walk',
+    src,
+    frame: 'bleed',
+    say: lines.join(' '),
+    steps: steps.map((s) => ({ id: s.id })),
+    ...(spot ? { spot: [{ step: spot.id }] } : {}),
+  };
+}
+
+// One sentence, no markup: the use case title through `sayable`, capitalised, ending in one `.`.
+function chapterCard(useCase) {
+  const title = sayable(useCase.title);
+  return { id: `ch-${useCase.id}`, show: 'statement', say: `${title.charAt(0).toUpperCase()}${title.slice(1)}.` };
+}
 
 function walkShot({ id, useCase, steps, lines, src }) {
   const lift = liftOf(steps);
@@ -75,8 +97,9 @@ function chunksOf(steps, lines) {
 }
 
 // The cut into the first walk shot, when a shot comes before it (a film's first shot takes no cut). A use case too long for one say is several
-// consecutive walk shots, uc-<id>, uc-<id>-2, ...; a number is skipped when it would be another use case's shot id.
-function walkShots({ spec, rows, take }, hasOpening) {
+// consecutive walk shots, uc-<id>, uc-<id>-2, ...; a number is skipped when it would be another use case's shot id. In studio each use case that
+// plays opens on one chapter card, and no shot carries a cut.
+function walkShots({ spec, rows, take }, hasOpening, isStudio) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const rowUseCase = new Map(rows.map((r) => [r.id, r.useCase]));
   const src = take.dir.split(/[\\/]/).at(-1);
@@ -87,14 +110,16 @@ function walkShots({ spec, rows, take }, hasOpening) {
     const steps = take.steps.filter((s) => rowUseCase.get(s.id) === useCase.id);
     if (steps.length === 0) left.push(`use case ${useCase.id} left out: the take finished none of its steps`);
     let number = 1;
+    if (isStudio && steps.length > 0) shots.push(chapterCard(useCase));
     for (const chunk of chunksOf(steps, steps.map((s) => sayLine(byId.get(s.id))))) {
       let id = number === 1 ? `uc-${useCase.id}` : `uc-${useCase.id}-${number}`;
       while (number > 1 && reserved.has(id)) id = `uc-${useCase.id}-${(number += 1)}`;
       number += 1;
-      shots.push(walkShot({ id, useCase, steps: chunk.steps, lines: chunk.lines, src }));
+      const make = isStudio ? studioWalkShot : walkShot;
+      shots.push(make({ id, useCase, steps: chunk.steps, lines: chunk.lines, src }));
     }
   }
-  if (shots.length > 0 && hasOpening) shots[0] = { ...shots[0], cut: HARD };
+  if (!isStudio && shots.length > 0 && hasOpening) shots[0] = { ...shots[0], cut: HARD };
   return { shots, left };
 }
 
@@ -105,13 +130,19 @@ function walkShots({ spec, rows, take }, hasOpening) {
 export function draftFilm({ spec, rows, scout, take }) {
   const errors = problems({ spec, rows, scout, take });
   if (errors.length > 0) throw new Refused(errors);
-  const look = spec.look ?? DEFAULT_LOOK;
-  const walked = walkShots({ spec, rows, take }, spec.opening !== undefined);
+  const look = spec.look ?? FILM_LOOK;
+  const isStudio = look === 'studio';
+  const walked = walkShots({ spec, rows, take }, spec.opening !== undefined, isStudio);
   const closes = spec.ending !== undefined || spec.rights === 'third-party';
-  const shots = [...openingShots(spec.opening), ...walked.shots, ...(closes ? [endShot(spec)] : [])];
+  const end = closes ? [isStudio ? withoutCut(endShot(spec)) : endShot(spec)] : [];
+  const shots = [...openingShots(spec.opening), ...walked.shots, ...end];
   const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
-  const film = { version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }), voice: { ...VOICE }, music: { ...MUSIC }, shots };
+  const root = { version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }) };
+  // Studio: every seam is a hard cut (the root `cut`, which also plays the open whoosh into each chapter card), captions on, sound on.
+  const studioRoot = isStudio ? { cut: HARD, captions: true, sound: 'on' } : {};
+  const film = { ...root, ...studioRoot, voice: { ...VOICE }, music: { ...MUSIC }, shots };
   const notes = [...walked.left, ...skippedNotes(take)];
+  if (isStudio) notes.push(STUDIO_NOTE);
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the film plays the steps it finished`);
   if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the film has no closing card');
   return { film, notes };

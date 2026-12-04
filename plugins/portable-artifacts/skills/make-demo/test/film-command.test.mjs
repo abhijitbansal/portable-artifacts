@@ -73,16 +73,18 @@ test('a take of the approved plan: exit 0, film.json beside demo.json, the shots
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const file = path.join(demo.dir, 'film.json');
   assert.ok(r.stdout.includes(`wrote ${file}`), r.stdout);
-  assert.match(r.stdout, /shots: 4/);
+  assert.match(r.stdout, /shots: 5/);
   assert.match(r.stdout, /walk uc-walk: 5 steps/);
   assert.ok(r.stdout.includes(`next: node ${MAKE} ${file} --json`), r.stdout);
   assert.doesNotMatch(r.stdout, /notice:/, 'signed out: no notice');
+  assert.match(r.stdout, /note: look "studio" is experimental/);
   const film = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'uc-walk', 'close']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'ch-walk', 'uc-walk', 'close']);
   assert.equal(film.accent, '#1f6feb');
-  const walk = film.shots[2];
+  const walk = film.shots[3];
   assert.equal(walk.src, 'take-1');
-  assert.deepEqual(walk.lift, [{ step: 'hover' }], 'the last step with a box is a click, so the hover gets the lift');
+  assert.deepEqual(walk.spot, [{ step: 'hover' }], 'the last step with a box is a click, so the hover gets the spot');
+  assert.equal(walk.lift, undefined);
 });
 
 // make-motion's own validation of the written film: `--outline` validates the spec (the take folder and its frames included) and builds the
@@ -110,7 +112,7 @@ test('a demo with no opening gives a film that starts on the walk shot, and make
   const r = await run(FILM, [file, '--take', 'take-1']);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const film = JSON.parse(fs.readFileSync(path.join(dir, 'film.json'), 'utf8'));
-  assert.equal(film.shots[0].id, 'uc-walk');
+  assert.equal(film.shots[0].id, 'ch-walk');
   assert.equal(film.shots[0].cut, undefined);
   const made = await run(MAKE, [path.join(dir, 'film.json'), '--outline', '--json']);
   assert.equal(made.code, 0, made.stdout + made.stderr);

@@ -228,8 +228,8 @@ test('the example carries look, opening, ending and brand, and is valid', () => 
   assert.deepEqual(validateSpec(spec), { ok: true, errors: [] });
 });
 
-test('look is keynote or desk', () => {
-  for (const look of ['keynote', 'desk']) assert.deepEqual(errorsOf({ ...example(), look }), [], look);
+test('look is keynote, desk or studio', () => {
+  for (const look of ['keynote', 'desk', 'studio']) assert.deepEqual(errorsOf({ ...example(), look }), [], look);
   failsAt({ ...example(), look: 'pop' }, 'look');
   failsAt({ ...example(), look: 7 }, 'look');
 });
