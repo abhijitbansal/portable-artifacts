@@ -5,6 +5,7 @@
 import { CUE_LAYERS, CUE_VARIANTS, SAMPLE_RATE, cueWav, pinkNoise, variantRatio } from './cue-synth.mjs';
 import { mulberry32 } from '../../../engine/seeded.mjs';
 import { writeWav } from './wav.mjs';
+import { SAMPLED_CUES, sampleVoice } from './samples.mjs';
 
 const PEAK = 0.5; // every voice peaks here (-6 dBFS), as version 1 levels its cues, so a cue's gain is a literal gain
 const LIMIT = 0.98; // the cue track is hard-limited here
@@ -64,7 +65,7 @@ function bandPass(source, length, hzAt, q) {
 }
 
 // Scaled so its peak is PEAK, faded to silence over its last TAIL_SECONDS.
-function levelled(xs) {
+export function levelled(xs) {
   const top = peakOf(xs);
   const tail = frames(TAIL_SECONDS);
   return Float32Array.from(xs, (x, i) => (top === 0 ? 0 : x * (PEAK / top) * Math.min(1, (xs.length - 1 - i) / tail)));
@@ -209,11 +210,14 @@ function rawSamples(cue, seed, variant) {
  * them (take 0). `riser` is riserTo(1.6 s): the version 1 riser fades out its last 5 ms, so its peak is not its end.
  * `variant` (0 to CUE_VARIANTS - 1, default 0) is the take: take k seeds every cue's noise with the take number added
  * (version 1's fixed noise included) and raises its pitch by VARIANT_CENTS[k] cents; take 0 is the cue as it always was.
+ * With `sample: true` the cue is voiced from its vendored recording (samples.mjs; the take's pitch by resampling), and a
+ * cue with no recording is a RangeError.
  */
-export function cueSamples(cue, { seed, variant = 0 } = {}) {
+export function cueSamples(cue, { seed, variant = 0, sample = false } = {}) {
   if (!KNOWN_CUES.includes(cue)) throw new RangeError(`unknown cue ${JSON.stringify(cue)}; known cues: ${KNOWN_CUES.join(', ')}`);
   checkSeed(seed, 'cueSamples');
   variantRatio(variant, 'cueSamples'); // a range check only: it throws a cueSamples-prefixed RangeError for a bad take, before any voice is built
+  if (sample) return withOnset(sampleVoice(cue, { variant }));
   return withOnset(rawSamples(cue, seed, variant));
 }
 
@@ -222,11 +226,14 @@ export function cueSamples(cue, { seed, variant = 0 } = {}) {
 function checkCue(entry, i) {
   const where = `cues[${i}]`;
   if (entry === null || typeof entry !== 'object') throw new TypeError(`${where} must be { t, cue, gainDb, pan }`);
-  const { t, cue, gainDb, pan } = entry;
+  const { t, cue, gainDb, pan, sample } = entry;
   if (typeof t !== 'number' || !Number.isFinite(t) || t < 0) throw new RangeError(`${where}.t must be a number of seconds, 0 or more, got ${String(t)}`);
   if (!KNOWN_CUES.includes(cue)) throw new RangeError(`${where}: unknown cue ${JSON.stringify(cue)}; known cues: ${KNOWN_CUES.join(', ')}`);
   if (typeof gainDb !== 'number' || !Number.isFinite(gainDb)) throw new RangeError(`${where}.gainDb must be a finite number, got ${String(gainDb)}`);
   if (typeof pan !== 'number' || !(pan >= -1 && pan <= 1)) throw new RangeError(`${where}.pan must be a number from -1 to 1, got ${String(pan)}`);
+  if (sample !== undefined && (sample !== true || !SAMPLED_CUES.includes(cue))) {
+    throw new RangeError(`${where}.sample must be true on a cue with a recording (${SAMPLED_CUES.join(', ')}), got ${String(sample)} on ${JSON.stringify(cue)}`);
+  }
 }
 
 // The gain at sample `i` of a voice kept from `from` to `to`: a linear fade in after a cut head and out before a cut
@@ -289,15 +296,15 @@ export async function renderCues(cues, { seconds, seed, out }) {
   const voices = new Map(); // one voice per cue name and take
   const takes = takeNumbers(cues);
   let dropped = 0;
-  for (const [index, { t, cue, gainDb, pan }] of cues.entries()) {
+  for (const [index, { t, cue, gainDb, pan, sample }] of cues.entries()) {
     const anchor = Math.round(t * SAMPLE_RATE);
     if (anchor >= length) {
       dropped += 1;
       continue;
     }
     const variant = takes[index];
-    const key = `${cue}#${variant}`;
-    if (!voices.has(key)) voices.set(key, cueSamples(cue, { seed, variant }));
+    const key = sample === true ? `${cue}#${variant}#sample` : `${cue}#${variant}`;
+    if (!voices.has(key)) voices.set(key, cueSamples(cue, { seed, variant, sample: sample === true }));
     const xs = voices.get(key);
     addInto(left, right, xs, cue === RISER_CUE ? anchor - riserPeakIndex(xs) : anchor, 10 ** (gainDb / 20), pan);
   }

@@ -415,6 +415,7 @@ Everything this plugin depends on is open source:
 | [Lucide](https://lucide.dev) icons (make-diagram's icon catalog) | ISC |
 | [Feather](https://feathericons.com) (the project some Lucide icons derive from; its notice is in `skills/make-diagram/THIRD_PARTY_NOTICES.md`) | MIT |
 | [gl-transitions](https://github.com/gl-transitions/gl-transitions) (ten fragment shaders ported into make-motion version 2's shader cuts, `engine/cuts/shaders`; the list, authors, pinned commit and licence texts are in `skills/make-motion/THIRD_PARTY_NOTICES.md`) | MIT, BSD-3-Clause |
+| CC0 sound samples from [motion-graphics](https://github.com/Barty-Bart/motion-graphics) (click, tick, whoosh, swoosh, chime and pop, played in make-motion's studio look; authors, sources and hashes in `skills/make-motion/THIRD_PARTY_NOTICES.md`) | CC0-1.0 |
 | [Simple Icons](https://simpleicons.org) brand marks | CC0-1.0 |
 | [SVG Logos](https://github.com/gilbarbara/logos) (`@iconify-json/logos` 1.2.19; make-diagram's 60 AWS and 4 Google Cloud `cloud:` icons). The marks remain the trademarks of Amazon Web Services and Google; CC0 covers the drawings, not the trademarks | CC0-1.0 |
 | [Caveat](https://github.com/googlefonts/caveat), Fraunces, Archivo, Nunito and Geist (variable Latin files from `@fontsource-variable/*` 5.3.0, in `skills/make-motion/engine/fonts/`; the `marker` look writes in Caveat; sources and SHA-256 are in `engine/fonts/SOURCES.md`) | OFL-1.1 |

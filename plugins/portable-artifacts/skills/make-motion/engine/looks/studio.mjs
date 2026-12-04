@@ -22,7 +22,9 @@ export const studio = {
   camera: { drift: 0, style: 'locked' }, // at zoom 1 the take is exactly canvas-wide: any drift shows ground
   strictKinds: true,
   post: { grain: 0, halftone: 0, bloom: 0 },
-  sounds: { ...keynote.sounds, step: { click: 'click', hover: 'tick', move: 'swoosh' } }, // a walk's clicks, hover arrivals and big camera moves (walk-sound.mjs)
+  // a walk's clicks, hover arrivals and big camera moves (walk-sound.mjs); `samples`: click, tick, whoosh, swoosh, chime and pop play
+  // the vendored CC0 recordings (scripts/v2/sound/samples.mjs) rather than the synth
+  sounds: { ...keynote.sounds, step: { click: 'click', hover: 'tick', move: 'swoosh' }, samples: true },
   kinds: {
     // a chapter card (kinds/chapter.mjs): a small line the camera pushes in on until its ink spans `span` of the width over
     // the first `push` of the shot; the accent wash sweeps over the emphasis from `wash.from` of the shot

@@ -9,6 +9,7 @@ import { DEFAULT_MODE } from '../spec.mjs';
 import { wholeFilmShot } from '../../../engine/script/film-anchor.mjs';
 import { soundEvents } from './events.mjs';
 import { KNOWN_CUES } from './synth.mjs';
+import { SAMPLED_CUES } from './samples.mjs';
 
 export const CUE_GAIN_DB = -12; // dB relative to the voice bus
 export const MIN_CUE_GAP = 0.12; // seconds: no two cues kept are closer than this
@@ -164,5 +165,6 @@ export function planCues(film, timeline, { looks = registries.looks, modes = reg
   if (film.sound === 'off' || (!explicit && mode.cues !== true && film.sound !== 'on')) return Object.freeze([]);
   const sounds = soundsOf(looks.get(film.look ?? mode.defaultLook), kinds);
   const cues = explicit ? explicitCues(film, timeline) : plannedCues(film, timeline, sounds, kinds, prepared);
-  return Object.freeze(placed(cues, timeline).map(({ t, cue }) => Object.freeze({ t, cue, gainDb: CUE_GAIN_DB, pan: CUE_PAN })));
+  const sampled = (cue) => sounds.samples === true && SAMPLED_CUES.includes(cue); // the look plays its recordings (the key is absent otherwise)
+  return Object.freeze(placed(cues, timeline).map(({ t, cue }) => Object.freeze({ t, cue, gainDb: CUE_GAIN_DB, pan: CUE_PAN, ...(sampled(cue) ? { sample: true } : {}) })));
 }
