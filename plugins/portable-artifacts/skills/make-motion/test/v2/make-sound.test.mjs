@@ -383,6 +383,16 @@ test('a full render of a viral film with a bed: one audio stream, the bed and cu
   assert.equal(report.audio.note, report.audio.lufs < -14 - 1 ? NO_VOICE_NOTE : null);
 });
 
+test('makeSound plans a studio walk film\'s step cues: the run hands the prepared takes to planCues', async () => {
+  const loaded = loadFilm(path.join(EXAMPLES_DIR, 'gate-walk-studio.json'));
+  const wanted = planCues(loaded.film, loaded.timeline, { prepared: loaded.prepared });
+  assert.ok(wanted.some((c) => c.cue === 'click'), 'premise: the gate film plans a click');
+  assert.ok(wanted.length > planCues(loaded.film, loaded.timeline).length, 'premise: the step cues are the difference');
+  const state = { stages: [], findings: [], audio: null };
+  await makeSound(loaded, loaded.timeline, state, { log: () => {} }, null);
+  assert.equal(state.audio.cues, wanted.length);
+});
+
 test('makeSound gives a studio voiced film a ducked cue track and a keynote one an unducked track', async () => {
   const loaded = loadFilm(path.join(EXAMPLES_DIR, 'gate-walk-studio.json'));
   const work = mkdtempSync(path.join(tmpdir(), 'mm-v2-make-sound-duck-'));

@@ -4,14 +4,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { registries } from '../../engine/registry.mjs';
 import '../../engine/kinds/index.mjs';
 import { walkSetup } from '../../engine/kinds/walk-layout.mjs';
 import { walkStepEvents, MOVE_ZOOM } from '../../engine/kinds/walk-sound.mjs';
 import { loadFilm } from '../../scripts/v2/pipeline.mjs';
+import { withFilmDefaults } from '../../scripts/v2/spec.mjs';
+import { prepareFilm } from '../../scripts/v2/prepare/index.mjs';
+import { buildTimeline, withOpeningCut } from '../../engine/script/timing.mjs';
 import { soundEvents } from '../../scripts/v2/sound/events.mjs';
 import { planCues, MIN_CUE_GAP } from '../../scripts/v2/sound/cues.mjs';
 import { cueSamples } from '../../scripts/v2/sound/synth.mjs';
+import { peakSeconds } from '../../scripts/v2/sound/samples.mjs';
 import { EXAMPLES_DIR, expandWalk, handShot, handTake, walkFilm } from './helpers/walk.mjs';
 import { gateTour } from './helpers/walk-gate.mjs';
 
@@ -65,6 +70,30 @@ test('the 960x540 gate film sounds a move for its first push and its last pull, 
   near(moves[1].t, start + planned.stops.at(-1).start, 'pull');
 });
 
+test('a studio walk with no cut of its own: step cues follow the look\'s opening cut, as the picture does', () => {
+  const raw = JSON.parse(readFileSync(path.join(EXAMPLES_DIR, GATE), 'utf8'));
+  const withoutCut = (s) => { const { cut, ...rest } = s; return rest; };
+  const spec = { ...raw, shots: raw.shots.map((s) => (s.show === 'walk' ? withoutCut(s) : s)) };
+  const film = withFilmDefaults(spec, registries);
+  const { prepared } = prepareFilm(film, { filmDir: EXAMPLES_DIR, kinds: registries.kinds });
+  const timeline = buildTimeline(film, { fps: film.fps, modes: registries.modes, kinds: registries.kinds, prepared });
+  const index = film.shots.findIndex((s) => s.show === 'walk');
+  const tour = gateTour(GATE, { edit: withoutCut });
+  const { look } = tour.ctx;
+  const drawn = withOpeningCut(film.shots[index], film, index, { look }); // the shot as the render's expansion gets it
+  assert.notEqual(drawn.cut, undefined, 'premise: the look gives this shot a cut of its own');
+  const picture = walkSetup(drawn, tour.ctx); // the picture's plan
+  const bare = walkSetup(film.shots[index], tour.ctx); // the plan the raw shot gets
+  const { start } = timeline.shots[index];
+  assert.ok(Math.abs(bare.plan.steps[1].act - picture.plan.steps[1].act) > 0.1, 'premise: the cut moves the tab click');
+  const steps = stepsOf(film, timeline, prepared);
+  const clicks = steps.filter((e) => e.step === 'click');
+  near(clicks[0].t, start + picture.plan.steps[1].act, 'tab click');
+  near(clicks[1].t, start + picture.plan.steps[4].act, 'add click');
+  const moves = steps.filter((e) => e.step === 'move');
+  near(moves[0].t, start + picture.planned.stops[0].start, 'first push');
+});
+
 test('no prepared take: no step events and no throw; keynote sends none', () => {
   const { film, timeline, prepared } = loadFilm(path.join(EXAMPLES_DIR, GATE));
   assert.equal(soundEvents(film, timeline).filter((e) => e.kind === 'step').length, 0);
@@ -97,8 +126,13 @@ test('planCues voices the studio walk\'s steps', () => {
   const swooshes = cues.filter((c) => c.cue === 'swoosh');
   const moves = wanted('move');
   assert.equal(swooshes.length, 2, 'the first push and the last pull');
-  // the film has a voice, so the 80 ms onset rule may move a cue later (never earlier), by under 0.2 s
-  swooshes.forEach((c, i) => assert.ok(c.t >= moves[i] - 1e-9 && c.t - moves[i] < 0.2, `swoosh ${i}: ${c.t} against its move at ${moves[i]}`));
+  // the swoosh recording peaks peakSeconds('swoosh') in and the look wants that peak 0.45 s into its move (sounds.peaks), so the cue starts
+  // at the move plus 0.45 less that (was: at the move's start, which put the peak after the push landed); the film has a voice, so the
+  // 80 ms onset rule may move a cue later (never earlier), by under 0.2 s
+  swooshes.forEach((c, i) => {
+    const wantedAt = moves[i] + 0.45 - peakSeconds('swoosh');
+    assert.ok(c.t >= wantedAt - 1e-9 && c.t - wantedAt < 0.2, `swoosh ${i}: ${c.t} against ${wantedAt}`);
+  });
 });
 
 test('tick is a known cue: short, finite, peaking at the limit, the same for a seed, and take 1 differs from take 0', () => {

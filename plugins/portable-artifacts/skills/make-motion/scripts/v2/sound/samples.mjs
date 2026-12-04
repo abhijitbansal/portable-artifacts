@@ -63,6 +63,14 @@ function resampled(xs, ratio) {
   });
 }
 
+/** Seconds from the start of `cue`'s recording (take 0) to its loudest sample. */
+export function peakSeconds(cue) {
+  const xs = sampleVoice(cue);
+  let at = 0;
+  for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i]) > Math.abs(xs[at])) at = i;
+  return at / SAMPLE_RATE;
+}
+
 /**
  * The recording of `cue` as take `variant` (variantRatio: pitched and shortened by the take's ratio), peaking at the
  * synth voices' level and faded out at the end (`levelled`). Cached per cue and take: callers must not change it.

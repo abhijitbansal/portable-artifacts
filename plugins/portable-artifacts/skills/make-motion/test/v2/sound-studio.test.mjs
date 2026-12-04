@@ -1,9 +1,11 @@
-// The studio look's sound: a whoosh 0.2 s before a cut into a chapter card, a chime at 45% of the closing card, per-cue gains
+// The studio look's sound: a whoosh peaking on a cut into a chapter card, a chime at 45% of the closing card, per-cue gains
 // (dB on CUE_GAIN_DB), cues kept 80 ms off a heard word's onset, and the cue track ducked under the voice. Keynote and every
 // other look keep their cues exactly. Pure: no browser, no ffmpeg.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { registries } from '../../engine/registry.mjs';
 import '../../engine/looks/index.mjs';
 import '../../engine/modes/index.mjs';
@@ -13,6 +15,9 @@ import { loadFilm } from '../../scripts/v2/pipeline.mjs';
 import { soundEvents } from '../../scripts/v2/sound/events.mjs';
 import { planCues, clearOfOnsets, ducksCues, CUE_GAIN_DB, MIN_CUE_GAP } from '../../scripts/v2/sound/cues.mjs';
 import { heardWordSpans } from '../../scripts/v2/sound/duck.mjs';
+import { renderCues } from '../../scripts/v2/sound/synth.mjs';
+import { peakSeconds } from '../../scripts/v2/sound/samples.mjs';
+import { SAMPLE_RATE } from '../../scripts/v2/sound/cue-synth.mjs';
 import { mixArgs } from '../../scripts/v2/voice/master.mjs';
 import { EXAMPLES_DIR } from './helpers/walk.mjs';
 
@@ -37,11 +42,51 @@ const planned = (film) => {
 const shotOf = (timeline, id) => timeline.shots.find((s) => s.id === id);
 const stepEvents = (film, timeline, prepared) => soundEvents(film, timeline, { prepared }).filter((e) => e.kind === 'step');
 
-test('a studio film whooshes 0.2 s before each chapter-card cut and chimes at 45% of the closing card', () => {
+// (was: a whoosh 0.2 s before the cut; the recording peaks 0.03 s in, so the cue now starts that long before the cut and peaks on it)
+test('a studio film whooshes into each chapter-card cut, its peak on the cut, and chimes at 45% of the closing card', () => {
   const { timeline, cues } = planned(chapterFilm());
   const [b, close] = [shotOf(timeline, 'b'), shotOf(timeline, 'close')];
-  assert.deepEqual(cues.filter((c) => c.cue === 'whoosh'), [{ cue: 'whoosh', t: b.start - 0.2, gainDb: -19.4, pan: 0, sample: true }], 'shot a opens the film: no whoosh');
+  assert.deepEqual(cues.filter((c) => c.cue === 'whoosh'), [{ cue: 'whoosh', t: b.start - peakSeconds('whoosh'), gainDb: -19.4, pan: 0, sample: true }], 'shot a opens the film: no whoosh');
   assert.deepEqual(cues.filter((c) => c.cue === 'chime'), [{ cue: 'chime', t: close.start + 0.45 * close.duration, gainDb: -16.9, pan: 0, sample: true }]);
+});
+
+// The film second at which a planned cue's rendered samples peak: the cue alone through renderCues (take 0), the loudest frame
+// of its left channel (a centred cue at any gain: the left channel is the voice itself).
+const WAV_HEADER_BYTES = 44;
+const FRAME_BYTES = 4; // stereo 16-bit
+async function peakSecond(cue, seconds) {
+  const out = path.join(mkdtempSync(path.join(tmpdir(), 'sound-studio-peak-')), 'cue.wav');
+  await renderCues([cue], { seconds, seed: 3, out });
+  const bytes = readFileSync(out);
+  let best = 0;
+  let at = 0;
+  for (let i = 0; WAV_HEADER_BYTES + i * FRAME_BYTES < bytes.length; i++) {
+    const level = Math.abs(bytes.readInt16LE(WAV_HEADER_BYTES + i * FRAME_BYTES));
+    if (level > best) [best, at] = [level, i];
+  }
+  return at / SAMPLE_RATE;
+}
+
+test('the chapter whoosh recording peaks within 0.05 s of the cut', async () => {
+  const { timeline, cues } = planned(chapterFilm());
+  const b = shotOf(timeline, 'b');
+  const [whoosh] = cues.filter((c) => c.cue === 'whoosh');
+  assert.equal(whoosh.sample, true);
+  const peak = await peakSecond({ ...whoosh, t: whoosh.t + 1 }, timeline.duration + 2); // a second in, so the head is not cut
+  assert.ok(Math.abs(peak - 1 - b.start) < 0.05, `peaks at ${peak - 1} s, the cut is at ${b.start} s`);
+});
+
+test('the studio swoosh recording peaks within 0.05 s of its move\'s middle', async () => {
+  const { film, timeline, prepared } = loadFilm(path.join(EXAMPLES_DIR, GATE));
+  const { voice, ...silent } = film; // a voice may move a cue off a word's onset (cues.mjs), by design
+  const move = registries.looks.get('studio').kinds.walk.timing.move;
+  const starts = stepEvents(silent, timeline, prepared).filter((e) => e.step === 'move').map((e) => e.t);
+  const swooshes = planCues(silent, timeline, { prepared }).filter((c) => c.cue === 'swoosh');
+  assert.equal(swooshes.length, 2);
+  for (const [i, swoosh] of swooshes.entries()) {
+    const peak = await peakSecond({ ...swoosh, t: swoosh.t + 1 }, timeline.duration + 2); // take 0 for each: the take's pitch moves the peak by under 20 ms
+    assert.ok(Math.abs(peak - 1 - (starts[i] + move / 2)) < 0.05, `swoosh ${i} peaks at ${peak - 1} s, its move's middle is at ${starts[i] + move / 2} s`);
+  }
 });
 
 test('a zoom cut into a chapter card plays one whoosh, not two', () => {

@@ -18,6 +18,7 @@ import '../../../engine/kinds/index.mjs';
 import { resolveAnchor, AnchorError } from '../../../engine/script/anchors.mjs';
 import { resolveLook } from '../../../engine/graph/film.mjs';
 import { resolveShotCut } from '../../../engine/cuts/resolve.mjs';
+import { withOpeningCut } from '../../../engine/script/timing.mjs';
 import { isHidden } from '../../../engine/kinds/shared.mjs';
 import { canvasSize } from '../../../engine/formats.mjs';
 import { DEFAULT_MODE } from '../spec.mjs';
@@ -95,7 +96,8 @@ function stepEvents(shot, entry, { kinds, film, look, canvas, prepared }) {
   if (typeof kind.stepEvents !== 'function' || prepared[shot.id] === undefined) return [];
   const mode = registries.modes.get(film.mode ?? DEFAULT_MODE);
   const ctx = { look, mode, timing: entry, at: (ref) => resolveAnchor(ref, entry), canvas, viralInsets: null, prepared: prepared[shot.id] };
-  return kind.stepEvents(shot, ctx).map((e) => {
+  // the kind gets the shot with its opening cut written out, as the render's expansion and the review do: a walk's camera reads shot.cut
+  return kind.stepEvents(withOpeningCut(shot, film, entry.index, { look }), ctx).map((e) => {
     if (!STEP_EVENTS.includes(e?.step)) throw new RangeError(`kind "${shot.show}" sent the step event ${JSON.stringify(e?.step)}; step events are ${STEP_EVENTS.join(', ')}`);
     if (!Number.isFinite(e.t)) throw new RangeError(`kind "${shot.show}" sent the step event "${e.step}" at ${JSON.stringify(e.t)}, which is not a time in seconds`);
     return event({ kind: 'step', t: entry.start + e.t, shot: entry.id, step: e.step });

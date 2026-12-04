@@ -30,7 +30,10 @@ export const studio = {
     ...keynote.sounds,
     cut: Object.fromEntries(Object.keys(keynote.sounds.cut).map((name) => [name, null])), // the open whoosh is the only cut sound: no second whoosh on a zoom, blur or cross-zoom cut
     step: { click: 'click', hover: 'tick', move: 'swoosh' },
-    open: { statement: { cue: 'whoosh', lead: 0.2 }, end: { cue: 'chime', share: 0.45 } },
+    open: { statement: { cue: 'whoosh' }, end: { cue: 'chime', share: 0.45 } },
+    // `peaks`: a sampled cue is placed by its recording's peak, seconds after its event (cues.mjs peakShift): the whoosh peaks on the cut,
+    // the swoosh in the middle of its move (half of walk.timing.move, 0.9 s)
+    peaks: { whoosh: 0, swoosh: 0.45 },
     gains: { tick: -6, whoosh: -7.4, swoosh: -13.4, chime: -4.9, pop: -6 }, // dB on CUE_GAIN_DB: the spike's linear gains against click's 0.7
     samples: true, onsetGap: 0.08, duck: true,
   },

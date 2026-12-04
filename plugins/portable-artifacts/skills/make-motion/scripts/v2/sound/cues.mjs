@@ -9,7 +9,7 @@ import { DEFAULT_MODE } from '../spec.mjs';
 import { wholeFilmShot } from '../../../engine/script/film-anchor.mjs';
 import { soundEvents } from './events.mjs';
 import { KNOWN_CUES } from './synth.mjs';
-import { SAMPLED_CUES } from './samples.mjs';
+import { SAMPLED_CUES, peakSeconds } from './samples.mjs';
 import { heardWordSpans } from './duck.mjs';
 
 export const CUE_GAIN_DB = -12; // dB relative to the voice bus
@@ -67,6 +67,11 @@ function checkOpenAndGains(look) {
     const where = `look "${look.name}": sounds.gains.${cue}`;
     checkCue(cue, where);
     if (!Number.isFinite(db)) throw new RangeError(`${where} must be a finite number of dB, got ${String(db)}`);
+  }
+  for (const [cue, seconds] of Object.entries(look.sounds.peaks ?? {})) {
+    const where = `look "${look.name}": sounds.peaks.${cue}`;
+    checkCue(cue, where);
+    if (!Number.isFinite(seconds)) throw new RangeError(`${where} must be a finite number of seconds, got ${String(seconds)}`);
   }
 }
 
@@ -152,9 +157,20 @@ function explicitCues(film, timeline) {
   });
 }
 
+// Where a sampled cue starts relative to its event: a look that names the cue in `sounds.peaks` (seconds after the event) has the
+// recording's own peak fall there, so a recording whose loudest moment is not at its start still sounds on its moment (studio's
+// swoosh peaks 0.995 s in, its whoosh 0.03 s). A cue the look does not name starts on its event.
+function peakShift(cue, sounds) {
+  const wanted = sounds.peaks?.[cue];
+  return sounds.samples === true && wanted !== undefined && SAMPLED_CUES.includes(cue) ? wanted - peakSeconds(cue) : 0;
+}
+
 function plannedCues(film, timeline, sounds, kinds, prepared) {
   return soundEvents(film, timeline, { kinds, prepared })
-    .map((ev) => ({ t: ev.t, cue: cueFor(ev, sounds), rank: TIE_RANK[ev.kind] }))
+    .map((ev) => {
+      const cue = cueFor(ev, sounds);
+      return { t: ev.t + (cue === null ? 0 : peakShift(cue, sounds)), cue, rank: TIE_RANK[ev.kind] };
+    })
     .filter((c) => c.cue !== null);
 }
 
