@@ -39,12 +39,15 @@ export function studioCamera(shot, timing, prepared, data) {
   if (data?.timing === undefined) return null;
   const T = walkTiming(data);
   const auto = shot.stops === undefined && data.autoStops === true;
+  const eligible = new Set(prepared.steps.filter(isEligible).map((s) => s.id));
+  // a step stop on a step with no push is not a stop the camera meets: roles follow the ones it does
+  const met = (shot.stops ?? []).filter((stop) => stop.to === 'whole' || eligible.has(stop.to.slice(STEP_PREFIX.length)));
   return {
     timing: T,
     from: cutEnd(shot, timing) + T.establish,
     auto,
-    roles: auto ? new Map() : namedRoles(shot.stops),
-    eligible: new Set(prepared.steps.filter(isEligible).map((s) => s.id)),
+    roles: auto ? new Map() : namedRoles(met),
+    eligible,
     scrolls: new Set(prepared.steps.filter((s) => s.do === 'scroll').map((s) => s.id)),
   };
 }

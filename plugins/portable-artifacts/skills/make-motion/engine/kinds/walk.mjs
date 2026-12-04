@@ -148,7 +148,8 @@ function shotProblems(shot, { look, at, format, recording } = {}) {
 function minSeconds(shot, context) {
   try {
     const { prepared, look, sentences, words, seconds, index } = context;
-    const camera = prepared ? studioCamera(shot, { sentences, words, duration: seconds, index }, prepared, look?.kinds?.walk) : null;
+    // no `duration`: the cut is not clamped to the natural length, which the shot outgrows (the timeline's shot is as long as its steps)
+    const camera = Array.isArray(prepared?.steps) ? studioCamera(shot, { sentences, words, duration: undefined, index }, prepared, look?.kinds?.walk) : null;
     return walkMinSeconds(shot, context, { lifts: liftsOf(shot, look), camera });
   } catch (err) {
     if (err instanceof AnchorError) return undefined;

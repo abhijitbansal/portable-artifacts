@@ -18,6 +18,7 @@ const near = (actual, wanted, label) => assert.ok(Math.abs(actual - wanted) < 1e
 const THREE = () => handTake([30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [760, 420, 120, 60]]);
 const AUTO = (data, extra = {}) => handShot(data, { steps: [{ id: 's0' }, { id: 's1', at: 4 }, { id: 's2', at: 8 }], ...extra });
 const LEAD = 2 / 30; // each step acts on its third frame
+const s0Held = (plan) => plan.steps[0].end; // the second the first step's result shows
 
 // the shot expanded in studio, and its setup as the expansion read it
 function setupOf(shot, data) {
@@ -137,6 +138,52 @@ test('after a slide cut the stretched plan ends within the timeline\'s shot', ()
   const ctx = shotContext({ film, index: 1, timeline, canvas, measure, assets: new Map(), viralInsets: viralOf(canvas), prepared });
   const { plan } = walkSetup(shot, ctx);
   assert.ok(plan.end <= ctx.timing.duration + 1 / FPS, `${plan.end} fits ${ctx.timing.duration}`);
+});
+
+test('after a crossfade cut on a short walk the stretched plan ends within the timeline\'s shot', () => {
+  const data = THREE();
+  const shot = { ...AUTO(data), hold: 0.5, cut: { type: 'crossfade', duration: 1.5 } };
+  const film = { ...walkFilm(shot, { look: 'studio' }), shots: [{ id: 'a', show: 'statement', hold: 1, text: 'Hi' }, shot] };
+  const prepared = { w: data };
+  const timeline = buildTimeline(film, { fps: FPS, prepared });
+  const canvas = canvasOf(film.format);
+  const ctx = shotContext({ film, index: 1, timeline, canvas, measure, assets: new Map(), viralInsets: viralOf(canvas), prepared });
+  const { plan } = walkSetup(shot, ctx);
+  assert.ok(plan.end <= ctx.timing.duration + 1 / FPS, `${plan.end} fits ${ctx.timing.duration}`);
+});
+
+test('a named whole after a boxless step stop still pulls the camera back', () => {
+  const data = THREE();
+  data.steps[1] = { ...data.steps[1], box: null, pointer: null };
+  const shot = AUTO(data, { stops: [{ to: 'step:s0' }, { to: 'step:s1' }, { to: 'whole' }] });
+  const { out, plan, planned } = setupOf(shot, data);
+  assert.notEqual(plan.steps[0].pull, undefined, 's0 pulls back');
+  assert.equal(planned.stops[1].noRoom, true, 'the boxless step stop moves nothing');
+  assert.equal(planned.stops[1].flagged, true);
+  assert.equal(planned.stops[2].noRoom, false, 'the closing whole moves the camera');
+  assert.equal(walkCamera(out.ctx, planned)(plan.end).zoom, 1);
+});
+
+test('named stops: a scroll step between two pushes plays at zoom 1', () => {
+  const data = THREE();
+  data.steps[1] = { ...data.steps[1], do: 'scroll', box: null, pointer: null };
+  const shot = handShot(data, { steps: [{ id: 's0', at: 3 }, { id: 's1', at: 4 }, { id: 's2', at: 12 }], stops: [{ to: 'step:s0' }, { to: 'step:s2' }] });
+  const { out, plan, planned } = setupOf(shot, data);
+  const camera = walkCamera(out.ctx, planned);
+  const s1 = plan.steps[1];
+  assert.ok(camera(s0Held(plan)).zoom > 1, 'pushed on s0 before');
+  assert.equal(camera(s1.start).zoom, 1, 'the scroll starts at rest');
+  assert.equal(camera((s1.start + s1.end) / 2).zoom, 1, 'and plays at rest');
+  assert.deepEqual(planned.stops.map((s) => s.to), ['step:s0', 'whole', 'step:s2'], 'the pull-back is kept as a stop');
+  assert.ok(camera(plan.steps[2].act).zoom > 1, 's2 is pushed at its act');
+});
+
+test('a take with no steps has no minimum, not a crash, in every look', () => {
+  const shot = { id: 'w', show: 'walk', src: 't', steps: [{ id: 's0' }] };
+  for (const name of ['keynote', 'studio']) {
+    const context = { sentences: [], words: [], seconds: 3, prepared: {}, look: registries.looks.get(name), index: 0 };
+    assert.equal(registries.kinds.get('walk').minSeconds(shot, context), undefined, name);
+  }
 });
 
 test('the review puts a text finding on an auto stop at its step, and an auto stop that moves nothing is no finding', () => {

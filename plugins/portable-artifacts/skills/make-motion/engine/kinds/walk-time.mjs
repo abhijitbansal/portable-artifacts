@@ -174,7 +174,7 @@ function studioPlanner(camera) {
       if (prev?.pushed) {
         const glide = pushed && (camera.auto ? start - prev.record.end < T.glideWithin : camera.roles.get(prev.record.id) === 'glide');
         if (glide) free = release(prev);
-        else if (pullAfter(prev)) {
+        else if (pullAfter(prev) || camera.scrolls.has(ref.id)) { // a scroll plays at rest, whatever the stops say
           prev.record.pull = { start: release(prev), land: release(prev) + T.move };
           free = prev.record.pull.land;
         } else free = release(prev);
@@ -200,10 +200,20 @@ function studioStopList(shot, steps, camera) {
   if (camera.auto) {
     return steps.flatMap((s, step) => (s.cam === undefined ? [] : [{ to: `${STEP_PREFIX}${s.id}`, auto: true, step }, ...(s.pull === undefined ? [] : [{ to: 'whole', auto: true, step }])]));
   }
-  let last = null; // the step index of the step stop before
-  return (shot.stops ?? []).map((stop) => {
-    if (stop.to !== 'whole') last = shot.steps.findIndex((s) => s.id === stop.to.slice(STEP_PREFIX.length));
-    return { to: stop.to, step: last };
+  // A whole stop belongs to the last step stop the camera pushed to (a stop on a boxless step moves nothing). A pushed step the
+  // stops leave without a whole after it, but that pulls back (a scroll step comes next), gets an auto whole stop right after it.
+  // `index` is the stop's place in `shot.stops`.
+  const named = shot.stops ?? [];
+  const meets = (stop) => stop.to === 'whole' || camera.eligible.has(stop.to.slice(STEP_PREFIX.length));
+  let pushedTo = null;
+  return named.flatMap((stop, index) => {
+    if (stop.to === 'whole') return [{ to: stop.to, step: pushedTo, index }];
+    const step = shot.steps.findIndex((s) => s.id === stop.to.slice(STEP_PREFIX.length));
+    if (!camera.eligible.has(stop.to.slice(STEP_PREFIX.length))) return [{ to: stop.to, step, index }];
+    pushedTo = step;
+    const next = named.slice(index + 1).find(meets);
+    const strays = steps[step]?.pull !== undefined && next?.to !== 'whole';
+    return [{ to: stop.to, step, index }, ...(strays ? [{ to: 'whole', auto: true, step }] : [])];
   });
 }
 
@@ -269,7 +279,7 @@ export function walkFrameTrack(plan, data) {
  * length; it stands in for `end` in an anchor.
  */
 export function walkMinSeconds(shot, { sentences, words, seconds, prepared }, { lifts = [], camera = null } = {}) {
-  if (prepared === undefined || prepared === null) return undefined;
+  if (!Array.isArray(prepared?.steps)) return undefined; // no take (or one with no steps): the validator says so
   const timing = { sentences, words, duration: seconds };
   if (walkProblems(shot, timing, prepared).length > 0) return undefined;
   return Math.min(walkPlan(shot, timing, prepared, { lifts, camera }).end, (seconds ?? 0) + WALK_AT_MAX); // defensive: whatever the anchors say
