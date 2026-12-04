@@ -43,13 +43,13 @@ import { originsOf } from './spec.mjs';
 import { maskText } from './mask.mjs';
 import { failureReason } from './scout-stepped.mjs';
 import { smallestText } from './take-text.mjs';
+import { viewportOf } from './viewport.mjs';
 
 const FPS = 30;
 const SCALE = 3;
 const JPEG_QUALITY = 90;
 const MS_PER_SECOND = 1000;
 const GIGABYTE = 1024 ** 3;
-const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
 export const DEFAULT_LIMITS = { filmSeconds: 180, bytes: 3 * GIGABYTE };
 const MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024;
 const EXTENSION = /\.[A-Za-z0-9]{1,8}$/;
@@ -269,7 +269,7 @@ function describe(ctx, { hash, startedAt, viewport, stopped, again }) {
 
 export async function runTake({ browser, spec, scout, rows, hash, state = null, dir, now = () => new Date(), limits = {}, again = [] }) {
   const caps = { ...DEFAULT_LIMITS, ...limits };
-  const viewport = spec.viewport ?? DEFAULT_VIEWPORT;
+  const viewport = viewportOf(spec);
   const signedIn = state !== null;
   const origins = originsOf(spec);
   const began = now();
