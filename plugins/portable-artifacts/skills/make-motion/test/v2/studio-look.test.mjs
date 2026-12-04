@@ -44,11 +44,15 @@ test('a list shot in studio is refused once (the lookData path)', () => {
   assert.equal(refusals.length, 1, JSON.stringify(errors));
 });
 
-test('a statement in studio validates; the same clipping film in keynote still validates', () => {
+test('a statement in studio validates; strictKinds is studio\'s alone: a free shot in desk and pop, which have no free entry, validates', () => {
   const statement = check(film('studio', [{ id: 'a', show: 'statement', say: 'One line to check the look.' }]));
   assert.equal(statement.ok, true, JSON.stringify(statement.errors));
-  const clipping = check(film('keynote', [{ id: 'a', show: 'clipping', say: 'One line to check the look.' }]));
-  assert.equal(clipping.errors.some((e) => NOT_SUPPORTED.test(e.message)), false, JSON.stringify(clipping.errors));
+  for (const name of ['desk', 'pop']) {
+    assert.equal(registries.looks.get(name).kinds?.free, undefined, `${name} has no free entry`);
+    const free = check({ version: 2, mode: registries.looks.get(name).modes[0], look: name, format: '16:9', fps: 30, shots: [{ id: 'a', show: 'free', nodes: [] }] });
+    assert.equal(free.ok, true, `${name}: ${JSON.stringify(free.errors)}`);
+    assert.equal(free.errors.some((e) => e.path === 'shots[0].show' && /is not supported by look/.test(e.message)), false, name);
+  }
 });
 
 test('studio rests: camera drift 0, locked; the sheet field with cell 48, alpha 0.045, warm 0.07', () => {
