@@ -22,7 +22,7 @@ GALLERY = DOCS / "gallery.html"
 PAGES = (PAGE, GALLERY)
 PLUGIN_JSON = ROOT / "plugins" / "portable-artifacts" / ".claude-plugin" / "plugin.json"
 SKILLS = ("make-motion", "make-explainer", "make-diagram", "make-dashboard", "make-scene", "make-demo")  # page order
-SHEET_ORDER = ("how-it-works", "reel", "films") + SKILLS + ("notes", "gallery")
+SHEET_ORDER = ("install", "how-it-works", "reel", "films") + SKILLS + ("notes", "gallery")
 EXAMPLES = (
     ROOT / "plugins" / "portable-artifacts" / "skills" / "make-motion"
     / "references" / "examples" / "v2"
@@ -98,7 +98,7 @@ def test_both_pages_exist_with_one_h1():
         assert len(re.findall(r"<h1\b", _text(path))) == 1, path.name
 
 
-def test_how_it_works_reel_then_reel_then_cover_then_six_sheets_then_notes_and_register_in_order():
+def test_install_then_reels_then_cover_then_six_sheets_then_notes_and_register_in_order():
     page = _text(PAGE)
     offsets = []
     for sheet_id in SHEET_ORDER:
@@ -108,7 +108,35 @@ def test_how_it_works_reel_then_reel_then_cover_then_six_sheets_then_notes_and_r
     assert offsets == sorted(offsets), "sheets are out of order"
     main_at = page.index('<main id="main">')
     first = re.compile(r'<section\b[^>]*\bid="([\w-]+)"').search(page, main_at)
-    assert first and first.group(1) == "how-it-works", "the how-it-works reel must be the first section in <main>"
+    assert first and first.group(1) == "install", "the install sheet must be the first section in <main>"
+
+
+def test_install_sheet_holds_the_quick_install_block_and_names_the_current_release():
+    version = json.loads(PLUGIN_JSON.read_text(encoding="utf-8"))["version"]
+    page = _text(PAGE)
+    opening = re.search(r'<section\b[^>]*\bid="install"[^>]*>', page)
+    assert opening and f'data-release="{version}"' in opening.group(0), "the install sheet names the version in plugin.json"
+    end = page.index('<section class="sheet', opening.end())  # the next sheet; the nested quick-install has no class
+    sheet = page[opening.start():end]
+    assert '<section id="quick-install"' in sheet and 'class="stamp-foot"' in sheet, "the whole stamp lives in the install sheet"
+    labels = re.findall(r"<b>(\d+\.\d+\.\d+)</b>", sheet)
+    assert labels == [version, version], f"both release labels on the install sheet say {version}: {labels}"
+    stray = set(re.findall(r"(?<![\w.])\d+\.\d+\.\d+(?![\w.])", sheet)) - {version}
+    assert not stray, f"a release other than {version} on the install sheet: {stray}"
+    assert page.count('id="quick-install"') == 1
+    nav = re.search(r'<nav class="sheets"[^>]*>(.*?)</nav>', page, re.S)
+    assert nav and '<a href="#install">' in nav.group(1), "the sheet index links the install sheet"
+
+
+def test_plugin_readme_opens_with_quick_install_naming_the_current_release():
+    version = json.loads(PLUGIN_JSON.read_text(encoding="utf-8"))["version"]
+    readme = (ROOT / "plugins" / "portable-artifacts" / "README.md").read_text(encoding="utf-8")
+    headings = re.findall(r"^## (.+)$", readme, re.M)
+    assert headings and headings[0] == "Quick install", headings[:3]
+    quick = readme.split("## Quick install", 1)[1].split("\n## ", 1)[0]
+    assert f"Current release: **{version}**" in quick
+    assert "/plugin marketplace add abhijitbansal/portable-artifacts" in quick
+    assert "npx skills add abhijitbansal/portable-artifacts" in quick
 
 
 def test_quick_install_copy_buttons_hold_one_command_without_comment():

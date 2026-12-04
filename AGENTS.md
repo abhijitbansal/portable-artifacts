@@ -208,8 +208,11 @@ install-command guard (`bin/test/install-commands.test.mjs`), the dependency-pin
 
 - **Version and notes.** Bump `plugins/portable-artifacts/.claude-plugin/plugin.json` once (`marketplace.json` carries no
   per-plugin version). Write the new `CHANGELOG.md` heading as user-facing release notes with behaviour changes first,
-  then set the cover's Revision in `docs/index.html` to the new version (the page test pins it), and update the plugin
-  `README.md` and `USAGE.md`.
+  then set the cover's Revision in `docs/index.html` to the new version, and on the install sheet at the top of that
+  page set `data-release`, both `<b>x.y.z</b>` labels and the one-line summary of the release (from the new
+  `CHANGELOG.md` heading). Set `Current release:` under the plugin `README.md` "Quick install" too. The page test pins
+  every one of those version numbers to `plugin.json`, not the summary. Then update the rest of the plugin `README.md`
+  and `USAGE.md`.
 - **Shared code.** After editing `plugins/portable-artifacts/shared/`, run
   `node plugins/portable-artifacts/bin/sync-shared.mjs`, then `--check`. Never hand-edit the per-skill `shared/` copies.
 - **Goldens** change only for an intended visual change, stated in the commit. Never regenerate one to clear a red test.

@@ -278,7 +278,7 @@ The one 2px-bordered object. Header row in label type ("Issued for install" left
 A definition grid of bordered cells, `dt` in label type at ink-3, `dd` in mono; a `wide` cell spans two columns. Used on the cover, under each skill sheet, and in the footer. The place for facts that are checkable in code.
 
 ### Navigation
-Sticky 56px strip: the mark (a small drawing-sheet glyph plus "portable-artifacts" in Archivo 700 at width 85%), a sheet index of `00 Cover`, `01 Film`, `02 Explainer` and so on (sheet number in mono, the current sheet's number turns redline, set by scroll position), and the tool buttons. Links at rest are ink-2; hover or current adds a 1px hairline border. Under 960px the index wraps to its own scrolling row.
+Sticky 56px strip: the mark (a small drawing-sheet glyph plus "portable-artifacts" in Archivo 700 at width 85%), a sheet index of `i Install`, `00 Cover`, `01 Film`, `02 Explainer` and so on (sheet number in mono, the current sheet's number turns redline, set by scroll position), and the tool buttons. Links at rest are ink-2; hover or current adds a 1px hairline border. Under 960px the index wraps to its own scrolling row.
 
 ### Register Item
 Thumbnail in a 6px mat with a 1px hairline-strong border; hover shifts it up 2px and turns the border redline. Caption: mono redline register number (`R-01.2`), bold title, and quiet links to page, spec and prompt.
