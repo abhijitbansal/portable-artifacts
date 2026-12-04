@@ -11,7 +11,7 @@ export const studio = {
   ...keynote,
   name: 'studio',
   experimental: true,
-  summary: 'Product walkthrough film: the take fills the frame on airy paper, the camera pushes in to each step and rests between, one accent.',
+  summary: 'Product walkthrough film: the take fills the frame on airy paper, the camera pushes in to each step (with motion blur) and spots it, a statement is a chapter card, a walk has click, hover and move sounds, one accent.',
   fonts: {
     display: { family: 'Geist Variable', weight: 700, width: 'normal' },
     text: { family: 'Geist Variable', weight: 400, width: 'normal' },

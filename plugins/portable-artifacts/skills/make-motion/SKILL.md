@@ -97,7 +97,7 @@ Sharing: the MP4 is one file you can send as is; the preview page is for this ma
 
 ## Looking things up
 
-Look here before you invent a field. `node <skill-dir>/scripts/make.mjs --list kinds` prints every kind of shot with its fields and one example to copy; `--list looks`, `modes`, `devices`, `moves`, `cuts`, `fields` and `voices` print the rest. `--all` adds the parked kinds (and any experimental look; there is none today). The seventeen kinds are `statement`, `number`, `clipping`, `end`, `list`, `quote`, `compare`, `chart`, `media`, `screen`, `map`, `diagram`, `timeline`, `code`, `feed`, `free` and `walk` (a make-demo take, parked; references/walk.md). `free` takes raw nodes, for what the others do not cover.
+Look here before you invent a field. `node <skill-dir>/scripts/make.mjs --list kinds` prints every kind of shot with its fields and one example to copy; `--list looks`, `modes`, `devices`, `moves`, `cuts`, `fields` and `voices` print the rest. `--all` adds the parked kinds and the experimental look `studio`. The seventeen kinds are `statement`, `number`, `clipping`, `end`, `list`, `quote`, `compare`, `chart`, `media`, `screen`, `map`, `diagram`, `timeline`, `code`, `feed`, `free` and `walk` (a make-demo take; parked in keynote and desk, drawn in studio; references/walk.md). `free` takes raw nodes, for what the others do not cover.
 
 Each look serves the modes it names, and some kinds are not drawn in some looks. A parked kind renders with a note and the report's `kinds` lists it. An excluded kind is refused with the looks that have it. This table is checked against the code:
 
@@ -111,7 +111,7 @@ Each look serves the modes it names, and some kinds are not drawn in some looks.
 | `keynote` | pro | `number`, `clipping` | none |
 | `marker` | pro | `number`, `feed`, `chart`, `timeline`, `free` | `screen`, `code` |
 
-The `pop` look has no `ripple` cut. Finished films, in `<skill-dir>/references/examples/v2/`: `showreel-pro.json` (pro, `desk`, voice, bed, cues), `showreel-viral.json` (viral, `pop`), one per look (`look-cosmos.json`, `gate-ledger.json`, `look-poster.json`, `gate-keynote.json`, `gate-marker.json`), `kinds-b-desk.json` (map, code) and `batch-welcome.json` (`vars`).
+The `pop` look has no `ripple` cut. `studio` (experimental, pro, 16:9 product walkthroughs) draws `statement`, `number`, `end` and `walk` only: the take fills the frame, the camera pushes to each step and `spot`s it (no lift), a `statement` is a chapter card, and a walk sounds its clicks, hovers and camera moves (references/schema.md, references/walk.md). Finished films, in `<skill-dir>/references/examples/v2/`: `showreel-pro.json` (pro, `desk`, voice, bed, cues), `showreel-viral.json` (viral, `pop`), one per look (`look-cosmos.json`, `gate-ledger.json`, `look-poster.json`, `gate-keynote.json`, `gate-marker.json`), `kinds-b-desk.json` (map, code) and `batch-welcome.json` (`vars`).
 
 ## Rules
 

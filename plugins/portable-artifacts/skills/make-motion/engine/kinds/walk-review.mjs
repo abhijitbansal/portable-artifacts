@@ -20,7 +20,7 @@ const stopNumber = (s) => s.index + 1;
 const isCapped = (s) => Number.isFinite(s.cap) && s.wanted > s.cap * RESOLUTION_SLACK;
 
 // Page text of a known size that shows under READABLE_PX at its step stop. Where the take's pixels also stopped the push, the
-// message says so and points at the lift: pushing closer would only soften the frame. A stop whose text size is unknown
+// message says so and points at the lift (the spot in a look with no lift, studio): pushing closer would only soften the frame. A stop whose text size is unknown
 // gets no finding, capped or not: there is no standalone "wants Nx" finding (it fired at every stop of a high-resolution take).
 function textFindings(shot, setup, canvas) {
   const [, , iw] = setup.geo.image;
@@ -29,7 +29,8 @@ function textFindings(shot, setup, canvas) {
     if (!Number.isFinite(textPx)) return [];
     const shown = textPx * (iw / setup.geo.viewport.width) * s.zoom * (REFERENCE_HEIGHT / canvas.h);
     if (shown >= READABLE_PX) return [];
-    const advice = isCapped(s) ? `the take's own resolution stops the push at ${number(s.cap)}x; lift it instead` : 'push closer or lift it';
+    const raise = setup.look.lift === undefined ? 'spot it' : 'lift it'; // studio refuses lifts and spots instead
+    const advice = isCapped(s) ? `the take's own resolution stops the push at ${number(s.cap)}x; ${raise} instead` : `push closer or ${raise}`;
     const path = s.auto === true ? `steps[${shot.steps.findIndex((r) => r.id === s.id)}]` : `stops[${s.index}]`; // an auto stop is not in the spec
     return [{ path, at: s.land, message: `step "${s.id}": page text of ${textPx} px shows at ${number(shown)} px at its stop; ${advice}` }];
   });

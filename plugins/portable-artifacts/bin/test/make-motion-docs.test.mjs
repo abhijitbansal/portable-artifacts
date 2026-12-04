@@ -406,7 +406,7 @@ test('schema.md gives the exit codes make.mjs prints, and the limits the code ho
 test('the cues the schema and migrating pages list are the ones the synth knows', () => {
   const schema = section(read('references/schema.md'), 'Sound').match(/The cue is one of ([^\n]*?)\./)[1];
   assert.deepEqual(sorted(ticks(schema)), sorted(KNOWN_CUES));
-  const migrating = read('references/migrating.md').match(/Cues are synthesised: ([^|]*?) \|/)[1];
+  const migrating = read('references/migrating.md').match(/The cue names are: ([^|]*?) \|/)[1]; // migrating.md: "Cues are synthesised, except in the studio look ... The cue names are: ..."
   assert.deepEqual(sorted(ticks(migrating)), sorted(KNOWN_CUES));
 });
 
