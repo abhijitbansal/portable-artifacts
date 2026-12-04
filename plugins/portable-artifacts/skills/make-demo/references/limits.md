@@ -204,7 +204,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   and stops on the whole picture.
 - **At most 4 takes a film**, counted by how `src` is spelled, and checked when the render starts, after the voice is made.
 - **A stop onto a step is refused.** `step:<id>` stops give `a stop onto a step is parked`: a push can cut a row of the page. The
-  walk plays the whole view and lifts only. A look turns pushes back on with `kinds.walk.pushes`; none does yet.
+  walk plays the whole view and lifts only. A look turns pushes back on with `kinds.walk.pushes`; only the `studio` look
+  (experimental) does, and keynote and desk keep pushes parked.
 - **Walk stops make no sound in this phase.**
 - **The text finding on a 3x take is narrow.** The push is capped at the take's own resolution, where text shows at three times
   its page size, so the finding "page text of <n> px shows at <m> px at its stop" fires at a stop only for text under about 9 px.

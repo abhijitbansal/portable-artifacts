@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { all } from './helpers/kinds.mjs';
-import { committed, expandWalk, walkFilm, walkShot } from './helpers/walk.mjs';
+import { committed, expandWalk, handShot, handTake, walkFilm, walkShot } from './helpers/walk.mjs';
 import { sample } from '../../engine/time/track.mjs';
 import { pointThroughCamera } from '../../engine/graph/camera.mjs';
 import { walkSetup } from '../../engine/kinds/walk-layout.mjs';
@@ -149,6 +149,25 @@ test('studio travel bows: the pointer leaves the straight line between two steps
   }
   const cap = (60 * setup.geo.image[2]) / setup.geo.viewport.width; // 60 page px, drawn
   near(widest, Math.min(0.14 * length, cap), 1, `the widest bow (a chord of ${length}, 14% or 60 page px = ${cap})`);
+});
+
+test('studio cursor stays inside the frame when scaled up at a push', () => {
+  const data = handTake([30, 30], [[40, 40, 120, 60], [840, 520, 120, 20]]); // the second pointer sits at the page's bottom-right corner
+  const shot = handShot(data);
+  const out = expandWalk(walkFilm(shot, { look: 'studio' }), { w: data });
+  const { plan } = walkSetup(shot, out.ctx);
+  const { canvas } = out.ctx;
+  const cursor = out.nodes.find((n) => n.id === 'w.cursor');
+  const { w, h } = boundsOf(all(out.nodes).find((n) => n.id === 'w.cursor.arrow').props.d);
+  const push = plan.steps[1].cam;
+  assert.ok(push !== undefined, 'the second step has a push');
+  for (const t of [push.land, push.land + 0.3]) {
+    const scale = sample(cursor.tracks.scale, t);
+    assert.ok(scale > 1, `scaled up at ${t}: ${scale}`); // at the land the click's dip is on, so the scale is 0.9 of the zoomed size
+    const [x, y] = [sample(cursor.tracks.x, t), sample(cursor.tracks.y, t)];
+    assert.ok(x + w * scale <= canvas.w + 1e-6, `right edge at ${t}: ${x + w * scale} vs ${canvas.w}`);
+    assert.ok(y + h * scale <= canvas.h + 1e-6, `bottom edge at ${t}: ${y + h * scale} vs ${canvas.h}`);
+  }
 });
 
 test('keynote keeps today\'s cursor: 5% high, scale never above 1', () => {

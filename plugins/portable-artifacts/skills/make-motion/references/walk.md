@@ -84,7 +84,9 @@ The example circles the search field on its sentence: `sentence:<n>` counts from
   `scroll`. The whole picture holds 1.0 s after the incoming cut, then the push takes 0.9 s and lands on the step's start. A push
   that cannot land before the step's act starts the step later (the step stretches), so the act always happens in the push's
   close-up. A step's last frame holds 0.6 s; if the next push starts within 2.0 s of it, the camera glides from push to push,
-  else it pulls back to the whole picture (0.9 s) and rests until the next push. A `scroll` step plays under a camera at rest.
+  and it also glides when a pull-back would leave under 0.5 s at zoom 1 before the next push (`minRest`), so in practice a gap
+  up to about 2.9 s glides. Otherwise it pulls back to the whole picture (0.9 s) and rests until the next push. `minRest`
+  applies between two pushed steps only. A `scroll` step plays under a camera at rest.
   The last step's pull-back lands, then the whole picture holds 1.5 s before the shot ends. Keynote and desk have no `timing`:
   their timing is as above.
 
@@ -95,13 +97,14 @@ A stop moves the camera over 0.8 s, eased in and out.
 **A stop onto a step is refused for now.** `{ "to": "step:tab" }` gives, at `stops[<n>].to`: `a stop onto a step is parked: a push
 can cut the page's rows. Use "whole" and a lift`. A push crops the picture, and the crop can cut through a row of the page. Keep
 the whole picture, which is `{ "to": "whole" }` or no stop at all, and lift the step you want read: a lift crops the step's own
-box and shows it whole. A look turns pushes back on with `kinds.walk.pushes: true`; no look sets it yet. The rest of this
-section says how a push behaves once one does.
+box and shows it whole. A look turns pushes back on with `kinds.walk.pushes: true`; only the `studio` look (experimental)
+sets it, and keynote and desk keep pushes parked. The rest of this section says how a push behaves once one does.
 
 - **The whole picture comes first.** No stop's move starts until the shot has shown the whole picture for 2.0 s after its incoming cut
   ends (the shot's own `cut`; with none, from the shot's start). The steps still play on their sentences; only the camera waits.
 - `step:<id>` frames a *context region*, not the bare box: the step's box grown to at least 45% of the picture's width and height
-  (the looks use 70% wide and 45% high; the shot's last step 99% by 80% with no pad, since the result of the last click can appear
+  (keynote and desk use 70% wide and 45% high; studio's context is width .69, height .45 with `boxMargin` 1: the box plus one box
+  height above and below it; the shot's last step 99% by 80% with no pad, since the result of the last click can appear
   anywhere: the page's width fills the frame, as large as the page's own margins allow, so the card the click adds is in frame whole and
   its text still reads),
   centred on the box and kept inside the picture. The camera zooms to fit that region inside the look's title-safe pad (`pushPad`),
@@ -134,8 +137,8 @@ section says how a push behaves once one does.
   box goes just under that box. Each travel to a click takes at least
   0.6 s, ending on the step's act: it starts early, borrowing from the previous step's hold, but never before that step's act and never
   while a lift holds its card up (it waits until the card starts back down). A step that acts within 0.6 s of the previous one's act
-  travels for as long as that gap allows. The cursor dips as it clicks (never under 4% of the canvas height, also in the whole-picture
-  pull-back). A `click` also draws a ripple: an outline ring (the look's `ripple`, ink on a wider paper keyline; 0.08 of the cursor's
+  travels for as long as that gap allows. In keynote and desk the cursor dips as it clicks (never under 4% of the canvas height, also in the whole-picture
+  pull-back); studio's arrow is 3% at zoom 1 and scales with zoom^0.55. A `click` also draws a ripple: an outline ring (the look's `ripple`, ink on a wider paper keyline; 0.08 of the cursor's
   size thick, about 4 px at 1080p) that starts 1.6 times the cursor's size and grows outward to 2.6 times over 0.45 s, fully opaque
   for its first 0.15 s and then fading, so it is seen, and the clicked label stays readable inside it. After a click the cursor
   stays exactly on the clicked spot until the step's result is on screen (the step's last kept frame) and 0.3 s more, so the click

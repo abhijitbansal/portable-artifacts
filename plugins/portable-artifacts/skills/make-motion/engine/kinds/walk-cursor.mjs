@@ -1,5 +1,5 @@
 // The walk shot's cursor and its click ripple: kind-internal nodes the take does not carry (its frames are page pictures
-// without a pointer). The cursor is an arrow in the look's ink with a paper keyline, 5% of the canvas high. It is drawn from the
+// without a pointer). The cursor is an arrow in the look's ink with a paper keyline, 5% of the canvas high by default (a look sets its own size). It is drawn from the
 // shot's first frame, at rest on REST (a point of the page) until it travels to the first step that has a box and a pointer
 // (no pointer in the whole take: no cursor). The look's kinds.walk.cursor can set its size (a share of the canvas height), a sine
 // bow for its travels (`arc`, `arcMax`: see arcPoint) and a scale that follows the camera's zoom to `sizePower` (see scaleTrack).
@@ -152,12 +152,14 @@ function keyTimes(from, to, fps, extra) {
 // The arrow's path at `size` px high, drawn from its tip.
 const arrowPath = (size) => `M${ARROW.map(([x, y]) => `${Number((x * size).toFixed(2))} ${Number((y * size).toFixed(2))}`).join('L')}Z`;
 
-// x and y tracks over `times`: where the pointer `path` stands on the canvas through the camera, kept inside the frame.
-function positionTracks(times, path, cam, canvas, size) {
+// x and y tracks over `times`: where the pointer `path` stands on the canvas through the camera, kept inside the frame. The arrow
+// is clamped at its drawn size: `size` times `grown(t)`, the cursor's scale at t when above 1 (a dip never loosens the clamp).
+function positionTracks(times, path, cam, canvas, size, grown = () => 1) {
   const clamp = (v, max) => Math.min(max, Math.max(0, v));
   const spots = times.map((t) => {
     const [x, y] = pointThroughCamera(path(t), cam(t), canvas);
-    return [clamp(x, canvas.w - ARROW_WIDTH * size), clamp(y, canvas.h - size)];
+    const drawn = size * Math.max(1, grown(t));
+    return [clamp(x, canvas.w - ARROW_WIDTH * drawn), clamp(y, canvas.h - drawn)];
   });
   return { x: track(times.map((t, i) => ({ t, v: spots[i][0] }))), y: track(times.map((t, i) => ({ t, v: spots[i][1] }))), first: spots[0] };
 }
@@ -198,9 +200,10 @@ function shadowNodes(shot, { size, look }) {
 function cursorNode(shot, { targets, path, cam, ctx, size, sizePower }) {
   const { look, canvas, timing, fps } = ctx;
   const times = keyTimes(0, timing.duration, fps, targets.map((g) => g.act));
-  const { x, y, first: [x0, y0] } = positionTracks(times, path, cam, canvas, size);
+  const scale = scaleTrack(times, targets, cam, sizePower);
+  const { x, y, first: [x0, y0] } = positionTracks(times, path, cam, canvas, size, (t) => sample(scale, t));
   const arrow = node('path', `${shot.id}.cursor.arrow`, { d: arrowPath(size), fill: look.palette.ink, stroke: look.palette.paper, strokeWidth: KEYLINE * size });
-  return node('group', `${shot.id}.cursor`, { fixed: true, x: x0, y: y0 }, { tracks: { x, y, scale: scaleTrack(times, targets, cam, sizePower) }, children: [...shadowNodes(shot, { size, look }), arrow] });
+  return node('group', `${shot.id}.cursor`, { fixed: true, x: x0, y: y0 }, { tracks: { x, y, scale }, children: [...shadowNodes(shot, { size, look }), arrow] });
 }
 
 // A ring at the click: drawn RIPPLE.from times the cursor's size across and scaled out to RIPPLE.to over RIPPLE.seconds, opaque
