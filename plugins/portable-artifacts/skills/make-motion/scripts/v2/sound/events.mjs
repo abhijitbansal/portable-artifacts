@@ -1,9 +1,11 @@
 // The film's own events as data, in film seconds: what the cue plan (cues.mjs) asks a look to sound. Pure: no clock,
 // no randomness; every time is read off the timeline (engine/script/timing.mjs), never estimated here.
 //
-// An event is { kind, t, shot, cut?, dur?, direction?, device?, step? }:
+// An event is { kind, t, shot, cut?, dur?, direction?, device?, step?, show? }:
 //   cut       the first frame of each shot after the first (`cut` names the cut as resolved: the shot's, else the
 //             film's root cut, else "cut"; `dur` its window in seconds, `direction` its direction or null)
+//   open      for each shot after the first whose kind the look names in `sounds.open` ({ cue, lead?, share? }): `lead` seconds
+//             before the shot starts plus `share` of its length (`show` is the shot's kind)
 //   device    each `on` entry's resolved time (`device` is its `do`)
 //   emphasis  the first word of each run of emphasised words (one event per run), when it is heard
 //   land      the moment a shot's figure reaches its value, for a kind that says when (its `landing(shot, timing)`)
@@ -28,6 +30,16 @@ function cutEvents(film, index, entry, look) {
   if (entry.index === 0) return [];
   const cut = resolveShotCut(film, index, { look, shotDuration: entry.duration });
   return [event({ kind: 'cut', t: entry.start, shot: entry.id, cut: cut.name, dur: cut.dur, direction: cut.direction })];
+}
+
+// An open event for each shot after the first whose kind the look gives a `sounds.open` entry: the cue lands `lead` seconds
+// before the shot starts and `share` of the shot's length into it (a whoosh into a chapter card, a chime on the closing card).
+function openEvents(shot, entry, look) {
+  if (entry.index === 0 || typeof shot.show !== 'string') return [];
+  const open = look.sounds?.open;
+  const item = open !== null && typeof open === 'object' && Object.hasOwn(open, shot.show) ? open[shot.show] : null;
+  if (item === null) return [];
+  return [event({ kind: 'open', t: entry.start - (item.lead ?? 0) + (item.share ?? 0) * entry.duration, shot: entry.id, show: shot.show })];
 }
 
 // Each `on` entry at its anchor in the shot, as the frame draws it (engine/graph/film.mjs resolves it the same way). An
@@ -111,7 +123,7 @@ export function soundEvents(film, timeline, { kinds = registries.kinds, prepared
   const events = film.shots.flatMap((shot, index) => {
     const entry = timeline.shots[index];
     if (entry?.id !== shot.id) throw new RangeError(`timeline shot ${index} is ${JSON.stringify(entry?.id)}, the film's shot is "${shot.id}"`);
-    return [...cutEvents(film, index, entry, look), ...deviceEvents(shot, entry, { kinds, look, canvas }), ...kindEvents(shot, entry, kinds), ...stepEvents(shot, entry, { kinds, film, look, canvas, prepared }), ...emphasisEvents(entry), ...landEvents(shot, entry, kinds, look)];
+    return [...cutEvents(film, index, entry, look), ...openEvents(shot, entry, look), ...deviceEvents(shot, entry, { kinds, look, canvas }), ...kindEvents(shot, entry, kinds), ...stepEvents(shot, entry, { kinds, film, look, canvas, prepared }), ...emphasisEvents(entry), ...landEvents(shot, entry, kinds, look)];
   });
   return Object.freeze([...events].sort((a, b) => a.t - b.t));
 }

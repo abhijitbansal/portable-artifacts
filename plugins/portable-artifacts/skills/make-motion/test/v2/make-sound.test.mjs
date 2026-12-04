@@ -20,6 +20,7 @@ import { fitBeatGrid } from '../../scripts/v2/sound/bed.mjs';
 import { writeNoise } from './helpers/clicks.mjs';
 import { writeBeatsFile } from '../../scripts/v2/sound/beats-file.mjs';
 import { NO_VOICE_NOTE } from '../../scripts/v2/voice/master.mjs';
+import { EXAMPLES_DIR } from './helpers/walk.mjs';
 
 const FPS = 30;
 const SHOTS = [
@@ -380,4 +381,16 @@ test('a full render of a viral film with a bed: one audio stream, the bed and cu
   assert.ok(report.audio.lufs <= -14 + 1, `${report.audio.lufs} LUFS`);
   assert.ok(report.audio.truePeakDb <= -1, `${report.audio.truePeakDb} dBTP`);
   assert.equal(report.audio.note, report.audio.lufs < -14 - 1 ? NO_VOICE_NOTE : null);
+});
+
+test('makeSound gives a studio voiced film a ducked cue track and a keynote one an unducked track', async () => {
+  const loaded = loadFilm(path.join(EXAMPLES_DIR, 'gate-walk-studio.json'));
+  const work = mkdtempSync(path.join(tmpdir(), 'mm-v2-make-sound-duck-'));
+  const soundOf = async (look) => {
+    const film = { ...loaded.film, look, music: undefined, cues: [{ at: 1, cue: 'click' }] }; // the explicit cue makes a cue track in both looks
+    const state = { stages: [], findings: [], audio: null };
+    return (await makeSound({ ...loaded, film }, loaded.timeline, state, { log: () => {} }, work)).sound;
+  };
+  assert.ok((await soundOf('studio')).cues.duck.length > 0);
+  assert.equal('duck' in (await soundOf('keynote')).cues, false);
 });

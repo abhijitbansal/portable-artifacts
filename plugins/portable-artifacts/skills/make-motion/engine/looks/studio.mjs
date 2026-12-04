@@ -22,9 +22,18 @@ export const studio = {
   camera: { drift: 0, style: 'locked' }, // at zoom 1 the take is exactly canvas-wide: any drift shows ground
   strictKinds: true,
   post: { grain: 0, halftone: 0, bloom: 0 },
-  // a walk's clicks, hover arrivals and big camera moves (walk-sound.mjs); `samples`: click, tick, whoosh, swoosh, chime and pop play
-  // the vendored CC0 recordings (scripts/v2/sound/samples.mjs) rather than the synth
-  sounds: { ...keynote.sounds, step: { click: 'click', hover: 'tick', move: 'swoosh' }, samples: true },
+  // a walk's clicks, hover arrivals and big camera moves (walk-sound.mjs); `open`: a whoosh `lead` s before a cut into a chapter card
+  // and a chime `share` of the way into the closing card; `gains`: dB on CUE_GAIN_DB (scripts/v2/sound/cues.mjs); `samples`: click, tick,
+  // whoosh, swoosh, chime and pop play the vendored CC0 recordings (scripts/v2/sound/samples.mjs) rather than the synth; `onsetGap`: a
+  // planned cue keeps this many seconds off a heard word's onset (a film with a voice); `duck`: the cues duck under the voice
+  sounds: {
+    ...keynote.sounds,
+    cut: Object.fromEntries(Object.keys(keynote.sounds.cut).map((name) => [name, null])), // the open whoosh is the only cut sound: no second whoosh on a zoom, blur or cross-zoom cut
+    step: { click: 'click', hover: 'tick', move: 'swoosh' },
+    open: { statement: { cue: 'whoosh', lead: 0.2 }, end: { cue: 'chime', share: 0.45 } },
+    gains: { tick: -6, whoosh: -7.4, swoosh: -13.4, chime: -4.9, pop: -6 }, // dB on CUE_GAIN_DB: the spike's linear gains against click's 0.7
+    samples: true, onsetGap: 0.08, duck: true,
+  },
   kinds: {
     // a chapter card (kinds/chapter.mjs): a small line the camera pushes in on until its ink spans `span` of the width over
     // the first `push` of the shot; the accent wash sweeps over the emphasis from `wash.from` of the shot

@@ -97,7 +97,8 @@ test('planCues voices the studio walk\'s steps', () => {
   const swooshes = cues.filter((c) => c.cue === 'swoosh');
   const moves = wanted('move');
   assert.equal(swooshes.length, 2, 'the first push and the last pull');
-  swooshes.forEach((c, i) => near(c.t, moves[i], `swoosh ${i}`));
+  // the film has a voice, so the 80 ms onset rule may move a cue later (never earlier), by under 0.2 s
+  swooshes.forEach((c, i) => assert.ok(c.t >= moves[i] - 1e-9 && c.t - moves[i] < 0.2, `swoosh ${i}: ${c.t} against its move at ${moves[i]}`));
 });
 
 test('tick is a known cue: short, finite, peaking at the limit, the same for a seed, and take 1 differs from take 0', () => {

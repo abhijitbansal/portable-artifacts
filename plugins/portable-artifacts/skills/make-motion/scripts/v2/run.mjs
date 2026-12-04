@@ -266,7 +266,7 @@ async function soundSteps() {
     import('./sound/beats-file.mjs'), import('./sound/snap.mjs'),
   ]);
   return {
-    planCues: cues.planCues, ...bed, renderCues: synth.renderCues, duckEnvelope: duck.duckEnvelope, heardWordSpans: duck.heardWordSpans,
+    planCues: cues.planCues, ducksCues: cues.ducksCues, ...bed, renderCues: synth.renderCues, duckEnvelope: duck.duckEnvelope, heardWordSpans: duck.heardWordSpans,
     readBeatsFile: beatsFile.readBeatsFile, snapFilm: snap.snapFilm,
   };
 }
@@ -346,7 +346,9 @@ async function soundFiles(steps, { film, timeline, cues, music, tracks = [], wor
   // The count is of the cues the track holds: the plan holds every cue inside the film, so none is dropped today, but
   // the report would say so if one were.
   const rendered = cues.length === 0 ? null : await steps.renderCues(cues, { seconds, seed: film.seed, out: path.join(work, 'cues.wav') });
-  const cueTrack = rendered === null ? null : { file: rendered.file, count: cues.length - rendered.dropped };
+  // A look whose cues duck under the voice (studio) gives the cue track the bed's envelope.
+  const cueDuck = steps.ducksCues(film) ? { duck: steps.duckEnvelope(steps.heardWordSpans(timeline), { seconds }) } : {};
+  const cueTrack = rendered === null ? null : { file: rendered.file, count: cues.length - rendered.dropped, ...cueDuck };
   let musicTrack = null;
   if (music !== null) {
     // The bed ducks under the words as they are heard (sound/duck.mjs heardWordSpans), for a film with a voice only.
