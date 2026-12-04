@@ -51,20 +51,25 @@ async function login(values, rest) {
   const { launchBrowser } = await import('./lib/browser.mjs');
   const browser = await launchBrowser(undefined, { headed: true });
   say(`A browser window opened. Sign in, then close the window. Nothing is saved until you do (it waits ${store.LOGIN_TIMEOUT_MS / 60000} minutes).`);
+  let state;
   try {
-    const state = await store.login({ browser, url, origins, untilDone: (page) => store.untilClosed(page) });
-    const cookies = store.saveSession(name, { origins, state });
-    say(store.savedLine(name, cookies, origins));
+    state = await store.login({ browser, url, origins, untilDone: (page) => store.untilClosed(page) });
   } finally {
     await browser.close().catch(() => {});
   }
+  // The visible window is closed first: the check opens a headless browser of its own, and only one may run at a time.
+  const { verifyBeforeSave, loginRefusal } = await import('./lib/signin-check.mjs');
+  const warning = await verifyBeforeSave({ url, origins, state, refuse: loginRefusal(origins) });
+  const cookies = store.saveSession(name, { origins, state });
+  say(store.savedLine(name, cookies, origins));
+  if (warning) say(warning);
 }
 
 /** Borrow the sign-in of the running Chrome. The import must not race scout or a take, so a live headless browser stops it. */
 async function fromChrome(values, rest) {
   // Playwright's protocol log (DEBUG=pw:protocol) would print every cookie of the whole profile to stderr. Cleared before Playwright loads.
   delete process.env.DEBUG;
-  const { name, origins } = await loginArgs('from-chrome', values, rest);
+  const { url, name, origins } = await loginArgs('from-chrome', values, rest);
   const store = await import('./lib/session-store.mjs');
   const attach = await import('./lib/chrome-attach.mjs');
   let endpoint;
@@ -96,8 +101,12 @@ async function fromChrome(values, rest) {
   say('you can turn Remote debugging off again at chrome://inspect/#remote-debugging');
   // Nothing of the origins in Chrome: an empty file would replace a working session of the same name, so the store is left alone.
   if (!store.hasSignIn(state, origins)) throw new store.NothingSaved(`not signed in to ${origins.join(', ')} in Chrome? sign in there, then run this again`);
+  // Cookies of the origin that do not make a session (an analytics cookie) pass the check above, so the start page is opened once with them.
+  const { verifyBeforeSave, fromChromeRefusal } = await import('./lib/signin-check.mjs');
+  const warning = await verifyBeforeSave({ url, origins, state, refuse: fromChromeRefusal(origins) });
   const cookies = store.saveSession(name, { origins, state });
   say(store.savedLine(name, cookies, origins));
+  if (warning) say(warning);
 }
 
 async function list(values) {

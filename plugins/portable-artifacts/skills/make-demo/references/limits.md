@@ -65,7 +65,9 @@ read it before you rely on a `look` label.
   stable's default profile only, unless `--endpoint` names another Chromium on this computer (also the way round when a macOS
   privacy or security setting stops it reading Chrome's `DevToolsActivePort` file). It copies cookies and localStorage,
   not IndexedDB (a site that keeps its sign-in only there needs `login`), and gives up after 30 seconds of reading. It refuses
-  while a headless browser (scout or a take) is running. A site that binds its cookies to the device or to Chrome (Google's device-bound sessions, for one) may not accept the
+  while a headless browser (scout or a take) is running. Both `from-chrome` and `login` then open the start address once in the
+  bundled browser with the copied sign-in and refuse to save when it asks for a sign-in or goes to another origin; they save
+  with a warning when they cannot tell, and skip the check for a sign-in address. A site that binds its cookies to the device or to Chrome (Google's device-bound sessions, for one) may not accept the
   copied cookies in the bundled Chromium: the import then saves them and scout says it is not signed in.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
 - `from-chrome` that finds no cookie and no localStorage of the origins, or a `login` window closed with no cookie, storage

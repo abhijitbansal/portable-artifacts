@@ -3,6 +3,8 @@
 // wall kinds, never page text or a stored value.
 import { visitPage } from './scout-page.mjs';
 import { isSignInPath, wallKind } from './wall.mjs';
+import { launchBrowser, liveBrowsers } from './browser.mjs';
+import { NothingSaved } from './session-store.mjs';
 
 // The same size scout-run.mjs and take-run.mjs use.
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
@@ -25,3 +27,32 @@ export async function checkSignIn({ browser, url, origins, state, viewport = DEF
 }
 
 export const unconfirmedLine = (kind) => `saved, but could not confirm the sign-in: ${kind}`;
+
+/** The refusal text of `from-chrome` for a refuse outcome (the person fixes it in Chrome). */
+export const fromChromeRefusal = (origins) => (outcome) => outcome.reason === 'left'
+  ? `the start page went to ${outcome.to}, likely a sign-in there: sign in to the site in Chrome, then run this again`
+  : `not signed in to ${origins.join(', ')} in Chrome? sign in there, then run this again`;
+
+/** The refusal text of `login` for a refuse outcome (the person fixes it in the window, before closing it). */
+export const loginRefusal = (origins) => (outcome) => outcome.reason === 'left'
+  ? `the start page went to ${outcome.to}, likely a sign-in there: sign in before closing the window, then run this again`
+  : `the start page still asks for a sign-in at ${origins.join(', ')}: sign in before closing the window, then run this again`;
+
+/**
+ * The one step both commands run after the state is read and before it is saved. Null: save, say nothing. A line: save, then print it.
+ * A refusal throws NothingSaved with `refuse(outcome)`. The check opens a browser of its own, closed on every path; with another headless
+ * browser live it launches nothing (one at a time) and warns instead.
+ */
+export async function verifyBeforeSave({ url, origins, state, refuse, launch = launchBrowser, live = liveBrowsers, check = checkSignIn }) {
+  if (!shouldCheck(url)) return null;
+  if (live().length > 0) return unconfirmedLine('a headless browser is running');
+  const browser = await launch();
+  let outcome;
+  try {
+    outcome = await check({ browser, url, origins, state });
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  if (outcome.action === 'refuse') throw new NothingSaved(refuse(outcome));
+  return outcome.action === 'warn' ? unconfirmedLine(outcome.kind) : null;
+}
