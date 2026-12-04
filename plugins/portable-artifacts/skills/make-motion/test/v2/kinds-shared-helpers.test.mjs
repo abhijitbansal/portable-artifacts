@@ -42,9 +42,10 @@ test('a snapped plain tag (the pop quote attribution) takes a scale step, never 
   assert.ok(steps.includes(tag.props.font.size), `the attribution at ${tag.props.font.size}, a step of ${steps}`);
 });
 
-// Each kind's own files: its module and the ones named after it (clipping also owns its close-ups and region marks).
+// Each kind's own files: its module and the ones named after it (clipping also owns its close-ups and region marks;
+// statement owns chapter.mjs, studio's chapter card, make-demo studio phase 2 Task 5).
 const KIND_FILES = Object.freeze({
-  free: [], statement: [], number: [], end: [], list: [], quote: [], compare: [], chart: [], clipping: [], media: [], screen: [], map: [],
+  free: [], statement: ['chapter.mjs'], number: [], end: [], list: [], quote: [], compare: [], chart: [], clipping: [], media: [], screen: [], map: [],
   diagram: [], timeline: [], code: [], feed: [], walk: [],
 });
 // editorial.mjs: the editorial family's columns and bounds, canvas or 9:16 safe zone (its own module: see its header)
