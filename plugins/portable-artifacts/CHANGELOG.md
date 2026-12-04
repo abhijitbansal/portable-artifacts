@@ -24,7 +24,7 @@ cannot read Chrome's port file. Fixes [#21](https://github.com/abhijitbansal/por
     saved, with the line `saved, but could not confirm the sign-in: <kind>`.
   - The check is skipped when the address is itself a sign-in page, as before.
   The check is a full page load, as scout's is: the page's subresources and its own requests (non-GET ones included) run
-  as for any visitor, and only a move of the page itself off the origins or not a GET is refused. For `from-chrome` it is a
+  as for any visitor; scout's guards refuse a move of the page itself off the origins or not a GET, downloads and popups. For `from-chrome` it is a
   new visit to the site; the tab it opens in Chrome still sends none. A site that does not accept copied cookies (device-
   bound sessions) is now refused at import instead of at scout: use `login` for it.
 - **make-demo: an unreadable `DevToolsActivePort` gets its own message.** `from-chrome` printed "Chrome is not open" when

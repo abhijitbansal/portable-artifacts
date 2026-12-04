@@ -41,7 +41,8 @@ export const loginRefusal = (origins) => (outcome) => outcome.reason === 'left'
 /**
  * The one step both commands run after the state is read and before it is saved. Null: save, say nothing. A line: save, then print it.
  * A refusal throws NothingSaved with `refuse(outcome)`. The check opens a browser of its own, closed on every path; with another headless
- * browser live it launches nothing (one at a time) and warns instead.
+ * browser live it launches nothing (one at a time) and warns instead. A check that cannot run (pgrep, launch or the visit throws) also
+ * warns, so a sign-in is never lost to it.
  */
 export async function verifyBeforeSave({ url, origins, state, refuse, launch = launchBrowser, live = liveBrowsers, check = checkSignIn }) {
   if (!shouldCheck(url)) return null;

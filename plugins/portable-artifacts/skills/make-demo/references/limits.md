@@ -68,16 +68,16 @@ read it before you rely on a `look` label.
   while a headless browser (scout or a take) is running. Both `from-chrome` and `login` then open the start address once in the
   bundled browser with the copied sign-in and refuse to save when it asks for a sign-in or goes to another origin; they save
   with a warning when they cannot tell, and skip the check for a sign-in address. The check is a full page load signed in, as
-  scout's is: the page's subresources and its own requests (non-GET ones included) run as for any visitor, and only a move of
-  the page itself off the origins or not a GET is refused. A start address that acts on a GET (a one-time link, a sign-out) is
+  scout's is: the page's subresources and its own requests (non-GET ones included) run as for any visitor; scout's
+  guards refuse a move of the page itself off the origins or not a GET, downloads, popups, dialogs and service workers. A start address that acts on a GET (a one-time link, a sign-out) is
   acted on. Paths it does not know as sign-in pages (`/users/sign_in`) are checked, not skipped. A site that binds its cookies
   to the device or to Chrome (Google's device-bound sessions, for one) may not accept the copied cookies in the bundled
   Chromium: from-chrome then refuses with "not signed in … in Chrome?" although the user is signed in there; use `login`.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
 - `from-chrome` that finds no cookie and no localStorage of the origins, or a `login` window closed with no cookie, storage
   or IndexedDB of them, saves nothing and exits 1, leaving a session of that name as it was. A signed-out browser with only a
-  consent cookie or a `theme` entry still replaces it when the check is skipped (a sign-in address) or cannot tell (the
-  warning line). The store's folder is outside the project
+  consent cookie or a `theme` entry still replaces it when the check is skipped (a sign-in address), cannot tell (the
+  warning line), or passes because the start page is public and asks for no sign-in. The store's folder is outside the project
   only when the host sets a data folder or has a home folder; the file modes are POSIX and do nothing on Windows.
 
 - A backtick in a typed value is shown as a quote mark on the plan page.
