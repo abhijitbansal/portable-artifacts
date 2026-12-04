@@ -5,7 +5,7 @@
 import { parseSay, SayError } from './say.mjs';
 import { registries } from '../registry.mjs';
 import '../modes/index.mjs';
-import { cutNameOf, filmLook, resolveShotCut } from '../cuts/resolve.mjs';
+import { cutNameOf, explicitCut, filmLook, resolveShotCut } from '../cuts/resolve.mjs';
 import { withLookEmphasis } from '../kinds/emphasis-fallback.mjs';
 
 const LETTERS_PER_WORD = 5;
@@ -184,13 +184,26 @@ function kindPace(look, shot, pace) {
   return Number.isFinite(kindTail) && kindTail > pace.tail ? { ...pace, tail: kindTail } : pace;
 }
 
+// `shot` as the kind's expansion gets it: with the cut that opens it (the shot's own, the film's, the look's) written out
+// (graph/film.mjs does the same). A cut the registry does not know is the validator's to report: the shot stays as given.
+function withOpeningCut(shot, film, index, { look, cuts }) {
+  try {
+    const cut = resolveShotCut(film, index, { look, cuts });
+    return cut === null ? shot : { ...shot, cut: explicitCut(cut) };
+  } catch {
+    return shot;
+  }
+}
+
 // The least seconds a shot's kind needs (kind.minSeconds, absent for every kind but `walk`), 0 when it names none. The
-// kind gets its sentences and words, its natural seconds, its prepared data and the film's look, and reads nothing else.
-function kindMinSeconds(shot, { kinds, film, modes, prepared, natural, sentences, words, index }) {
+// kind gets the shot (its cut resolved), its sentences and words, its natural seconds, its prepared data and the film's look,
+// and reads nothing else.
+function kindMinSeconds(shot, { kinds, film, modes, cuts, prepared, natural, sentences, words, index }) {
   if (!kinds.has(shot.show)) return 0;
   const hook = kinds.get(shot.show).minSeconds;
   if (typeof hook !== 'function') return 0;
-  const least = hook(shot, { sentences, words, seconds: natural, prepared: prepared?.[shot.id], look: filmLook(film, { modes }), index });
+  const look = filmLook(film, { modes });
+  const least = hook(withOpeningCut(shot, film, index, { look, cuts }), { sentences, words, seconds: natural, prepared: prepared?.[shot.id], look, index });
   return Number.isFinite(least) ? least : 0;
 }
 
@@ -445,7 +458,7 @@ export function buildTimeline(given, { fps, modes = registries.modes, words, rec
   let startFrame = 0;
   const shots = film.shots.map((shot, index) => {
     const { seconds: natural, words: shotWords, sentences } = timedShot(shot, shotPace(film, shot, pace), words, index);
-    const seconds = Math.max(natural, kindMinSeconds(shot, { kinds, film, modes, prepared, natural, sentences, words: shotWords, index }));
+    const seconds = Math.max(natural, kindMinSeconds(shot, { kinds, film, modes, cuts, prepared, natural, sentences, words: shotWords, index }));
     const frames = toFrames(seconds, fps);
     const entry = {
       id: shot.id,

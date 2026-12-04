@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registries } from '../../engine/registry.mjs';
 import { buildTimeline } from '../../engine/script/timing.mjs';
-import { shotContext } from '../../engine/graph/film.mjs';
+import { shotContext, lookOfShot } from '../../engine/graph/film.mjs';
+import { explicitCut, resolveShotCut } from '../../engine/cuts/resolve.mjs';
 import { walkPlan } from '../../engine/kinds/walk-time.mjs';
 import { walkSetup } from '../../engine/kinds/walk-layout.mjs';
 import { walkCamera } from '../../engine/kinds/walk-camera.mjs';
@@ -165,6 +166,30 @@ test('after a crossfade cut on a short walk the stretched plan ends within the t
   const ctx = shotContext({ film, index: 1, timeline, canvas, measure, assets: new Map(), viralInsets: viralOf(canvas), prepared });
   const { plan } = walkSetup(shot, ctx);
   assert.ok(plan.end <= ctx.timing.duration + 1 / FPS, `${plan.end} fits ${ctx.timing.duration}`);
+});
+
+test('a film-level crossfade on a short studio walk: the stretched plan ends within the timeline\'s shot', () => {
+  const data = THREE();
+  const shot = { ...AUTO(data), hold: 0.5 };
+  const film = { ...walkFilm(shot, { look: 'studio' }), cut: { type: 'crossfade', duration: 1.5 }, shots: [{ id: 'a', show: 'statement', hold: 1, text: 'Hi' }, shot] };
+  const prepared = { w: data };
+  const timeline = buildTimeline(film, { fps: FPS, prepared });
+  const canvas = canvasOf(film.format);
+  const ctx = shotContext({ film, index: 1, timeline, canvas, measure, assets: new Map(), viralInsets: viralOf(canvas), prepared });
+  const cut = resolveShotCut(film, 1, { look: lookOfShot(film, 1) });
+  const { plan } = walkSetup({ ...shot, cut: explicitCut(cut) }, ctx); // the shot as the expansion hands it to the kind
+  assert.ok(plan.end <= ctx.timing.duration + 1 / FPS, `${plan.end} fits ${ctx.timing.duration}`);
+});
+
+test('the push after a scroll sets off only once the scroll has ended', () => {
+  const data = THREE();
+  data.steps[1] = { ...data.steps[1], do: 'scroll', box: null, pointer: null };
+  const steps = [{ id: 's0', at: 3 }, { id: 's1', at: 4 }, { id: 's2' }];
+  for (const extra of [{ stops: [{ to: 'step:s0' }, { to: 'step:s2' }] }, {}]) {
+    const { plan } = setupOf(handShot(data, { steps, ...extra }), data);
+    const [, s1, s2] = plan.steps;
+    assert.ok(s2.cam.start >= s1.end - 1e-9, `${extra.stops ? 'named' : 'auto'}: s2's push starts at ${s2.cam.start}, the scroll ends at ${s1.end}`);
+  }
 });
 
 test('a named whole after a boxless step stop still pulls the camera back', () => {

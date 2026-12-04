@@ -188,7 +188,10 @@ function studioPlanner(camera) {
       const at = Math.max(start, free + T.move);
       return { start, cam: { start: at - T.move, land: at } };
     },
-    settle(record) { prev = { record, pushed: record.cam !== undefined }; },
+    settle(record) {
+      prev = { record, pushed: record.cam !== undefined };
+      if (camera.scrolls.has(record.id)) free = Math.max(free, record.end); // no push sets off until the scroll has ended
+    },
     // The last step's push pulls back to the whole picture, when the look makes its own stops or the stops say so.
     finish() {
       if (prev?.pushed && pullAfter(prev)) prev.record.pull = { start: release(prev), land: release(prev) + T.move };
