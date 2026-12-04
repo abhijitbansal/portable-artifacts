@@ -38,6 +38,7 @@ is clamped or repaired. The error is at `shots[<i>].src` and names the take fiel
 | `frame` | `browser` (default), `window`, `none`, `bleed` | The frame the picture is drawn in. `bleed` fills the canvas with no window, chrome or shadow; it is the default in the experimental `studio` look (Limits) |
 | `stops` | 0 to 12 of `{ to, at? }` | Camera stops. `to` is `whole`; `step:<id>` is refused for now (Stops) |
 | `lift` | 0 to 4 of `{ step, at? }` | Lift the step's box out of the picture |
+| `spot` | 0 to 6 of `{ step, box?, at? }` | Hold the step's box sharp while the rest of the picture is blurred and washed (`studio` only; Spot). `box` is `self` (default) or `row` |
 | `title` | string, 1 to 40 characters | The browser frame's title |
 | `on` | as every shot | Marks. Targets are `screen` and `step:<id>`; the default is `screen` |
 
@@ -166,6 +167,23 @@ sets it, and keynote and desk keep pushes parked. The rest of this section says 
   zoom over the camera's, so a lift never draws past the take's own pixels; a take with no room to zoom keeps the camera and the card
   at 1x. The lift's seconds count in the step's hold. A lift on a step the take has no box for is refused:
   `lift on step open: the take has no box for it`.
+
+## Spot
+
+A spot is the `studio` look's way to point at a step (`kinds.walk.spot`; `keynote` and `desk` lift instead). From the step's act
+(or `at`) the whole picture blurs by 7 px and washes in the paper colour at 0.6, except the step's box, which stays sharp inside a
+2 px accent outline (alpha 0.55) with a 14 px corner (blur, corner and line are canvas px at 1080p, scaled by the canvas height). The box
+is the step's box grown by 3 page px a side; `"box": "row"` widens it to the picture's width less 16 page px a side, at the box's height.
+The spot fades in over 0.5 s, holds until the next step starts or 2.5 s (whichever is sooner, never under the fade), and fades out
+over 0.5 s. A spot's end counts in the shot's length, as a lift's does, so the shot stretches and the spot is never cut.
+
+```json
+"spot": [{ "step": "hover" }, { "step": "add", "box": "row", "at": "sentence:5" }]
+```
+
+Refused: a spot in a look that draws none (`look "keynote" draws no spot: leave spot out`); a lift and a spot on one step (`step
+"hover" has a lift and a spot; keep one`); a step not in the shot (with a did-you-mean, as for stops and lifts); a spot on a step the
+take has no box for (`spot on step open: the take has no box for it`); more than 6 spots.
 
 ## Marks
 

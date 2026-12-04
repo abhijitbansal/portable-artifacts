@@ -136,7 +136,7 @@ function closingEnd(shot, steps, anchor) {
  * `until`, the end of its hold: `until = end + max(HOLD_MIN, lift seconds)`. `lifts` is [{ step, at?, hold }]. Throws for a
  * step id the take lacks (walkProblems says so first).
  */
-export function walkPlan(shot, timing, data, { lifts = [], camera = null } = {}) {
+export function walkPlan(shot, timing, data, { lifts = [], camera = null, spot } = {}) {
   const byId = takeSteps(data);
   const anchor = (ref) => secondsOf(ref, shot, timing);
   const studio = camera === null ? null : studioPlanner(camera);
@@ -155,10 +155,12 @@ export function walkPlan(shot, timing, data, { lifts = [], camera = null } = {})
     studio?.settle(record);
     return record;
   });
-  if (studio === null) return { steps, end: Math.max(until, closingEnd(shot, steps, anchor), (steps.at(-1)?.end ?? 0) + FINAL_HOLD) };
+  // a spot's fade-out finishes inside the shot, as a lift's return does: the shot stretches to its end
+  const spotEnd = spot === undefined ? 0 : Math.max(0, ...spotSpans(shot, timing, { steps }, spot).map((s) => s.end));
+  if (studio === null) return { steps, end: Math.max(until, closingEnd(shot, steps, anchor), (steps.at(-1)?.end ?? 0) + FINAL_HOLD, spotEnd) };
   studio.finish();
   const lastPull = steps.findLast((s) => s.pull !== undefined)?.pull;
-  const end = Math.max(until, lastPull === undefined ? 0 : lastPull.land + WHOLE_HOLD, (steps.at(-1)?.end ?? 0) + FINAL_HOLD);
+  const end = Math.max(until, lastPull === undefined ? 0 : lastPull.land + WHOLE_HOLD, (steps.at(-1)?.end ?? 0) + FINAL_HOLD, spotEnd);
   return { steps, end, stops: studioStopList(shot, steps, camera) };
 }
 
@@ -251,6 +253,25 @@ export function liftSpans(shot, timing, plan, lifts) {
   });
 }
 
+/**
+ * The seconds each of `shot.spot` ([{ step, at?, box? }]) is up: [{ k, step, index, box, start, held, end }]. `spotData` is the
+ * look's kinds.walk.spot ({ fade, hold }). A spot starts on its `at`, else its step's act; it holds until the next step starts,
+ * at most `hold` s (never less than the fade in), and fades out. A spot on a step the shot lacks is left out. `walkPlan` counts
+ * the latest `end` into the shot's end, so a spot is never cut.
+ */
+export function spotSpans(shot, timing, plan, spotData) {
+  const anchor = anchorOf(shot, timing);
+  const { fade, hold } = spotData;
+  return (shot.spot ?? []).flatMap((spot, k) => {
+    const index = shot.steps.findIndex((s) => s.id === spot.step);
+    if (index < 0) return [];
+    const start = spot.at === undefined ? plan.steps[index].act : anchor(spot.at);
+    const next = plan.steps[index + 1]?.start ?? Infinity;
+    const held = Math.max(start + fade, Math.min(start + hold, next));
+    return [{ k, step: spot.step, index, box: spot.box ?? 'self', start, held, end: held + fade }];
+  });
+}
+
 // [{ first, length }]: the runs of consecutive indexes in `kept`.
 function runsOf(kept) {
   const runs = [];
@@ -296,9 +317,9 @@ export function walkFrameTrack(plan, data) {
  * cannot say (no prepared take, or steps that do not fit it: the validator reports those). `seconds` is the shot's natural
  * length; it stands in for `end` in an anchor.
  */
-export function walkMinSeconds(shot, { sentences, words, seconds, prepared }, { lifts = [], camera = null } = {}) {
+export function walkMinSeconds(shot, { sentences, words, seconds, prepared }, { lifts = [], camera = null, spot } = {}) {
   if (!Array.isArray(prepared?.steps)) return undefined; // no take (or one with no steps): the validator says so
   const timing = { sentences, words, duration: seconds };
   if (walkProblems(shot, timing, prepared).length > 0) return undefined;
-  return Math.min(walkPlan(shot, timing, prepared, { lifts, camera }).end, (seconds ?? 0) + WALK_AT_MAX); // defensive: whatever the anchors say
+  return Math.min(walkPlan(shot, timing, prepared, { lifts, camera, spot }).end, (seconds ?? 0) + WALK_AT_MAX); // defensive: whatever the anchors say
 }

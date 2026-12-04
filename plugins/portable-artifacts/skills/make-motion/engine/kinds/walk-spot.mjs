@@ -7,29 +7,14 @@
 import { node } from '../graph/node.mjs';
 import { track } from '../time/track.mjs';
 import { at2, polyline, roundedRect } from '../devices/shared.mjs';
-import { walkFrameTrack, anchorOf } from './walk-time.mjs';
+import { walkFrameTrack, spotSpans } from './walk-time.mjs';
 import { clipOf, grownBox } from './walk-lift.mjs';
 
 const HALF = 2;
 const BASE_HEIGHT = 1080; // the canvas height the look's px are given at
 
-/**
- * The seconds each of `shot.spot` ([{ step, at?, box? }]) is up: [{ k, step, index, box, start, held, end }]. `spotData` is the
- * look's kinds.walk.spot ({ fade, hold }). A spot starts on its `at`, else its step's act; it holds until the next step starts,
- * at most `hold` s (never less than the fade in), and fades out. A spot on a step the shot lacks is left out.
- */
-export function spotSpans(shot, timing, plan, spotData) {
-  const anchor = anchorOf(shot, timing);
-  const { fade, hold } = spotData;
-  return (shot.spot ?? []).flatMap((spot, k) => {
-    const index = shot.steps.findIndex((s) => s.id === spot.step);
-    if (index < 0) return [];
-    const start = spot.at === undefined ? plan.steps[index].act : anchor(spot.at);
-    const next = plan.steps[index + 1]?.start ?? Infinity;
-    const held = Math.max(start + fade, Math.min(start + hold, next));
-    return [{ k, step: spot.step, index, box: spot.box ?? 'self', start, held, end: held + fade }];
-  });
-}
+// spotSpans (the seconds each spot is up) is walk-time's, since walkPlan counts the spots' ends into the shot's length
+export { spotSpans };
 
 /** `box` as a row: the picture's width less `margin` page px a side, at the box's own height. */
 export function rowBox([, y, , h], { image, viewport }, margin) {

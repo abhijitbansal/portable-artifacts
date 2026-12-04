@@ -77,7 +77,7 @@ export function walkSetup(shot, ctx) {
   const data = kindData(ctx.look, 'walk');
   const prepared = ctx.prepared;
   const camera = studioCamera(shot, ctx.timing, prepared, data);
-  const plan = walkPlan(shot, ctx.timing, prepared, { lifts: liftsOf(shot, ctx.look), camera });
+  const plan = walkPlan(shot, ctx.timing, prepared, { lifts: liftsOf(shot, ctx.look), camera, spot: data.spot });
   const geo = walkGeometry(shot, { ...ctx, data }, prepared);
   const lifts = liftSpans(shot, ctx.timing, plan, liftsOf(shot, ctx.look));
   return { data: prepared, look: data, geo, plan, lifts, planned: planStops(shot, ctx, { geo, plan, data: prepared, lifts }) };

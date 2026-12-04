@@ -52,6 +52,23 @@ test('a spot at past the next step\'s start fades in and straight out; the last 
   for (const span of spans) assert.ok(span.end > span.start, `spot ${span.k} has a span`);
 });
 
+test('a spot whose at lands past the take\'s last step stretches the shot so it fades in and out whole', () => {
+  const shot = walkShot({ spot: [{ step: 'hover', at: 30 }] });
+  const { out, spans } = spotted(shot);
+  const [span] = spans;
+  assert.equal(span.start, 30);
+  assert.ok(out.timing.duration >= span.end, `the shot lasts ${out.timing.duration} s, the spot ends at ${span.end} s`);
+  const { opacity } = byId(out, 'w.spot0').tracks;
+  assert.ok(sample(opacity, span.start + 0.25) > 0, 'drawn inside its span');
+  near(sample(opacity, span.held), 1, 'held');
+  near(sample(opacity, span.end), 0, 'gone after its end');
+});
+
+test('a spot on the last step fades out before the shot ends', () => {
+  const { out, spans } = spotted(walkShot({ spot: [{ step: 'add' }] }));
+  assert.ok(spans[0].end <= out.timing.duration, `${spans[0].end} s is past the shot's ${out.timing.duration} s`);
+});
+
 test('the spot holds the box sharp in a blurred picture washed in paper at 0.6, outlined in accent with a 14 px corner at 1080p', () => {
   const shot = walkShot({ spot: [{ step: 'hover' }] });
   const { out, setup } = spotted(shot);
