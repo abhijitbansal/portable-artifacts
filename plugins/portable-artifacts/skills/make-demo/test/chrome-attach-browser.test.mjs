@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 import { startSites } from './fixtures/sites/server.mjs';
 import { liveBrowsers } from '../scripts/lib/browser.mjs';
 import { readSession, saveSession } from '../scripts/lib/session-store.mjs';
-import { CHROME_NOT_OPEN, NO_ANSWER } from '../scripts/lib/chrome-attach.mjs';
+import { CHROME_NOT_OPEN, CHROME_PORT_UNREADABLE, NO_ANSWER, chromeUserDataDir } from '../scripts/lib/chrome-attach.mjs';
 
 const COMMAND = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'scripts', 'session.mjs');
 const SESSION_VALUE = 'fixture-session';
@@ -207,6 +207,22 @@ test('from-chrome without an endpoint prints the Chrome-not-open text and exits 
     const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'none'], { HOME: home, LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
     assert.equal(r.status, 1);
     assert.ok(r.stdout.includes(CHROME_NOT_OPEN), r.stdout);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('from-chrome with a DevToolsActivePort it may not read prints the unreadable text, not the Chrome-not-open text, and exits 1', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-chrome-home-'));
+  const portFile = path.join(chromeUserDataDir({ homedir: home }), 'DevToolsActivePort');
+  fs.mkdirSync(path.dirname(portFile), { recursive: true });
+  fs.writeFileSync(portFile, '9222\n/devtools/browser/abc\n');
+  fs.chmodSync(portFile, 0o000);
+  try {
+    const r = await run(['from-chrome', `${sites.origin}/login/`, '--name', 'unreadable'], { HOME: home });
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes(CHROME_PORT_UNREADABLE), r.stdout);
+    assert.ok(!r.stdout.includes(CHROME_NOT_OPEN), r.stdout);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

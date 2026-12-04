@@ -67,7 +67,15 @@ async function fromChrome(values, rest) {
   const { name, origins } = await loginArgs('from-chrome', values, rest);
   const store = await import('./lib/session-store.mjs');
   const attach = await import('./lib/chrome-attach.mjs');
-  const endpoint = attach.endpointOf({ endpoint: values.endpoint, dir: attach.chromeUserDataDir() });
+  let endpoint;
+  try {
+    endpoint = attach.endpointOf({ endpoint: values.endpoint, dir: attach.chromeUserDataDir() });
+  } catch (e) {
+    if (!(e instanceof attach.PortFileUnreadable)) throw e;
+    say(attach.CHROME_PORT_UNREADABLE);
+    process.exitCode = 1;
+    return;
+  }
   if (endpoint === null) {
     say(attach.CHROME_NOT_OPEN);
     process.exitCode = 1;

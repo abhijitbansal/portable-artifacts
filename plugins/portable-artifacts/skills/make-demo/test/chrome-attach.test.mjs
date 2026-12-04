@@ -6,7 +6,7 @@ import path from 'node:path';
 import { UsageError } from '../shared/cli.mjs';
 import { NothingSaved } from '../scripts/lib/session-store.mjs';
 import {
-  CHROME_NOT_OPEN, ALLOW_PROMPT, READ_TOO_SLOW, ChromeNotOpen, cookiesOf, chromeUserDataDir, readActivePort, endpointOf, importFromChrome,
+  CHROME_NOT_OPEN, CHROME_PORT_UNREADABLE, ALLOW_PROMPT, READ_TOO_SLOW, ChromeNotOpen, PortFileUnreadable, cookiesOf, chromeUserDataDir, readActivePort, endpointOf, importFromChrome,
 } from '../scripts/lib/chrome-attach.mjs';
 
 const ORIGIN = 'https://app.example.test';
@@ -18,6 +18,7 @@ const job = (extra = {}) => ({ endpoint: ENDPOINT, origins: [ORIGIN], ...extra }
 test('the fixed texts are the ones the spec gives', () => {
   assert.equal(CHROME_NOT_OPEN, 'Chrome is not open for this, or remote debugging is off: open chrome://inspect/#remote-debugging in Chrome 144 or later, turn it on, then run this again.');
   assert.equal(ALLOW_PROMPT, 'Chrome will ask to allow remote debugging: choose Allow.');
+  assert.equal(CHROME_PORT_UNREADABLE, 'Chrome\'s DevToolsActivePort file exists but this program may not read it (a macOS privacy or security setting?): ask the user for the port shown at chrome://inspect/#remote-debugging (usually 9222), then run this again with --endpoint ws://127.0.0.1:<port>/devtools/browser');
 });
 
 test('chromeUserDataDir gives the stable Chrome folder per platform, and null with no home', () => {
@@ -38,6 +39,15 @@ test('readActivePort reads port and browser path, and gives null for anything el
     assert.equal(readActivePort('/d', { readFile: fileOf(bad) }), null, JSON.stringify(bad));
   }
   assert.equal(readActivePort('/d', { readFile: unreadable }), null);
+});
+
+test('readActivePort: a file that cannot be read (EPERM, EACCES) throws PortFileUnreadable; a missing one is null', () => {
+  const failing = (code) => () => { throw Object.assign(new Error('x'), { code }); };
+  for (const code of ['EPERM', 'EACCES']) {
+    assert.throws(() => readActivePort('/d', { readFile: failing(code) }), (e) => e instanceof PortFileUnreadable && e.name === 'PortFileUnreadable' && e.message === CHROME_PORT_UNREADABLE, code);
+    assert.throws(() => endpointOf({ dir: '/d', readFile: failing(code) }), PortFileUnreadable, `endpointOf ${code}`);
+  }
+  assert.equal(readActivePort('/d', { readFile: failing('ENOENT') }), null);
 });
 
 test('endpointOf: a number is a loopback http address, ws and http addresses are kept, else the file decides', () => {

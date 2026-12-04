@@ -15,6 +15,7 @@ Scout reads control names and headings on their pages, which can hold private te
 - Each run, Chrome shows an Allow dialog and they click Allow; the command waits 60 seconds for it.
 - It copies only the demo's origins into the store, opens one new tab and closes it again, closes no other tab, and does not change their browser's settings. Recording still runs in the bundled browser.
 - If it prints `not signed in to <origin> in Chrome?`, it saved nothing and left any session of that name alone: they sign in to the site in Chrome and run it again.
+- If it prints the `DevToolsActivePort file exists but this program may not read it` text, ask the user for the port shown at `chrome://inspect/#remote-debugging` (offer 9222 as the default), then run it again with `--endpoint ws://127.0.0.1:<port>/devtools/browser`. This was reported from an agent host on a managed Mac.
 
 ## 3. Second choice: `login`
 

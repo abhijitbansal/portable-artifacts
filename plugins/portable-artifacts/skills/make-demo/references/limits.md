@@ -62,7 +62,8 @@ read it before you rely on a `look` label.
 - Google and similar sign-ins usually refuse Playwright's Chromium. A login kept only in `sessionStorage` is not saved.
 - `session.mjs from-chrome` needs Chrome 144 or later with remote debugging turned on at `chrome://inspect/#remote-debugging`
   (turn the toggle off again afterwards; Chrome asks to Allow at every import and the command waits 60 seconds). It reads Chrome
-  stable's default profile only, unless `--endpoint` names another Chromium on this computer. It copies cookies and localStorage,
+  stable's default profile only, unless `--endpoint` names another Chromium on this computer (also the way round when a macOS
+  privacy or security setting stops it reading Chrome's `DevToolsActivePort` file). It copies cookies and localStorage,
   not IndexedDB (a site that keeps its sign-in only there needs `login`), and gives up after 30 seconds of reading. It refuses
   while a headless browser (scout or a take) is running. A site that binds its cookies to the device or to Chrome (Google's device-bound sessions, for one) may not accept the
   copied cookies in the bundled Chromium: the import then saves them and scout says it is not signed in.
