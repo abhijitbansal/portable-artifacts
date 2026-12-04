@@ -186,12 +186,14 @@ function kindPace(look, shot, pace) {
 
 // `shot` as the kind's expansion gets it: with the cut that opens it (the shot's own, the film's, the look's) written out
 // (graph/film.mjs does the same). A cut the registry does not know is the validator's to report: the shot stays as given.
-function withOpeningCut(shot, film, index, { look, cuts }) {
+// Any other error is a bug and goes up. The film review uses it too, so it plans the walk the render plans.
+export function withOpeningCut(shot, film, index, { look, cuts } = {}) {
   try {
     const cut = resolveShotCut(film, index, { look, cuts });
     return cut === null ? shot : { ...shot, cut: explicitCut(cut) };
-  } catch {
-    return shot;
+  } catch (err) {
+    if (err instanceof Error && /^unknown cut "/.test(err.message)) return shot;
+    throw err;
   }
 }
 

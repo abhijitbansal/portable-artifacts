@@ -1231,11 +1231,11 @@
   ]
  },
  "gate-walk-studio.json": {
-  "sha": "b4357f104acfea7bafed85bca49d954cde8aee7093b0a7138c343478351e206f",
+  "sha": "3cbdc26f5deccb61b93720de616994b334e836493fc5714d9e477fd6587f38ea",
   "top": {
    "fps": "624b60c58c9d",
-   "duration": "f649b8912b33",
-   "frameCount": "5c17cac5569c",
+   "duration": "8afb0bb35e73",
+   "frameCount": "bf31e6128301",
    "timed": "53c7890a0add"
   },
   "shots": [
@@ -1252,16 +1252,16 @@
     "id": "eacbe1227668",
     "index": "6b86b273ff34",
     "start": "fc0581057f96",
-    "end": "4ec9599fc203",
-    "duration": "641682061f2a",
-    "words": "b612a5637ac4",
-    "sentences": "3f5babfe3e51"
+    "end": "d47b401a0a1f",
+    "duration": "34bb7aff4d91",
+    "words": "ca3b13320c6c",
+    "sentences": "41a59c7d6230"
    },
    {
     "id": "97959247360c",
     "index": "d4735e3a265e",
-    "start": "4ec9599fc203",
-    "end": "f649b8912b33",
+    "start": "d47b401a0a1f",
+    "end": "8afb0bb35e73",
     "duration": "d9cfac58960b",
     "words": "e16d1be4d262",
     "sentences": "61860bddea5b"

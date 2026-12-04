@@ -164,6 +164,7 @@ function studioPlanner(camera) {
   const isPushed = (ref) => camera.eligible.has(ref.id) && (camera.auto || camera.roles.has(ref.id));
   let free = camera.from;
   let prev = null; // { record, pushed } of the step before
+  let held = null; // the record of the last push, until a pull-back is planned for it: the camera is still on it
   const pullAfter = (last) => camera.auto || camera.roles.get(last.record.id) === 'whole';
   const release = ({ record }) => record.end + T.resultHold;
   return {
@@ -179,7 +180,13 @@ function studioPlanner(camera) {
         else if (pullAfter(prev) || camera.scrolls.has(ref.id)) { // a scroll plays at rest, whatever the stops say
           prev.record.pull = { start: release(prev), land: release(prev) + T.move };
           free = prev.record.pull.land;
+          held = null;
         } else free = release(prev);
+      } else if (held !== null && camera.scrolls.has(ref.id)) {
+        // a boxless step between a push and the scroll: the camera is still on that push, so it pulls back before the scroll
+        held.pull = { start: release({ record: held }), land: release({ record: held }) + T.move };
+        free = Math.max(free, held.pull.land);
+        held = null;
       }
       if (camera.scrolls.has(ref.id)) start = Math.max(start, free); // a scroll plays under a camera at rest
       if (!pushed) return { start };
@@ -190,6 +197,7 @@ function studioPlanner(camera) {
     },
     settle(record) {
       prev = { record, pushed: record.cam !== undefined };
+      if (prev.pushed) held = record;
       if (camera.scrolls.has(record.id)) free = Math.max(free, record.end); // no push sets off until the scroll has ended
     },
     // The last step's push pulls back to the whole picture, when the look makes its own stops or the stops say so.

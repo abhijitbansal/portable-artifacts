@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registries } from '../../engine/registry.mjs';
-import { buildTimeline } from '../../engine/script/timing.mjs';
+import { buildTimeline, withOpeningCut } from '../../engine/script/timing.mjs';
 import { shotContext, lookOfShot } from '../../engine/graph/film.mjs';
 import { explicitCut, resolveShotCut } from '../../engine/cuts/resolve.mjs';
 import { walkPlan } from '../../engine/kinds/walk-time.mjs';
@@ -14,6 +14,8 @@ import { cursorNodes } from '../../engine/kinds/walk-cursor.mjs';
 import { studioCamera } from '../../engine/kinds/walk-push.mjs';
 import { canvasOf, viralOf, measure, FPS } from './helpers/kinds.mjs';
 import { expandWalk, handShot, handTake, reviewCtx, walkFilm } from './helpers/walk.mjs';
+import { gateTour } from './helpers/walk-gate.mjs';
+import { kindFindings } from '../../scripts/v2/review.mjs';
 
 const near = (actual, wanted, label) => assert.ok(Math.abs(actual - wanted) < 1e-9, `${label}: ${actual} is not ${wanted}`);
 const THREE = () => handTake([30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [760, 420, 120, 60]]);
@@ -216,6 +218,82 @@ test('named stops: a scroll step between two pushes plays at zoom 1', () => {
   assert.equal(camera((s1.start + s1.end) / 2).zoom, 1, 'and plays at rest');
   assert.deepEqual(planned.stops.map((s) => s.to), ['step:s0', 'whole', 'step:s2'], 'the pull-back is kept as a stop');
   assert.ok(camera(plan.steps[2].act).zoom > 1, 's2 is pushed at its act');
+});
+
+// H1: s1's box sits 4 px from s0's, so its push lands on the pose s0 already reached and moves nothing
+const SHARED = () => handTake([30, 30, 30], [[40, 40, 120, 60], [44, 42, 120, 60], [760, 420, 120, 60]]);
+
+test('a pull-back after a push that shares the previous pose still returns the camera to zoom 1', () => {
+  const data = SHARED();
+  const { out, plan, planned } = setupOf(handShot(data, { steps: [{ id: 's0' }, { id: 's1', at: 4 }, { id: 's2', at: 12 }] }), data);
+  const [, s1] = plan.steps;
+  assert.equal(planned.stops.find((s) => s.to === 'step:s1').noRoom, true, 's1 moves nothing');
+  const camera = walkCamera(out.ctx, planned);
+  assert.ok(camera(s1.end).zoom > 1, 'still pushed while s1 plays');
+  assert.equal(camera(s1.pull.land + 0.1).zoom, 1, 'at rest once the planned pull-back has landed');
+  assert.equal(camera(plan.steps[2].cam.start - 0.1).zoom, 1, 'and until the next push sets off');
+});
+
+test('a scroll after a same-pose push plays at zoom 1', () => {
+  const data = SHARED();
+  data.steps[2] = { ...data.steps[2], do: 'scroll', box: null, pointer: null };
+  const { out, plan, planned } = setupOf(handShot(data, { steps: [{ id: 's0' }, { id: 's1', at: 4 }, { id: 's2' }] }), data);
+  const camera = walkCamera(out.ctx, planned);
+  const scroll = plan.steps[2];
+  assert.equal(camera(scroll.start).zoom, 1, 'the scroll starts at rest');
+  assert.equal(camera((scroll.start + scroll.end) / 2).zoom, 1, 'plays at rest');
+  assert.equal(camera(scroll.end).zoom, 1, 'and ends at rest');
+  assert.equal(camera(plan.end).zoom, 1, 'the shot ends at rest');
+});
+
+test('the gate film with its hover a long way after search: the camera is at zoom 1 at the planned rest', () => {
+  const tour = gateTour('gate-walk-studio.json', { edit: (shot) => ({ ...shot, steps: shot.steps.map((s) => (s.id === 'hover' ? { ...s, at: 9 } : s)) }) });
+  const { plan } = tour.setup;
+  const [, , search, hover] = plan.steps;
+  assert.ok(search.pull !== undefined, 'search pulls back');
+  assert.ok(search.pull.land + 0.5 < hover.cam.start, `a rest of at least 0.5 s: ${search.pull.land} to ${hover.cam.start}`);
+  assert.equal(tour.cam(search.pull.land + 0.1).zoom, 1, 'rests at zoom 1 after search');
+  assert.equal(tour.cam(hover.cam.start - 0.1).zoom, 1, 'and until the hover push');
+});
+
+test('named stops: a scroll after a boxless step that follows a push plays at zoom 1', () => {
+  const data = handTake([30, 30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [400, 200, 120, 60], [760, 420, 120, 60]]);
+  data.steps[1] = { ...data.steps[1], do: 'wait', box: null, pointer: null };
+  data.steps[2] = { ...data.steps[2], do: 'scroll', box: null, pointer: null };
+  const shot = handShot(data, { steps: [{ id: 's0', at: 3 }, { id: 's1' }, { id: 's2' }, { id: 's3', at: 14 }], stops: [{ to: 'step:s0' }, { to: 'step:s3' }, { to: 'whole' }] });
+  const { out, plan, planned } = setupOf(shot, data);
+  const camera = walkCamera(out.ctx, planned);
+  const scroll = plan.steps[2];
+  assert.ok(camera(s0Held(plan)).zoom > 1, 'pushed on s0 before');
+  assert.equal(camera(scroll.start).zoom, 1, 'the scroll starts at rest');
+  assert.equal(camera((scroll.start + scroll.end) / 2).zoom, 1, 'plays at rest');
+  assert.equal(camera(scroll.end).zoom, 1, 'and ends at rest');
+  assert.ok(camera(plan.steps[3].act).zoom > 1, 's3 is pushed at its act');
+});
+
+test('the review plans a studio walk after a statement with the same pushes as the render', () => {
+  const data = handTake([30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [760, 420, 120, 60]], { textPx: 4 });
+  const walk = AUTO(data);
+  const film = { ...walkFilm(walk, { look: 'studio' }), shots: [{ id: 'a', show: 'statement', say: 'Hello there.' }, walk] };
+  const prepared = { w: data };
+  const timeline = buildTimeline(film, { fps: FPS, prepared });
+  const canvas = canvasOf(film.format);
+  const ctx = shotContext({ film, index: 1, timeline, canvas, measure, assets: new Map(), viralInsets: viralOf(canvas), prepared });
+  const cut = resolveShotCut(film, 1, { look: lookOfShot(film, 1) });
+  assert.ok(cut !== null && cut.dur > 0, `studio picks a timed cut into the walk: ${JSON.stringify(cut)}`);
+  const rendered = walkSetup({ ...walk, cut: explicitCut(cut) }, ctx).planned.stops.filter((s) => s.id !== undefined);
+  const found = kindFindings(film, timeline, {}, prepared).filter((f) => f.message.includes('page text'));
+  assert.equal(found.length, 3);
+  found.forEach((f, i) => near(f.t, timeline.shots[1].start + rendered[i].land, `finding ${i}`));
+});
+
+test('withOpeningCut leaves a shot with an unknown cut as given and rethrows any other error', () => {
+  const walk = { id: 'w', show: 'walk', src: 't', steps: [{ id: 's0' }], cut: 'nope' };
+  const film = { ...walkFilm(walk, { look: 'studio' }), shots: [{ id: 'a', show: 'statement', say: 'Hi.' }, walk] };
+  const look = lookOfShot(film, 1);
+  assert.equal(withOpeningCut(walk, film, 1, { look }), walk, 'unknown cut: the shot stays');
+  const broken = { get: () => { throw new TypeError('boom'); }, has: () => true, names: () => [] };
+  assert.throws(() => withOpeningCut({ ...walk, cut: 'fade' }, film, 1, { look, cuts: broken }), /boom/);
 });
 
 test('a named stop keeps its place in shot.stops after an auto whole is inserted before it', () => {

@@ -132,7 +132,6 @@ function liftMove(keys, e, state, ctx, geo, look) {
 function studioStops(shot, ctx, { geo, plan }) {
   const look = kindData(ctx.look, 'walk');
   const keys = [{ t: 0, ...WHOLE }];
-  const pushed = new Set(); // the plan steps whose push moved the camera
   const failed = new Set(); // the plan steps whose push moved nothing
   let was = WHOLE;
   const lastId = shot.steps.at(-1).id;
@@ -147,9 +146,9 @@ function studioStops(shot, ctx, { geo, plan }) {
     const step = plan.steps[stop.step]; // undefined for a leading whole stop and for a stop on an id the shot lacks
     if (stop.to === 'whole') {
       const still = (flagged) => ({ ...head, land: step?.pull?.land ?? 0, start: step?.pull?.land ?? 0, zoom: was.zoom, wanted: 1, cap: Infinity, noRoom: true, flagged: named && flagged });
-      if (step?.pull === undefined || !pushed.has(stop.step)) return still(stop.step !== null && !failed.has(stop.step));
+      // by where the camera is, not by which step pushed: a push that moved nothing leaves the camera on the pose before it
+      if (step?.pull === undefined || samePose(was, WHOLE, ctx.canvas)) return still(stop.step !== null && !failed.has(stop.step));
       move(step.pull.start, step.pull.land, WHOLE);
-      pushed.delete(stop.step);
       return { ...head, land: step.pull.land, start: step.pull.start, zoom: 1, wanted: 1, cap: Infinity, noRoom: false, flagged: false };
     }
     const id = stop.to.slice(STEP_PREFIX.length);
@@ -165,7 +164,6 @@ function studioStops(shot, ctx, { geo, plan }) {
       return { ...unmoved(step.cam.land), wanted: pose.wanted, cap: pose.cap };
     }
     move(step.cam.start, step.cam.land, pose);
-    pushed.add(stop.step);
     return { ...head, id, land: step.cam.land, start: step.cam.start, zoom: pose.zoom, wanted: pose.wanted, cap: pose.cap, noRoom: false, flagged: false };
   });
   return { layer: keys.length > 1 ? keys : null, stops, lifts: [] };
