@@ -1,0 +1,37 @@
+// The `studio` look (experimental): a product walkthrough film. The take fills the frame on airy paper (a hairline sheet
+// with two soft lights), the camera pushes in to each step and rests between, one accent. It spreads keynote and
+// overrides only the ground, the type faces, the camera and the kinds: statement, number, end and walk, no other (the
+// look-level `strictKinds` refuses a shot of any kind it has no data for). Plain data; index.mjs freezes and registers it.
+import { keynote } from './keynote.mjs';
+
+const { product, ...end } = keynote.kinds.end; // the closing picture beside the line is keynote's own composition: studio's end has none
+const { lift, experimental, ...walk } = keynote.kinds.walk; // the lifted card is keynote's: the studio walk is full-bleed and pushes instead
+
+export const studio = {
+  ...keynote,
+  name: 'studio',
+  experimental: true,
+  summary: 'Product walkthrough film: the take fills the frame on airy paper, the camera pushes in to each step and rests between, one accent.',
+  fonts: {
+    display: { family: 'Geist Variable', weight: 700, width: 'normal' },
+    text: { family: 'Geist Variable', weight: 400, width: 'normal' },
+    label: { family: 'JetBrains Mono', weight: 400, width: 'normal' },
+  },
+  palette: { ...keynote.palette, paper: '#edeae4', ink: '#141414', ink2: '#5e594f', accent: '#c8412f', accent2: '#5e594f', rule: '#d6d1c7', card: '#faf9f6' },
+  field: { field: 'sheet', params: { cell: 48, alpha: 0.045, warm: 0.07 } },
+  camera: { drift: 0, style: 'locked' }, // at zoom 1 the take is exactly canvas-wide: any drift shows ground
+  strictKinds: true,
+  post: { grain: 0, halftone: 0, bloom: 0 },
+  kinds: {
+    statement: keynote.kinds.statement,
+    number: { labelFace: 'text' },
+    end: { ...end, sweep: false },
+    walk: {
+      ...walk, experimental: true, pushes: true, autoStops: true, frame: 'bleed',
+      timing: { move: 0.9, establish: 1.0, resultHold: 0.6, glideWithin: 2.0 },
+      pushPad: 60, snap: 0.1,
+      context: { width: 0.55, height: 0.45, boxMargin: 1 }, // no `last`: in bleed, keynote's 0.99 width is zoom ~1.01, a push that moves nothing
+      cursor: { size: 0.03, arc: 0.14, arcMax: 60, sizePower: 0.55 },
+    },
+  },
+};

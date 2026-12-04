@@ -25,6 +25,7 @@ import { ledger } from './ledger.mjs';
 import { poster } from './poster.mjs';
 import { keynote } from './keynote.mjs';
 import { marker } from './marker.mjs';
+import { studio } from './studio.mjs';
 
 /**
  * A move in a look's motion grammar. `dur` is seconds; `dist` is a travel in units; `step` (fps) makes a hand
@@ -70,6 +71,8 @@ import { marker } from './marker.mjs';
  *   with kinds.statement.entrance
  * @property {Record<string, { experimental?: boolean, experimentalTypes?: string[] }>} [kinds]  see below; a kind entry
  *   with `experimental: true` parks the kind in this look (isParkedKind), `chart.experimentalTypes` parks chart types
+ * @property {boolean} [strictKinds]  true: a shot of a kind that reads no look data (statement, number, clipping, free)
+ *   needs a `kinds` entry here too, or checkShot (scripts/v2/spec.mjs) refuses it with kindSupportProblems (studio)
  * @property {number} wordStagger  seconds between words that have no spoken time; 0 means words follow their spoken times
  * @property {{ drift: number, style: 'desk' | 'locked' }} camera  drift is a travel in units
  * @property {string[]} cuts  the cuts a film in this look may name: registered cut names (every shipped look lists all)
@@ -522,6 +525,6 @@ if (!looks.names.hidesExperimental) {
 /** Every registered look's name, the experimental ones included (--list looks --all). */
 export const allLookNames = () => registries.looks.names.all();
 
-for (const definition of [desk, pop, cosmos, ledger, poster, keynote, marker]) {
+for (const definition of [desk, pop, cosmos, ledger, poster, keynote, marker, studio]) {
   if (!registries.looks.has(definition.name)) registries.looks.add(definition.name, deepFreeze(definition));
 }
