@@ -1,6 +1,7 @@
 // What the review says about a walk shot (the kind's `review` hook; creative advice, never mechanical): page text too
 // small at its stop (with the take's own resolution named when it stopped the push), a step whose action leaves the frame,
-// a take step the shot jumps across, and a stop that has no room to move or cannot land. It reads the same setup the expansion
+// a take step the shot jumps across, a stop that has no room to move or cannot land, and (in bleed) a take cropped to fill the
+// frame. It reads the same setup the expansion
 // does (walk-layout.mjs walkSetup) from the prepared take, so it says nothing without one. Pure and DOM-free.
 import { pointThroughCamera } from '../graph/camera.mjs';
 import { unitOf } from '../units.mjs';
@@ -68,10 +69,21 @@ const stopFindings = (setup) => setup.planned.stops.flatMap((s) => {
   return [];
 });
 
+const ASPECT_SLACK = 0.01; // a take within 1% of the film's shape is not reported
+
+// In bleed, a take of another shape than the canvas is cut at its bottom (or its sides): the share of that side out of frame.
+function cropFindings(setup, canvas) {
+  const { frame, image, viewport } = setup.geo;
+  if (frame !== 'bleed' || Math.abs(viewport.width / viewport.height / (canvas.w / canvas.h) - 1) <= ASPECT_SLACK) return [];
+  const tall = image[3] > canvas.h;
+  const lost = Math.round((1 - (tall ? canvas.h / image[3] : canvas.w / image[2])) * 100);
+  return [{ path: 'frame', at: 0, message: `the take is ${viewport.width}x${viewport.height} page px, not the film's shape: frame "bleed" fills the frame from the take's top, so ${lost}% of its ${tall ? 'height' : 'width'} is out of frame` }];
+}
+
 /** The findings of walk shot `shot` for review ctx `ctx` ({ look, canvas, timing, at, prepared, mode, viralInsets }): [{ path, at, message }]. */
 export function walkReview(shot, ctx) {
   if (!ctx.prepared || !ctx.look?.kinds?.walk) return [];
   const full = { ...ctx, unit: unitOf(ctx.canvas), captions: false };
   const setup = walkSetup(shot, full);
-  return [...textFindings(setup, ctx.canvas), ...leaveFindings(shot, setup, full), ...jumpFindings(shot, ctx.prepared), ...stopFindings(setup)];
+  return [...cropFindings(setup, ctx.canvas), ...textFindings(setup, ctx.canvas), ...leaveFindings(shot, setup, full), ...jumpFindings(shot, ctx.prepared), ...stopFindings(setup)];
 }

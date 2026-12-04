@@ -35,7 +35,7 @@ is clamped or repaired. The error is at `shots[<i>].src` and names the take fiel
 | `show` | `"walk"` | Required |
 | `src` | string | Required. The take folder, relative to the film's folder |
 | `steps` | 1 to 40 of `{ id, at? }` | Required. The take steps this shot plays, in the take's order. `id` is a take step id; `at` an anchor |
-| `frame` | `browser` (default), `window`, `none` | The frame the picture is drawn in |
+| `frame` | `browser` (default), `window`, `none`, `bleed` | The frame the picture is drawn in. `bleed` fills the canvas with no window, chrome or shadow; it is the default in the experimental `studio` look (Limits) |
 | `stops` | 0 to 12 of `{ to, at? }` | Camera stops. `to` is `whole`; `step:<id>` is refused for now (Stops) |
 | `lift` | 0 to 4 of `{ step, at? }` | Lift the step's box out of the picture |
 | `title` | string, 1 to 40 characters | The browser frame's title |
@@ -200,6 +200,12 @@ grey cover at any zoom. Walk stops make no sound in this phase. The longer list:
 The window is as large as fits the room at the look's `wideShare` (0.88 of the room's width): for a 16:9 take on the gate films the room's
 height (the look's grid margin) is what limits it, at 63% of the frame's width in `keynote` and 67% in `desk`, so a wider `wideShare`
 changes nothing until the take is wider than 16:9.
+
+`frame: "bleed"` is the default in `studio` and may be set on a shot in any look with a still camera. The take is scaled to cover the
+canvas, centred across and anchored at its top, so a take of another shape than the film is cropped from its top: a 4:3 take in a
+16:9 film loses the bottom 25% of its height. The review says so (`the take is 960x720 page px, not the film's shape: ...`);
+record the take at the film's shape to lose nothing. A look whose camera drifts (`keynote`, `desk`) refuses it:
+`frame "bleed" needs a still camera; look "<name>" drifts`, at `frame`. The picture is as large as the canvas, so `wideShare` does not apply.
 
 Known limits the engine cannot fix (the take or the product decides them):
 

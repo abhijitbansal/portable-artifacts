@@ -1,4 +1,5 @@
-// How the `walk` kind lays out (walk.mjs registers it): a take drawn in the screen kind's browser chrome. The picture is one
+// How the `walk` kind lays out (walk.mjs registers it): a take drawn in the screen kind's browser chrome (or, in `bleed`, filling
+// the canvas with no frame at all: bleedImage). The picture is one
 // `image` node on the take's frames (props.video: { count }, its `frame` track the walk frame track), so every picture of
 // the product is a frame of the take, drawn as stored. A page point maps onto the drawn picture by
 // [ix + x / viewport.width * iw, iy + y / viewport.height * ih], and so does each step's box. walkSetup is what the
@@ -15,8 +16,17 @@ import { walkPlan, walkFrameTrack, liftSpans } from './walk-time.mjs';
 const HALF = 2;
 const CHROME_FADE = 0.25; // s: the chrome texts leave as the first push begins, so none is cut at the frame's edge
 
-/** The frame a walk shot is drawn in. */
-export const walkFrame = (shot) => shot.frame ?? 'browser';
+/** The frame a walk shot is drawn in: its own `frame`, else the look's (`data` is look.kinds.walk), else the browser. */
+export const walkFrame = (shot, data) => shot.frame ?? data?.frame ?? 'browser';
+
+/**
+ * [x, y, w, h]: a picture drawn in `canvas` ({ w, h }) to cover it, as `frame: "bleed"` does: scaled by the larger of the two
+ * ratios, centred across and anchored at its top (a take of another shape loses the bottom or the sides, never the top).
+ */
+export function bleedImage(picture, canvas) {
+  const s = Math.max(canvas.w / picture.width, canvas.h / picture.height);
+  return [(canvas.w - picture.width * s) / HALF, 0, picture.width * s, picture.height * s];
+}
 
 /** [{ step, at?, hold }]: the shot's lifts with the look's hold seconds, what `walkPlan` and `walkMinSeconds` take. */
 export const liftsOf = (shot, look) => (shot.lift ?? []).map((l) => ({ step: l.step, at: l.at, hold: look?.kinds?.walk?.lift?.hold ?? 0 }));
@@ -28,6 +38,14 @@ function cutTo(image, [x, y, w, h]) {
   return right > left && bottom > top ? [left, top, right - left, bottom - top] : null;
 }
 
+// The picture as large as fits the room at the look's wide share, framed in `frame`.
+function framedImage(frame, ctx, picture) {
+  const { unit, data } = ctx;
+  const room = roomOf(ctx);
+  const space = { ...room, x: room.x + (room.w * (1 - data.wideShare)) / HALF, w: room.w * data.wideShare };
+  return fitFramed(frame, unit, picture, space);
+}
+
 /**
  * The picture's place and the maps onto it: { frame, image, outer, picture, viewport, mapPoint, mapBox, stepBoxes }.
  * `image` is the drawn picture [x, y, w, h], as large as fits the room at the look's wide share; `outer` the frame around
@@ -37,17 +55,16 @@ function cutTo(image, [x, y, w, h]) {
  */
 export function walkGeometry(shot, ctx, prepared) {
   const { unit, data } = ctx;
-  const frame = walkFrame(shot);
-  const room = roomOf(ctx);
-  const space = { ...room, x: room.x + (room.w * (1 - data.wideShare)) / HALF, w: room.w * data.wideShare };
+  const frame = walkFrame(shot, data);
   const picture = { width: prepared.width, height: prepared.height };
-  const image = fitFramed(frame, unit, picture, space);
+  const image = frame === 'bleed' ? bleedImage(picture, ctx.canvas) : framedImage(frame, ctx, picture);
   const { viewport } = prepared;
   const mapPoint = ({ x, y }) => [image[0] + (x / viewport.width) * image[2], image[1] + (y / viewport.height) * image[3]];
   const mapBox = (b) => cutTo(image, [...mapPoint(b), (b.width / viewport.width) * image[2], (b.height / viewport.height) * image[3]]);
   const takeSteps = new Map(prepared.steps.map((s) => [s.id, s]));
   const stepBoxes = new Map(shot.steps.map(({ id }) => [id, takeSteps.get(id)?.box ? mapBox(takeSteps.get(id).box) : null]));
-  return { frame, image, outer: outerOf(frame, unit, image), picture, viewport, mapPoint, mapBox, stepBoxes };
+  const outer = frame === 'bleed' ? image : outerOf(frame, unit, image);
+  return { frame, image, outer, picture, viewport, mapPoint, mapBox, stepBoxes };
 }
 
 /**
@@ -81,7 +98,7 @@ export function walkLayout(shot, ctx, { geo, plan, look, data, planned }) {
   const { frame, image } = geo;
   const content = node('image', `${shot.id}.screen.image`, { src: shot.src, w: image[2], h: image[3], x: image[0], y: image[1], video: { count: data.names.length } }, { tracks: { frame: walkFrameTrack(plan, data) } });
   const pushAt = planned.stops.find((s) => !s.dropped && !s.noRoom && s.zoom > 1)?.start;
-  const children = fadingChrome(shot, frameNodes(shot, ctx, { frame, image, data: look, content }), pushAt);
+  const children = frame === 'bleed' ? [content] : fadingChrome(shot, frameNodes(shot, ctx, { frame, image, data: look, content }), pushAt);
   const boxes = { screen: geo.outer, image, ...Object.fromEntries([...geo.stepBoxes].map(([id, box]) => [`step:${id}`, box ?? image])) };
   return { nodes: [node('group', `${shot.id}.screen`, {}, { children })], boxes, camera: planned.layer === null ? [] : [planned.layer] };
 }

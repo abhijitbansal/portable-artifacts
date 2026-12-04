@@ -11,7 +11,7 @@ import { FORMATS } from '../formats.mjs';
 import { didYouMean } from '../../shared/errors.mjs';
 import { fieldNode, placeDevices, deviceCamera, NOT_BLANK, assertNoBlanks, unmarked } from './shared.mjs';
 import { layeredCamera } from '../graph/camera.mjs';
-import { defaultCamera } from './camera.mjs';
+import { defaultCamera, driftReach } from './camera.mjs';
 import { STEP_PREFIX } from './walk-camera.mjs';
 import { cursorNodes } from './walk-cursor.mjs';
 import { liftNodes } from './walk-lift.mjs';
@@ -28,7 +28,7 @@ const TITLE_MAX = 40;
 const ID_PATTERN = '^[a-z][a-z0-9-]{0,39}$';
 const STOP_PATTERN = `^(whole|${STEP_PREFIX}[a-z][a-z0-9-]{0,39})$`;
 const END_FORM = /^end(?:[+-].*)?$/;
-const WALK_FRAMES = Object.freeze(['browser', 'window', 'none']);
+const WALK_FRAMES = Object.freeze(['browser', 'window', 'none', 'bleed']);
 const WIDE_FRAME = 'walk needs a wide frame (16:9) for now';
 const RECORDED = 'walk cannot play in a film narrated by one recording: its shots cannot stretch to their steps; use a made voice, or no voice';
 
@@ -114,8 +114,12 @@ const PUSH_PARKED = 'a stop onto a step is parked: a push can cut the page\'s ro
 const pushProblems = (shot, look) => (!supportsKind(look, KIND) || kindData(look, KIND).pushes === true ? []
   : (shot.stops ?? []).flatMap((stop, i) => (stop.to === 'whole' ? [] : [{ path: `stops.${i}.to`, message: PUSH_PARKED }])));
 
+// Bleed draws the take over the whole canvas, so a drifting camera would show ground at its edge: only a still look may use it.
+const bleedProblems = (shot, look) => (shot.frame === 'bleed' && look && driftReach(look, 1) > 0
+  ? [{ path: 'frame', message: `frame "bleed" needs a still camera; look "${look.name}" drifts` }] : []);
+
 function shotProblems(shot, { look, at, format, recording } = {}) {
-  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...endProblems(shot), ...pushProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
+  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...bleedProblems(shot, look), ...endProblems(shot), ...pushProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
 }
 
 // `walkMinSeconds` with the look's lifts; a shot whose anchors do not parse has no minimum (the validator says so).
