@@ -222,8 +222,12 @@ test('--promo --format 16:9 --out: a wide promo under a new name, accepted by ma
   const body = JSON.parse(r.stdout);
   const promo = JSON.parse(fs.readFileSync(out, 'utf8'));
   assert.equal(promo.format, '16:9');
+  assert.equal(promo.look, 'studio', 'the demo names no look, so the wide promo is the studio promo');
+  const walk = promo.shots.find((s) => s.show === 'walk');
+  assert.ok(walk, 'the studio promo plays walk clips');
   assert.deepEqual({ ok: body.ok, file: body.file, format: body.format, shots: body.shots }, { ok: true, file: out, format: '16:9', shots: promo.shots.length });
-  assert.deepEqual(body.uses, [{ id: 'walk', steps: stepsOf(promo) }]);
+  assert.deepEqual(body.uses, [{ id: 'walk', steps: 2 }]);
+  assert.equal(walk.steps.length, 2);
   assert.ok(Array.isArray(body.notes));
   assert.equal(body.next, `node ${MAKE} ${out} --json`);
   assert.equal(body.notice, null);

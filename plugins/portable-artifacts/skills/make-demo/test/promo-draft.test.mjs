@@ -1,9 +1,17 @@
 // draftPromo on hand-made inputs: shot order, the screen stills and their parts, the options, the limits, and the refusals. No frame is opened.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { draftPromo, PROMO_STEPS_MAX } from '../scripts/lib/promo-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { Refused } from '../scripts/lib/demo-out.mjs';
+import { STUDIO_NOTE } from '../scripts/lib/schema.mjs';
+import { recapShot } from '../scripts/lib/promo-recap.mjs';
+
+const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { parseSay } = await import(pathToFileURL(path.join(SKILL, '..', 'make-motion', 'engine', 'script', 'say.mjs')).href);
+const sentences = (say) => parseSay(say).tokens.filter((t) => t.sentenceEnd).length;
 
 const START = 'https://shop.example.test/';
 const VIEW = { width: 960, height: 540 };
@@ -63,11 +71,11 @@ test('a screen shot is the settled frame of its step in the take folder, the win
 });
 
 test('no screen shot has a title: keynote at 9:16 makes a titled screen one whole card with no enlarged part', () => {
-  for (const format of ['9:16', '16:9']) for (const s of screens(promo(FULL, {}, { format }).film)) assert.equal(Object.hasOwn(s, 'title'), false, s.id);
+  for (const format of ['9:16', '16:9']) for (const s of screens(promo({ ...FULL, look: 'keynote' }, {}, { format }).film)) assert.equal(Object.hasOwn(s, 'title'), false, s.id);
 });
 
 test('format 16:9 is kept and grows the part to its own minimum', () => {
-  const { film } = promo(FULL, {}, { format: '16:9' });
+  const { film } = promo({ ...FULL, look: 'keynote' }, {}, { format: '16:9' });
   assert.equal(film.format, '16:9');
   assert.ok(screens(film)[0].regions.part[2] * 960 >= 480 - 0.1);
 });
@@ -268,6 +276,95 @@ test('a step showing the same picture and part as the step before it is left out
   const { film, notes } = promo(FULL, { steps }, {}, rows);
   assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [FRAMES[1], FRAMES[4]]);
   assert.ok(notes.some((n) => n === 'step buy left out: it shows the same picture as step card'), notes.join('|'));
+});
+
+// ---- The 16:9 studio promo ----
+
+const WIDE = { format: '16:9' };
+const walksOf = (film) => film.shots.filter((s) => s.show === 'walk');
+
+test('a 16:9 promo with no look is the studio promo: hook, walk excerpts of at most 2 steps with a spot, a chapter card between, the close', () => {
+  const { film, notes } = promo(FULL, {}, WIDE);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-b', 'uc-b', 'close']);
+  const walks = walksOf(film);
+  for (const w of walks) {
+    assert.ok(w.steps.length <= 2, w.id);
+    assert.equal(w.frame, 'bleed');
+    assert.deepEqual(w.spot, [{ step: w.steps.at(-1).id }]);
+    assert.equal(sentences(w.say), w.steps.length, w.say);
+    assert.equal(w.src, 'take-3');
+  }
+  assert.deepEqual(walks.map((w) => w.steps.map((s) => s.id)), [['card', 'buy'], ['field']]);
+  assert.deepEqual(film.shots[2], { id: 'ch-b', show: 'statement', say: 'Check the cart' });
+  assert.equal(film.look, 'studio');
+  assert.equal(film.format, '16:9');
+  assert.equal(film.accent, '#1f6feb');
+  assert.equal(film.cut, 'cut');
+  assert.equal(film.captions, true);
+  assert.equal(film.sound, 'on');
+  assert.deepEqual(film.voice, { name: 'af_heart' });
+  assert.deepEqual(film.music, { bed: 'pulse' });
+  assert.equal(film.shots.some((s) => s.show === 'screen' || s.show === 'free'), false);
+  assert.equal(film.shots.some((s) => Object.hasOwn(s, 'cut')), false, 'the seams come from the film cut');
+  assert.equal(notes[0], STUDIO_NOTE);
+});
+
+test('the studio promo has no opening or ending shots when the demo has none, and uses lists the excerpt lengths', () => {
+  const { film, uses, notes } = promo(baseSpec(), {}, WIDE);
+  assert.deepEqual(film.shots.map((s) => s.id), ['uc-a', 'ch-b', 'uc-b']);
+  assert.deepEqual(uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 1 }]);
+  assert.ok(notes.some((n) => /no opening/.test(n)) && notes.some((n) => /no ending/.test(n)), notes.join('|'));
+});
+
+test('a use case with more than 2 usable steps is cut to its first 2 with a note; share and the 6-step cap do not apply', () => {
+  const { spec, rows, steps } = many(8);
+  const { film, notes, uses } = promo(spec, { steps }, WIDE, rows);
+  assert.deepEqual(walksOf(film)[0].steps.map((s) => s.id), ['s0', 's1']);
+  assert.deepEqual(uses, [{ id: 'a', steps: 2 }]);
+  assert.ok(notes.includes('use case a: the studio promo plays its first 2 steps'), notes.join('|'));
+  assert.equal(notes.some((n) => /at most 6/.test(n)), false);
+  assert.equal(promo(FULL, {}, WIDE).notes.some((n) => /plays its first/.test(n)), false, 'a has 2 usable steps: no note');
+});
+
+test('a use case with no boxed step is left out of the studio promo; none at all is refused', () => {
+  const rows = ROWS.map((r) => (r.id === 'field' ? row('field', 'b', { do: 'goto', target: null, control: null, address: START }) : r));
+  const steps = STEPS.map((s) => (s.id === 'field' ? goto('field') : s));
+  const { film, notes } = promo(FULL, { steps }, WIDE, rows);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-c', 'uc-c', 'close']);
+  assert.ok(notes.includes('use case b left out: the take has no step of it with a box on screen'), notes.join('|'));
+  const none = STEPS.map((s) => ({ ...s, hasBox: false, box: null }));
+  assert.throws(() => promo(FULL, { steps: none }, WIDE), (e) => e instanceof Refused && /a promo needs at least one step with a box on screen; the chosen use cases have none/.test(e.message));
+});
+
+test('a 16:9 promo with look keynote or desk keeps the stills form', () => {
+  for (const look of ['keynote', 'desk']) {
+    const { film } = promo({ ...FULL, look }, {}, WIDE);
+    assert.equal(film.look, look);
+    assert.ok(screens(film).length > 0, look);
+    assert.equal(walksOf(film).length, 0, look);
+    assert.equal(Object.hasOwn(film, 'voice'), false, look);
+    assert.equal(Object.hasOwn(film, 'cut'), false, look);
+  }
+});
+
+test('a 9:16 promo of a studio demo uses keynote and says so; with no look there is no such note', () => {
+  const studio = promo({ ...FULL, look: 'studio' });
+  assert.equal(studio.film.look, 'keynote');
+  assert.ok(studio.notes.includes('the 9:16 promo is drawn in keynote: studio draws no stills'), studio.notes.join('|'));
+  const recap = studio.film.shots.find((s) => s.id === 'recap');
+  const viewport = { width: 960, height: 540 };
+  const keynote = recapShot(screens(studio.film), { format: '9:16', viewport, look: 'keynote', accent: '#1f6feb' });
+  assert.equal(recap.background, keynote.background, 'the recap is drawn on keynote paper');
+  assert.notEqual(recap.background, recapShot(screens(studio.film), { format: '9:16', viewport, look: 'studio', accent: '#1f6feb' }).background);
+  assert.equal(promo(FULL).notes.some((n) => /drawn in keynote/.test(n)), false);
+  assert.equal(promo({ ...FULL, look: 'desk' }).notes.some((n) => /drawn in keynote/.test(n)), false);
+  assert.equal(promo({ ...FULL, look: 'desk' }).film.look, 'desk');
+});
+
+test('--uses picks the studio excerpts in that order', () => {
+  const { film, uses } = promo(FULL, {}, { ...WIDE, uses: ['b', 'a'] });
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-b', 'ch-a', 'uc-a', 'close']);
+  assert.deepEqual(uses, [{ id: 'b', steps: 1 }, { id: 'a', steps: 2 }]);
 });
 
 test('the same picture with another box, or the same box on another picture, is kept', () => {

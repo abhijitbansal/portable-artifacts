@@ -1,12 +1,16 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
+// At 16:9 with the studio look (the default there) it is the studio promo instead: the hook, a directed `walk` of the first 2 usable steps of each chosen use case
+// (a chapter card between), the close, with the made voice and the pulse bed (see studioPromo). Everything below is the stills form: every other format and look,
+// drawn in keynote or desk (studio draws no stills).
 // It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
 // readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. The first two use cases that have a usable step are used (or the
 // ones --uses names), at most 6 steps in all, shared between the two (up to 3 each, then the free slots go to whichever has more). Page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
 // typed value is written. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
-import { DEFAULT_LOOK } from './schema.mjs';
+import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
-import { problems } from './film-draft.mjs';
+import { sayLine, sayable } from './say-line.mjs';
+import { VOICE, problems, withoutCut } from './film-draft.mjs';
 import { skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
@@ -17,7 +21,9 @@ export const PROMO_USES_MAX = 2;
 const ECHO_MAX = 40;
 const STEP_HOLD = 2.5;
 const MUSIC = { bed: 'pulse' }; // drift's open-fifth pad reads as ominous under a short promo; pulse is a light kick and tick
-const NO_STEPS = 'a promo needs at least one step with a box on screen; the chosen use cases have none';
+const STUDIO_STEPS = 2; // the studio promo plays the first 2 usable steps of each use case
+const KEYNOTE_STILLS_NOTE = 'the 9:16 promo is drawn in keynote: studio draws no stills';
+const NO_STEPS ='a promo needs at least one step with a box on screen; the chosen use cases have none';
 
 const refuse = (path, message) => new Refused({ path, message });
 
@@ -121,6 +127,50 @@ function screenShots(steps, { take, hasHook }) {
   }));
 }
 
+/** The hook, opening-facts, take-stopped and ending notes, the same in both forms. */
+function closingNotes({ spec, take, hasHook, closes }) {
+  const notes = [];
+  if (!hasHook) notes.push('demo.json has no opening: the promo has no hook');
+  else if ((spec.opening.facts ?? []).length > 0) notes.push("the opening's facts are left out of the promo: it keeps the hook only");
+  if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the promo uses the steps it finished`);
+  if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the promo has no closing card');
+  return notes;
+}
+
+// The studio form: per chosen use case, a walk of its first STUDIO_STEPS usable steps (a chapter card before every one but the first), spot on the last.
+// The seams come from the film's `cut`, so no shot carries one.
+function studioShots(excerpts, { rows, take, hasHook, closes, spec }) {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const src = take.dir.split(/[\\/]/).at(-1);
+  const walks = excerpts.flatMap(({ useCase, excerpt }, k) => [
+    ...(k > 0 ? [{ id: `ch-${useCase.id}`, show: 'statement', say: sayable(useCase.title) }] : []),
+    {
+      id: `uc-${useCase.id}`,
+      show: 'walk',
+      src,
+      frame: 'bleed',
+      say: excerpt.map(({ step }) => sayLine(byId.get(step.id))).join(' '),
+      steps: excerpt.map(({ step }) => ({ id: step.id })),
+      spot: [{ step: excerpt.at(-1).step.id }],
+    },
+  ]);
+  return [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...walks, ...(closes ? [withoutCut(endShot(spec))] : [])];
+}
+
+function studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, accent }) {
+  const excerpts = chosen.map(({ useCase, usable }) => ({ useCase, usable, excerpt: usable.slice(0, STUDIO_STEPS) }));
+  const notes = [STUDIO_NOTE, ...choiceNotes, ...skippedNotes(take)];
+  for (const { useCase, usable } of excerpts) {
+    if (usable.length > STUDIO_STEPS) notes.push(`use case ${useCase.id}: the studio promo plays its first ${STUDIO_STEPS} steps`);
+  }
+  notes.push(...closingNotes({ spec, take, hasHook, closes }));
+  const shots = studioShots(excerpts, { rows, take, hasHook, closes, spec });
+  const film = {
+    version: 2, mode: 'pro', look: 'studio', format: '16:9', ...(accent === undefined ? {} : { accent }), cut: HARD, captions: true, sound: 'on', voice: { ...VOICE }, music: { ...MUSIC }, shots,
+  };
+  return { film, notes, uses: excerpts.map(({ useCase, excerpt }) => ({ id: useCase.id, steps: excerpt.length })) };
+}
+
 /**
  * -> { film, notes, uses }; `uses` is [{ id, steps }], the steps the promo holds of each chosen use case. `spec` is a valid demo.json, `rows` its planRows rows, `scout` the parsed scout.json, `take` a readDemoTake result;
  * `options.format` is '9:16' (default) or '16:9', `options.uses` 1 or 2 use case ids. Throws a Refused (with { path, message } errors) for a take of
@@ -132,6 +182,10 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const { chosen, notes: choiceNotes } = choose({ spec, rows, take, format, uses });
   const all = chosen.flatMap((c) => c.usable);
   if (all.length === 0) throw refuse('take.steps', NO_STEPS);
+  const hasHook = spec.opening !== undefined;
+  const closes = spec.ending !== undefined || spec.rights === 'third-party';
+  const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
+  if (format === '16:9' && (spec.look ?? FILM_LOOK) === 'studio') return studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, accent });
   const shared = share(chosen);
   const steps = shared.flatMap((u) => u.kept);
   const left = shared.flatMap((u) => u.left);
@@ -141,14 +195,9 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
     const note = textNote(step, part, take.viewport, format);
     if (note !== null) notes.push(note);
   }
-  const hasHook = spec.opening !== undefined;
-  if (!hasHook) notes.push('demo.json has no opening: the promo has no hook');
-  else if ((spec.opening.facts ?? []).length > 0) notes.push("the opening's facts are left out of the promo: it keeps the hook only");
-  if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the promo uses the steps it finished`);
-  const closes = spec.ending !== undefined || spec.rights === 'third-party';
-  if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the promo has no closing card');
-  const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
-  const look = spec.look ?? DEFAULT_LOOK;
+  const look = stillsLook(spec);
+  if (spec.look === 'studio') notes.push(KEYNOTE_STILLS_NOTE);
+  notes.push(...closingNotes({ spec, take, hasHook, closes }));
   const screens = screenShots(steps, { take, hasHook });
   const recap = recapShot(screens, { format, viewport: take.viewport, look, accent });
   const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];

@@ -17,11 +17,13 @@ const SAY_MAX = 400;
 const LIFTABLE = new Set(['hover', 'show', 'type', 'select']); // a card, a field or a panel; a raised button reads badly
 // The default sound (owner's phase 4 trial): a made voice reads each shot's say and a calm bed sits under it; no synthesised cues. A walk
 // shot plays with a made voice, never with one recording (make-motion references/walk.md).
-const VOICE = { name: 'af_heart' };
+export const VOICE = { name: 'af_heart' };
 const MUSIC = { bed: 'drift' };
 
 const cut = (text, max) => [...text].slice(0, max).join('').trim();
-const withoutCut = ({ cut: _seam, ...shot }) => shot; // studio's seams come from the film's `cut`
+const HAS_WORD = /[\p{L}\p{N}]/u;
+const TRAILING_MARK = /[ ,'-]+$/;
+export const withoutCut = ({ cut: _seam, ...shot }) => shot; // studio's seams come from the film's `cut`
 
 /** The plan and fact problems of a draft ({ path, message } list); the promo reuses them. */
 export function problems({ spec, rows, scout, take }) {
@@ -61,9 +63,11 @@ function studioWalkShot({ id, steps, lines, src }) {
   };
 }
 
-// One sentence, no markup: the use case title through `sayable`, capitalised, ending in one `.`.
+// One sentence, no markup: the use case title through `sayable`, capitalised, ending in one `.`. A title with no letter or digit says the use
+// case id instead, and a trailing , ' or - (which `sayable` keeps) is dropped so the period does not follow it.
 function chapterCard(useCase) {
-  const title = sayable(useCase.title);
+  const named = HAS_WORD.test(useCase.title) ? useCase.title : useCase.id;
+  const title = sayable(named).replace(TRAILING_MARK, '');
   return { id: `ch-${useCase.id}`, show: 'statement', say: `${title.charAt(0).toUpperCase()}${title.slice(1)}.` };
 }
 

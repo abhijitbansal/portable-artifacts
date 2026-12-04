@@ -343,3 +343,20 @@ test('a chapter card\'s say is one sentence with no markup', () => {
   assert.equal(ch.say, 'Pay now 2 x y.');
   assert.equal(sentences(ch.say), 1);
 });
+
+function chapterOf(title, id = 'a') {
+  const spec = baseSpec({ ...FULL, look: undefined, useCases: [{ id, title, steps: [] }, FULL.useCases[1]] });
+  const rows = ROWS.map((r) => (r.useCase === 'a' ? { ...r, useCase: id } : r));
+  return draft(spec, { planKey: `demo-${planHash(spec, rows)}` }, rows).film.shots.find((s) => s.id === `ch-${id}`);
+}
+
+test('a chapter card\'s line drops trailing punctuation before its period', () => {
+  for (const [title, say] of [['Pay,', 'Pay.'], ['Pay, -', 'Pay.'], ['Pay \'', 'Pay.'], ['Sign-in:', 'Sign-in.'], ['Pay now;', 'Pay now.']]) {
+    assert.equal(chapterOf(title).say, say, title);
+  }
+});
+
+test('a chapter card for a title with no letter or digit says the use case id, not a placeholder', () => {
+  assert.equal(chapterOf('!!!', 'buy-now').say, 'Buy-now.');
+  assert.doesNotMatch(chapterOf('(*)', 'cart').say, /this step/i);
+});

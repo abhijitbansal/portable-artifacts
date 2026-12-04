@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { draftFilm } from '../scripts/lib/film-draft.mjs';
+import { draftPromo } from '../scripts/lib/promo-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { siblingDir } from '../scripts/lib/siblings.mjs';
 
@@ -66,9 +67,52 @@ test('make-motion accepts the studio draft, with and without voice, and refuses 
     assert.equal(quiet.code, 0, `no voice: ${quiet.stdout}${quiet.stderr}`);
 
     const lifted = structuredClone(film);
-    lifted.shots.find((s) => s.show === 'walk').lift = [{ step: 'hover' }];
+    const walk = lifted.shots.find((s) => s.show === 'walk');
+    assert.deepEqual(walk.spot, [{ step: 'hover' }]);
+    walk.lift = [{ step: 'search' }]; // not the spot step, so a lift-and-spot clash cannot be what refuses it
     const refused = await run(MAKE, [write('studio-lift.json', lifted), '--outline', '--json']);
     assert.equal(refused.code, 1, `the check is real: studio refuses a lift: ${refused.stdout}${refused.stderr}`);
+    assert.match(refused.stdout + refused.stderr, /draws no lift/, 'refused for the lift itself');
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('make-motion accepts the 16:9 studio promo, with and without voice (outline only)', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-studio-promo-'));
+  fs.cpSync(FIXTURE_TAKE, path.join(work, 'take-3'), { recursive: true });
+  try {
+    // Use case a plays tab and hover (not adjacent in the take), b plays search and add: an excerpt may skip the take's first step or one between.
+    const rows = ROWS.map((r) => ({ ...r, useCase: ['tab', 'hover'].includes(r.id) ? 'a' : 'b' }));
+    const spec = {
+      version: 1,
+      source: { url: START },
+      rights: 'own',
+      viewport: { width: 960, height: 540 },
+      useCases: [{ id: 'a', title: 'Browse the shop', steps: [] }, { id: 'b', title: 'Add a thing', steps: [] }],
+      opening: { hook: 'Adding is quick' },
+      ending: { ask: 'Try it today' },
+      brand: { name: 'Shop', accent: '#1f6feb' },
+    };
+    const frames = Array.from({ length: STEPS.length }, (_, i) => `${String(i).padStart(15, '0')}${i}.png`);
+    const steps = STEPS.map((s, i) => ({ ...s, settledIndex: i, startFrame: i + 1, actFrame: i + 1, boxMoved: false, box: s.hasBox ? { x: 100, y: 120, width: 200, height: 60 } : null, textPx: s.hasBox ? 20 : null }));
+    const take = { dir: path.join(work, 'take-3'), signedIn: false, stoppedAt: null, skipped: [], frames, viewport: { width: 960, height: 540 }, steps, planKey: `demo-${planHash(spec, rows)}` };
+    const { film, uses } = draftPromo({ spec, rows, scout: { pages: [{ url: START }] }, take }, { format: '16:9' });
+    assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-b', 'uc-b', 'close']);
+    assert.deepEqual(uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 2 }]);
+
+    const write = (name, value) => {
+      const file = path.join(work, name);
+      fs.writeFileSync(file, JSON.stringify(value));
+      return file;
+    };
+    const ok = await run(MAKE, [write('promo.json', film), '--outline', '--json']);
+    assert.equal(ok.code, 0, `${ok.stdout}${ok.stderr}`);
+    assert.equal(JSON.parse(ok.stdout).ok, true, ok.stdout);
+
+    const { voice, ...silent } = film;
+    const quiet = await run(MAKE, [write('promo-silent.json', silent), '--outline', '--json']);
+    assert.equal(quiet.code, 0, `no voice: ${quiet.stdout}${quiet.stderr}`);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
