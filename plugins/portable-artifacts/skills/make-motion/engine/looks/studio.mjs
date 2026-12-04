@@ -27,7 +27,7 @@ export const studio = {
     number: { labelFace: 'text' },
     end: { ...end, sweep: false },
     walk: {
-      ...walk, experimental: true, pushes: true, autoStops: true, frame: 'bleed',
+      ...walk, pushes: true, autoStops: true, frame: 'bleed',
       timing: { move: 0.9, establish: 1.0, resultHold: 0.6, glideWithin: 2.0, minRest: 0.5 },
       pushPad: 76, snap: 0.1, // pad, width and snap tuned on the gate film so no push hold slices a line of the fixture page
       context: { width: 0.69, height: 0.45, boxMargin: 1 }, // no `last`: in bleed, keynote's 0.99 width is zoom ~1.01, a push that moves nothing

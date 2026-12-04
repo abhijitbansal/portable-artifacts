@@ -20,7 +20,7 @@ lookContract('studio', {
   pairs: [['ink', 'paper', 4.5], ['ink2', 'paper', 4.5], ['accent', 'paper', 3]],
   banned: [['rule', 'paper']],
   kinds: ['statement', 'number', 'end', 'walk'],
-  parked: { walk: true },
+  parked: {},
   listed: false,
 });
 
