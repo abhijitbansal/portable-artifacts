@@ -68,8 +68,10 @@ make-demo simple: guard these two failures, no wider hardening.
   | wall `left to <origin>` (an expired SSO bouncing to its identity provider) | refuse: `NothingSaved` saying the page went to `<origin>`, likely a sign-in |
   | anything else (did not load, status 4xx, bot wall, could not be read) | save, and print `saved, but could not confirm the sign-in: <wall kind>` |
 
-- **login skips the check when its address is itself a sign-in path** (the same pattern `wall.mjs` uses for sign-in
-  redirects, exported as a helper): the check would land on the sign-in page by design. It then behaves as today.
+- **Both commands skip the check when the address is itself a sign-in path** (the same pattern `wall.mjs` uses for
+  sign-in redirects, exported as a helper): the check would land on the sign-in page by design. It then behaves as today.
+  (Owner approved the skip for login; extended to from-chrome at plan time, since the same reason holds and the existing
+  from-chrome tests start at `/login/`.)
 - from-chrome: the existing `liveBrowsers` check already runs before anything starts; the check visit is the only headless
   browser of the command and starts after Chrome is disconnected.
 - login: the check runs in a headless browser launched after the visible one closes, so no second window flashes.
