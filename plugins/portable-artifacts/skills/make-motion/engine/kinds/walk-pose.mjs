@@ -17,10 +17,11 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /**
  * The region a step stop frames: `box` grown to at least `share` of the picture's width (and `heightShare` of its height,
  * `share` too when not given; a box already larger stays as it is), centred on the box and clamped inside `image`
- * ([x, y, w, h]).
+ * ([x, y, w, h]). `boxMargin` (in box heights, 0 for none) keeps that many box heights above and below the box: the region is
+ * at least the box plus that margin on both sides, so a line of text the box sits among is not cut at the frame's edge.
  */
-export function contextRegion([ix, iy, iw, ih], [bx, by, bw, bh], share, heightShare = share) {
-  const w = Math.min(iw, Math.max(bw, share * iw)), h = Math.min(ih, Math.max(bh, heightShare * ih));
+export function contextRegion([ix, iy, iw, ih], [bx, by, bw, bh], share, heightShare = share, boxMargin = 0) {
+  const w = Math.min(iw, Math.max(bw, share * iw)), h = Math.min(ih, Math.max(bh * (1 + HALF * boxMargin), heightShare * ih));
   return [clamp(bx + bw / HALF - w / HALF, ix, ix + iw - w), clamp(by + bh / HALF - h / HALF, iy, iy + ih - h), w, h];
 }
 
@@ -68,10 +69,10 @@ function centred(ctx, [cx, cy], zoom, { at, snap }) {
 /**
  * The pose of a step stop on `box`: { x, y, zoom, wanted, cap }. `wanted` is the fit of the context region (`share` of the
  * picture's width, `heightShare` of its height) inside `pad` px, `cap` the take's native zoom and `zoom` the one between 1
- * and the cap; an edge within `snap` of the picture's snaps onto it (clampPan). `geo` is { image, picture }.
+ * and the cap; an edge within `snap` of the picture's snaps onto it (clampPan). `boxMargin` is contextRegion's. `geo` is { image, picture }.
  */
-export function stepPose(ctx, geo, box, { share, heightShare = share, pad, snap = 0, at }) {
-  const region = contextRegion(geo.image, box, share, heightShare);
+export function stepPose(ctx, geo, box, { share, heightShare = share, boxMargin = 0, pad, snap = 0, at }) {
+  const region = contextRegion(geo.image, box, share, heightShare, boxMargin);
   const cap = nativeZoom(geo.picture, geo.image);
   const wanted = fitZoom(region, ctx.canvas, pad);
   const zoom = clamp(wanted, 1, Math.max(1, cap));

@@ -17,6 +17,8 @@ import { expandWalk, handShot, handTake, reviewCtx, walkFilm } from './helpers/w
 const near = (actual, wanted, label) => assert.ok(Math.abs(actual - wanted) < 1e-9, `${label}: ${actual} is not ${wanted}`);
 const THREE = () => handTake([30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [760, 420, 120, 60]]);
 const AUTO = (data, extra = {}) => handShot(data, { steps: [{ id: 's0' }, { id: 's1', at: 4 }, { id: 's2', at: 8 }], ...extra });
+// s2 at 9 s: s1's pull-back lands at 6.77 s, so the camera rests 1.33 s at zoom 1 before s2's push (at 8 s it would rest 0.33 s: a glide)
+const AUTO_REST = (data) => AUTO(data, { steps: [{ id: 's0' }, { id: 's1', at: 4 }, { id: 's2', at: 9 }] });
 const LEAD = 2 / 30; // each step acts on its third frame
 const s0Held = (plan) => plan.steps[0].end; // the second the first step's result shows
 
@@ -28,7 +30,7 @@ function setupOf(shot, data) {
 
 test('studio auto stops: a push per boxed step, a glide when the next push starts within 2.0 s, a whole otherwise and at the end', () => {
   const data = THREE();
-  const { plan } = setupOf(AUTO(data), data);
+  const { plan } = setupOf(AUTO_REST(data), data);
   assert.deepEqual(plan.stops.map((s) => s.to), ['step:s0', 'step:s1', 'whole', 'step:s2', 'whole']);
   assert.ok(plan.stops.every((s) => s.auto === true));
   assert.deepEqual(plan.stops.map((s) => s.step), [0, 1, 1, 2, 2]);
@@ -58,11 +60,24 @@ test('a glide sets off 0.6 s after the step\'s last frame', () => {
 
 test('a pull-back starts 0.6 s after the step\'s last frame and lands 0.9 s later; the camera rests at zoom 1 until the next push', () => {
   const data = THREE();
-  const { plan, out, planned } = setupOf(AUTO(data), data);
+  const { plan, out, planned } = setupOf(AUTO_REST(data), data);
   const s1 = plan.steps[1];
   near(s1.pull.start, s1.end + 0.6, 's1 pull starts');
   near(s1.pull.land, s1.end + 0.6 + 0.9, 's1 pull lands');
   assert.equal(walkCamera(out.ctx, planned)(7.0).zoom, 1);
+});
+
+test('auto: a pull-back that would leave under 0.5 s at zoom 1 glides instead', () => {
+  const data = THREE();
+  const s0End = 1.9 - LEAD + 1;
+  // the gap from s0's end to s1's start is 2.567 s: past glideWithin (2.0 s), but the pull-back (0.6 + 0.9 s) would leave 0.167 s at rest
+  const short = setupOf(AUTO(data, { steps: [{ id: 's0' }, { id: 's1', at: s0End + 2.567 }, { id: 's2', at: 30 }] }), data).plan;
+  assert.equal(short.steps[0].pull, undefined, 's0 glides to s1: no pull-back');
+  assert.deepEqual(short.stops.slice(0, 2).map((s) => s.to), ['step:s0', 'step:s1']);
+  // a gap that leaves 0.6 s at rest still pulls back
+  const long = setupOf(AUTO(data, { steps: [{ id: 's0' }, { id: 's1', at: s0End + 3.0 }, { id: 's2', at: 30 }] }), data).plan;
+  assert.notEqual(long.steps[0].pull, undefined, 's0 pulls back: 0.6 s at rest');
+  assert.ok(long.steps[1].cam.start - long.steps[0].pull.land >= 0.5 - 1e-9, 'at least 0.5 s at zoom 1 before the next push');
 });
 
 test('a push that can land in time does not stretch', () => {
@@ -176,6 +191,15 @@ test('named stops: a scroll step between two pushes plays at zoom 1', () => {
   assert.equal(camera((s1.start + s1.end) / 2).zoom, 1, 'and plays at rest');
   assert.deepEqual(planned.stops.map((s) => s.to), ['step:s0', 'whole', 'step:s2'], 'the pull-back is kept as a stop');
   assert.ok(camera(plan.steps[2].act).zoom > 1, 's2 is pushed at its act');
+});
+
+test('a named stop keeps its place in shot.stops after an auto whole is inserted before it', () => {
+  const data = THREE();
+  data.steps[1] = { ...data.steps[1], do: 'scroll', box: null, pointer: null };
+  const shot = handShot(data, { steps: [{ id: 's0', at: 3 }, { id: 's1', at: 4 }, { id: 's2', at: 12 }], stops: [{ to: 'step:s0' }, { to: 'step:s2' }] });
+  const { planned } = setupOf(shot, data);
+  assert.equal(planned.stops.length, 3, 'an auto whole sits between the two named stops');
+  assert.deepEqual(planned.stops.filter((s) => s.auto !== true).map((s) => [s.to, s.index]), [['step:s0', 0], ['step:s2', 1]]);
 });
 
 test('a take with no steps has no minimum, not a crash, in every look', () => {

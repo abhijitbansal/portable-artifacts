@@ -223,6 +223,15 @@ canvas, centred across and anchored at its top, so a take of another shape than 
 record the take at the film's shape to lose nothing. A look whose camera drifts (`keynote`, `desk`) refuses it:
 `frame "bleed" needs a still camera; look "<name>" drifts`, at `frame`. The picture is as large as the canvas, so `wideShare` does not apply.
 
+A studio push keeps its box and one box height above and below it (`context.boxMargin` 1, in box heights; `contextRegion`'s fifth
+argument), so a line of text beside the box is not cut by the frame's edge. The values were tuned on the studio gate film
+(`gate-walk-studio.json`, on the fixture take at 960x540, 3x): `context` width 0.69, height 0.45, `boxMargin` 1, `pushPad` 76 and `snap` 0.1.
+With them no frame of any push hold or rest cuts a word of the fixture page (`test/v2/walk-frames.test.mjs`). On the fixture the
+Activity tab, search and add push to the same zoom (a 1.5x cap leaves none that frames tab, search and add apart), so the search push
+shares the tab's pose and moves nothing; its box stays whole in the held frame. On takes other than the fixture's, a push hold can
+slice a line of text at the frame's edge: the take holds no text positions. `timing.minRest` (studio 0.5 s) turns a pull-back into a
+glide when it would leave the camera under that long at zoom 1 before the next push.
+
 Known limits the engine cannot fix (the take or the product decides them):
 
 - The take's viewport can crop the page's last row at the bottom edge of the window: record at a height that holds the list's end.

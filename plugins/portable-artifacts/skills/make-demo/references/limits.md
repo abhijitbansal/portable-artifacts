@@ -208,6 +208,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Walk stops make no sound in this phase.**
 - **The text finding on a 3x take is narrow.** The push is capped at the take's own resolution, where text shows at three times
   its page size, so the finding "page text of <n> px shows at <m> px at its stop" fires at a stop only for text under about 9 px.
+- **A push hold can slice a line of text.** On takes other than the fixture's, a push hold can slice a line of text at the frame's edge: the take holds no text positions.
 
 ## The film
 

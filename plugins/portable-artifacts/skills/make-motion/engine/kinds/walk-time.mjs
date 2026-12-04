@@ -172,7 +172,9 @@ function studioPlanner(camera) {
       let start = wanted;
       const pushed = isPushed(ref);
       if (prev?.pushed) {
-        const glide = pushed && (camera.auto ? start - prev.record.end < T.glideWithin : camera.roles.get(prev.record.id) === 'glide');
+        // auto: glide when the next push is near, or when a pull-back would leave it under `minRest` s at zoom 1 before it sets off
+        const shortRest = T.minRest > 0 && start - T.move - (release(prev) + T.move) < T.minRest;
+        const glide = pushed && (camera.auto ? start - prev.record.end < T.glideWithin || shortRest : camera.roles.get(prev.record.id) === 'glide');
         if (glide) free = release(prev);
         else if (pullAfter(prev) || camera.scrolls.has(ref.id)) { // a scroll plays at rest, whatever the stops say
           prev.record.pull = { start: release(prev), land: release(prev) + T.move };

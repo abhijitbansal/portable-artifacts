@@ -40,6 +40,13 @@ test('the region is clamped inside the picture: a box at a corner gives a region
   assert.ok(w > 0 && h > 0);
 });
 
+test('contextRegion keeps the box and one box height above and below when boxMargin is 1', () => {
+  const image = [0, 0, 1920, 1080], box = [800, 500, 200, 40];
+  assert.deepEqual(contextRegion(image, box, 0.1, 0.05, 1), [800, 460, 200, 120]);
+  assert.deepEqual(contextRegion(image, box, 0.1, 0.05, 0), [800, 493, 200, 54], 'no margin: the region as before');
+  assert.deepEqual(contextRegion(image, box, 0.1, 0.05), [800, 493, 200, 54], 'four arguments: unchanged');
+});
+
 test('the zoom fits the region inside the title-safe pad', () => {
   const canvas = { w: 1920, h: 1080 };
   near(fitZoom([0, 0, 600, 300], canvas, 60), Math.min(1800 / 600, 960 / 300), 'the tighter axis');

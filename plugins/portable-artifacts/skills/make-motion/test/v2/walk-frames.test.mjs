@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pointThroughCamera } from '../../engine/graph/camera.mjs';
+import { registries } from '../../engine/registry.mjs';
 import { LIFT_MOVES } from '../../engine/kinds/walk-time.mjs';
 import { ADDED_TEXT, LIFTED_TEXT, PAGE_TEXT, gateTour, sliced } from './helpers/walk-gate.mjs';
 
@@ -110,3 +111,52 @@ for (const file of FILMS) {
 
   test(`${file} (pushed copy): no word is cut by a frame edge at any film frame of any stop hold or lift hold`, () => noWordCut(file, true, 4));
 }
+
+// ---- the studio gate film: the look's own camera pushes on tab, search, hover and add; no lift, no named stop ----
+const STUDIO = 'gate-walk-studio.json';
+const STUDIO_PUSHES = ['step:tab', 'step:search', 'step:hover', 'step:add'];
+
+// Ruling (orchestrator, Task 5): search shares tab's pose on the 960x540 fixture: a 1.5x cap leaves no zoom that frames tab, search
+// and add apart. So tab, hover and add are real moves; search may move nothing, as long as its step box stays whole in the
+// window the camera holds, so the viewer still sees it.
+test(`${STUDIO}: no word is cut by a frame edge at any film frame of any push hold or rest`, () => {
+  const tour = gateTour(STUDIO);
+  const { stops } = tour.setup.planned;
+  const steps = stops.filter((s) => s.to.startsWith('step:'));
+  assert.deepEqual(steps.map((s) => s.to), STUDIO_PUSHES, 'four step stops planned');
+  for (const id of ['tab', 'hover', 'add']) assert.equal(steps.find((s) => s.to === `step:${id}`).noRoom, false, `${id} is a real move`);
+  const search = steps.find((s) => s.to === 'step:search');
+  if (search.noRoom) {
+    const { x, y, width, height } = tour.ctx.prepared.steps.find((s) => s.id === 'search').box;
+    const moves = stops.filter((s) => !s.noRoom).map((s) => s.start).filter((t) => t > search.land + EPSILON);
+    const to = Math.min(tour.duration, ...moves);
+    for (let k = Math.ceil(search.land * tour.fps - EPSILON); k / tour.fps <= to + EPSILON; k += 1) {
+      const [l, t, r, b] = tour.window(k / tour.fps);
+      assert.ok(l <= x && t <= y && r >= x + width && b >= y + height, `search box ${[x, y, width, height]} is whole in window ${[l, t, r, b].map(Math.round)} at ${(k / tour.fps).toFixed(2)} s`);
+    }
+  }
+  noWordCut(STUDIO, false, 4);
+});
+
+test(`${STUDIO}: the open step plays whole, and the camera is at zoom 1 before the first push and after the last pull-back`, () => {
+  const tour = gateTour(STUDIO);
+  const { plan } = tour.setup;
+  const [open, tab] = plan.steps;
+  assert.equal(open.cam, undefined, 'the open step has no push');
+  assert.equal(tour.cam(0).zoom, 1);
+  assert.equal(tour.cam(open.end).zoom, 1, 'the open step plays under the whole picture');
+  assert.equal(tour.cam(tab.cam.start).zoom, 1, 'at rest until the first push starts');
+  const last = plan.steps.at(-1);
+  assert.ok(last.pull !== undefined, 'the last step pulls back');
+  assert.equal(tour.cam(last.pull.land).zoom, 1);
+  assert.equal(tour.cam(tour.duration).zoom, 1);
+});
+
+test(`${STUDIO}: the review finds no stop and no leave finding on the studio tour`, () => {
+  const tour = gateTour(STUDIO);
+  const { ctx, shot } = tour;
+  const reviewCtx = { look: ctx.look, mode: ctx.mode, timing: ctx.timing, at: ctx.at, canvas: ctx.canvas, viralInsets: ctx.viralInsets, asset: () => undefined, prepared: ctx.prepared };
+  const found = registries.kinds.get('walk').review(shot, reviewCtx);
+  const bad = found.filter((f) => /no room to move|cannot land|leaves the frame/.test(f.message));
+  assert.deepEqual(bad, []);
+});

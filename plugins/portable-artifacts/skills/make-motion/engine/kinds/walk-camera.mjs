@@ -74,10 +74,13 @@ function inOrder(stops, lifts) {
 // The context a step stop frames, as shares of the picture (look data `context`) and the pad it keeps (px): `width` and `height` and the
 // look's `pushPad` for a step; `last` ({ width, height, pad? }) for the shot's last step, whose result can appear anywhere on the page and
 // is held before the pull-back (its `pad`, in units, is smaller than the look's: the whole page width fills the frame, as large as the
-// page's own margins allow, so its text still reads).
+// page's own margins allow, so its text still reads). A look with no `last` (studio) frames its last step like any other.
+// `boxMargin` (box heights kept above and below the box, 0 for none) goes with every stop.
 function sharesOf({ context, pushPad }, isLast, unit) {
-  if (!isLast || context.last === undefined) return { share: context.width, heightShare: context.height, pad: pushPad * unit };
-  return { share: context.last.width, heightShare: context.last.height, pad: (context.last.pad ?? pushPad) * unit };
+  const boxMargin = context.boxMargin ?? 0;
+  const last = isLast ? context.last : undefined;
+  if (last === undefined) return { share: context.width, heightShare: context.height, boxMargin, pad: pushPad * unit };
+  return { share: last.width, heightShare: last.height, boxMargin, pad: (last.pad ?? pushPad) * unit };
 }
 
 const wishStart = (e) => (e.kind === 'lift' ? e.lift.start : e.land - MOVE_SECONDS);
@@ -139,7 +142,7 @@ function studioStops(shot, ctx, { geo, plan }) {
     was = poseKey(pose);
   };
   const stops = plan.stops.map((stop, index) => {
-    const head = { index, to: stop.to, ...(stop.auto === true ? { auto: true } : {}), dropped: false };
+    const head = { index: stop.index ?? index, to: stop.to, ...(stop.auto === true ? { auto: true } : {}), dropped: false };
     const named = stop.auto !== true;
     const step = plan.steps[stop.step]; // undefined for a leading whole stop and for a stop on an id the shot lacks
     if (stop.to === 'whole') {

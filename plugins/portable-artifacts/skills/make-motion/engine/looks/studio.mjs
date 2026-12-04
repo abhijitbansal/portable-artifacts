@@ -28,9 +28,9 @@ export const studio = {
     end: { ...end, sweep: false },
     walk: {
       ...walk, experimental: true, pushes: true, autoStops: true, frame: 'bleed',
-      timing: { move: 0.9, establish: 1.0, resultHold: 0.6, glideWithin: 2.0 },
-      pushPad: 60, snap: 0.1,
-      context: { width: 0.55, height: 0.45, boxMargin: 1 }, // no `last`: in bleed, keynote's 0.99 width is zoom ~1.01, a push that moves nothing
+      timing: { move: 0.9, establish: 1.0, resultHold: 0.6, glideWithin: 2.0, minRest: 0.5 },
+      pushPad: 76, snap: 0.1, // pad, width and snap tuned on the gate film so no push hold slices a line of the fixture page
+      context: { width: 0.69, height: 0.45, boxMargin: 1 }, // no `last`: in bleed, keynote's 0.99 width is zoom ~1.01, a push that moves nothing
       cursor: { size: 0.03, arc: 0.14, arcMax: 60, sizePower: 0.55 },
     },
   },

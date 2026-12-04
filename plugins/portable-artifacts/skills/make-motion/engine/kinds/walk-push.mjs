@@ -5,8 +5,8 @@
 import { cutEnd } from './camera.mjs';
 import { MOVE_SECONDS, RESULT_HOLD, STEP_PREFIX } from './walk-time.mjs';
 
-/** The seconds a look that names none gets; `glideWithin` 0 never glides. */
-export const DEFAULT_TIMING = Object.freeze({ move: MOVE_SECONDS, establish: 2, resultHold: RESULT_HOLD, glideWithin: 0 });
+/** The seconds a look that names none gets; `glideWithin` 0 never glides; `minRest` 0 pulls back however short the rest. */
+export const DEFAULT_TIMING = Object.freeze({ move: MOVE_SECONDS, establish: 2, resultHold: RESULT_HOLD, glideWithin: 0, minRest: 0 });
 
 /** The look's camera seconds: DEFAULT_TIMING with `data.timing` laid over it. */
 export const walkTiming = (data) => ({ ...DEFAULT_TIMING, ...data?.timing });
