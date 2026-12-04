@@ -11,6 +11,7 @@ import { kindData } from '../looks/index.mjs';
 import { frameNodes, outerOf } from './screen-frame.mjs';
 import { roomOf, fitFramed } from './screen-layout.mjs';
 import { planStops } from './walk-camera.mjs';
+import { studioCamera } from './walk-push.mjs';
 import { walkPlan, walkFrameTrack, liftSpans } from './walk-time.mjs';
 
 const HALF = 2;
@@ -75,7 +76,8 @@ export function walkGeometry(shot, ctx, prepared) {
 export function walkSetup(shot, ctx) {
   const data = kindData(ctx.look, 'walk');
   const prepared = ctx.prepared;
-  const plan = walkPlan(shot, ctx.timing, prepared, { lifts: liftsOf(shot, ctx.look) });
+  const camera = studioCamera(shot, ctx.timing, prepared, data);
+  const plan = walkPlan(shot, ctx.timing, prepared, { lifts: liftsOf(shot, ctx.look), camera });
   const geo = walkGeometry(shot, { ...ctx, data }, prepared);
   const lifts = liftSpans(shot, ctx.timing, plan, liftsOf(shot, ctx.look));
   return { data: prepared, look: data, geo, plan, lifts, planned: planStops(shot, ctx, { geo, plan, data: prepared, lifts }) };

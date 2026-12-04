@@ -12,10 +12,11 @@ import { kindData } from '../looks/index.mjs';
 import { cutEnd, defaultCamera } from './camera.mjs';
 import { HOLD_MIN, LIFT_MOVES, MOVE_SECONDS, STEP_PREFIX, wholeLanding } from './walk-time.mjs';
 import { WHOLE, liftAt, liftPose, liftRise, stepPose } from './walk-pose.mjs';
+import { DEFAULT_TIMING } from './walk-push.mjs';
 
 export { MOVE_SECONDS, STEP_PREFIX };
 /** The seconds of the whole picture the shot holds, after its incoming cut ends, before any stop moves the camera. */
-export const ESTABLISH = 2;
+export const ESTABLISH = DEFAULT_TIMING.establish;
 const MOVE_EASE = 'inOutCubic';
 const LIFT_HALF = LIFT_MOVES / 2; // s: a lift's card rises (and returns) in this long, and the camera with it
 const EPSILON = 1e-9;
@@ -75,7 +76,7 @@ function inOrder(stops, lifts) {
 // is held before the pull-back (its `pad`, in units, is smaller than the look's: the whole page width fills the frame, as large as the
 // page's own margins allow, so its text still reads).
 function sharesOf({ context, pushPad }, isLast, unit) {
-  if (!isLast) return { share: context.width, heightShare: context.height, pad: pushPad * unit };
+  if (!isLast || context.last === undefined) return { share: context.width, heightShare: context.height, pad: pushPad * unit };
   return { share: context.last.width, heightShare: context.last.height, pad: (context.last.pad ?? pushPad) * unit };
 }
 
@@ -122,8 +123,54 @@ function liftMove(keys, e, state, ctx, geo, look) {
   return { was: poseKey(pose), free: lift.end - LIFT_HALF, lift: { lift, before: state.was, pose, zoom: pose.zoom } };
 }
 
+// The studio camera's stops (the plan already holds every second: each step's `cam` and `pull`). A push that would put the camera
+// where it already is, and the pull-back that follows it, move nothing (noRoom); only a stop the author named is a finding.
+// A glide is the next push keyed from the pose the camera is at. `lifts` is empty: the studio look draws none.
+function studioStops(shot, ctx, { geo, plan }) {
+  const look = kindData(ctx.look, 'walk');
+  const keys = [{ t: 0, ...WHOLE }];
+  const pushed = new Set(); // the plan steps whose push moved the camera
+  const failed = new Set(); // the plan steps whose push moved nothing
+  let was = WHOLE;
+  const lastId = shot.steps.at(-1).id;
+  const move = (from, to, pose) => {
+    addKey(keys, { t: from, ...poseKey(was) });
+    addKey(keys, { t: to, ...poseKey(pose), ease: MOVE_EASE });
+    was = poseKey(pose);
+  };
+  const stops = plan.stops.map((stop, index) => {
+    const head = { index, to: stop.to, ...(stop.auto === true ? { auto: true } : {}), dropped: false };
+    const named = stop.auto !== true;
+    const step = plan.steps[stop.step]; // undefined for a leading whole stop and for a stop on an id the shot lacks
+    if (stop.to === 'whole') {
+      const still = (flagged) => ({ ...head, land: step?.pull?.land ?? 0, start: step?.pull?.land ?? 0, zoom: was.zoom, wanted: 1, cap: Infinity, noRoom: true, flagged: named && flagged });
+      if (step?.pull === undefined || !pushed.has(stop.step)) return still(stop.step !== null && !failed.has(stop.step));
+      move(step.pull.start, step.pull.land, WHOLE);
+      pushed.delete(stop.step);
+      return { ...head, land: step.pull.land, start: step.pull.start, zoom: 1, wanted: 1, cap: Infinity, noRoom: false, flagged: false };
+    }
+    const id = stop.to.slice(STEP_PREFIX.length);
+    const box = geo.stepBoxes.get(id) ?? null;
+    const unmoved = (at) => ({ ...head, id, land: at, start: at, zoom: was.zoom, wanted: 1, cap: Infinity, noRoom: true, flagged: named });
+    if (step?.cam === undefined || box === null) {
+      failed.add(stop.step);
+      return unmoved(step?.start ?? 0);
+    }
+    const pose = stepPose(ctx, geo, box, { ...sharesOf(look, id === lastId, ctx.unit), snap: look.snap, at: step.cam.land });
+    if (samePose(pose, was, ctx.canvas)) {
+      failed.add(stop.step);
+      return { ...unmoved(step.cam.land), wanted: pose.wanted, cap: pose.cap };
+    }
+    move(step.cam.start, step.cam.land, pose);
+    pushed.add(stop.step);
+    return { ...head, id, land: step.cam.land, start: step.cam.start, zoom: pose.zoom, wanted: pose.wanted, cap: pose.cap, noRoom: false, flagged: false };
+  });
+  return { layer: keys.length > 1 ? keys : null, stops, lifts: [] };
+}
+
 /**
- * What becomes of each of `shot.stops`: { layer, stops, lifts }. `layer` is the camera layer's keys (null when nothing moves
+ * What becomes of each of `shot.stops`: { layer, stops, lifts }. A plan with `stops` (the studio camera: walk-push.mjs) takes
+ * studioStops instead: its stops are the plan's, `lifts` is [], and each stop also carries `auto` when the camera made it. `layer` is the camera layer's keys (null when nothing moves
  * the camera); each stop is { index, to, id?, land, start, zoom, wanted, cap, dropped, noRoom, flagged }: `land` and `start`
  * the seconds the move ends and starts, `zoom` what it lands on, `wanted` and `cap` the zoom the stop's region asks for and
  * the take carries, `dropped` for a stop that cannot land before the next starts moving, `noRoom` for one that moves nothing
@@ -131,6 +178,7 @@ function liftMove(keys, e, state, ctx, geo, look) {
  * the camera's zoom while each lift that moved it is up: [{ step, zoom }]. `lifts` in `setup` is liftSpans's, `data` the take.
  */
 export function planStops(shot, ctx, { geo, plan, data, lifts = [] }) {
+  if (plan.stops !== undefined) return studioStops(shot, ctx, { geo, plan });
   const look = kindData(ctx.look, 'walk');
   const events = inOrder(stopEvents(shot, ctx, plan), lifts);
   const windows = noStartWindows(plan, data, lifts);

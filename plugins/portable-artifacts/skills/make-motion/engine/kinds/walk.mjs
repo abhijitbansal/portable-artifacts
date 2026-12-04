@@ -17,6 +17,7 @@ import { cursorNodes } from './walk-cursor.mjs';
 import { liftNodes } from './walk-lift.mjs';
 import { walkDevices } from './walk-marks.mjs';
 import { liftsOf, walkSetup, walkLayout } from './walk-layout.mjs';
+import { studioCamera } from './walk-push.mjs';
 import { walkReview } from './walk-review.mjs';
 import { WALK_AT_MAX, walkMinSeconds } from './walk-time.mjs';
 
@@ -118,14 +119,37 @@ const pushProblems = (shot, look) => (!supportsKind(look, KIND) || kindData(look
 const bleedProblems = (shot, look) => (shot.frame === 'bleed' && look && driftReach(look, 1) > 0
   ? [{ path: 'frame', message: `frame "bleed" needs a still camera; look "${look.name}" drifts` }] : []);
 
-function shotProblems(shot, { look, at, format, recording } = {}) {
-  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...bleedProblems(shot, look), ...endProblems(shot), ...pushProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
+// A look that times its own camera moves (its walk data has `timing`) refuses a stop's `at` and stops out of the steps' order.
+function studioProblems(shot, look) {
+  if (!supportsKind(look, KIND) || kindData(look, KIND).timing === undefined) return [];
+  const stops = shot.stops ?? [];
+  const ids = shot.steps.map((s) => s.id);
+  let before; // the latest step stop's step id, and its place in the shot
+  return stops.flatMap((stop, i) => {
+    const found = [];
+    if (stop.at !== undefined) found.push({ path: `stops.${i}.at`, message: `look "${look.name}" times its own camera moves: leave out at` });
+    if (stop.to === 'whole' || !ids.includes(idOf(stop.to))) return found;
+    if (before !== undefined && ids.indexOf(idOf(stop.to)) < ids.indexOf(before)) {
+      found.push({ path: `stops.${i}.to`, message: `stops follow the steps' order: "${idOf(stop.to)}" comes before "${before}" in the shot` });
+    } else before = idOf(stop.to);
+    return found;
+  });
 }
 
-// `walkMinSeconds` with the look's lifts; a shot whose anchors do not parse has no minimum (the validator says so).
+// A look whose walk data has no `lift` draws none: a shot's `lift` is refused.
+const liftProblems = (shot, look) => (!supportsKind(look, KIND) || kindData(look, KIND).lift !== undefined ? []
+  : (shot.lift ?? []).map((_, i) => ({ path: `lift.${i}.step`, message: `look "${look.name}" draws no lift: leave lift out` })));
+
+function shotProblems(shot, { look, at, format, recording } = {}) {
+  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...bleedProblems(shot, look), ...endProblems(shot), ...pushProblems(shot, look), ...studioProblems(shot, look), ...liftProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
+}
+
+// `walkMinSeconds` with the look's lifts and its studio camera; a shot whose anchors do not parse has no minimum (the validator says so).
 function minSeconds(shot, context) {
   try {
-    return walkMinSeconds(shot, context, { lifts: liftsOf(shot, context.look) });
+    const { prepared, look, sentences, words, seconds, index } = context;
+    const camera = prepared ? studioCamera(shot, { sentences, words, duration: seconds, index }, prepared, look?.kinds?.walk) : null;
+    return walkMinSeconds(shot, context, { lifts: liftsOf(shot, look), camera });
   } catch (err) {
     if (err instanceof AnchorError) return undefined;
     throw err;

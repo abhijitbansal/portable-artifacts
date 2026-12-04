@@ -79,6 +79,14 @@ The example circles the search field on its sentence: `sentence:<n>` counts from
   (below). A step id the take lacks, or steps out of the take's order, is refused: `step "nope" is not a step of the take (it
   has: open, tab, search, hover, add)`, and `step "tab" comes after "add" in the shot but before "add" in the take: steps follow
   the take's order`.
+- **In the `studio` look the camera times the steps (experimental).** A look whose walk data has `timing` (studio: move 0.9 s,
+  establish 1.0 s, result hold 0.6 s, glide within 2.0 s) pushes in to each step that has a box and a pointer and is not a
+  `scroll`. The whole picture holds 1.0 s after the incoming cut, then the push takes 0.9 s and lands on the step's start. A push
+  that cannot land before the step's act starts the step later (the step stretches), so the act always happens in the push's
+  close-up. A step's last frame holds 0.6 s; if the next push starts within 2.0 s of it, the camera glides from push to push,
+  else it pulls back to the whole picture (0.9 s) and rests until the next push. A `scroll` step plays under a camera at rest.
+  The last step's pull-back lands, then the whole picture holds 1.5 s before the shot ends. Keynote and desk have no `timing`:
+  their timing is as above.
 
 ## Stops
 
@@ -109,6 +117,14 @@ section says how a push behaves once one does.
   its card starts back). It starts later.
 - A stop that cannot land before the next one starts moving is dropped, and is a finding.
 - A stop or lift that names a step not in the shot is refused: `no step "serch" in this shot; did you mean "search"? (steps: open, tab, search, hover, add)`.
+- **In the `studio` look the stops are made for you (experimental).** Leave `stops` out: the camera pushes to every step with a
+  box and a pointer and pulls back after the ones that are not followed by another push within 2.0 s (Timing). Name `stops`
+  to choose: a step stop followed by another step stop glides, one followed by `whole` pulls back, the last one rests. The look
+  times its own moves, so three things are refused: `stops.<i>.at`: `look "studio" times its own camera moves: leave out at`;
+  `stops.<i>.to`: `stops follow the steps' order: "s0" comes before "s1" in the shot`; and `lift.<i>.step`: `look "studio" draws no
+  lift: leave lift out` (any look whose walk data has no `lift`). A step stop on a step with no box, or one that moves the
+  camera nowhere, is a finding when you named it, and never for a stop the camera made. A text finding on a made stop is at
+  `steps[<n>]`.
 
 ## Cursor and lift
 

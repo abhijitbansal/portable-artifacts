@@ -1,0 +1,167 @@
+// The studio walk camera (look.kinds.walk.timing): auto stops (a push per boxed step), the look's own timing (move 0.9 s, establish 1.0 s,
+// result hold 0.6 s, glide within 2.0 s), a glide from push to push, a stretch when a push cannot land before its act, named stops kept,
+// and the three refusals. Read every plan as walkSetup(...).plan: the helper's own plan has no camera. Pure.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registries } from '../../engine/registry.mjs';
+import { buildTimeline } from '../../engine/script/timing.mjs';
+import { shotContext } from '../../engine/graph/film.mjs';
+import { walkPlan } from '../../engine/kinds/walk-time.mjs';
+import { walkSetup } from '../../engine/kinds/walk-layout.mjs';
+import { walkCamera } from '../../engine/kinds/walk-camera.mjs';
+import { cursorNodes } from '../../engine/kinds/walk-cursor.mjs';
+import { studioCamera } from '../../engine/kinds/walk-push.mjs';
+import { canvasOf, viralOf, measure, FPS } from './helpers/kinds.mjs';
+import { expandWalk, handShot, handTake, reviewCtx, walkFilm } from './helpers/walk.mjs';
+
+const near = (actual, wanted, label) => assert.ok(Math.abs(actual - wanted) < 1e-9, `${label}: ${actual} is not ${wanted}`);
+const THREE = () => handTake([30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [760, 420, 120, 60]]);
+const AUTO = (data, extra = {}) => handShot(data, { steps: [{ id: 's0' }, { id: 's1', at: 4 }, { id: 's2', at: 8 }], ...extra });
+const LEAD = 2 / 30; // each step acts on its third frame
+
+// the shot expanded in studio, and its setup as the expansion read it
+function setupOf(shot, data) {
+  const out = expandWalk(walkFilm(shot, { look: 'studio' }), { w: data });
+  return { out, ...walkSetup(shot, out.ctx) };
+}
+
+test('studio auto stops: a push per boxed step, a glide when the next push starts within 2.0 s, a whole otherwise and at the end', () => {
+  const data = THREE();
+  const { plan } = setupOf(AUTO(data), data);
+  assert.deepEqual(plan.stops.map((s) => s.to), ['step:s0', 'step:s1', 'whole', 'step:s2', 'whole']);
+  assert.ok(plan.stops.every((s) => s.auto === true));
+  assert.deepEqual(plan.stops.map((s) => s.step), [0, 1, 1, 2, 2]);
+});
+
+test('the whole picture holds 1.0 s and a move takes 0.9 s; a push that cannot land before its act stretches the step', () => {
+  const data = THREE();
+  const { plan } = setupOf(AUTO(data), data);
+  const [s0] = plan.steps;
+  near(s0.cam.start, 1.0, 's0 push starts');
+  near(s0.cam.land, 1.9, 's0 push lands');
+  near(s0.start, 1.9 - LEAD, 's0 starts');
+  near(s0.act, 1.9, 's0 acts');
+});
+
+test('a glide sets off 0.6 s after the step\'s last frame', () => {
+  const data = THREE();
+  const { plan } = setupOf(AUTO(data), data);
+  const [s0, s1] = plan.steps;
+  const release = s0.end + 0.6;
+  near(s0.end, 1.9 - LEAD + 1, 's0 ends');
+  near(s1.cam.start, release, 's1 push starts');
+  near(s1.cam.land, release + 0.9, 's1 push lands');
+  near(s1.act, s1.cam.land, 's1 acts as it lands');
+  assert.equal(s0.pull, undefined, 'a glide has no pull-back');
+});
+
+test('a pull-back starts 0.6 s after the step\'s last frame and lands 0.9 s later; the camera rests at zoom 1 until the next push', () => {
+  const data = THREE();
+  const { plan, out, planned } = setupOf(AUTO(data), data);
+  const s1 = plan.steps[1];
+  near(s1.pull.start, s1.end + 0.6, 's1 pull starts');
+  near(s1.pull.land, s1.end + 0.6 + 0.9, 's1 pull lands');
+  assert.equal(walkCamera(out.ctx, planned)(7.0).zoom, 1);
+});
+
+test('a push that can land in time does not stretch', () => {
+  const data = THREE();
+  const { plan } = setupOf(AUTO(data), data);
+  const s2 = plan.steps[2];
+  near(s2.start, 8, 's2 starts');
+  near(s2.cam.land, 8, 's2 push lands');
+});
+
+test('the shot ends 1.5 s after the last pull-back lands', () => {
+  const data = THREE();
+  const { plan } = setupOf(AUTO(data), data);
+  near(plan.end, 9 + 0.6 + 0.9 + 1.5, 'the shot ends');
+  near(plan.end, 12, 'twelve seconds');
+});
+
+test('a scroll step plays under a camera at rest, and a boxless step stays whole', () => {
+  const data = THREE();
+  data.steps[1] = { ...data.steps[1], do: 'scroll', box: null, pointer: null };
+  const shot = handShot(data, { steps: [{ id: 's0', at: 3 }, { id: 's1', at: 4 }, { id: 's2', at: 9 }] });
+  const { plan } = setupOf(shot, data);
+  near(plan.steps[1].start, 4 + 0.6 + 0.9, 's1 waits for the camera to rest');
+  assert.equal(plan.steps[1].cam, undefined);
+  assert.deepEqual(plan.stops.map((s) => s.to), ['step:s0', 'whole', 'step:s2', 'whole']);
+});
+
+test('five boxed steps back to back glide push to push, each landing by its act', () => {
+  const data = handTake([30, 30, 30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [760, 420, 120, 60], [200, 300, 120, 60], [600, 100, 120, 60]]);
+  const { plan } = setupOf(handShot(data), data);
+  plan.steps.forEach((s, i) => {
+    assert.ok(s.cam.land <= s.act + 1e-9, `step ${i} lands by its act`);
+    if (i > 0) {
+      assert.ok(s.start >= plan.steps[i - 1].until - 1e-9, `step ${i} starts after the last one's hold`);
+      assert.equal(plan.steps[i - 1].pull, undefined, `no pull before step ${i}`);
+    }
+  });
+  assert.ok(plan.end <= 180);
+});
+
+test('a take with no boxed step: no push, no stretch, the plan as without the camera', () => {
+  const data = THREE();
+  data.steps = data.steps.map((s) => ({ ...s, box: null, pointer: null }));
+  const shot = AUTO(data);
+  const { out, plan, planned } = setupOf(shot, data);
+  const bare = walkPlan(shot, out.ctx.timing, data);
+  assert.deepEqual(plan.steps, bare.steps);
+  assert.deepEqual(plan.stops, []);
+  assert.equal(planned.layer, null);
+  const setup = walkSetup(shot, out.ctx);
+  assert.deepEqual(cursorNodes(shot, out.ctx, setup, walkCamera(out.ctx, setup.planned)), []);
+});
+
+test('named stops are kept; a step stop on a boxless step moves nothing and stretches nothing', () => {
+  const data = THREE();
+  data.steps[1] = { ...data.steps[1], box: null, pointer: null };
+  const shot = AUTO(data, { stops: [{ to: 'whole' }, { to: 'step:s1' }, { to: 'whole' }] });
+  const { out, plan, planned } = setupOf(shot, data);
+  assert.equal(plan.stops.length, 3);
+  assert.equal(planned.stops.length, 3);
+  assert.equal(planned.stops[1].noRoom, true);
+  assert.equal(plan.steps[1].cam, undefined);
+  near(plan.steps[1].start, walkPlan(shot, out.ctx.timing, data).steps[1].start, 's1 starts as without the camera');
+});
+
+test('after a slide cut the stretched plan ends within the timeline\'s shot', () => {
+  const data = THREE();
+  const shot = { ...AUTO(data), cut: { type: 'slide', direction: 'left' } };
+  const film = { ...walkFilm(shot, { look: 'studio' }), shots: [{ id: 'a', show: 'statement', hold: 1, text: 'Hi' }, shot] };
+  const prepared = { w: data };
+  const timeline = buildTimeline(film, { fps: FPS, prepared });
+  const canvas = canvasOf(film.format);
+  const ctx = shotContext({ film, index: 1, timeline, canvas, measure, assets: new Map(), viralInsets: viralOf(canvas), prepared });
+  const { plan } = walkSetup(shot, ctx);
+  assert.ok(plan.end <= ctx.timing.duration + 1 / FPS, `${plan.end} fits ${ctx.timing.duration}`);
+});
+
+test('the review puts a text finding on an auto stop at its step, and an auto stop that moves nothing is no finding', () => {
+  const data = handTake([30, 30, 30], [[40, 40, 120, 60], [400, 200, 120, 60], [760, 420, 120, 60]], { textPx: 4 });
+  const film = walkFilm(AUTO(data), { look: 'studio' });
+  const found = registries.kinds.get('walk').review(film.shots[0], reviewCtx(film, { w: data }));
+  assert.deepEqual(found.filter((f) => f.message.includes('page text')).map((f) => f.path), ['steps[0]', 'steps[1]', 'steps[2]']);
+  assert.ok(found.every((f) => !f.message.includes('no room')));
+});
+
+test('studio refusals: a stop with at, stops out of step order, a lift', () => {
+  const data = THREE();
+  const shot = handShot(data, { stops: [{ to: 'step:s1', at: 3 }, { to: 'step:s0' }], lift: [{ step: 's0' }] });
+  const problems = registries.kinds.get('walk').validate(shot, { look: registries.looks.get('studio'), format: '16:9' });
+  const byPath = Object.fromEntries(problems.map((p) => [p.path, p.message]));
+  assert.equal(byPath['stops.0.at'], 'look "studio" times its own camera moves: leave out at');
+  assert.equal(byPath['stops.1.to'], 'stops follow the steps\' order: "s0" comes before "s1" in the shot');
+  assert.equal(byPath['lift.0.step'], 'look "studio" draws no lift: leave lift out');
+});
+
+test('keynote and desk: no camera, so the plan is today\'s', () => {
+  const data = THREE();
+  const shot = AUTO(data);
+  for (const name of ['keynote', 'desk']) {
+    const look = registries.looks.get(name);
+    assert.equal(studioCamera(shot, { index: 0, duration: 5 }, data, look.kinds.walk), null, name);
+  }
+});

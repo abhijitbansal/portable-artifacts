@@ -186,11 +186,11 @@ function kindPace(look, shot, pace) {
 
 // The least seconds a shot's kind needs (kind.minSeconds, absent for every kind but `walk`), 0 when it names none. The
 // kind gets its sentences and words, its natural seconds, its prepared data and the film's look, and reads nothing else.
-function kindMinSeconds(shot, { kinds, film, modes, prepared, natural, sentences, words }) {
+function kindMinSeconds(shot, { kinds, film, modes, prepared, natural, sentences, words, index }) {
   if (!kinds.has(shot.show)) return 0;
   const hook = kinds.get(shot.show).minSeconds;
   if (typeof hook !== 'function') return 0;
-  const least = hook(shot, { sentences, words, seconds: natural, prepared: prepared?.[shot.id], look: filmLook(film, { modes }) });
+  const least = hook(shot, { sentences, words, seconds: natural, prepared: prepared?.[shot.id], look: filmLook(film, { modes }), index });
   return Number.isFinite(least) ? least : 0;
 }
 
@@ -425,7 +425,7 @@ function narrationShifted(film, timeline, ctx) {
  * moved by s frames carries narrationAt = -s / fps (narrationStart adds it), each of its words' sound times gains it, and the
  * shown times are clamped into the shot. A shift that leaves a shot under 1 s or under its cut throws a PlacementError at
  * the field (not for a recording, which sets where its words fall).
- * A kind may declare `minSeconds(shot, { sentences, words, seconds, prepared, look })` (the `walk` kind does, from its take): a
+ * A kind may declare `minSeconds(shot, { sentences, words, seconds, prepared, look, index })` (the `walk` kind does, from its take): a
  * shot of that kind lasts at least that long, so its picture is never cut short by its words. `prepared` is the preparers'
  * data by shot id (scripts/v2/prepare; default none) and `kinds` the registry the hook is looked up in. No other kind has the
  * hook, so no other shot moves.
@@ -445,7 +445,7 @@ export function buildTimeline(given, { fps, modes = registries.modes, words, rec
   let startFrame = 0;
   const shots = film.shots.map((shot, index) => {
     const { seconds: natural, words: shotWords, sentences } = timedShot(shot, shotPace(film, shot, pace), words, index);
-    const seconds = Math.max(natural, kindMinSeconds(shot, { kinds, film, modes, prepared, natural, sentences, words: shotWords }));
+    const seconds = Math.max(natural, kindMinSeconds(shot, { kinds, film, modes, prepared, natural, sentences, words: shotWords, index }));
     const frames = toFrames(seconds, fps);
     const entry = {
       id: shot.id,

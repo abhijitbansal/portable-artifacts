@@ -22,7 +22,7 @@ const isCapped = (s) => Number.isFinite(s.cap) && s.wanted > s.cap * RESOLUTION_
 // Page text of a known size that shows under READABLE_PX at its step stop. Where the take's pixels also stopped the push, the
 // message says so and points at the lift: pushing closer would only soften the frame. A stop whose text size is unknown
 // gets no finding, capped or not: there is no standalone "wants Nx" finding (it fired at every stop of a high-resolution take).
-function textFindings(setup, canvas) {
+function textFindings(shot, setup, canvas) {
   const [, , iw] = setup.geo.image;
   return setup.planned.stops.filter((s) => s.id !== undefined && !s.dropped).flatMap((s) => {
     const textPx = setup.data.steps.find((t) => t.id === s.id)?.textPx;
@@ -30,7 +30,8 @@ function textFindings(setup, canvas) {
     const shown = textPx * (iw / setup.geo.viewport.width) * s.zoom * (REFERENCE_HEIGHT / canvas.h);
     if (shown >= READABLE_PX) return [];
     const advice = isCapped(s) ? `the take's own resolution stops the push at ${number(s.cap)}x; lift it instead` : 'push closer or lift it';
-    return [{ path: `stops[${s.index}]`, at: s.land, message: `step "${s.id}": page text of ${textPx} px shows at ${number(shown)} px at its stop; ${advice}` }];
+    const path = s.auto === true ? `steps[${shot.steps.findIndex((r) => r.id === s.id)}]` : `stops[${s.index}]`; // an auto stop is not in the spec
+    return [{ path, at: s.land, message: `step "${s.id}": page text of ${textPx} px shows at ${number(shown)} px at its stop; ${advice}` }];
   });
 }
 
@@ -85,5 +86,5 @@ export function walkReview(shot, ctx) {
   if (!ctx.prepared || !ctx.look?.kinds?.walk) return [];
   const full = { ...ctx, unit: unitOf(ctx.canvas), captions: false };
   const setup = walkSetup(shot, full);
-  return [...cropFindings(setup, ctx.canvas), ...textFindings(setup, ctx.canvas), ...leaveFindings(shot, setup, full), ...jumpFindings(shot, ctx.prepared), ...stopFindings(setup)];
+  return [...cropFindings(setup, ctx.canvas), ...textFindings(shot, setup, ctx.canvas), ...leaveFindings(shot, setup, full), ...jumpFindings(shot, ctx.prepared), ...stopFindings(setup)];
 }

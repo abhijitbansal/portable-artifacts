@@ -29,6 +29,7 @@ export const WALK_AT_MAX = 180;
 export const FINAL_HOLD = 2;
 /** The prefix of a stop that goes to a step. */
 export const STEP_PREFIX = 'step:';
+const EPSILON = 1e-9;
 
 const sentenceCount = (n) => `${n} sentence${n === 1 ? '' : 's'}`;
 const stepCount = (n) => `${n} step${n === 1 ? '' : 's'}`;
@@ -130,21 +131,80 @@ function closingEnd(shot, steps, anchor) {
  * `until`, the end of its hold: `until = end + max(HOLD_MIN, lift seconds)`. `lifts` is [{ step, at?, hold }]. Throws for a
  * step id the take lacks (walkProblems says so first).
  */
-export function walkPlan(shot, timing, data, { lifts = [] } = {}) {
+export function walkPlan(shot, timing, data, { lifts = [], camera = null } = {}) {
   const byId = takeSteps(data);
   const anchor = (ref) => secondsOf(ref, shot, timing);
+  const studio = camera === null ? null : studioPlanner(camera);
   let until = 0;
   const steps = shot.steps.map((ref, i) => {
     const take = byId.get(ref.id);
     if (take === undefined) throw new RangeError(`steps[${i}].id: "${ref.id}" is not a step of the take`);
     const kept = keptFrames(data, take);
     const wanted = ref.at === undefined ? (timing.sentences?.[i]?.start ?? 0) : anchor(ref.at);
-    const start = Math.max(wanted, until);
+    const lead = kept.filter((k) => k < take.actIndex).length / data.fps;
+    const placed = studio === null ? { start: Math.max(wanted, until) } : studio.place(ref, Math.max(wanted, until), lead);
+    const { start } = placed;
     const end = start + kept.length / data.fps;
     until = end + Math.max(HOLD_MIN, liftSeconds(lifts, ref.id, end, anchor));
-    return { id: ref.id, start, act: start + kept.filter((k) => k < take.actIndex).length / data.fps, end, until };
+    const record = { id: ref.id, start, act: start + lead, end, until, ...(placed.cam === undefined ? {} : { cam: placed.cam }) };
+    studio?.settle(record);
+    return record;
   });
-  return { steps, end: Math.max(until, closingEnd(shot, steps, anchor), (steps.at(-1)?.end ?? 0) + FINAL_HOLD) };
+  if (studio === null) return { steps, end: Math.max(until, closingEnd(shot, steps, anchor), (steps.at(-1)?.end ?? 0) + FINAL_HOLD) };
+  studio.finish();
+  const lastPull = steps.findLast((s) => s.pull !== undefined)?.pull;
+  const end = Math.max(until, lastPull === undefined ? 0 : lastPull.land + WHOLE_HOLD, (steps.at(-1)?.end ?? 0) + FINAL_HOLD);
+  return { steps, end, stops: studioStopList(shot, steps, camera) };
+}
+
+// The studio camera's side of walkPlan: where each push starts and lands and what follows each step (a glide, a pull-back or a
+// rest), carried step by step. `free` is the second the camera may set off.
+function studioPlanner(camera) {
+  const T = camera.timing;
+  const isPushed = (ref) => camera.eligible.has(ref.id) && (camera.auto || camera.roles.has(ref.id));
+  let free = camera.from;
+  let prev = null; // { record, pushed } of the step before
+  const pullAfter = (last) => camera.auto || camera.roles.get(last.record.id) === 'whole';
+  const release = ({ record }) => record.end + T.resultHold;
+  return {
+    // The step's { start, cam? } from `wanted`, the second it would start without a camera, and `lead` seconds from start to act.
+    place(ref, wanted, lead) {
+      let start = wanted;
+      const pushed = isPushed(ref);
+      if (prev?.pushed) {
+        const glide = pushed && (camera.auto ? start - prev.record.end < T.glideWithin : camera.roles.get(prev.record.id) === 'glide');
+        if (glide) free = release(prev);
+        else if (pullAfter(prev)) {
+          prev.record.pull = { start: release(prev), land: release(prev) + T.move };
+          free = prev.record.pull.land;
+        } else free = release(prev);
+      }
+      if (camera.scrolls.has(ref.id)) start = Math.max(start, free); // a scroll plays under a camera at rest
+      if (!pushed) return { start };
+      const land = Math.max(start, free + T.move); // land on the step's start, or as soon as the camera can
+      if (land > start + lead + EPSILON) start = land - lead; // stretch: the act waits for the push
+      const at = Math.max(start, free + T.move);
+      return { start, cam: { start: at - T.move, land: at } };
+    },
+    settle(record) { prev = { record, pushed: record.cam !== undefined }; },
+    // The last step's push pulls back to the whole picture, when the look makes its own stops or the stops say so.
+    finish() {
+      if (prev?.pushed && pullAfter(prev)) prev.record.pull = { start: release(prev), land: release(prev) + T.move };
+    },
+  };
+}
+
+// The stops a studio camera makes of the plan's steps: [{ to, auto?, step }] with `step` the shot step index the stop belongs to.
+// Auto: a push to each pushed step and a whole after each pull-back. Named: the shot's own stops, as they are.
+function studioStopList(shot, steps, camera) {
+  if (camera.auto) {
+    return steps.flatMap((s, step) => (s.cam === undefined ? [] : [{ to: `${STEP_PREFIX}${s.id}`, auto: true, step }, ...(s.pull === undefined ? [] : [{ to: 'whole', auto: true, step }])]));
+  }
+  let last = null; // the step index of the step stop before
+  return (shot.stops ?? []).map((stop) => {
+    if (stop.to !== 'whole') last = shot.steps.findIndex((s) => s.id === stop.to.slice(STEP_PREFIX.length));
+    return { to: stop.to, step: last };
+  });
 }
 
 /**
@@ -208,9 +268,9 @@ export function walkFrameTrack(plan, data) {
  * cannot say (no prepared take, or steps that do not fit it: the validator reports those). `seconds` is the shot's natural
  * length; it stands in for `end` in an anchor.
  */
-export function walkMinSeconds(shot, { sentences, words, seconds, prepared }, { lifts = [] } = {}) {
+export function walkMinSeconds(shot, { sentences, words, seconds, prepared }, { lifts = [], camera = null } = {}) {
   if (prepared === undefined || prepared === null) return undefined;
   const timing = { sentences, words, duration: seconds };
   if (walkProblems(shot, timing, prepared).length > 0) return undefined;
-  return Math.min(walkPlan(shot, timing, prepared, { lifts }).end, (seconds ?? 0) + WALK_AT_MAX); // defensive: whatever the anchors say
+  return Math.min(walkPlan(shot, timing, prepared, { lifts, camera }).end, (seconds ?? 0) + WALK_AT_MAX); // defensive: whatever the anchors say
 }
