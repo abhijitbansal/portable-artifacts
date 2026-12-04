@@ -5,8 +5,8 @@ steps timed to your words. It is for showing a real product, not a drawing of on
 take, drawn as stored. It is never redrawn and never enlarged past the take's own pixels.
 
 **Parked.** `walk` is parked in `keynote` and `desk` until its look gate passes. A film that names it renders, with a note, and
-the report's `kinds` lists it. `--list kinds` does not show it; `--list kinds --all` does. Every other look refuses it. While it
-is parked the refusal ends "the looks that support it: none".
+the report's `kinds` lists it. `--list kinds` does not show it; `--list kinds --all` does. The experimental `studio` look draws
+it without parking it. Every other look refuses it. While it is parked the refusal ends "the looks that support it: none".
 
 ## The take folder
 
@@ -220,7 +220,7 @@ The review reports these. They are advice, never errors. Each says what to chang
 
 The text finding needs the step's `textPx` from the take (make-demo records it). A step with no `textPx` gets none. On a 3x take
 the push is capped where the text already shows at three times its page size, so the finding fires only for text under about
-9 px; for small text on such a take use a `lift`.
+9 px; for small text on such a take use a `lift` (a `spot` in `studio`).
 
 ## Refusals
 

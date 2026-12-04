@@ -111,7 +111,7 @@ Each look serves the modes it names, and some kinds are not drawn in some looks.
 | `keynote` | pro | `number`, `clipping` | none |
 | `marker` | pro | `number`, `feed`, `chart`, `timeline`, `free` | `screen`, `code` |
 
-The `pop` look has no `ripple` cut. `studio` (experimental, pro, 16:9 product walkthroughs) draws `statement`, `number`, `end` and `walk` only: the take fills the frame, the camera pushes to each step and `spot`s it (no lift), a `statement` is a chapter card, and a walk sounds its clicks, hovers and camera moves (references/schema.md, references/walk.md). Finished films, in `<skill-dir>/references/examples/v2/`: `showreel-pro.json` (pro, `desk`, voice, bed, cues), `showreel-viral.json` (viral, `pop`), one per look (`look-cosmos.json`, `gate-ledger.json`, `look-poster.json`, `gate-keynote.json`, `gate-marker.json`), `kinds-b-desk.json` (map, code) and `batch-welcome.json` (`vars`).
+The `pop` look has no `ripple` cut. `studio` (experimental, pro, 16:9 product walkthroughs) draws `statement`, `number`, `end` and `walk` only: the take fills the frame, the camera pushes to each step, a shot's `spot` holds one sharp, a `statement` is a chapter card, and a walk sounds its clicks, hovers and camera moves (references/schema.md, references/walk.md). Finished films, in `<skill-dir>/references/examples/v2/`: `showreel-pro.json` (pro, `desk`, voice, bed, cues), `showreel-viral.json` (viral, `pop`), one per look (`look-cosmos.json`, `gate-ledger.json`, `look-poster.json`, `gate-keynote.json`, `gate-marker.json`), `kinds-b-desk.json` (map, code) and `batch-welcome.json` (`vars`).
 
 ## Rules
 

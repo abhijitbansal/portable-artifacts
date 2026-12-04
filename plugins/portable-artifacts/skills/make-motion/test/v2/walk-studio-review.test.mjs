@@ -22,6 +22,18 @@ test('text size in studio: a push the take\'s pixels stop short says spot it, ne
   for (const m of found) assert.doesNotMatch(m, /lift/);
 });
 
+test('text size: a look with a spot says spot it; one with no spot keeps the lift wording, even with no lift', () => {
+  const data = handTake([30, 30, 30], bigBoxes, { textPx: 5 });
+  const film = walkFilm(handShot(data), { look: 'studio' });
+  const base = reviewCtx(film, { w: data });
+  const studio = registries.looks.get('studio');
+  const { spot, ...walkNoSpot } = studio.kinds.walk;
+  const bare = { ...base, look: { ...studio, kinds: { ...studio.kinds, walk: walkNoSpot } } };
+  const messages = (ctx) => walk.review(film.shots[0], ctx).map((f) => f.message).filter((m) => /page text of/.test(m));
+  assert.ok(messages(base).every((m) => /spot it$/.test(m)), messages(base).join(' | '));
+  assert.ok(messages(bare).length > 0 && messages(bare).every((m) => /lift it$/.test(m)), messages(bare).join(' | '));
+});
+
 test('text size in studio: a stop with room to push says push closer or spot it, never lift it', () => {
   const found = studioReview(handTake([30, 30, 30], bigBoxes, { textPx: 5 }));
   assert.ok(found.some((m) => /; push closer or spot it$/.test(m)), found.join(' | '));
