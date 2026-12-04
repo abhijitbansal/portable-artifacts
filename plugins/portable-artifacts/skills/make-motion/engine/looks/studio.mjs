@@ -22,7 +22,7 @@ export const studio = {
   camera: { drift: 0, style: 'locked' }, // at zoom 1 the take is exactly canvas-wide: any drift shows ground
   strictKinds: true,
   post: { grain: 0, halftone: 0, bloom: 0 },
-  // a walk's clicks, hover arrivals and big camera moves (walk-sound.mjs); `open`: a whoosh `lead` s before a cut into a chapter card
+  // a walk's clicks, hover arrivals and big camera moves (walk-sound.mjs); `open`: a whoosh on a cut into a chapter card (`peaks` places it)
   // and a chime `share` of the way into the closing card; `gains`: dB on CUE_GAIN_DB (scripts/v2/sound/cues.mjs); `samples`: click, tick,
   // whoosh, swoosh, chime and pop play the vendored CC0 recordings (scripts/v2/sound/samples.mjs) rather than the synth; `onsetGap`: a
   // planned cue keeps this many seconds off a heard word's onset (a film with a voice); `duck`: the cues duck under the voice
