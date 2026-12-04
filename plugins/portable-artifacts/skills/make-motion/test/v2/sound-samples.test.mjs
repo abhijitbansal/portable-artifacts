@@ -3,7 +3,8 @@
 // true), and one notices row each in THIRD_PARTY_NOTICES.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registries } from '../../engine/registry.mjs';
@@ -61,9 +62,31 @@ test('cueSamples plays the recording with sample: true and the synth without, un
   assert.throws(() => cueSamples('sub', { seed: 3, sample: true }), /cue "sub" has no recorded sample/);
 });
 
+const scratch = () => mkdtempSync(path.join(os.tmpdir(), 'sound-samples-'));
+
 test('renderCues refuses sample: true on a cue with no recording', async () => {
   const cues = [{ t: 0, cue: 'sub', gainDb: -12, pan: 0, sample: true }];
-  await assert.rejects(renderCues(cues, { seconds: 1, seed: 3, out: path.join(SKILL, '.scratch-never-written.wav') }), /cues\[0\]\.sample.*"sub"/);
+  await assert.rejects(renderCues(cues, { seconds: 1, seed: 3, out: path.join(scratch(), 'never-written.wav') }), /cues\[0\]\.sample.*"sub"/);
+});
+
+test('renderCues voices a sample: true cue from its recording, not the synth', async () => {
+  const dir = scratch();
+  const cue = { t: 0, cue: 'click', gainDb: 0, pan: 0 };
+  const synthOut = path.join(dir, 'synth.wav');
+  const sampledOut = path.join(dir, 'sampled.wav');
+  await renderCues([cue], { seconds: 1, seed: 3, out: synthOut });
+  await renderCues([{ ...cue, sample: true }], { seconds: 1, seed: 3, out: sampledOut });
+  const synthBytes = readFileSync(synthOut);
+  const sampledBytes = readFileSync(sampledOut);
+  assert.notDeepEqual(sampledBytes, synthBytes, 'the two renders differ');
+  // centred at 0 dB the left channel is the voice itself, written as round(x * 32767) at 44 + 4 i; every sample of the
+  // recording matches to one step
+  const want = cueSamples('click', { seed: 3, sample: true });
+  assert.ok(want.length > 4000);
+  for (let i = 0; i < want.length; i++) {
+    const got = sampledBytes.readInt16LE(44 + 4 * i);
+    assert.ok(Math.abs(got - want[i] * 32767) <= 1, `sample ${i}: ${got} against ${want[i] * 32767}`);
+  }
 });
 
 test('a studio film\'s cues are marked sample: true where a recording exists, and a keynote film\'s never carry the key', () => {
