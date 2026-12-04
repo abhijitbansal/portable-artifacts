@@ -4,6 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { all } from './helpers/kinds.mjs';
 import { committed, expandWalk, walkFilm, walkShot } from './helpers/walk.mjs';
+import { sample } from '../../engine/time/track.mjs';
+import { pointThroughCamera } from '../../engine/graph/camera.mjs';
+import { walkSetup } from '../../engine/kinds/walk-layout.mjs';
+import { walkCamera } from '../../engine/kinds/walk-camera.mjs';
+import * as cursorModule from '../../engine/kinds/walk-cursor.mjs';
 
 const boundsOf = (d) => {
   const nums = d.match(/-?\d+(?:\.\d+)?/g).map(Number);
@@ -66,4 +71,90 @@ test('the arrow has a soft shadow: ink at low alpha, offset down and right, draw
       assert.ok(s.props.strokeWidth > 0, `${look}: wider than the arrow, so its edge is soft`);
     }
   }
+});
+
+// The studio cursor: on a gentle arc, sized from look data, scaled with the camera's zoom. Read the plan and camera as the
+// expansion did: the helper's own plan has no camera, so the pushes' times come from walkSetup.
+const near = (actual, wanted, tolerance, label) => assert.ok(Math.abs(actual - wanted) <= tolerance, `${label}: ${actual} is not ${wanted} (within ${tolerance})`);
+
+function studioWalk() {
+  const data = committed();
+  const shot = walkShot();
+  const out = expandWalk(walkFilm(shot, { look: 'studio' }), { w: data });
+  const setup = walkSetup(shot, out.ctx);
+  return { out, setup, data, cam: walkCamera(out.ctx, setup.planned), cursor: out.nodes.find((n) => n.id === 'w.cursor') };
+}
+
+test('arcPoint bows sideways by sin(pi k): none at the ends, 14% of the distance at the middle', () => {
+  const { arcPoint } = cursorModule;
+  const [mx, my] = arcPoint([0, 0], [100, 0], 0.5, 0.14, 60);
+  near(mx, 50, 1e-9, 'middle x');
+  near(my, 14, 1e-9, 'middle y');
+  assert.deepEqual(arcPoint([0, 0], [100, 0], 0, 0.14, 60), [0, 0]);
+  const [ex, ey] = arcPoint([0, 0], [100, 0], 1, 0.14, 60);
+  near(ex, 100, 1e-9, 'end x');
+  near(ey, 0, 1e-9, 'end y');
+  assert.deepEqual(arcPoint([5, 5], [5, 5], 0.5, 0.14, 60), [5, 5], 'no distance: no bow');
+});
+
+test('the bow is at most 60 page px', () => {
+  const [x, y] = cursorModule.arcPoint([0, 0], [1000, 0], 0.5, 0.14, 60);
+  near(x, 500, 1e-9, 'middle x');
+  near(y, 60, 1e-9, 'middle y');
+});
+
+test('studio cursor sits on the take\'s pointer at every act', () => {
+  const { out, setup, data, cam, cursor } = studioWalk();
+  const { canvas } = out.ctx;
+  const aimed = data.steps.flatMap((take, i) => (take.pointer && take.box ? [{ take, act: setup.plan.steps[i].act }] : []));
+  assert.ok(aimed.length >= 2, 'the fixture has steps with a pointer and a box');
+  for (const { take, act } of aimed) {
+    const [x, y] = pointThroughCamera(setup.geo.mapPoint(take.pointer), cam(act), canvas);
+    near(sample(cursor.tracks.x, act), x, 0.5, `${take.id} x at act`);
+    near(sample(cursor.tracks.y, act), y, 0.5, `${take.id} y at act`);
+  }
+});
+
+test('studio cursor is 3% of the canvas high at zoom 1 and scales with zoom to the power 0.55', () => {
+  const { out, setup, cam, cursor } = studioWalk();
+  const arrow = all(out.nodes).find((n) => n.id === 'w.cursor.arrow');
+  near(boundsOf(arrow.props.d).h, 0.03 * out.ctx.canvas.h, 0.02, 'arrow height');
+  const pushes = setup.plan.steps.filter((s) => s.cam !== undefined && cam(s.cam.land + 0.3).zoom > 1);
+  assert.ok(pushes.length >= 1, 'a push holds past its land');
+  for (const { cam: { land } } of pushes) {
+    const t = land + 0.3; // past the click's dip, still held at the push
+    near(sample(cursor.tracks.scale, t), cam(t).zoom ** 0.55, 1e-3, `scale at ${t}`);
+  }
+  const act = setup.plan.steps.find((s) => s.cam !== undefined && cam(s.act).zoom > 1).act;
+  near(sample(cursor.tracks.scale, act), 0.9 * cam(act).zoom ** 0.55, 1e-3, 'the click dips to 0.9 of the zoomed size');
+});
+
+test('studio travel bows: the pointer leaves the straight line between two steps by at most 14% of it', () => {
+  const { out, setup, data, cam, cursor } = studioWalk();
+  const { canvas } = out.ctx;
+  const [s0, s1] = setup.plan.steps;
+  // undo the camera at t: the cursor's canvas position back to the drawn picture's
+  const drawn = (t) => {
+    const { x: cx, y: cy, zoom } = cam(t);
+    return [(sample(cursor.tracks.x, t) - canvas.w / 2 + cx) / zoom + canvas.w / 2, (sample(cursor.tracks.y, t) - canvas.h / 2 + cy) / zoom + canvas.h / 2];
+  };
+  const [from, to] = [s1.act - 0.6, s1.act]; // the travel's least length; the cursor is clear of s0 by then in this fixture
+  assert.ok(from >= s0.act, 'the travel starts after the previous act');
+  const [a, b] = [drawn(from), setup.geo.mapPoint(data.steps[1].pointer)];
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let widest = 0;
+  for (let k = 1; k < 20; k += 1) {
+    const [px, py] = drawn(from + ((to - from) * k) / 20);
+    widest = Math.max(widest, Math.abs(((b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0])) / length));
+  }
+  const cap = (60 * setup.geo.image[2]) / setup.geo.viewport.width; // 60 page px, drawn
+  near(widest, Math.min(0.14 * length, cap), 1, `the widest bow (a chord of ${length}, 14% or 60 page px = ${cap})`);
+});
+
+test('keynote keeps today\'s cursor: 5% high, scale never above 1', () => {
+  const out = expandWalk(walkFilm(walkShot(), { look: 'keynote' }), { w: committed() });
+  const cursor = out.nodes.find((n) => n.id === 'w.cursor');
+  const arrow = all(out.nodes).find((n) => n.id === 'w.cursor.arrow');
+  near(boundsOf(arrow.props.d).h, 0.05 * out.ctx.canvas.h, 0.02, 'arrow height');
+  assert.ok(Math.max(...cursor.tracks.scale.points.map((p) => p.v)) <= 1, 'scale never above 1');
 });

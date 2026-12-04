@@ -143,6 +143,12 @@ section says how a push behaves once one does.
   clicked reads during the hold; when the next travel must set off before that ease can finish, the cursor goes straight from the
   click into that travel, with no ease. After a hover it stays on the card (a lift needs it there). A step with no box leaves the cursor
   where it was. It never leaves the frame.
+- In the `studio` look (experimental) the cursor is made for a camera that pushes in (the look's `kinds.walk.cursor`). It is 3% of
+  the canvas high at zoom 1, and grows with the camera's zoom to the power 0.55, so a push to 1.6 draws it 1.3 times larger, not
+  1.6: it stays readable without growing as fast as the page. Its travels bow on a gentle arc instead of the keynote curve: sideways
+  by sin(pi k) times 14% of the distance, at most 60 page px at the middle of the leg, and none at either end, so the pointer still
+  starts and lands exactly on the take's own points. A move off a clicked label stays straight. Looks without `cursor` data keep
+  the 5% arrow, the keynote curve and a scale that never rises above 1.
 - A lift crops the step's settled frame at the step's box grown by 3 page px on each side (clamped to the frame, so the card's own
   border comes along), drawn through a rounded rectangle of the look's `lift.radius` plus 3 (page px; the page's own card corner, kept
   concentric), so no square corner shows; the crop never shows a pixel outside that box. It comes up over 0.4 s from `at`

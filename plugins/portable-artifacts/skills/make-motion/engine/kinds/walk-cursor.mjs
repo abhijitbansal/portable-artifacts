@@ -1,7 +1,9 @@
 // The walk shot's cursor and its click ripple: kind-internal nodes the take does not carry (its frames are page pictures
 // without a pointer). The cursor is an arrow in the look's ink with a paper keyline, 5% of the canvas high. It is drawn from the
 // shot's first frame, at rest on REST (a point of the page) until it travels to the first step that has a box and a pointer
-// (no pointer in the whole take: no cursor). It travels to each such step on one quadratic curve from the previous pointer,
+// (no pointer in the whole take: no cursor). The look's kinds.walk.cursor can set its size (a share of the canvas height), a sine
+// bow for its travels (`arc`, `arcMax`: see arcPoint) and a scale that follows the camera's zoom to `sizePower` (see scaleTrack).
+// It travels to each such step on one quadratic curve (or that arc) from the previous pointer,
 // over at least TRAVEL_MIN seconds before the step's act: the travel starts early, borrowing from the previous step's hold,
 // but never before that step's act and never while a lift holds its card up (not until the card starts back down). At act
 // it dips to 0.9, and a `click` step adds a ripple: an outline ring (the look's kinds.walk.ripple: ink on a paper keyline;
@@ -12,13 +14,13 @@
 // the frame. Pure and DOM-free.
 import { node } from '../graph/node.mjs';
 import { pointThroughCamera } from '../graph/camera.mjs';
-import { track } from '../time/track.mjs';
+import { track, sample } from '../time/track.mjs';
 import { ease } from '../time/ease.mjs';
 import { circlePath } from '../devices/sun.mjs';
 import { LIFT_MOVES } from './walk-time.mjs';
 
 const HALF = 2;
-const SIZE_SHARE = 0.05; // of the canvas height: the arrow's height
+const SIZE_SHARE = 0.05; // of the canvas height: the arrow's height, unless the look's kinds.walk.cursor.size says
 const ARROW = Object.freeze([[0, 0], [0, 0.9], [0.2, 0.72], [0.33, 1], [0.45, 0.95], [0.32, 0.68], [0.6, 0.68]]); // tip at the origin, height 1
 const ARROW_WIDTH = Math.max(...ARROW.map(([x]) => x));
 const KEYLINE = 0.08; // of the arrow's height: the paper keyline's stroke
@@ -71,6 +73,18 @@ function bowOf(a, b) {
 
 const quadratic = (a, c, b, u) => [0, 1].map((k) => (1 - u) ** 2 * a[k] + 2 * (1 - u) * u * c[k] + u ** 2 * b[k]);
 
+/**
+ * The point at eased progress `k` (0 to 1) of the leg from `a` to `b` on a gentle arc: the straight line plus a sideways bow of
+ * sin(pi k) times the smaller of `maxPx` and `arc` times the distance, so it is exact at both ends. Never more than `maxPx` off the chord.
+ */
+export function arcPoint(a, b, k, arc, maxPx) {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const d = Math.hypot(dx, dy);
+  if (d < EPSILON) return [b[0], b[1]];
+  const bow = Math.sin(Math.PI * k) * Math.min(maxPx, d * arc);
+  return [a[0] + dx * k - (dy / d) * bow, a[1] + dy * k + (dx / d) * bow];
+}
+
 // After a click the cursor stays exactly on the clicked spot until the step's result is on screen (its `end`, the last kept
 // frame) and PARK.hold s more, then leaves the label: it eases over PARK.ease s to the point one cursor size down and right of
 // it (kept inside the picture). When the next travel sets off before that ease can finish, the cursor goes straight from the
@@ -100,8 +114,9 @@ function legsOf(targets, rest) {
   });
 }
 
-// (t) => the pointer on the drawn picture at shot second t: `rest` before the first travel starts.
-function pathOf(targets, rest) {
+// (t) => the pointer on the drawn picture at shot second t: `rest` before the first travel starts. A look with `arc` (a share of the
+// distance, at most `arcPx` drawn px) bows its travels on arcPoint; any other look bows them on the quadratic. A move off a label is straight.
+function pathOf(targets, rest, { arc, arcPx }) {
   const glide = ease(GLIDE_EASE);
   const legs = legsOf(targets, rest);
   return (t) => {
@@ -109,7 +124,9 @@ function pathOf(targets, rest) {
     if (j < 0) return rest;
     const { from, to, a, b, bow } = legs[j];
     if (t >= to - EPSILON || to - from < EPSILON) return b;
-    return quadratic(a, bow ? bowOf(a, b) : [(a[0] + b[0]) / HALF, (a[1] + b[1]) / HALF], b, glide((t - from) / (to - from)));
+    const k = glide((t - from) / (to - from));
+    if (bow && arc !== undefined) return arcPoint(a, b, k, arc, arcPx);
+    return quadratic(a, bow ? bowOf(a, b) : [(a[0] + b[0]) / HALF, (a[1] + b[1]) / HALF], b, k);
   };
 }
 
@@ -154,6 +171,18 @@ function dipTrack(targets) {
   return track(keys);
 }
 
+/**
+ * The cursor's scale track. Without `power` it is the click dip alone (1, dipping to DIP.scale at each target's act). With
+ * `power` the dip is multiplied by the camera's zoom to that power, so the cursor grows less than the picture does: keyed at
+ * every second of `times` and of the dip, the zoom taken from `cam` ((t) => { zoom }).
+ */
+export function scaleTrack(times, targets, cam, power) {
+  const dip = dipTrack(targets);
+  if (power === undefined) return dip;
+  const at = [...times, ...dip.points.map((p) => p.t)].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] > EPSILON);
+  return track(at.map((t) => ({ t, v: sample(dip, t) * cam(t).zoom ** power })));
+}
+
 // A soft shadow under the arrow so it reads on white: the arrow's shape in the look's ink at low alpha, stacked at growing
 // stroke widths (no blur filter), offset down and right.
 const SHADOW = Object.freeze({ dx: 0.05, dy: 0.08, alpha: 0.07, widths: [0.34, 0.22, 0.1] }); // shares of the arrow's height
@@ -166,12 +195,12 @@ function shadowNodes(shot, { size, look }) {
 }
 
 // On from the shot's first frame (no opacity track), keyed on every film frame so it follows the camera.
-function cursorNode(shot, { targets, path, cam, ctx, size }) {
+function cursorNode(shot, { targets, path, cam, ctx, size, sizePower }) {
   const { look, canvas, timing, fps } = ctx;
   const times = keyTimes(0, timing.duration, fps, targets.map((g) => g.act));
   const { x, y, first: [x0, y0] } = positionTracks(times, path, cam, canvas, size);
   const arrow = node('path', `${shot.id}.cursor.arrow`, { d: arrowPath(size), fill: look.palette.ink, stroke: look.palette.paper, strokeWidth: KEYLINE * size });
-  return node('group', `${shot.id}.cursor`, { fixed: true, x: x0, y: y0 }, { tracks: { x, y, scale: dipTrack(targets) }, children: [...shadowNodes(shot, { size, look }), arrow] });
+  return node('group', `${shot.id}.cursor`, { fixed: true, x: x0, y: y0 }, { tracks: { x, y, scale: scaleTrack(times, targets, cam, sizePower) }, children: [...shadowNodes(shot, { size, look }), arrow] });
 }
 
 // A ring at the click: drawn RIPPLE.from times the cursor's size across and scaled out to RIPPLE.to over RIPPLE.seconds, opaque
@@ -206,10 +235,13 @@ function rippleNode(shot, { target, cam, ctx, size }) {
 export function cursorNodes(shot, ctx, setup, cam) {
   const found = targetsOf(shot, setup);
   if (found.length === 0) return [];
-  const size = SIZE_SHARE * ctx.canvas.h;
-  const targets = withParking(found, { image: setup.geo.image, size });
+  const { size: share = SIZE_SHARE, arc, arcMax, sizePower } = setup.look?.cursor ?? {};
+  const size = share * ctx.canvas.h;
+  const { image, viewport } = setup.geo;
+  const arcPx = arcMax === undefined ? Infinity : (arcMax * image[2]) / viewport.width; // page px to drawn px
+  const targets = withParking(found, { image, size });
   const rest = restOf(setup, shot, size);
-  const place = { path: pathOf(targets, rest), cam, ctx, size };
+  const place = { path: pathOf(targets, rest, { arc, arcPx }), cam, ctx, size };
   const ripples = targets.filter((g) => g.click).map((target) => rippleNode(shot, { ...place, target }));
-  return [...ripples, cursorNode(shot, { ...place, targets })];
+  return [...ripples, cursorNode(shot, { ...place, targets, sizePower })];
 }
