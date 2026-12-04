@@ -29,6 +29,7 @@ import { composeStack, stackNodes, widerKeyword } from './stack.mjs';
 import { editorialSpan, editorialBounds } from './editorial.mjs';
 import { unmarked, opensSet, letterTracks, letterStagger, lineEntrance } from './shared.mjs';
 import { graphemesOf } from '../graph/rollup.mjs';
+import { expandChapter } from './chapter.mjs';
 
 const TEXT_MAX = 200;
 const KICKER_MAX = 40;
@@ -52,11 +53,13 @@ function sourceText(shot, look) {
 
 // The statement's validate hook: a reserved hero id, and a statement with no words to show (sourceText would throw in
 // the page with no path; a `say` that does not parse already has its own error).
-function statementProblems(shot) {
+function statementProblems(shot, { look } = {}) {
   const missing = shot.text === undefined && shot.say === undefined;
   const empty = typeof shot.text === 'string' && wordsOf(shot.text).length === 0;
   const words = missing || empty ? [{ path: 'text', message: 'a statement needs words to show: write "text" or "say"' }] : [];
-  return [...heroProblems(shot), ...words];
+  const devices = look?.kinds?.statement?.chapter !== undefined && shot.on?.length > 0
+    ? [{ path: 'on', message: `a chapter card (look "${look.name}") draws no devices: leave on out` }] : [];
+  return [...heroProblems(shot), ...words, ...devices];
 }
 
 // The kicker's height above the text's cap line, so the text is fitted with room for it.
@@ -420,6 +423,7 @@ function expandStatement(shot, ctx) {
   assertNoBlanks(shot, 'statement'); // a blank text is the validator's to refuse; expand names it rather than failing in layout
   const { look, unit, timing } = ctx;
   if (look.composition === 'stack') return expandStacked(shot, ctx);
+  if (look.kinds?.statement?.chapter !== undefined) return expandChapter(shot, ctx, sourceText(shot, look)); // a chapter card (chapter.mjs)
   const placed = compose(sourceText(shot, look), shot, ctx);
   const words = placedWords(placed.layout).sort((a, b) => a.word.index - b.word.index);
   const times = wordTimes(words.map((w) => w.word.text), timing, cutReveal(shot, ctx));
