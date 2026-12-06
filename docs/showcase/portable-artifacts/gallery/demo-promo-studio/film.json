@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "mode": "pro",
+  "look": "studio",
+  "format": "16:9",
+  "cut": "cut",
+  "captions": true,
+  "sound": "on",
+  "voice": {
+    "name": "af_heart"
+  },
+  "music": {
+    "bed": "pulse"
+  },
+  "shots": [
+    {
+      "id": "hook",
+      "show": "statement",
+      "say": "Keep the whole team on one board."
+    },
+    {
+      "id": "uc-find-pricing",
+      "show": "walk",
+      "src": "take-1",
+      "frame": "bleed",
+      "say": "Open the pricing page. Point at the Team plan.",
+      "steps": [
+        {
+          "id": "open-pricing"
+        },
+        {
+          "id": "see-team-plan"
+        }
+      ],
+      "spot": [
+        {
+          "step": "see-team-plan"
+        }
+      ]
+    },
+    {
+      "id": "ch-search-docs",
+      "show": "statement",
+      "say": "Search the docs."
+    },
+    {
+      "id": "uc-search-docs",
+      "show": "walk",
+      "src": "take-1",
+      "frame": "bleed",
+      "say": "Type invite into the search box.",
+      "steps": [
+        {
+          "id": "type-query"
+        }
+      ],
+      "spot": [
+        {
+          "step": "type-query"
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "show": "end",
+      "say": "Fourteen days free. No card needed.",
+      "ask": "Start free trial",
+      "mark": "Fernlane"
+    }
+  ]
+}

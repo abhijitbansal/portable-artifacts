@@ -1,18 +1,20 @@
 # demo-walkthrough
 
-The make-demo walkthrough film: a 16:9 film of two use cases on the Fernlane fixture site, drafted from one take. Look `keynote`, a
-made voice (`af_heart`) over the `drift` music bed, about 31 s, 7.8 MiB. `walk` is experimental in this look (so is the `number` shot):
-make-motion says so when it renders, and the film is a draft of what the walk shot can do.
+The make-demo walkthrough film: a 16:9 film of two use cases on the Fernlane fixture site, drafted from one take captured at
+1440x810. Look `studio` (the default for a make-demo film since 2.7.0): the take's pictures fill the frame with no browser window, the
+camera pushes in to each step with motion blur, a spot holds the step's target sharp, and a chapter card names each use case. A made
+voice (`af_heart`) over the `drift` music bed, captions on, sound cues on; about 35.5 s, 4.1 MiB. The `studio` look is experimental:
+make-motion and make-demo say so when they run, and it may change.
 
 - `demo.json`: the spec. Two use cases, "Find the pricing" and "Search the docs". The hook is the home page's own headline, the facts
   are the home page's own figures, and the closing card is the page's own trial line. The brand is the name scout read
-  (`og:site_name`); scout found no `theme-color`, so the film sets no accent.
+  (`og:site_name`); scout found no `theme-color`, so the film sets no accent. It sets no `viewport` and no `look`, so the defaults
+  apply: a 1440x810 capture and a `studio` film.
 - `film.json`: the film as rendered. Its `src` is `take-1`, a take folder that is not committed (a take holds 3x frames).
 - `video.mp4`, `poster.jpg`: the render and one frame of it.
 
-The words in `film.json` were rewritten by hand for the ear, as the walkthrough reference says. One shot differs from the draft: the
-12,000 figure is a `statement` shot, because the `number` shot's label overlapped the comma of the figure (a mechanical finding at
-`shots[1]`), and the label was the only thing to change.
+The words in `film.json` were rewritten by hand for the ear, as the walkthrough reference says; every shot is as drafted. make-motion
+reported three creative findings (empty space above or below the hook, the 12,000 figure and the last fact), left as drafted.
 
 ## Commands
 
@@ -25,7 +27,7 @@ node <skill>/scripts/make.mjs <demo>/demo.json --json --shots <demo>/shots
 node <me>/scripts/answers.mjs <demo>/click-plan.json <demo>/plan-answers.json
 node <skill>/scripts/take.mjs <demo>/demo.json --answers <demo>/plan-answers.json
 node <skill>/scripts/film.mjs <demo>/demo.json --take take-1
-node <mm>/scripts/doctor.mjs --json --for <demo>/film.json
+node <mm>/scripts/doctor.mjs --json --for voiceover
 node <mm>/scripts/make.mjs <demo>/film.json --outline --json
 node <mm>/scripts/make.mjs <demo>/film.json --out <demo>/film.mp4 --json
 ```

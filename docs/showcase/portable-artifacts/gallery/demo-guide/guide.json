@@ -24,19 +24,19 @@
     },
     {
       "type": "image",
-      "src": "take-1/frames/c4c801b9d1833740.jpg",
+      "src": "take-1/frames/d20c8e157208ee67.jpg",
       "alt": "The Fernlane home page.",
       "caption": "The home page: a headline, a free trial button and a small board."
     },
     {
       "type": "image",
-      "src": "take-1/frames/34e961b20b74231a.jpg",
+      "src": "take-1/frames/6cead7f9ca93165f.jpg",
       "alt": "The pricing page.",
       "caption": "The pricing page lists three plans, from the free Starter to Studio."
     },
     {
       "type": "image",
-      "src": "take-1/frames/34e961b20b74231a.jpg",
+      "src": "take-1/frames/6cead7f9ca93165f.jpg",
       "alt": "The Team plan under the pointer.",
       "caption": "Pointing at Choose Team changes nothing on the page."
     },
@@ -61,25 +61,25 @@
     },
     {
       "type": "image",
-      "src": "take-1/frames/c4c801b9d1833740.jpg",
+      "src": "take-1/frames/d20c8e157208ee67.jpg",
       "alt": "The home page again.",
       "caption": "Back on the home page, with the search box at the top right."
     },
     {
       "type": "image",
-      "src": "take-1/frames/e8d742a713e14928.jpg",
+      "src": "take-1/frames/c60309cdbbc50394.jpg",
       "alt": "The word invite typed in the search box.",
       "caption": "The word invite typed into the search box."
     },
     {
       "type": "image",
-      "src": "take-1/frames/84ef431a81a91dec.jpg",
+      "src": "take-1/frames/2bd7bb00442d1e08.jpg",
       "alt": "One guide matches the search.",
       "caption": "The docs page says one guide matches, and shows Invite your team."
     },
     {
       "type": "image",
-      "src": "take-1/frames/84ef431a81a91dec.jpg",
+      "src": "take-1/frames/2bd7bb00442d1e08.jpg",
       "alt": "The results stay on screen.",
       "caption": "The result stays on screen once the page has loaded."
     }
