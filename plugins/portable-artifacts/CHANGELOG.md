@@ -6,6 +6,78 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-05
+
+make-demo drafts a studio film by default: a full-frame take with a camera that pushes to each step and blurs as it moves, a
+spot on one step, a chapter card for each use case, a made voice, captions and sound. `film.mjs --promo --format 16:9` makes
+a studio promo of short walk excerpts. The `studio` look stays experimental. The changes outside make-demo are in
+make-motion: motion blur on walk camera moves, the studio look's walk sound and spot, and the studio number's label.
+
+### Behaviour changes to know about
+
+- **make-demo: `film.mjs` drafts a studio film by default.** With no `look` in `demo.json` the draft was a keynote film; it
+  is now `studio`, and the draft carries a note that the look is experimental. Name `keynote` or `desk` in `demo.json` for the
+  old form: the window frame, the use case title and the lift. A film that must not change under an upgrade names its look.
+  A studio draft has, for each use case that plays, a chapter card and one full-frame `walk` shot with a spot on one step
+  where keynote has a lift, hard cuts at every seam, a made voice (`af_heart`) over the `drift` bed, captions and sound on.
+- **make-demo: takes and scout use 1440 by 810.** The default viewport was 1280 by 720. A frame is 4320 by 2430 pixels at 3x,
+  so a long take reaches the 3 GB cap on distinct frames sooner. A `demo.json` with its own `viewport` is not affected.
+  Re-run scout after upgrading: a scout made at 1280 by 720 no longer matches the new take size, so the take compares each
+  control against a layout it does not film. Run `scout.mjs` again, then `make.mjs`; if the plan changed, the take's gate refuses
+  the old answers and you answer the new page.
+- **make-demo: `film.mjs --promo --format 16:9` is the studio promo.** A 16:9 promo with no `look`, or with `look: "studio"`,
+  is a studio promo: a hook when `demo.json` has an `opening`, a walk excerpt of the first 2 usable steps of each of the first
+  two use cases, a spot, a chapter card between them, a voice, captions and the `pulse` bed, and a closing card when it has an
+  `ending`. It is aimed at 15 to 25 s, which the code does not check. A 9:16 promo, or a 16:9 one with a named `keynote` or
+  `desk`, is unchanged: stills, with no voice. At 9:16 a `studio` look falls back to `keynote`, with a note.
+- **The studio look is experimental.** It is not in make-motion's look list and may change. It is the default of a make-demo
+  film draft in 2.7.0, and it stays experimental in this release.
+- **The studio voice needs make-motion's voiceover install.** The draft speaks, so the doctor reports the install when it is
+  missing: about 313 MB, plus a 93 MB model on first use. Remove `voice` from `film.json` for a film with no narration; the
+  captions, the bed and the sound cues stay.
+
+### Added
+
+- **make-motion: motion blur on walk camera moves.** A look with `motionBlur` draws a walk frame whose camera moves faster than
+  `minSpeed` as the mean of 4 sub-frames over half a frame, so a push or a pull-back streaks instead of stepping. `studio` sets
+  4 sub-frames over 120 px/s (at 1080p). A blurred frame costs about 4 times a sharp one to render. The first frame of a walk
+  shot and every frame in or beside a cut window stay sharp. Keynote and desk draw as before.
+- **make-demo: chapter cards in drafts.** A studio film draft puts a `statement` shot `ch-<use case id>` before each use case's
+  walk shot, saying the use case's title as one sentence. Rewrite it as a short title: captions show the spoken words.
+- **make-demo: the studio promo.** See Behaviour changes above. Its chapter cards say the film's line, and its spot skips click
+  steps.
+- **make-motion: studio walk sound and spot.** In `studio`, a walk sounds its clicks, hovers and camera moves (`click`, `tick`
+  and `swoosh` cues from vendored CC0 recordings, ducked under the voice). A spot holds one step's box sharp inside an accent
+  outline and washes the rest. `references/walk.md` and `references/schema.md` describe both.
+- **Gallery.** The walkthrough is a 1440 by 810 studio film of 35.5 s, and a new entry, the 16:9 studio promo, is 21.4 s.
+  Both were built with `SOURCE_DATE_EPOCH=1795996800`.
+
+### Fixed
+
+- In the studio look, a number shot's label no longer runs into the comma of a figure like 12,000 or 1,200. Studio sets
+  `kinds.number.underGap` 90, as marker does; before, the render failed with a mechanical overlap finding.
+- The studio review says "spot" where it used to say "lift": its text-size findings end `push closer or spot it`, and a draft
+  picks a spot or a lift by the look's data.
+
+### Known limits
+
+- Every studio cue sits in the voice's duck (about 9 dB under the voice): the depth is not tuned by ear yet.
+- The 80 ms rule that keeps a cue off a word's onset, and the minimum gap between cues, measure from a cue's start, not from
+  its recording's peak.
+- A chapter card raises the `dead-space` creative finding by construction.
+- A spot holds until the next step starts, about 0.5 s into the camera's next glide.
+- The shift that moves a cue off a word's onset has no upper bound, and a cue it moves can merge with a kept cue.
+- A push that cannot move the camera still drives a step's timing and stretch.
+- The `pop` cue is vendored with no trigger.
+- In the studio look at 9:16, a five-digit figure such as 12,000 does not fit even at the smallest size, and the render fails
+  with a safe-area finding. make-demo drafts studio at 16:9 only.
+- The bleed frame crops the page: on a take that is not 16:9 the review reports `frame "bleed" fills the frame from the
+  take's top`, with the share of height out of frame (keep the default 1440 by 810 or another 16:9 viewport, or name
+  `keynote` or `desk`), and a frame in the middle of a camera move, or a push hold on a take other than the fixture's, can
+  slice a line of text at the frame's edge.
+- The gallery's 9:16 promo comes from the earlier 1280 by 720 keynote take of the walkthrough (before 2.7.0), not the new
+  studio take.
+
 ## [2.6.1] - 2026-12-03
 
 make-demo's sign-in commands no longer report an expired sign-in as saved, and `from-chrome` names the real cause when it
