@@ -213,7 +213,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **A stop onto a step is refused in keynote and desk.** `step:<id>` stops give `a stop onto a step is parked`: a push can cut a row
   of the page. There the walk plays the whole view and lifts only. A look turns pushes back on with `kinds.walk.pushes`; only the
   `studio` look (experimental) does: its camera pushes to every step with a box and blurs while it moves (4 sub-frames over 120
-  px/s at 30 fps, about 4 times the render cost of a sharp frame), and it spots a step where keynote and desk lift.
+  px/s at 30 fps; a blurred frame draws 4 sub-frames, an estimated several times the render cost of a sharp frame, not timed), and it spots a step where keynote and desk lift.
 - **Sound by look.** Keynote and desk walk shots make no sound. In `studio` with `sound: "on"` (the draft's default) a walk sounds its
   clicks, hovers and camera moves.
 - **The text finding on a 3x take is narrow.** The push is capped at the take's own resolution, where text shows at three times
@@ -266,7 +266,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   the sheets and the film.
 - **`--out` sits in the demo folder.** The walk shot's `src` is the take folder's name, relative to the folder that holds `film.json`.
 - **Typed values are spoken.** The narration and the guide's captions say a typed value as the author wrote it, even where the take
-  masks that field on its frames. Signed in, put nothing private in a `type` value.
+  masks that field on its frames. A studio film and promo also burn their captions into the video, so the words (`Type <value> into
+  <name>`) show on screen on every frame of the shot, masked field or not. Signed in, put nothing private in a `type` value.
 - **The brand name is page text.** Signed in, the proposed brand name can come from the page title, masked only by pattern (emails,
   keys, long numbers), so a person's name in a title passes. Read the proposal before you copy it into `brand.name`. It then
   reaches the end card and the guide title.

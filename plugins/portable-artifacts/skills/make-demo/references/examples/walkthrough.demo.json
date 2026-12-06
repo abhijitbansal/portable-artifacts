@@ -3,10 +3,8 @@
   "source": { "url": "https://shop.example.test/" },
   "origins": ["https://shop.example.test"],
   "rights": "own",
-  "viewport": { "width": 1280, "height": 720 },
   "pages": ["/pricing"],
   "mask": [{ "css": "html > body:nth-of-type(1) > footer:nth-of-type(1)" }],
-  "look": "keynote",
   "opening": {
     "hook": "Find the right plan in two clicks.",
     "facts": [

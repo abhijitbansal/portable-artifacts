@@ -24,7 +24,7 @@ const STEP_HOLD = 2.5;
 const MUSIC = { bed: 'pulse' }; // drift's open-fifth pad reads as ominous under a short promo; pulse is a light kick and tick
 const STUDIO_STEPS = 2; // the studio promo plays the first 2 usable steps of each use case
 const KEYNOTE_STILLS_NOTE = 'the 9:16 promo is drawn in keynote: studio draws no stills';
-const NO_STEPS ='a promo needs at least one step with a box on screen; the chosen use cases have none';
+const NO_STEPS = 'a promo needs at least one step with a box on screen; the chosen use cases have none';
 
 const refuse = (path, message) => new Refused({ path, message });
 

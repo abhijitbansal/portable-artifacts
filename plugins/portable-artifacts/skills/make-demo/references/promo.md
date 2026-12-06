@@ -31,6 +31,8 @@ inside the demo folder. A second promo needs `--out <new name>.json`.
   excerpt, the first 2 usable steps of that use case (a step with no box, or mostly off screen, is not usable, as in the stills
   rules below). A chapter card, the film's own (a `statement` that says the use case title), sits between the two use cases. What
   is left out is named in the notes.
+- The excerpt uses the stills filter, so a step whose picture matches the one before it is dropped too (for example a click after
+  a hover on the same picture), and the walk jumps across it.
 - A spot on the last `hover`, `show`, `type` or `select` step of the excerpt, never on a click; an excerpt with none has no spot.
 - The closing `end` card, when `demo.json` has `ending` (a third party's promo always closes on its source credit).
 - The root: look `studio`, one hard cut at every seam, captions on, sound on, the made voice (`af_heart`) and the `pulse` music bed.
