@@ -42,7 +42,7 @@ export const studio = {
     // a chapter card (kinds/chapter.mjs): a small line the camera pushes in on until its ink spans `span` of the width over
     // the first `push` of the shot; the accent wash sweeps over the emphasis from `wash.from` of the shot
     statement: { ...keynote.kinds.statement, chapter: { step: 2, span: 0.74, push: 0.72, maxZoom: 3, wash: { alpha: 0.2, from: 0.45, dur: 0.55 } } },
-    number: { labelFace: 'text', underGap: 60 }, // the label's ink this far under the figure baseline (desk 40): the display face's comma reaches about 50 units under it at the 12,000 size, and the review lets 4 units of overlap pass, so 60 leaves visible air
+    number: { labelFace: 'text', underGap: 90 }, // the label's ink this far under the figure baseline (desk 40; marker sets 90 too): the display face's comma reaches about 50 units under it at 12,000 and further on the largest comma figure (four digits, about 422 units at 16:9), where a real render at 70 still sat on the label's ascenders; the review lets 4 units of overlap pass
     end: { ...end, sweep: false },
     walk: {
       ...walk, pushes: true, autoStops: true, frame: 'bleed',
