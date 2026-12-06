@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../engine/looks/index.mjs';
 import '../../engine/modes/index.mjs';
+import { studio } from '../../engine/looks/studio.mjs';
 import { annotate } from '../../engine/page/bounds.mjs';
 import { buildTimeline } from '../../engine/script/timing.mjs';
 import { buildFilm } from '../../engine/graph/film.mjs';
@@ -57,6 +58,12 @@ const CASES = [
   { shot: { id: 'fact-2', show: 'number', value: 4, label: 'minutes to a first shared plan', say: 'Four minutes to a first shared plan.' }, format: '16:9', commaEm: COMMA_DESCENT_EM, role: 'control, no comma' },
   { shot: { id: 'fact-2', show: 'number', value: 4, label: 'minutes to a first shared plan', say: 'Four minutes to a first shared plan.' }, format: '9:16', commaEm: COMMA_DESCENT_EM, role: 'control, no comma' },
 ];
+
+// The look data itself. The cases above run on a fake measure, which cannot tell 70 from 90: real renders at 70 still put the
+// largest comma figure's comma on the label's ascenders, so a drop of the value below 90 would pass every case. Pin it here.
+test('studio sets kinds.number.underGap to 90', () => {
+  assert.equal(studio.kinds.number.underGap, 90);
+});
 
 for (const { shot, format, commaEm, role } of CASES) {
   // mechanical findings only: the fake measure's digit widths make a creative overflow or dead-space note of its own at 9:16

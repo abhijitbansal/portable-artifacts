@@ -12,30 +12,24 @@
 import { registries } from '../registry.mjs';
 import '../fields/index.mjs';
 import { buildFilm, resolveLook, shotTime } from '../graph/film.mjs';
-import { stateKey } from '../graph/sample.mjs';
 import { canvasSize, safeInsets, VIRAL_SAFE_ZONE } from '../formats.mjs';
 import { drawFrame, resetContext } from './draw.mjs';
 import { glyphStats, setGlyphPath } from './glyph-draw.mjs';
 import { annotate } from './bounds.mjs';
 import { applyFont, createMeasure } from './text-style.mjs';
 import { facesFor, loadFaces } from './fonts-shared.mjs';
-import { createPost, grainPhase } from './post.mjs';
+import { createPost } from './post.mjs';
+import { frameKeys, groundsOf } from './frame-keys.mjs';
 import { createCutPictures } from './cut-pictures.mjs';
 import { createOverlayLayer } from './overlay-layer.mjs';
 import { createAccumulator } from './accumulate.mjs';
 import { createClipFrames } from './clip-frames.mjs';
 import { resolveShotCut } from '../cuts/resolve.mjs';
-import { floodColor } from '../cuts/layers.mjs';
 import { shaderUniforms, standInOf } from '../cuts/shaders/index.mjs';
 
 // The face the review sheets stamp their tiles with; the sheet code reads window.__stampFamily.
 const STAMP_FAMILY = 'JetBrains Mono';
 const DEFAULT_SEED = 1;
-// A field registered with `animated: true` paints from the time (mesh: the blobs sway), so its frames differ though the
-// sampled tree is the same. The other fields are painted once and cached.
-const isAnimatedField = (name) => registries.fields.has(name) && registries.fields.get(name).animated === true;
-const hasAnimatedField = (nodes) => nodes.some((n) => (n.type === 'field' && isAnimatedField(n.props.field)) || hasAnimatedField(n.children));
-
 async function fetchJson(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
@@ -61,48 +55,7 @@ async function loadAssets(srcs) {
 
 const NO_CUT = Object.freeze({ cut: null, overlay: null }); // a frame the post pass runs no shader cut over
 
-const KEY_DECIMALS = 1e9; // a cut's progress in a key, rounded so float noise cannot split two equal frames
-
-const keyOfP = (p) => Math.round(p * KEY_DECIMALS) / KEY_DECIMALS;
-
-// The key of a frame's 2D state. Inside a layer or shader window the sampled nodes are the incoming shot's alone, which
-// can stand still while the cut moves: the key then carries the cut, its direction, its progress and the outgoing shot
-// (and the second it stands at, when it is live).
-// Inside a smeared window they are the still nodes alone (none for a punch): the key carries the smeared cut the same way.
-function stateKeyOf(state, look) {
-  const base = stateKey({ background: state.background, sampled: state.sampled });
-  if (state.smear !== undefined) {
-    const { name, direction, p } = state.smear.cut;
-    return `${base}|smear:${name}:${direction}:${keyOfP(p)}`;
-  }
-  if (state.cut === undefined) return base;
-  const { name, direction, p } = state.cut;
-  // a live outgoing shot stands at a different second each frame: the key carries it, so no such frame reads as held
-  const outgoing = state.from.live === true ? `:t${keyOfP(state.from.t)}` : '';
-  // a flood paints the colour its look picks for these two grounds: the key carries it, so a held frame is judged by what is drawn
-  const flood = name === 'flood' ? `|flood:${floodColor(look, groundsOf(state))}` : '';
-  return `${base}|cut:${name}:${direction}:${keyOfP(p)}|from:${state.from.shot}${outgoing}${flood}`;
-}
-
-// The keys that say whether two frames look alike, over `frameState(i)`. drawKey: the sampled state, plus the frame itself
-// when a field on screen is painted from the time (the sampled state alone does not say such a field moved). captureKey:
-// what frame i looks like once the post pass has run, the 2D key plus the grain pattern when there is grain.
-// The film's overlays (the bar moves every frame) are in the captureKey alone, never the drawKey: the stillness rule asks
-// whether the film itself holds still, and a bar that is always moving must not hide that.
-// A motion-blurred frame (built.blurAt) is drawn from sub-frames its state does not hold, so its key carries the frame: no
-// blurred frame is held as a copy of its neighbour (render.mjs, workers.mjs).
-function frameKeys({ frameState, fps, grainNow, look, overlays, blurred }) {
-  const drawKey = (i) => {
-    const state = frameState(i);
-    const key = hasAnimatedField(state.sampled) ? `${stateKeyOf(state, look)}|frame${i}` : stateKeyOf(state, look);
-    return blurred(i) ? `${key}|blur${i}` : key;
-  };
-  const overlayKey = (i) => (overlays.has ? `${drawKey(i)}|overlay:${overlays.key(i / fps)}` : drawKey(i));
-  const captureKey = (i) => (grainNow() > 0 ? `${overlayKey(i)}|grain${grainPhase(i / fps)}` : overlayKey(i));
-  return { drawKey, captureKey };
-}
-
-// For frames from..to: does each equal the one before it? `key` is one of the keys above.
+// For frames from..to: does each equal the one before it? `key` is one of the keys of frameKeys (engine/page/frame-keys.mjs).
 const heldFlags = (key) => (from, to) => {
   let previous = from > 0 ? key(from - 1) : null;
   return Array.from({ length: to - from + 1 }, (_, j) => {
@@ -131,9 +84,6 @@ function lineInkOf(ctx) {
     });
   };
 }
-
-// The two grounds a cut window covers, the outgoing shot's then the incoming one's (a flood avoids both: floodColor).
-const groundsOf = (state) => [state.from.background, state.background];
 
 // The recipe a frame inside a cut window is composed by in 2D (engine/cuts/layers.mjs): a layer cut's own, or the
 // stand-in of a shader cut the post pass cannot run.
