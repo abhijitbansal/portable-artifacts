@@ -1,7 +1,7 @@
 # The walk shot
 
 `walk` plays a take from make-demo as a shot: the real frames of a scripted walk through a product, in a browser frame, with the
-steps timed to your words. It is for showing a real product, not a drawing of one. Every picture of the product is a frame of the
+steps timed to your words (full-bleed in the `studio` look). It is for showing a real product, not a drawing of one. Every picture of the product is a frame of the
 take, drawn as stored. It is never redrawn and never enlarged past the take's own pixels.
 
 **Parked.** `walk` is parked in `keynote` and `desk` until its look gate passes. A film that names it renders, with a note, and
@@ -240,10 +240,12 @@ a line in the text report (`notice: ...`) and in `notices` with `--json`. Then:
 
 ## Limits
 
-16:9 only. Not in a film narrated by one recording. A stop onto a step is refused (Stops): the whole picture and lifts only.
+16:9 only. Not in a film narrated by one recording. A stop onto a step is refused in `keynote` and `desk` (Stops): the whole
+picture and lifts only; `studio` pushes to every step by itself.
 No captured parts: a lift is a crop and no sharper than the frame. Idle
 means identical frame files, so a blinking caret or a spinner plays at real speed. A covered value in the take shows as its
-grey cover at any zoom. Walk stops make no sound in this phase. The longer list: make-demo's `limits.md`, "The walk shot".
+grey cover at any zoom. Keynote and desk walk shots make no sound; in `studio` with `sound: "on"` a walk sounds its clicks, hovers
+and camera moves. The longer list: make-demo's `limits.md`, "The walk shot".
 
 The window is as large as fits the room at the look's `wideShare` (0.88 of the room's width): for a 16:9 take on the gate films the room's
 height (the look's grid margin) is what limits it, at 63% of the frame's width in `keynote` and 67% in `desk`, so a wider `wideShare`
