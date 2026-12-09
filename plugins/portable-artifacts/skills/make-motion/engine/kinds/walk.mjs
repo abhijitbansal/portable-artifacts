@@ -125,19 +125,27 @@ const pushProblems = (shot, look) => (!supportsKind(look, KIND) || kindData(look
 const bleedProblems = (shot, look) => (shot.frame === 'bleed' && look && driftReach(look, 1) > 0
   ? [{ path: 'frame', message: `frame "bleed" needs a still camera; look "${look.name}" drifts` }] : []);
 
-// A look that times its own camera moves (its walk data has `timing`) refuses a stop's `at` and stops out of the steps' order.
+// A look that times its own camera moves (its walk data has `timing`) refuses a stop's `at`, stops out of the steps' order and a
+// step named by two stops.
 function studioProblems(shot, look) {
   if (!supportsKind(look, KIND) || kindData(look, KIND).timing === undefined) return [];
   const stops = shot.stops ?? [];
   const ids = shot.steps.map((s) => s.id);
   let before; // the latest step stop's step id, and its place in the shot
+  const named = new Map(); // step id -> the index of the stop that named it first
   return stops.flatMap((stop, i) => {
     const found = [];
     if (stop.at !== undefined) found.push({ path: `stops.${i}.at`, message: `look "${look.name}" times its own camera moves: leave out at` });
     if (stop.to === 'whole' || !ids.includes(idOf(stop.to))) return found;
-    if (before !== undefined && ids.indexOf(idOf(stop.to)) < ids.indexOf(before)) {
-      found.push({ path: `stops.${i}.to`, message: `stops follow the steps' order: "${idOf(stop.to)}" comes before "${before}" in the shot` });
-    } else before = idOf(stop.to);
+    const id = idOf(stop.to);
+    if (named.has(id)) {
+      found.push({ path: `stops.${i}.to`, message: `a step gets one stop: "${id}" is named twice (stops.${named.get(id)}.to and stops.${i}.to)` });
+    } else if (before !== undefined && ids.indexOf(id) < ids.indexOf(before)) {
+      found.push({ path: `stops.${i}.to`, message: `stops follow the steps' order: "${id}" comes before "${before}" in the shot` });
+    } else {
+      before = id;
+      named.set(id, i);
+    }
     return found;
   });
 }

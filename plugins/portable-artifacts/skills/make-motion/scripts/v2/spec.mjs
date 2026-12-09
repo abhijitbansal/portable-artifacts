@@ -538,7 +538,9 @@ function checkShot(shot, index, ctx, seen, carry) {
   const entry = narration.hasLength ? (ctx.shifted?.timeline?.shots[index] ?? timelineShot(shot, ctx)) : null;
   const targets = kindTargets(resolved.kind, resolved.name, bounded, shape.length === 0);
   const outgoing = carry.outgoing;
-  carry.outgoing = typeof shot.id === 'string' && resolved.kind ? { id: shot.id, kind: resolved.name, targets } : null;
+  // a statement drawn as a chapter card (studio) has the box `text` only, whatever words it has: the cut says so (spec-cuts.mjs)
+  const card = resolved.name === 'statement' && ctx.look?.kinds?.statement?.chapter !== undefined ? ctx.look.name : undefined;
+  carry.outgoing = typeof shot.id === 'string' && resolved.kind ? { id: shot.id, kind: resolved.name, targets, card } : null;
   return [
     ...resolved.errors,
     ...strictKindProblems(resolved, base, ctx.look),

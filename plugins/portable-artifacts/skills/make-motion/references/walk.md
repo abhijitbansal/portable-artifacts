@@ -36,10 +36,10 @@ is clamped or repaired. The error is at `shots[<i>].src` and names the take fiel
 | `src` | string | Required. The take folder, relative to the film's folder |
 | `steps` | 1 to 40 of `{ id, at? }` | Required. The take steps this shot plays, in the take's order. `id` is a take step id; `at` an anchor |
 | `frame` | `browser` (default), `window`, `none`, `bleed` | The frame the picture is drawn in. `bleed` fills the canvas with no window, chrome or shadow; it is the default in the experimental `studio` look (Limits) |
-| `stops` | 0 to 12 of `{ to, at? }` | Camera stops. `to` is `whole`; `step:<id>` is refused for now (Stops) |
+| `stops` | 0 to 12 of `{ to, at? }` | Camera stops. `to` is `whole` or `step:<id>`; a step stop is refused in `keynote` and `desk` (Stops). `studio` allows step stops, times its own moves and refuses `at` on a stop |
 | `lift` | 0 to 4 of `{ step, at? }` | Lift the step's box out of the picture |
 | `spot` | 0 to 6 of `{ step, box?, at? }` | Hold the step's box sharp while the rest of the picture is blurred and washed (`studio` only; Spot). `box` is `self` (default) or `row` |
-| `title` | string, 1 to 40 characters | The browser frame's title |
+| `title` | string, 1 to 40 characters | The browser frame's title. A `bleed` or `none` frame (`bleed` is the studio default) draws no title; the review says so |
 | `on` | as every shot | Marks. Targets are `screen` and `step:<id>`; the default is `screen` |
 
 The shot has no `url` field. Other fields as every shot (`say`, `cut`, and the rest: `references/schema.md`).
@@ -105,9 +105,9 @@ sets it, and keynote and desk keep pushes parked. The rest of this section says 
   ends (the shot's own `cut`; with none, from the shot's start). The steps still play on their sentences; only the camera waits.
 - `step:<id>` frames a *context region*, not the bare box: the step's box grown to at least 45% of the picture's width and height
   (keynote and desk use 70% wide and 45% high; studio's context is width .69, height .45 with `boxMargin` 1: the box plus one box
-  height above and below it; the shot's last step 99% by 80% with no pad, since the result of the last click can appear
-  anywhere: the page's width fills the frame, as large as the page's own margins allow, so the card the click adds is in frame whole and
-  its text still reads),
+  height above and below it. In keynote and desk only, the shot's last step is 99% by 80% with no pad, since the result of the last
+  click can appear anywhere: the page's width fills the frame, as large as the page's own margins allow, so the card the click adds is
+  in frame whole and its text still reads; studio has no such rule and frames its last step like any other),
   centred on the box and kept inside the picture. The camera zooms to fit that region inside the look's title-safe pad (`pushPad`),
   never past the take's own pixels. It lands when the step starts, or at its `at`. A step with no box of its own counts as `whole`.
 - Once the zoom fills the frame the pan is clamped so no ground shows beside the picture. A frame edge that would fall within 10%
@@ -122,10 +122,12 @@ sets it, and keynote and desk keep pushes parked. The rest of this section says 
 - A stop that cannot land before the next one starts moving is dropped, and is a finding.
 - A stop or lift that names a step not in the shot is refused: `no step "serch" in this shot; did you mean "search"? (steps: open, tab, search, hover, add)`.
 - **In the `studio` look the stops are made for you (experimental).** Leave `stops` out: the camera pushes to every step with a
-  box and a pointer and pulls back after the ones that are not followed by another push within 2.0 s (Timing). Name `stops`
+  box and a pointer and pulls back after the ones that do not glide to the next push (Timing: it glides when the next push starts
+  within 2.0 s of the step's last frame, or when the rest at zoom 1 would be under `minRest`). Name `stops`
   to choose: a step stop followed by another step stop glides, one followed by `whole` pulls back, the last one rests. The look
-  times its own moves, so three things are refused: `stops.<i>.at`: `look "studio" times its own camera moves: leave out at`;
-  `stops.<i>.to`: `stops follow the steps' order: "s0" comes before "s1" in the shot`; and `lift.<i>.step`: `look "studio" draws no
+  times its own moves, so four things are refused: `stops.<i>.at`: `look "studio" times its own camera moves: leave out at`;
+  `stops.<i>.to`: `stops follow the steps' order: "s0" comes before "s1" in the shot`; a step named by two stops, at the later one:
+  `a step gets one stop: "s1" is named twice (stops.0.to and stops.2.to)`; and `lift.<i>.step`: `look "studio" draws no
   lift: leave lift out` (any look whose walk data has no `lift`). A step stop on a step with no box, or one that moves the
   camera nowhere, is a finding when you named it, and never for a stop the camera made. A text finding on a made stop is at
   `steps[<n>]`.
@@ -143,8 +145,8 @@ sets it, and keynote and desk keep pushes parked. The rest of this section says 
   box goes just under that box. Each travel to a click takes at least
   0.6 s, ending on the step's act: it starts early, borrowing from the previous step's hold, but never before that step's act and never
   while a lift holds its card up (it waits until the card starts back down). A step that acts within 0.6 s of the previous one's act
-  travels for as long as that gap allows. In keynote and desk the cursor dips as it clicks (never under 4% of the canvas height, also in the whole-picture
-  pull-back); studio's arrow is 3% at zoom 1 and scales with zoom^0.55. A `click` also draws a ripple: an outline ring (the look's `ripple`, ink on a wider paper keyline; 0.08 of the cursor's
+  travels for as long as that gap allows. Every look dips the cursor to 0.9 of its size as it clicks (in keynote and desk never under 4% of the canvas height, also in the whole-picture
+  pull-back); studio's arrow is 3% at zoom 1 and scales with zoom^0.55, and its dip scales with it. A `click` also draws a ripple: an outline ring (the look's `ripple`, ink on a wider paper keyline; 0.08 of the cursor's
   size thick, about 4 px at 1080p) that starts 1.6 times the cursor's size and grows outward to 2.6 times over 0.45 s, fully opaque
   for its first 0.15 s and then fading, so it is seen, and the clicked label stays readable inside it. After a click the cursor
   stays exactly on the clicked spot until the step's result is on screen (the step's last kept frame) and 0.3 s more, so the click
@@ -214,6 +216,7 @@ The review reports these. They are advice, never errors. Each says what to chang
 | `step "<id>": page text of <n> px shows at <m> px at its stop; push closer or lift it` | The page's text shows under 26 px (on a 1080 px tall canvas) at that stop. Push onto a smaller box, or add a `lift`. In `studio`, which has no lift, the message ends `push closer or spot it`: add a `spot` |
 | `step "<id>": page text of <n> px shows at <m> px at its stop; the take's own resolution stops the push at <z>x; lift it instead` | The push cannot go further. Add a `lift` of that step (in `studio`, the message ends `spot it instead`: add a `spot`) |
 | `step "<id>"'s action leaves the frame` | The step's box, or the pointer at its click, is outside the camera's view while it runs. Move or drop the stop before it |
+| `a bleed frame has no title row, so the title is not drawn; use frame "browser" or "window", or remove it` | The shot sets `title` on a `bleed` or `none` frame (the studio default is `bleed`). Set `frame` to `browser` or `window`, or drop the title |
 | `take step "<id>" is not in this shot's steps: the film jumps across it` | Add that step, or accept the jump |
 | `stop <n> has no room to move` | The stop leaves the camera where it was. Remove it, or aim it at another step |
 | `stop <n> cannot land before stop <n+1> starts moving, so it is dropped: give the stops more time apart, or remove one` | Give the stops an `at` further apart, or remove one |

@@ -1,7 +1,7 @@
 // What the review says about a walk shot (the kind's `review` hook; creative advice, never mechanical): page text too
 // small at its stop (with the take's own resolution named when it stopped the push), a step whose action leaves the frame,
-// a take step the shot jumps across, a stop that has no room to move or cannot land, and (in bleed) a take cropped to fill the
-// frame. It reads the same setup the expansion
+// a take step the shot jumps across, a stop that has no room to move or cannot land, a title on a frame that draws none, and
+// (in bleed) a take cropped to fill the frame. It reads the same setup the expansion
 // does (walk-layout.mjs walkSetup) from the prepared take, so it says nothing without one. Pure and DOM-free.
 import { pointThroughCamera } from '../graph/camera.mjs';
 import { unitOf } from '../units.mjs';
@@ -82,10 +82,17 @@ function cropFindings(setup, canvas) {
   return [{ path: 'frame', at: 0, message: `the take is ${viewport.width}x${viewport.height} page px, not the film's shape: frame "bleed" fills the frame from the take's top, so ${lost}% of its ${tall ? 'height' : 'width'} is out of frame` }];
 }
 
+// A `title` on a bleed or none frame: neither has a title row, so the title is never drawn (walk-layout.mjs).
+function titleFindings(shot, setup) {
+  const { frame } = setup.geo;
+  if (shot.title === undefined || !['bleed', 'none'].includes(frame)) return [];
+  return [{ path: 'title', at: 0, message: `a ${frame} frame has no title row, so the title is not drawn; use frame "browser" or "window", or remove it` }];
+}
+
 /** The findings of walk shot `shot` for review ctx `ctx` ({ look, canvas, timing, at, prepared, mode, viralInsets }): [{ path, at, message }]. */
 export function walkReview(shot, ctx) {
   if (!ctx.prepared || !ctx.look?.kinds?.walk) return [];
   const full = { ...ctx, unit: unitOf(ctx.canvas), captions: false };
   const setup = walkSetup(shot, full);
-  return [...cropFindings(setup, ctx.canvas), ...textFindings(shot, setup, ctx.canvas), ...leaveFindings(shot, setup, full), ...jumpFindings(shot, ctx.prepared), ...stopFindings(setup)];
+  return [...cropFindings(setup, ctx.canvas), ...titleFindings(shot, setup), ...textFindings(shot, setup, ctx.canvas), ...leaveFindings(shot, setup, full), ...jumpFindings(shot, ctx.prepared), ...stopFindings(setup)];
 }

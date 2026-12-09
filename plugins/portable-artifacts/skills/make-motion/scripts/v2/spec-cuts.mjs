@@ -46,8 +46,9 @@ function originErrors(cut, at, cuts, outgoing) {
   const where = pathJoin(at, 'at');
   if (outgoing === null || outgoing.targets === null || typeof cut.at !== 'string' || cut.at === '') return [];
   if (!cuts.has(cut.type) || cuts.get(cut.type).origin !== true) return [];
-  const { id, kind, targets } = outgoing;
+  const { id, kind, targets, card } = outgoing;
   if (targets.length === 0) return [{ path: where, message: `shot ${quote(id)} (${kind}) has no targets for a cut to open from; remove "at"` }];
+  if (card !== undefined && /^word:/.test(cut.at)) return [{ path: where, message: `shot ${quote(id)} (${kind}) is a chapter card in look ${quote(card)}, which offers only "text" to open a cut from; use at "text" or leave at out` }];
   if (targets.includes(cut.at)) return [];
   const near = didYouMean(cut.at, targets);
   const hint = near ? `did you mean "${near}"? All ` : '';
