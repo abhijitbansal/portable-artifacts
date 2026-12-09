@@ -22,9 +22,10 @@ make-demo are in make-motion: the `studio` look itself, and motion blur on walk 
   where keynote has a lift, hard cuts at every seam, a made voice (`af_heart`) over the `drift` bed, captions and sound on.
 - **make-demo: takes and scout use 1440 by 810.** The default viewport was 1280 by 720. A frame is 4320 by 2430 pixels at 3x,
   so a long take reaches the 3 GB cap on distinct frames sooner. A `demo.json` with its own `viewport` is not affected.
-  Re-run scout after upgrading: `scout.json` now records the viewport it was made at, and one made before 2.7.0 (which counts
-  as 1280 by 720) or at another size is refused as `was made for other viewport; run scout again`. Run `scout.mjs` again, then
-  `make.mjs`; if the plan changed, the take's gate refuses the old answers and you answer the new page.
+  Re-run scout after upgrading: `scout.json` now records the viewport it was made at. One made before 2.7.0 counts at the
+  demo's own `viewport`, else at 1280 by 720, and the plan and the take refuse a scout made at another size with `was made for
+  other viewport; run scout again`. Run `scout.mjs` again, then `make.mjs`; if the plan changed, the take's gate refuses the old
+  answers and you answer the new page. A take you already have still drafts its film and guide.
 - **make-demo: `film.mjs --promo --format 16:9` is the studio promo.** A 16:9 promo with no `look`, or with `look: "studio"`,
   is a studio promo: a hook when `demo.json` has an `opening`, a walk excerpt of the first 2 usable steps of each of the first
   two use cases, a spot, a chapter card between them, a voice, captions and the `pulse` bed, and a closing card when it has an
@@ -94,8 +95,9 @@ make-demo are in make-motion: the `studio` look itself, and motion blur on walk 
   would fix it.
 - Studio burns its captions into the film, so the words said about a typed or chosen value (`Type <value> into <name>`) show
   on screen. When the demo has a `mask` or the take is signed in, the draft leaves the value out (`Type into <name>`,
-  `Choose an option in <name>`); otherwise put nothing private in a `type` or `select` value. The guide's captions still say
-  the value.
+  `Choose an option in <name>`), in every look, so a keynote or desk draft of such a demo words those lines this way too;
+  otherwise put nothing private in a `type` or `select` value. The guide's captions still say the value, and a click on an
+  option (a custom dropdown or typeahead) says the option's name: give that step an `intent` that does not name it.
 - The gallery's 9:16 promo comes from the earlier 1280 by 720 keynote take of the walkthrough (before 2.7.0), not the new
   studio take.
 

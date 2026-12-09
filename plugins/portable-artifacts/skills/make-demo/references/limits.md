@@ -145,9 +145,12 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   The 3 GB cap on distinct frames is unchanged, and a 1440-wide frame weighs more than a 1280-wide one, so a long take reaches it
   sooner. The sign-in check and the mark drawing on the plan's pictures keep their own 1280 by 720 page.
 - **Scout again after an upgrade.** A demo scouted before the 1440 by 810 default holds its plan from the 1280 by 720 layout. The
-  take compares each control with the plan, and a page that lays out differently at 1440 can move or rename a control. Run scout
-  again after upgrading, then `make.mjs`; if the plan changed, the take's gate refuses the old answers and the reviewer answers the
-  new page. A `demo.json` with its own `viewport` is not affected.
+  take compares each control with the plan, and a page that lays out differently at 1440 can move or rename a control. A `scout.json`
+  made before 2.7.0 has no `viewport`: it counts as made at the demo's own `viewport`, else at 1280 by 720. The plan (`make.mjs`) and
+  the take refuse a scout made at another size than the demo films, with `scout.json was made for other viewport; run scout again`.
+  Run scout again, then `make.mjs`; if the plan changed, the take's gate refuses the old answers and the reviewer answers the new
+  page. A `demo.json` with its own `viewport` is not affected. An existing take still drafts its film and guide: `film.mjs` and
+  `guide.mjs` do not compare the scout's size.
 - **A server redirect.** The take sees the first hop of a request only. A redirect to another origin is followed, and the take
   stops after that row with `the page moved to <origin>`; the first request of the new origin has gone by then.
 - **A refused form.** A form that moved to another origin since scout is refused, and the page is left on the browser's error
@@ -269,8 +272,10 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   masks that field on its frames. A studio film and promo also burn their captions into the video, so the words (`Type <value> into
   <name>`) show on screen on every frame of the shot. The exception: when `demo.json` has a `mask`, or the take is signed in (a
   `session`), `film.mjs` and the studio promo draft the type and select lines without the value (`Type into <name>`, `Choose an option
-  in <name>`). The guide's captions
-  still say it, and so does any sentence the agent rewrites, so signed in, put nothing private in a `type` value.
+  in <name>`). The guide's captions still say it, and so does any sentence the agent rewrites, so signed in, put nothing private in a
+  `type` value.
+- **A click on an option says its name.** A click on an option (a custom dropdown or a typeahead) is drafted as `Click <option name>`,
+  and studio shows that as a caption even with a `mask` or a `session`. Give such a step an `intent` that does not name the value.
 - **The brand name is page text.** Signed in, the proposed brand name can come from the page title, masked only by pattern (emails,
   keys, long numbers), so a person's name in a title passes. Read the proposal before you copy it into `brand.name`. It then
   reaches the end card and the guide title.
