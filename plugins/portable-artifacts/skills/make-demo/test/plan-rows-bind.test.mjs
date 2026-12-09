@@ -150,6 +150,26 @@ test('a scout made for another mask is stale: run scout again', () => {
   assert.deepEqual(planRows(specOf(steps, { mask: [{ css: '#card' }] }), scout([{ css: '#card' }])).errors, []);
 });
 
+// ---- a scout made at another viewport size is stale (the scout's size is not part of the hash) ----
+
+test('a scout made at another viewport is stale: run scout again; a scout with no viewport was made at 1280x720', () => {
+  const steps = [{ id: 'go', do: 'hover', target: { role: 'button', name: 'Go' } }];
+  const scout = (viewport) => scoutOf([page({ controls: [control({ name: 'Go' })] })], { viewport });
+  const staleCases = [
+    ['no viewport on the scout, none on the spec (1280x720 against 1440x810)', specOf(steps), scout(undefined)],
+    ['sizes differ', specOf(steps, { viewport: { width: 960, height: 540 } }), scout({ width: 1440, height: 810 })],
+    ['one side differs', specOf(steps), scout({ width: 1440, height: 720 })],
+  ];
+  for (const [name, spec, made] of staleCases) {
+    const result = planRows(spec, made);
+    assert.match(result.errors[0]?.message ?? '', /other viewport; run scout again/, name);
+    assert.deepEqual(result.rows, [], name);
+  }
+  assert.deepEqual(planRows(specOf(steps), scout({ width: 1440, height: 810 })).errors, [], 'equal to the default');
+  assert.deepEqual(planRows(specOf(steps, { viewport: { width: 960, height: 540 } }), scout({ width: 960, height: 540 })).errors, [], 'equal to the spec');
+  assert.deepEqual(planRows(specOf(steps, { viewport: { width: 1280, height: 720 } }), scout(undefined)).errors, [], 'an old scout and a 1280x720 spec');
+});
+
 // ---- css in errors (F13) ----
 
 test('an error that names a css cuts it from the left; the list of controls that match is whole', () => {

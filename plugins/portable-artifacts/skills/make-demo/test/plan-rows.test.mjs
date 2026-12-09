@@ -232,12 +232,14 @@ test('a page that left controls out past the cap is a warning when a step reads 
 
 // ---- the hash ------------------------------------------------------------------------------------------------------------
 
-const hashOf = (spec, scout = scoutOf([page({ controls: [control({ name: 'Save', css: 'save' }), control({ id: 'c2', name: 'Other', css: 'other' })] })])) => {
+const BASE_VIEWPORT = { width: 1280, height: 720 };
+// A scout made at the size the spec films at (the viewport is checked against scout.json, so the two must agree).
+const hashOf = (spec, scout = scoutOf([page({ controls: [control({ name: 'Save', css: 'save' }), control({ id: 'c2', name: 'Other', css: 'other' })] })], { viewport: spec.viewport })) => {
   const result = planRows(spec, scout);
   assert.deepEqual(result.errors, [], messages(result));
   return result.hash;
 };
-const base = () => specOf([{ id: 'save', do: 'click', target: { role: 'button', name: 'Save' } }], { session: undefined, viewport: { width: 1280, height: 720 }, generatedBy: { model: 'm' } });
+const base = () => specOf([{ id: 'save', do: 'click', target: { role: 'button', name: 'Save' } }], { session: undefined, viewport: BASE_VIEWPORT, generatedBy: { model: 'm' } });
 
 test('the hash changes when a target, a value, origins, rights, viewport, pages or an unheard-of root field changes', () => {
   const reference = hashOf(base());
@@ -254,23 +256,23 @@ test('the hash changes when a target, a value, origins, rights, viewport, pages 
   for (const [name, change] of Object.entries(variants)) {
     const spec = base();
     change(spec);
-    const scout = name === 'origins' ? scoutOf([page({ controls: [control({ name: 'Save', css: 'save' }), control({ id: 'c2', name: 'Other', css: 'other' })] })], { origins: [ORIGIN, 'http://127.0.0.1:4009'] }) : undefined;
-    const hash = name === 'newRoot' ? planRows(spec, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })])).hash : hashOf(spec, scout);
+    const scout = name === 'origins' ? scoutOf([page({ controls: [control({ name: 'Save', css: 'save' }), control({ id: 'c2', name: 'Other', css: 'other' })] })], { origins: [ORIGIN, 'http://127.0.0.1:4009'], viewport: BASE_VIEWPORT }) : undefined;
+    const hash = name === 'newRoot' ? planRows(spec, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { viewport: BASE_VIEWPORT })).hash : hashOf(spec, scout);
     assert.ok(!seen.has(hash), `${name} must change the hash`);
     seen.add(hash);
   }
 });
 
 test('the hash changes with the pages named and the session', () => {
-  const reference = planRows(base(), scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })])).hash;
-  const named = planRows({ ...base(), pages: [`${ORIGIN}/more`] }, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { named: [`${ORIGIN}/more`] })).hash;
-  const session = planRows({ ...base(), session: 'work' }, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { session: 'work' })).hash;
+  const reference = planRows(base(), scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { viewport: BASE_VIEWPORT })).hash;
+  const named = planRows({ ...base(), pages: [`${ORIGIN}/more`] }, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { named: [`${ORIGIN}/more`], viewport: BASE_VIEWPORT })).hash;
+  const session = planRows({ ...base(), session: 'work' }, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { session: 'work', viewport: BASE_VIEWPORT })).hash;
   assert.equal(new Set([reference, named, session]).size, 3);
 });
 
 test('the hash changes when a row effect or a page address changes, and not for title, goal, generatedBy or key order', () => {
   const spec = base();
-  const rows = planRows(spec, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })])).rows;
+  const rows = planRows(spec, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { viewport: BASE_VIEWPORT })).rows;
   const reference = planHash(spec, rows);
   assert.notEqual(planHash(spec, rows.map((r, i) => (i === 1 ? { ...r, effect: 'danger' } : r))), reference);
   assert.notEqual(planHash(spec, rows.map((r, i) => (i === 1 ? { ...r, page: `${ORIGIN}/else` } : r))), reference);

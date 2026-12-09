@@ -359,6 +359,27 @@ test('a use case with no boxed step is left out of the studio promo; none at all
   assert.throws(() => promo(FULL, { steps: none }, WIDE), (e) => e instanceof Refused && /a promo needs at least one step with a box on screen; the chosen use cases have none/.test(e.message));
 });
 
+test('a studio promo of a masked, session or signed-in demo never carries the typed value; one with neither keeps it', () => {
+  assert.equal(walksOf(promo(FULL, {}, WIDE).film)[1].say, 'Type Ada into Name field.');
+  const masked = promo({ ...FULL, mask: [{ role: 'textbox', name: 'Name field' }] }, {}, WIDE).film;
+  assert.equal(walksOf(masked)[1].say, 'Type into Name field.');
+  assert.doesNotMatch(JSON.stringify(masked), /Ada/);
+  assert.doesNotMatch(JSON.stringify(promo({ ...FULL, session: 'work' }, {}, WIDE).film), /Ada/);
+  assert.doesNotMatch(JSON.stringify(promo(FULL, { signedIn: true }, WIDE).film), /Ada/);
+});
+
+test('a studio promo of a masked or signed-in demo never carries a chosen select value; one with neither keeps it', () => {
+  const rows = ROWS.map((r) => (r.id === 'field' ? { ...r, do: 'select', value: 'Premium' } : r));
+  const steps = STEPS.map((s) => (s.id === 'field' ? { ...s, do: 'select' } : s));
+  const wide = (spec, over = {}) => promo(spec, { steps, ...over }, WIDE, rows).film;
+  assert.equal(walksOf(wide(FULL))[1].say, 'Choose Premium in Name field.');
+  const masked = wide({ ...FULL, mask: [{ role: 'textbox', name: 'Name field' }] });
+  assert.equal(walksOf(masked)[1].say, 'Choose an option in Name field.');
+  assert.doesNotMatch(JSON.stringify(masked), /Premium/);
+  assert.doesNotMatch(JSON.stringify(wide({ ...FULL, session: 'work' })), /Premium/);
+  assert.doesNotMatch(JSON.stringify(wide(FULL, { signedIn: true })), /Premium/);
+});
+
 test('a 16:9 promo with look keynote or desk keeps the stills form', () => {
   for (const look of ['keynote', 'desk']) {
     const { film } = promo({ ...FULL, look }, {}, WIDE);

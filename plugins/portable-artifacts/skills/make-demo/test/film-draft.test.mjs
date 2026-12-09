@@ -29,10 +29,12 @@ const baseSpec = (over = {}) => ({
   look: 'keynote', // the tests below that are not about the studio default keep the keynote form; a spec with no look drafts studio
   ...over,
 });
-const stepOf = (id, doVerb, hasBox) => ({ id, do: doVerb, hasBox });
+const VIEW = { width: 960, height: 540 };
+const IN_VIEW = { x: 100, y: 120, width: 200, height: 60 };
+const stepOf = (id, doVerb, hasBox, box = hasBox ? IN_VIEW : null) => ({ id, do: doVerb, hasBox, box });
 const STEPS = [stepOf('open', 'goto', false), stepOf('card', 'hover', true), stepOf('buy', 'click', true), stepOf('open2', 'goto', false), stepOf('field', 'type', true)];
 const SCOUT = { pages: [{ url: START }, { url: `${START}cart` }] };
-const takeOf = (spec, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, skipped: [], steps: STEPS, planKey: `demo-${planHash(spec, ROWS)}`, ...over });
+const takeOf = (spec, over = {}) => ({ dir: '/x/demo/take-3', signedIn: false, stoppedAt: null, skipped: [], viewport: VIEW, steps: STEPS, planKey: `demo-${planHash(spec, ROWS)}`, ...over });
 const draft = (spec, over = {}, rows = ROWS) => draftFilm({ spec, rows, scout: SCOUT, take: takeOf(spec, over) });
 const sentences = (say) => parseSay(say).tokens.filter((t) => t.sentenceEnd).length;
 const walks = (film) => film.shots.filter((s) => s.show === 'walk');
@@ -107,6 +109,30 @@ test('the lift goes on the last boxed hover, show, type or select step, never a 
   assert.equal(Object.hasOwn(none[1], 'lift'), false, 'a boxed press is not lifted either');
   const noBox = walks(lifts([stepOf('open', 'goto', false), stepOf('card', 'hover', false), stepOf('buy', 'click', true)]));
   assert.equal(Object.hasOwn(noBox[0], 'lift'), false, 'a hover with no box is not lifted');
+});
+
+// make-motion refuses a lift or a spot on a step whose box has no area or lies wholly off the viewport ("the take has no box for it"): the draft never picks one.
+test('a lift or spot goes only on a step whose box has area and reaches into the viewport', () => {
+  const below = { x: 100, y: VIEW.height + 40, width: 200, height: 60 };
+  const flat = { x: 100, y: 120, width: 0, height: 60 };
+  const asTake = (box, doVerb = 'hover') => [stepOf('open', 'goto', false), stepOf('card', doVerb, true, box), stepOf('buy', 'click', true), stepOf('open2', 'goto', false), stepOf('field', 'click', true)];
+  for (const look of ['keynote', undefined]) {
+    const key = look === undefined ? 'spot' : 'lift';
+    const spec = baseSpec({ ...FULL, look });
+    const film = (steps) => draftFilm({ spec, rows: ROWS, scout: SCOUT, take: takeOf(spec, { steps }) }).film;
+    assert.equal(Object.hasOwn(walks(film(asTake(below)))[0], key), false, `${key}: a box below the fold`);
+    assert.equal(Object.hasOwn(walks(film(asTake(flat)))[0], key), false, `${key}: a box with no width`);
+    assert.deepEqual(walks(film(asTake({ x: 100, y: VIEW.height - 10, width: 200, height: 60 })))[0][key], [{ step: 'card' }], `${key}: a box partly in view stays`);
+    assert.deepEqual(walks(film(asTake(IN_VIEW)))[0][key], [{ step: 'card' }], `${key}: a box in view stays`);
+  }
+});
+
+test('a step below the fold is passed over for an earlier eligible step in view', () => {
+  const below = { x: 100, y: VIEW.height + 40, width: 200, height: 60 };
+  const steps = [stepOf('open', 'goto', false), stepOf('card', 'hover', true), stepOf('buy', 'select', true, below), stepOf('open2', 'goto', false), stepOf('field', 'type', true)];
+  const spec = baseSpec({ ...FULL, look: undefined });
+  const [a] = walks(draftFilm({ spec, rows: ROWS, scout: SCOUT, take: takeOf(spec, { steps }) }).film);
+  assert.deepEqual(a.spot, [{ step: 'card' }]);
 });
 
 test('a skipped use case adds one note: use case <id> skipped from row <row>: <reason>', () => {
@@ -359,4 +385,39 @@ test('a chapter card\'s line drops trailing punctuation before its period', () =
 test('a chapter card for a title with no letter or digit says the use case id, not a placeholder', () => {
   assert.equal(chapterOf('!!!', 'buy-now').say, 'Buy-now.');
   assert.doesNotMatch(chapterOf('(*)', 'cart').say, /this step/i);
+});
+
+// ---- a masked or signed-in demo: the typed value never reaches a caption (studio films burn their say on screen) ----
+
+const MASK = [{ role: 'textbox', name: 'Name field' }];
+
+test('a demo with a mask drafts the type line without the typed value, in every field of the film', () => {
+  const { film } = draft(baseSpec({ ...FULL, look: undefined, mask: MASK }));
+  assert.equal(walks(film)[1].say, 'Open cart. Type into Name field.');
+  assert.doesNotMatch(JSON.stringify(film), /Ada/);
+});
+
+test('a demo with a session, or a take that was signed in, drafts the type line without the typed value', () => {
+  const session = draft(baseSpec({ ...FULL, look: undefined, session: 'work' })).film;
+  assert.doesNotMatch(JSON.stringify(session), /Ada/);
+  const signedIn = draft(STUDIO_FULL, { signedIn: true }).film;
+  assert.doesNotMatch(JSON.stringify(signedIn), /Ada/);
+});
+
+test('a masked, session or signed-in demo drafts the select line without the chosen value; one with neither keeps it', () => {
+  const rows = ROWS.map((r) => (r.id === 'field' ? { ...r, do: 'select', value: 'Premium' } : r));
+  const steps = STEPS.map((s) => (s.id === 'field' ? { ...s, do: 'select' } : s));
+  const film = (spec, over = {}) => draftFilm({ spec, rows, scout: SCOUT, take: takeOf(spec, { steps, planKey: `demo-${planHash(spec, rows)}`, ...over }) }).film;
+  assert.equal(walks(film(baseSpec({ ...FULL, look: undefined })))[1].say, 'Open cart. Choose Premium in Name field.');
+  const masked = film(baseSpec({ ...FULL, look: undefined, mask: MASK }));
+  assert.equal(walks(masked)[1].say, 'Open cart. Choose an option in Name field.');
+  assert.doesNotMatch(JSON.stringify(masked), /Premium/);
+  assert.doesNotMatch(JSON.stringify(film(baseSpec({ ...FULL, look: undefined, session: 'work' }))), /Premium/);
+  assert.doesNotMatch(JSON.stringify(film(STUDIO_FULL, { signedIn: true })), /Premium/);
+});
+
+test('a demo with no mask and no session keeps the typed value in its type line', () => {
+  assert.equal(walks(draft(STUDIO_FULL).film)[1].say, 'Open cart. Type Ada into Name field.');
+  assert.equal(walks(draft(FULL).film)[1].say, 'Open cart. Type Ada into Name field.');
+  assert.equal(walks(draft(baseSpec({ ...FULL, mask: [] })).film)[1].say, 'Open cart. Type Ada into Name field.', 'an empty mask hides nothing');
 });

@@ -6,7 +6,7 @@
 import { sayLine, sayable } from './say-line.mjs';
 import { FILM_LOOK, STUDIO_NOTE } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
-import { planProblems, skippedNotes } from './take-plan.mjs';
+import { isSignedIn, planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 
 const TITLE_MAX = 40;
@@ -24,6 +24,9 @@ const cut = (text, max) => [...text].slice(0, max).join('').trim();
 const HAS_WORD = /[\p{L}\p{N}]/u;
 const TRAILING_MARK = /[ ,'-]+$/;
 export const withoutCut = ({ cut: _seam, ...shot }) => shot; // studio's seams come from the film's `cut`
+
+/** True when a drafted type line must leave its value out: the demo has a mask, or the take is signed in. The film and the studio promo both ask. */
+export const hidesTypedValues = ({ spec, take }) => (spec.mask ?? []).length > 0 || isSignedIn({ spec, take });
 
 /** The plan and fact problems of a draft ({ path, message } list); the promo reuses them. */
 export function problems({ spec, rows, scout, take }) {
@@ -45,13 +48,18 @@ function openingShots(opening) {
   return [{ id: 'hook', show: 'statement', say: opening.hook }, ...facts];
 }
 
-// The last finished step of the use case that has a box and shows a card, a field or a panel; else none.
-export const liftOf = (steps) => steps.findLast((s) => s.hasBox && LIFTABLE.has(s.do));
+// make-motion's drawn-box rule (engine/kinds/walk-time.mjs hasDrawnBox): it refuses a lift or a spot on a step whose box has no area or lies wholly off the
+// viewport. take-act records the box before any scroll, so a step below the fold has one outside the viewport.
+const isDrawn = (box, viewport) => box !== null && box.width > 0 && box.height > 0
+  && box.x + box.width > 0 && box.x < viewport.width && box.y + box.height > 0 && box.y < viewport.height;
+
+// The last finished step of the use case that has a drawn box and shows a card, a field or a panel; else none.
+export const liftOf = (steps, viewport) => steps.findLast((s) => LIFTABLE.has(s.do) && isDrawn(s.box, viewport));
 
 // The studio form: a full-bleed shot, no title (the chapter card names the use case), and a spot where the keynote form has a lift (the studio
 // look refuses a lift). The seam cuts come from the film's own `cut`, so the shot has none.
-function studioWalkShot({ id, steps, lines, src }) {
-  const spot = liftOf(steps);
+function studioWalkShot({ id, steps, lines, src, viewport }) {
+  const spot = liftOf(steps, viewport);
   return {
     id,
     show: 'walk',
@@ -71,8 +79,8 @@ export function chapterCard(useCase) {
   return { id: `ch-${useCase.id}`, show: 'statement', say: `${title.charAt(0).toUpperCase()}${title.slice(1)}.` };
 }
 
-function walkShot({ id, useCase, steps, lines, src }) {
-  const lift = liftOf(steps);
+function walkShot({ id, useCase, steps, lines, src, viewport }) {
+  const lift = liftOf(steps, viewport);
   return {
     id,
     show: 'walk',
@@ -107,6 +115,7 @@ function walkShots({ spec, rows, take }, hasOpening, isStudio) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const rowUseCase = new Map(rows.map((r) => [r.id, r.useCase]));
   const src = take.dir.split(/[\\/]/).at(-1);
+  const hideValue = hidesTypedValues({ spec, take });
   const reserved = new Set(spec.useCases.map((u) => `uc-${u.id}`));
   const left = [];
   const shots = [];
@@ -115,12 +124,12 @@ function walkShots({ spec, rows, take }, hasOpening, isStudio) {
     if (steps.length === 0) left.push(`use case ${useCase.id} left out: the take finished none of its steps`);
     let number = 1;
     if (isStudio && steps.length > 0) shots.push(chapterCard(useCase));
-    for (const chunk of chunksOf(steps, steps.map((s) => sayLine(byId.get(s.id))))) {
+    for (const chunk of chunksOf(steps, steps.map((s) => sayLine(byId.get(s.id), { hideValue })))) {
       let id = number === 1 ? `uc-${useCase.id}` : `uc-${useCase.id}-${number}`;
       while (number > 1 && reserved.has(id)) id = `uc-${useCase.id}-${(number += 1)}`;
       number += 1;
       const make = isStudio ? studioWalkShot : walkShot;
-      shots.push(make({ id, useCase, steps: chunk.steps, lines: chunk.lines, src }));
+      shots.push(make({ id, useCase, steps: chunk.steps, lines: chunk.lines, src, viewport: take.viewport }));
     }
   }
   if (!isStudio && shots.length > 0 && hasOpening) shots[0] = { ...shots[0], cut: HARD };

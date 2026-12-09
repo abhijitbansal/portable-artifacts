@@ -22,9 +22,9 @@ make-demo are in make-motion: the `studio` look itself, and motion blur on walk 
   where keynote has a lift, hard cuts at every seam, a made voice (`af_heart`) over the `drift` bed, captions and sound on.
 - **make-demo: takes and scout use 1440 by 810.** The default viewport was 1280 by 720. A frame is 4320 by 2430 pixels at 3x,
   so a long take reaches the 3 GB cap on distinct frames sooner. A `demo.json` with its own `viewport` is not affected.
-  Re-run scout after upgrading: a scout made at 1280 by 720 no longer matches the new take size, so the take compares each
-  control against a layout it does not film. Run `scout.mjs` again, then `make.mjs`; if the plan changed, the take's gate refuses
-  the old answers and you answer the new page.
+  Re-run scout after upgrading: `scout.json` now records the viewport it was made at, and one made before 2.7.0 (which counts
+  as 1280 by 720) or at another size is refused as `was made for other viewport; run scout again`. Run `scout.mjs` again, then
+  `make.mjs`; if the plan changed, the take's gate refuses the old answers and you answer the new page.
 - **make-demo: `film.mjs --promo --format 16:9` is the studio promo.** A 16:9 promo with no `look`, or with `look: "studio"`,
   is a studio promo: a hook when `demo.json` has an `opening`, a walk excerpt of the first 2 usable steps of each of the first
   two use cases, a spot, a chapter card between them, a voice, captions and the `pulse` bed, and a closing card when it has an
@@ -62,7 +62,13 @@ make-demo are in make-motion: the `studio` look itself, and motion blur on walk 
 
 ### Known limits
 
-- Every studio cue sits in the voice's duck (about 9 dB under the voice): the depth is not tuned by ear yet.
+- Every studio cue sits in the voice's duck, which is as deep as the music bed's (9 dB), on top of the cue's own gain. On the
+  gate film the cues end 21 to 34 dB under the voice (click 21, tick 27, chime 26, swoosh 34; measured from the mix plan, not
+  by ear), so under narration they are hard to hear. A shallower duck for the cue track, tuned by ear, is the follow-up.
+- A swoosh sounds on a camera move of more than 0.3 zoom, a threshold set for a 1.45x push. The bleed frame pushes at most
+  about 1.335x, so a push onto a box taller than about 178 px or wider than about 1,020 px (in a 1080p frame) is silent. In a
+  `browser` or `window` frame with captions on, the sound plan lays the picture out as if captions were off, so it can plan
+  fewer swooshes than the camera makes.
 - The 80 ms rule that keeps a cue off a word's onset, and the minimum gap between cues, measure from a cue's start, not from
   its recording's peak.
 - A chapter card raises the `dead-space` creative finding by construction.
@@ -80,13 +86,16 @@ make-demo are in make-motion: the `studio` look itself, and motion blur on walk 
   take's top`, with the share of height out of frame (keep the default 1440 by 810 or another 16:9 viewport, or name
   `keynote` or `desk`), and a frame in the middle of a camera move, or a push hold on a take other than the fixture's, can
   slice a line of text at the frame's edge.
-- The studio promo's excerpt uses the stills filter, so a step whose picture matches the one before it is dropped (for example
-  a click after a hover on the same picture), and the walk jumps across it.
+- The studio promo's excerpt uses the stills filter, so it drops a step whose picture matches the one before it (a click after
+  a hover on the same picture, a key press after typing), a step with no box and a step mostly outside the crop. The walk jumps
+  across the dropped step, make-motion's review says so, and the draft's note gives the stills reason.
 - On the fastest frames of a camera move the 4 sub-frames of the motion blur sit several pixels apart, so a paused frame shows
   3 or 4 copies of the text rather than one streak. At speed it reads as blur; a sub-frame count that grows with the speed
   would fix it.
-- Studio burns its captions into the film, so the words said about a typed value (`Type <value> into <name>`) show on screen,
-  masked field or not. The narration and the guide's captions already said it.
+- Studio burns its captions into the film, so the words said about a typed or chosen value (`Type <value> into <name>`) show
+  on screen. When the demo has a `mask` or the take is signed in, the draft leaves the value out (`Type into <name>`,
+  `Choose an option in <name>`); otherwise put nothing private in a `type` or `select` value. The guide's captions still say
+  the value.
 - The gallery's 9:16 promo comes from the earlier 1280 by 720 keynote take of the walkthrough (before 2.7.0), not the new
   studio take.
 

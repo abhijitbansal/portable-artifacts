@@ -1,7 +1,7 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // At 16:9 with the studio look (the default there) it is the studio promo instead: the hook, a directed `walk` of the first 2 usable steps of each chosen use case
 // (a chapter card between), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
-// control names and typed values are spoken and, with captions on, burned on screen. Everything below is the stills form: every other format and look,
+// control names and typed values are spoken and, with captions on, burned on screen (a masked or signed-in demo drafts its type line without the value). Everything below is the stills form: every other format and look,
 // drawn in keynote or desk (studio draws no stills); the stills write no page text.
 // It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
 // readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. The first two use cases that have a usable step are used (or the
@@ -11,7 +11,7 @@ import { agentJson } from '../../shared/agent-text.mjs';
 import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { sayLine } from './say-line.mjs';
-import { VOICE, chapterCard, liftOf, problems, withoutCut } from './film-draft.mjs';
+import { VOICE, chapterCard, hidesTypedValues, liftOf, problems, withoutCut } from './film-draft.mjs';
 import { skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
@@ -143,8 +143,9 @@ function closingNotes({ spec, take, hasHook, closes }) {
 function studioShots(excerpts, { rows, take, hasHook, closes, spec }) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const src = take.dir.split(/[\\/]/).at(-1);
+  const hideValue = hidesTypedValues({ spec, take });
   const walks = excerpts.flatMap(({ useCase, excerpt }, k) => {
-    const spot = liftOf(excerpt.map(({ step }) => step));
+    const spot = liftOf(excerpt.map(({ step }) => step), take.viewport);
     return [
       ...(k > 0 ? [chapterCard(useCase)] : []),
       {
@@ -152,7 +153,7 @@ function studioShots(excerpts, { rows, take, hasHook, closes, spec }) {
         show: 'walk',
         src,
         frame: 'bleed',
-        say: excerpt.map(({ step }) => sayLine(byId.get(step.id))).join(' '),
+        say: excerpt.map(({ step }) => sayLine(byId.get(step.id), { hideValue })).join(' '),
         steps: excerpt.map(({ step }) => ({ id: step.id })),
         ...(spot ? { spot: [{ step: spot.id }] } : {}),
       },

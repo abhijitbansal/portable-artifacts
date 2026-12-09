@@ -267,7 +267,10 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **`--out` sits in the demo folder.** The walk shot's `src` is the take folder's name, relative to the folder that holds `film.json`.
 - **Typed values are spoken.** The narration and the guide's captions say a typed value as the author wrote it, even where the take
   masks that field on its frames. A studio film and promo also burn their captions into the video, so the words (`Type <value> into
-  <name>`) show on screen on every frame of the shot, masked field or not. Signed in, put nothing private in a `type` value.
+  <name>`) show on screen on every frame of the shot. The exception: when `demo.json` has a `mask`, or the take is signed in (a
+  `session`), `film.mjs` and the studio promo draft the type and select lines without the value (`Type into <name>`, `Choose an option
+  in <name>`). The guide's captions
+  still say it, and so does any sentence the agent rewrites, so signed in, put nothing private in a `type` value.
 - **The brand name is page text.** Signed in, the proposed brand name can come from the page title, masked only by pattern (emails,
   keys, long numbers), so a person's name in a title passes. Read the proposal before you copy it into `brand.name`. It then
   reaches the end card and the guide title.

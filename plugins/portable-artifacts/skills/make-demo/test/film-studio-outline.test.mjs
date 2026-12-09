@@ -24,7 +24,9 @@ const ROWS = [
   row('hover', { do: 'hover' }),
   row('add'),
 ];
-const STEPS = [['open', 'goto', false], ['tab', 'click', true], ['search', 'type', true], ['hover', 'hover', true], ['add', 'click', true]].map(([id, verb, hasBox]) => ({ id, do: verb, hasBox }));
+const VIEWPORT = { width: 960, height: 540 }; // the fixture take's own viewport and boxes (its take.json)
+const BOXES = { tab: { x: 127, y: 157, width: 76, height: 42 }, search: { x: 32, y: 219, width: 280, height: 34 }, hover: { x: 260, y: 273, width: 212, height: 122 }, add: { x: 324, y: 219, width: 106, height: 34 } };
+const STEPS = [['open', 'goto', false], ['tab', 'click', true], ['search', 'type', true], ['hover', 'hover', true], ['add', 'click', true]].map(([id, verb, hasBox]) => ({ id, do: verb, hasBox, box: BOXES[id] ?? null }));
 
 const run = (file, args) => new Promise((resolve) => {
   const child = spawn(process.execPath, [file, ...args], { cwd: os.tmpdir() });
@@ -49,7 +51,7 @@ test('make-motion accepts the studio draft, with and without voice, and refuses 
       ending: { ask: 'Try it today' },
       brand: { name: 'Shop', accent: '#1f6feb' },
     };
-    const take = { dir: path.join(work, 'take-3'), signedIn: false, stoppedAt: null, skipped: [], steps: STEPS, planKey: `demo-${planHash(spec, ROWS)}` };
+    const take = { dir: path.join(work, 'take-3'), signedIn: false, stoppedAt: null, skipped: [], viewport: VIEWPORT, steps: STEPS, planKey: `demo-${planHash(spec, ROWS)}` };
     const { film } = draftFilm({ spec, rows: ROWS, scout: { pages: [{ url: START }] }, take });
     assert.equal(film.look, 'studio');
 

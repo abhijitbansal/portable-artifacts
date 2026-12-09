@@ -104,6 +104,7 @@ export async function runScout({ browser, spec, state = null, now = () => new Da
     session: spec.session ?? null,
     named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href),
     mask, // a plan made for another mask is stale (plan-rows.mjs)
+    viewport: options.viewport, // so is one made at another size
     scoutedAt: now().toISOString(),
     stepped,
     brand, // null for third-party (a third party's brand is not taken); else { name, accent }, each with where it came from
