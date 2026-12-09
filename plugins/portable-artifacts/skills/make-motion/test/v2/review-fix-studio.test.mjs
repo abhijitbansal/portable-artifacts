@@ -19,6 +19,15 @@ test('a cut at a word of a chapter card is refused at validation: the card offer
   assert.deepEqual(check(cutFilm('studio', 'text')), []);
 });
 
+test('a mistyped cut anchor on a chapter card offers text, never word:N (which validation then refuses)', () => {
+  const studio = check(cutFilm('studio', 'wrd:1'));
+  assert.equal(studio.length, 1, studio.join('\n'));
+  assert.match(studio[0], /unknown target "wrd:1"/);
+  assert.doesNotMatch(studio[0], /word:/, 'no word target is offered or listed');
+  assert.match(studio[0], /the targets of shot "a" \(statement\) are: text$/, 'the list is text alone');
+  assert.match(check(cutFilm('keynote', 'wrd:1'))[0], /did you mean "word:1"\?/, 'control: a look without a card still offers words');
+});
+
 test('keynote: the same cut at a word still validates and builds', () => {
   assert.deepEqual(check(cutFilm('keynote', 'word:1')), []);
   const film = cutFilm('keynote', 'word:1');

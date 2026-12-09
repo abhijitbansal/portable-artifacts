@@ -216,7 +216,7 @@ The review reports these. They are advice, never errors. Each says what to chang
 | `step "<id>": page text of <n> px shows at <m> px at its stop; push closer or lift it` | The page's text shows under 26 px (on a 1080 px tall canvas) at that stop. Push onto a smaller box, or add a `lift`. In `studio`, which has no lift, the message ends `push closer or spot it`: add a `spot` |
 | `step "<id>": page text of <n> px shows at <m> px at its stop; the take's own resolution stops the push at <z>x; lift it instead` | The push cannot go further. Add a `lift` of that step (in `studio`, the message ends `spot it instead`: add a `spot`) |
 | `step "<id>"'s action leaves the frame` | The step's box, or the pointer at its click, is outside the camera's view while it runs. Move or drop the stop before it |
-| `a bleed frame has no title row, so the title is not drawn; use frame "browser" or "window", or remove it` | The shot sets `title` on a `bleed` or `none` frame (the studio default is `bleed`). Set `frame` to `browser` or `window`, or drop the title |
+| `a <frame> frame has no title row, so the title is not drawn; use frame "browser" or "window", or remove it` | The shot sets `title` on a `bleed` or `none` frame (`<frame>` is that name; the studio default is `bleed`). Set `frame` to `browser` or `window`, or drop the title |
 | `take step "<id>" is not in this shot's steps: the film jumps across it` | Add that step, or accept the jump |
 | `stop <n> has no room to move` | The stop leaves the camera where it was. Remove it, or aim it at another step |
 | `stop <n> cannot land before stop <n+1> starts moving, so it is dropped: give the stops more time apart, or remove one` | Give the stops an `at` further apart, or remove one |
