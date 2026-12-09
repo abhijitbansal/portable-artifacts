@@ -77,7 +77,7 @@ Edit `promo.json` with your file-writing tool, only when the user asks.
 ## Sound
 
 The studio promo has the made voice, captions, the `pulse` bed and the studio's sound cues. It needs make-motion's voice install
-(`doctor.mjs --for voiceover`; ask once as `references/walkthrough.md` says); on no, remove `voice` from `promo.json`. The stills
+(`<make-motion>/scripts/doctor.mjs --for voiceover`; ask once as `references/walkthrough.md` says); on no, remove `voice` from `promo.json`. The stills
 promo has no voice: for one, add `voice` and a `say` by hand as make-motion's `SKILL.md` says. For the user's own track, set `music`
 to it by hand. `music.snap` (cuts on the beat) needs no `say` anywhere in the film, so it is not compatible with the hook's words or a
 studio promo's voice: use it only with the user's track and no `say`.

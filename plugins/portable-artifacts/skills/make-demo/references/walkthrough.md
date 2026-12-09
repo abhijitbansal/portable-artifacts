@@ -123,7 +123,7 @@ node <make-motion>/scripts/make.mjs <demo>/film.json --outline --json
 node <make-motion>/scripts/make.mjs <demo>/film.json --out <demo>/film.mp4 --json
 ```
 
-A studio film speaks, so the doctor reports the voice install when it is missing (`doctor.mjs --for voiceover` lists it alone). Ask
+A studio film speaks, so the doctor reports the voice install when it is missing (`<make-motion>/scripts/doctor.mjs --for voiceover` lists it alone). Ask
 once, as make-motion's `SKILL.md` says (its size, what it writes: about 313 MB, plus a 93 MB model on first use); on yes run its
 `--fix <ids> --for <demo>/film.json`. On no, remove `voice` from `film.json` and say the film has no narration (the captions, the
 bed and the sound cues stay).
