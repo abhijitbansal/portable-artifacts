@@ -150,7 +150,10 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   the take refuse a scout made at another size than the demo films, with `scout.json was made for other viewport; run scout again`.
   Run scout again, then `make.mjs`; if the plan changed, the take's gate refuses the old answers and the reviewer answers the new
   page. A `demo.json` with its own `viewport` is not affected. An existing take still drafts its film and guide: `film.mjs` and
-  `guide.mjs` do not compare the scout's size.
+  `guide.mjs` do not compare the scout's size. Draft them before you scout again: a new scout can change the controls the plan
+  resolves, and then the plan no longer matches the old take. A `scout.json` made before 2.7.0 is not caught when you add or change
+  `viewport` in `demo.json` afterwards (the plan's answers are asked again, but from the old scout): scout again after any change
+  to `viewport`.
 - **A server redirect.** The take sees the first hop of a request only. A redirect to another origin is followed, and the take
   stops after that row with `the page moved to <origin>`; the first request of the new origin has gone by then.
 - **A refused form.** A form that moved to another origin since scout is refused, and the page is left on the browser's error
@@ -275,7 +278,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   in <name>`). The guide's captions still say it, and so does any sentence the agent rewrites, so signed in, put nothing private in a
   `type` value.
 - **A click on an option says its name.** A click on an option (a custom dropdown or a typeahead) is drafted as `Click <option name>`,
-  and studio shows that as a caption even with a `mask` or a `session`. Give such a step an `intent` that does not name the value.
+  and studio shows that as a caption even with a `mask` or a `session`. Rewrite that sentence in the drafted `film.json` (its
+  `say` line) so it does not name the value; an `intent` cannot carry a target, so it is no way round this.
 - **The brand name is page text.** Signed in, the proposed brand name can come from the page title, masked only by pattern (emails,
   keys, long numbers), so a person's name in a title passes. Read the proposal before you copy it into `brand.name`. It then
   reaches the end card and the guide title.
