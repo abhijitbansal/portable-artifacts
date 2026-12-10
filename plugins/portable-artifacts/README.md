@@ -7,7 +7,7 @@ What changed in each release: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Quick install
 
-Current release: **2.7.0**.
+Current release: **2.7.1**.
 
 Claude Code:
 

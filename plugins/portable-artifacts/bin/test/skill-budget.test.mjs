@@ -43,9 +43,12 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // make-demo (release 2.6.1) adds one sentence to the from-chrome disclosure in Security: both sign-in commands now open the start
 // address once before saving. The file measured 16,005 bytes and 110 lines (`wc -c -l`) with it, 15,893 before; the budget is that
 // plus about 3 percent.
+// make-demo (release 2.7.1) rewrites the wall rule in Rules: warn the user and ask whether to record in their own browser,
+// with the steps in references/recording.md. The file measured 16,887 bytes and 110 lines (`wc -c -l`) with it, 16,443
+// before; the budget is that plus about 2.5 percent.
 const BUDGETS = {
   'make-dashboard': { bytes: 17300, lines: 145 },
-  'make-demo': { bytes: 16500, lines: 111 },
+  'make-demo': { bytes: 17300, lines: 111 },
   'make-diagram': { bytes: 17000, lines: 145 },
   'make-explainer': { bytes: 24150, lines: 150 },
   'make-motion': { bytes: 22400, lines: 129 },

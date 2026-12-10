@@ -58,6 +58,14 @@ test('the frames are cached beside the voice cache: a second run reuses them, ne
   assert.deepEqual(readdirSync(cacheDir).filter((f) => !f.startsWith('.')), [path.basename(bounded.dir)], 'only the entry in use is kept over the bound');
 });
 
+test('over the bound, pruning never removes the frames of another clip of the same film', { skip: !hasFfmpeg }, async () => {
+  const cacheDir = mkdtempSync(path.join(work, 'run-'));
+  const film = filmOf(shotOf({ id: 'one', out: 1 }), shotOf({ id: 'two', src: 'mute.mp4', out: 1 }));
+  const clips = await prepared(film, 'x', { cacheDir, maxCacheBytes: 1 });
+  assert.equal(clips.length, 2);
+  for (const clip of clips) assert.equal(readdirSync(clip.dir).filter((f) => f.endsWith('.png')).length, clip.count, `${clip.src} keeps its frames`);
+});
+
 const partialsOf = (cacheDir) => readdirSync(cacheDir).filter((f) => f.startsWith('.partial-'));
 
 test('a decode that is stopped leaves no .partial folder behind', { skip: !hasFfmpeg }, async () => {

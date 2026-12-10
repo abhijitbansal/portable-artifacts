@@ -208,7 +208,9 @@ function sweepPartials(cacheDir) {
   }
 }
 
-// Keeps the cache under `maxBytes`: the entries least recently used go first, never the one in use.
+// Keeps the cache under `maxBytes`: the entries least recently used go first, never one in `keep` (the keys of the
+// clips this run has prepared so far, which its render still reads). Another process pruning the same folder does not
+// know these keys.
 function pruneCache(cacheDir, keep, maxBytes) {
   sweepPartials(cacheDir);
   const entries = readdirSync(cacheDir).filter((f) => !f.startsWith('.')).map((name) => {
@@ -218,7 +220,7 @@ function pruneCache(cacheDir, keep, maxBytes) {
   let total = entries.reduce((sum, e) => sum + e.bytes, 0);
   for (const e of entries.slice().reverse()) {
     if (total <= maxBytes) break;
-    if (e.name === keep) continue;
+    if (keep.has(e.name)) continue;
     rmSync(e.dir, { recursive: true, force: true });
     total -= e.bytes;
   }
@@ -227,14 +229,15 @@ function pruneCache(cacheDir, keep, maxBytes) {
 // The clip's frames for this decode, from the cache when an entry with the same key is whole, else decoded into a
 // temporary folder and moved into place. The key holds the file's content hash, the range, the fps, the size, the
 // ffmpeg version and CACHE_VERSION, so a changed clip or new trims never reuse frames.
-async function cachedDecode({ ffmpeg, version, file, stream, from, to, fps, size, cacheDir, maxBytes, signal }) {
+async function cachedDecode({ ffmpeg, version, file, stream, from, to, fps, size, cacheDir, maxBytes, inUse, signal }) {
   const key = createHash('sha256').update(JSON.stringify({ v: CACHE_VERSION, sha256: await fileHash(file), from, to, fps, size, version })).digest('hex');
   const dir = path.join(cacheDir, key);
+  inUse.add(key);
   const hit = readDone(dir, key);
   if (hit !== null) {
     const now = new Date(); // the entry's last use, for pruning (never reaches a frame)
     utimesSync(dir, now, now);
-    pruneCache(cacheDir, key, maxBytes);
+    pruneCache(cacheDir, inUse, maxBytes);
     return { dir, count: hit, cached: true };
   }
   const tmp = path.join(cacheDir, `.partial-${key}-${process.pid}`);
@@ -248,7 +251,7 @@ async function cachedDecode({ ffmpeg, version, file, stream, from, to, fps, size
   } finally {
     rmSync(tmp, { recursive: true, force: true }); // nothing left after the rename
   }
-  pruneCache(cacheDir, key, maxBytes);
+  pruneCache(cacheDir, inUse, maxBytes);
   return { dir, count, cached: false };
 }
 
@@ -270,6 +273,7 @@ export async function prepareClips({ film, specDir, timeline, cacheDir, canvas, 
   const version = await ffmpegVersion(ffmpeg, signal);
   ensureOutputFolder(cacheDir);
   const clips = [];
+  const inUse = new Set(); // every clip's cache key so far: the render reads them all, so pruning keeps them all
   for (const [k, entry] of entries.entries()) {
     const file = clipFile(specDir, entry);
     const probe = await probeClip({ file, ffprobe, signal });
@@ -277,7 +281,7 @@ export async function prepareClips({ film, specDir, timeline, cacheDir, canvas, 
     if (problem !== null) throw filmError(entry.uses[0].index, 'src', `${JSON.stringify(entry.src)} ${problem}`);
     const [from, to] = usedRange(entry, probe.duration);
     const size = decodedSize(probe, canvas);
-    const { dir, count, cached } = await cachedDecode({ ffmpeg, version, file, stream: probe.videoIndex, from, to, fps: timeline.fps, size, cacheDir, maxBytes: maxCacheBytes, signal });
+    const { dir, count, cached } = await cachedDecode({ ffmpeg, version, file, stream: probe.videoIndex, from, to, fps: timeline.fps, size, cacheDir, maxBytes: maxCacheBytes, inUse, signal });
     clips.push({ src: entry.src, file, dir, count, width: size[0], height: size[1], from, fps: timeline.fps, audio: probe.audio, duration: probe.duration, cached });
   }
   return clips;

@@ -6,6 +6,35 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-09
+
+make-demo can film a site that turns its browser away, in the user's own browser, when the user says so.
+
+### Behaviour changes to know about
+
+- **make-demo: a refusal by status is a question, not only a stop.** When scout or the take is refused by status (`the start
+  page: status 403`), the agent still never tries to get past it in the skill's own browser. It now tells you, warns that the
+  site turns automated browsers away and that no click plan, approval gate or masking applies outside the skill, and asks once
+  per demo whether to record in your own browser instead. On yes it browses the use cases signed out in your browser (in Claude
+  Code, Claude in Chrome) with steps that change nothing on the site, records the page area with the system screen recorder and
+  cuts the film with `import.mjs`. A bot check, a challenge frame, a CAPTCHA or an empty page stays a stop in every browser.
+
+### Fixes
+
+- **make-motion: a film with several long clips no longer fails with `ENOENT ... .clips/<key>`.** The frame cache keeps
+  itself under 2 GiB by removing the entries least recently used, and it spared only the clip being decoded. A film whose clips
+  together passed the bound lost the frames of its own first clips before the render read them (seen on a 5-clip import of a
+  240-second screen recording). Pruning now keeps every clip of the film being made; the cache may pass the bound during that
+  run and is cut back on the next.
+
+### Docs
+
+- `references/recording.md` has a new section, "After a wall: the user's own browser": signed out and Do Not Disturb, cookies
+  and location before recording, recording the page area only, letting `screencapture -v -V` end on its own timer (an
+  interrupt writes no file), and making the recording a constant frame rate before import. Measured on one macOS
+  `screencapture` file: a 28 s range imported as recorded gave a 14.4 s clip, and from a constant 30 fps copy gave 28.0 s. The
+  import's own cut does not force a constant rate; "The steps" now point at the conversion for any variable-rate recording.
+
 ## [2.7.0] - 2026-12-05
 
 make-demo drafts a studio film by default: a full-frame take with a camera that pushes to each step and blurs as it moves, a
