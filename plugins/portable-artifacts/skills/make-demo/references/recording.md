@@ -10,28 +10,33 @@ out of every file you commit and every prompt you hand to another agent.
 
 ## After a wall: the user's own browser
 
-Scout and the take run only in this skill's own Chromium. When a site turns it away (scout exits with a wall reason, such as
-`the start page: status 403`), SKILL.md's Rules say what to tell the user and ask. Ask once per demo, with the warning: the site
-refuses automated browsers and may not want this, and outside the skill's browser there is no click plan, no approval gate and
-no masking. A yes covers this demo only. On no, stop. A CAPTCHA or "verify you are human" page is a stop in every browser:
-never solve one.
+Scout and the take run only in this skill's own Chromium. Only a refusal by status (scout exits with `status <code>`, such as
+`the start page: status 403`) may lead here; a bot check, a challenge frame or a CAPTCHA is a stop in every browser, and an empty
+page is a stop too. Ask once per demo, with the warning: the site refuses automated browsers and may not want this, and outside
+the skill's browser there is no click plan, no approval gate and no masking. A yes covers this demo only. On no, stop.
 
 On yes, make a recording, then follow the steps below:
 
-1. Use the host's tool for the user's own browser (in Claude Code, Claude in Chrome), in a new tab. Load the site and look at it
-   first: a refusal there too, or a challenge page, is a stop.
-2. Before you record, decline non-essential cookies, deny location prompts, and replace any location the site guessed (a ZIP or
+1. Use the host's tool for the user's own browser (in Claude Code, Claude in Chrome), in a new tab. A host with no such tool: the
+   user records the screen and names the file. Load the site and look at it first: a refusal there too, or a challenge page, is a
+   stop.
+2. If the page shows the user signed in (a name, an account menu, saved items), ask them to sign out of the site or use another
+   browser profile: this path is signed out only. Ask them to turn on Do Not Disturb, since the recorder catches notification
+   banners.
+3. Before you record, decline non-essential cookies, deny location prompts, and replace any location the site guessed (a ZIP or
    city on the page) with a neutral one the user agrees to. Name it in the report.
-3. Record the page area only, never the tab strip, the bookmarks or other windows. On macOS run `screencapture -v -V <seconds>
-   -R<x>,<y>,<width>,<height> <file>.mov` in the background, with a 16:9 box in screen points. Take one still of the window first
-   (`screencapture -x -R...`) and read the box off it. Let the recorder end on its own timer: an interrupt writes no file. A
-   4-second test clip first proves the permission and the box.
-4. Browse the use cases at a steady pace, with no form submits, no sign-in and none of the danger words. The browser tool's own
-   GIF export keeps about one frame per action, too few for a film.
-5. `screencapture` writes a variable frame rate, so a still stretch has few frames and an imported clip comes out short (one cut
-   of 28 s gave a 14 s clip). Make it
-   constant before import: `ffmpeg -i <file>.mov -vf fps=30 -fps_mode cfr -c:v libx264 -crf 16 -pix_fmt yuv420p -an <file>-cfr.mp4`.
-6. The browser tool may draw its own label over the page (such as "Claude is working here"). It stays in the clips: tell the user.
+4. Record the page area only, never the tab strip, the bookmarks or other windows. On macOS run `screencapture -v -V <seconds>
+   -R<x>,<y>,<width>,<height> <file>.mov` in the background, with a 16:9 box in screen points and even sides. To find the box,
+   read the browser window's bounds (in points), take one still of that window (`screencapture -x -R<its bounds> <file>.png`)
+   and read where the page starts; on a Retina screen the still has two pixels per point. Set `-V` a little past the browsing
+   time: the film is cut from it, and an interrupt writes no file. A 4-second test clip first proves the permission and the box.
+5. Browse the use cases at a steady pace, with steps that change nothing on the site: links, menus, tabs, previews, scrolling.
+   No add to cart, save, favourite, sign-up, form submit or sign-in, and none of the danger words: the user's own cookies are
+   live here. The browser tool's own GIF export keeps about one frame per action, too few for a film.
+6. `screencapture` writes a variable frame rate. Imported as is, one 28 s range gave a 14.4 s clip; the same range from a constant
+   30 fps copy gave 28.0 s. Make it constant before import: `ffmpeg -i <file>.mov -vf fps=30 -c:v libx264 -crf 16 -pix_fmt yuv420p
+   -an <file>-cfr.mp4`.
+7. The browser tool may draw its own label over the page (such as "Claude is working here"). It stays in the clips: tell the user.
 
 For a `third-party` site, the titles and the closing card are your own words, with no logo, brand or copied text, and the closing
 `mark` is `Source: <host>`.
@@ -40,7 +45,9 @@ For a `third-party` site, the titles and the closing card are your own words, wi
 
 1. **Find the cuts.** `node <skill-dir>/scripts/import.mjs --scenes <recording>` prints the duration, the size as shown, the codec, whether there is
    sound, and the times where the picture changes (up to 200; a note says when there are more). It writes nothing. It decodes the whole file with a
-   fixed threshold, so it is slow on a long recording. The times are suggestions: name the ranges with the user, who knows what matters.
+   fixed threshold, so it is slow on a long recording. The times are suggestions: name the ranges with the user, who knows what matters. A screen
+   recording with a variable frame rate (macOS `screencapture`, possibly others) can give clips shorter than their range: make it constant first, as
+   step 6 of the section above shows.
 2. **Write `cuts.json`** in a folder of its own, from the user's words. For a zoom box, open a frame and locate the control with make-motion's
    `locate.mjs`, or read it off the frame; the box is in pixels of the picture as shown.
 3. **Import.** `node <skill-dir>/scripts/import.mjs <folder>/cuts.json`. It writes a new `import-<n>/` beside the cut list (the clips, the stills, a copy of the checked cut list as `cuts.json`, and `film.json`),

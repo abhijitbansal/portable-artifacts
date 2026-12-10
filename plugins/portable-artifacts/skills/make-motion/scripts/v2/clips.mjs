@@ -209,7 +209,8 @@ function sweepPartials(cacheDir) {
 }
 
 // Keeps the cache under `maxBytes`: the entries least recently used go first, never one in `keep` (the keys of the
-// clips this run has prepared so far, which its render still reads).
+// clips this run has prepared so far, which its render still reads). Another process pruning the same folder does not
+// know these keys.
 function pruneCache(cacheDir, keep, maxBytes) {
   sweepPartials(cacheDir);
   const entries = readdirSync(cacheDir).filter((f) => !f.startsWith('.')).map((name) => {

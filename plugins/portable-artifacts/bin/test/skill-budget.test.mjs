@@ -44,8 +44,8 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // address once before saving. The file measured 16,005 bytes and 110 lines (`wc -c -l`) with it, 15,893 before; the budget is that
 // plus about 3 percent.
 // make-demo (release 2.7.1) rewrites the wall rule in Rules: warn the user and ask whether to record in their own browser,
-// with the steps in references/recording.md. The file measured 16,814 bytes and 110 lines (`wc -c -l`) with it, 16,443
-// before; the budget is that plus about 3 percent.
+// with the steps in references/recording.md. The file measured 16,887 bytes and 110 lines (`wc -c -l`) with it, 16,443
+// before; the budget is that plus about 2.5 percent.
 const BUDGETS = {
   'make-dashboard': { bytes: 17300, lines: 145 },
   'make-demo': { bytes: 17300, lines: 111 },

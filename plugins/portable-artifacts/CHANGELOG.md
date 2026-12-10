@@ -12,12 +12,12 @@ make-demo can film a site that turns its browser away, in the user's own browser
 
 ### Behaviour changes to know about
 
-- **make-demo: a wall is a question, not only a stop.** When scout or the take meets a wall (a refusal such as `the start
-  page: status 403`, a bot check), the agent still never tries to get past it in the skill's own browser. It now tells you,
-  warns that the site turns automated browsers away and that no click plan, approval gate or masking applies outside the
-  skill, and asks once per demo whether to record in your own default browser instead. On yes it browses the use cases in your
-  browser (in Claude Code, Claude in Chrome), records the page area with the system screen recorder and cuts the film with
-  `import.mjs`. A CAPTCHA or "verify you are human" page stays a stop in every browser.
+- **make-demo: a refusal by status is a question, not only a stop.** When scout or the take is refused by status (`the start
+  page: status 403`), the agent still never tries to get past it in the skill's own browser. It now tells you, warns that the
+  site turns automated browsers away and that no click plan, approval gate or masking applies outside the skill, and asks once
+  per demo whether to record in your own browser instead. On yes it browses the use cases signed out in your browser (in Claude
+  Code, Claude in Chrome) with steps that change nothing on the site, records the page area with the system screen recorder and
+  cuts the film with `import.mjs`. A bot check, a challenge frame, a CAPTCHA or an empty page stays a stop in every browser.
 
 ### Fixes
 
@@ -29,10 +29,11 @@ make-demo can film a site that turns its browser away, in the user's own browser
 
 ### Docs
 
-- `references/recording.md` has a new section, "After a wall: the user's own browser": cookies and location before
-  recording, recording the page area only, letting `screencapture -v -V` end on its own timer (an interrupt writes no file),
-  and making the recording a constant frame rate before import (`screencapture` writes a variable rate, and an imported clip
-  over a still stretch came out about half its cut length).
+- `references/recording.md` has a new section, "After a wall: the user's own browser": signed out and Do Not Disturb, cookies
+  and location before recording, recording the page area only, letting `screencapture -v -V` end on its own timer (an
+  interrupt writes no file), and making the recording a constant frame rate before import. Measured on one macOS
+  `screencapture` file: a 28 s range imported as recorded gave a 14.4 s clip, and from a constant 30 fps copy gave 28.0 s. The
+  import's own cut does not force a constant rate; "The steps" now point at the conversion for any variable-rate recording.
 
 ## [2.7.0] - 2026-12-05
 
