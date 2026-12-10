@@ -32,6 +32,30 @@ Every file below names its licence in its header.
 | `pixelize` | `transitions/Pixelize.glsl` | `gre` | `MIT` | `e7c6ce2c9173ab57382279b58d056133caed5d1f` | `a6a3acd0b7e5926ba192127fc761e744f837820407577d22492f9bdeca058d5b` |
 | `water-drop` | `transitions/WaterDrop.glsl` | `Paweł Płóciennik` | `MIT` | `e7c6ce2c9173ab57382279b58d056133caed5d1f` | `f18d0b9346368590533e6551cf1f18f775584934e4af78d4fdcabfb03a1efa08` |
 
+## Sound samples (CC0-1.0)
+
+The `studio` look plays six recordings from
+[motion-graphics](https://github.com/Barty-Bart/motion-graphics)
+(`Barty-Bart/motion-graphics@3d83d987d658601d8a1269eb691622bdcd427335`,
+`skills/sound-effects/sfx/`), all released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). motion-graphics
+trimmed them, resampled them to 48 kHz and encoded them as OGG (q4); the Freesound
+files are its HQ previews. make-motion decoded each OGG once to 16-bit PCM mono
+48 kHz WAV (`whoosh` is stereo upstream and was downmixed) and keeps the full
+length. The decoded peaks are not one level (measured: 0.48 of full scale for
+`whoosh` up to 1.00 for `chime`, which holds a few full-scale samples), so the
+reader levels every recording to the synth voices' peak (`levelled`, samples.mjs).
+CC0 needs no notice; the authors are named here anyway.
+
+| File | Cue | Upstream file | Author | Licence | Source | SHA-256 of the upstream OGG | Changes |
+|---|---|---|---|---|---|---|---|
+| `scripts/v2/sound/samples/click.wav` | `click` | `sfx/click/kenney-interface-click-001.ogg` | Kenney (kenney.nl), Interface Sounds, `Audio/click_001.ogg` | CC0-1.0 | https://kenney.nl/assets/interface-sounds | `2dada4dfa34e6c47a37599f1f94c8f77b6223d34e803ced0ac84e6f25cbf0431` | trimmed, 48 kHz OGG (motion-graphics); decoded to 16-bit PCM mono 48 kHz WAV (make-motion) |
+| `scripts/v2/sound/samples/tick.wav` | `tick` | `sfx/tick/fs528561.ogg` | Jummit, "Soft UI Button Click" | CC0-1.0 | https://freesound.org/people/Jummit/sounds/528561/ | `38526c0acaf627d311ab5c043ebb8cfef4b0919d9ea3418b5796108cfc605230` | trimmed, 48 kHz OGG (motion-graphics); decoded to 16-bit PCM mono 48 kHz WAV (make-motion) |
+| `scripts/v2/sound/samples/whoosh.wav` | `whoosh` | `sfx/whoosh/fs-683101-quick-woosh.ogg` | florianreichelt | CC0-1.0 | https://freesound.org/people/florianreichelt/sounds/683101/ | `070f08d451b5d60886505b871cda40cd718561d422e8cad560429f135e60248c` | trimmed, 48 kHz OGG (motion-graphics); decoded to 16-bit PCM mono 48 kHz WAV (make-motion) |
+| `scripts/v2/sound/samples/swoosh.wav` | `swoosh` | `sfx/whoosh/fs-169867-swoosh.ogg` | Halgrimm | CC0-1.0 | https://freesound.org/people/Halgrimm/sounds/169867/ | `07ccb23fb559531c429aacf113b2e81000c6585a7daf0d61aea596c16cbd59e9` | trimmed, 48 kHz OGG (motion-graphics); decoded to 16-bit PCM mono 48 kHz WAV (make-motion) |
+| `scripts/v2/sound/samples/chime.wav` | `chime` | `sfx/ding/kenney-interface-confirmation-001.ogg` | Kenney (kenney.nl), Interface Sounds, `Audio/confirmation_001.ogg` | CC0-1.0 | https://kenney.nl/assets/interface-sounds | `111b82177bc58f2dd7d60625d2686f4d057c18b0dcc09c94514939c46234071e` | trimmed, 48 kHz OGG (motion-graphics); decoded to 16-bit PCM mono 48 kHz WAV (make-motion) |
+| `scripts/v2/sound/samples/pop.wav` | `pop` | `sfx/pop/kenney-interface-pluck-001.ogg` | Kenney (kenney.nl), Interface Sounds, `Audio/pluck_001.ogg` | CC0-1.0 | https://kenney.nl/assets/interface-sounds | `b33fe09929922956aae31ec6e191303e09437636e90cb10237090972bafb595f` | trimmed, 48 kHz OGG (motion-graphics); decoded to 16-bit PCM mono 48 kHz WAV (make-motion) |
+
 ## MIT
 
 The nine files marked MIT, under the repository's licence:

@@ -11,24 +11,28 @@ import { FORMATS } from '../formats.mjs';
 import { didYouMean } from '../../shared/errors.mjs';
 import { fieldNode, placeDevices, deviceCamera, NOT_BLANK, assertNoBlanks, unmarked } from './shared.mjs';
 import { layeredCamera } from '../graph/camera.mjs';
-import { defaultCamera } from './camera.mjs';
+import { defaultCamera, driftReach } from './camera.mjs';
 import { STEP_PREFIX } from './walk-camera.mjs';
 import { cursorNodes } from './walk-cursor.mjs';
 import { liftNodes } from './walk-lift.mjs';
 import { walkDevices } from './walk-marks.mjs';
 import { liftsOf, walkSetup, walkLayout } from './walk-layout.mjs';
+import { studioCamera } from './walk-push.mjs';
 import { walkReview } from './walk-review.mjs';
+import { spotNodes } from './walk-spot.mjs';
+import { walkStepEvents } from './walk-sound.mjs';
 import { WALK_AT_MAX, walkMinSeconds } from './walk-time.mjs';
 
 const KIND = 'walk';
 const STEPS_MAX = 40;
 const STOPS_MAX = 12;
 const LIFTS_MAX = 4;
+const SPOTS_MAX = 6;
 const TITLE_MAX = 40;
 const ID_PATTERN = '^[a-z][a-z0-9-]{0,39}$';
 const STOP_PATTERN = `^(whole|${STEP_PREFIX}[a-z][a-z0-9-]{0,39})$`;
 const END_FORM = /^end(?:[+-].*)?$/;
-const WALK_FRAMES = Object.freeze(['browser', 'window', 'none']);
+const WALK_FRAMES = Object.freeze(['browser', 'window', 'none', 'bleed']);
 const WIDE_FRAME = 'walk needs a wide frame (16:9) for now';
 const RECORDED = 'walk cannot play in a film narrated by one recording: its shots cannot stretch to their steps; use a made voice, or no voice';
 
@@ -74,6 +78,7 @@ function nameProblems(shot) {
   return [
     ...(shot.stops ?? []).flatMap((stop, i) => (stop.to === 'whole' ? [] : unknown(idOf(stop.to), `stops.${i}.to`))),
     ...(shot.lift ?? []).flatMap((l, i) => unknown(l.step, `lift.${i}.step`)),
+    ...(shot.spot ?? []).flatMap((sp, i) => unknown(sp.step, `spot.${i}.step`)),
   ];
 }
 
@@ -96,6 +101,7 @@ function farProblems(shot) {
     ...shot.steps.flatMap((s, i) => far(s.at, `steps.${i}.at`)),
     ...(shot.stops ?? []).flatMap((s, i) => far(s.at, `stops.${i}.at`)),
     ...(shot.lift ?? []).flatMap((l, i) => far(l.at, `lift.${i}.at`)),
+    ...(shot.spot ?? []).flatMap((sp, i) => far(sp.at, `spot.${i}.at`)),
   ];
 }
 
@@ -104,6 +110,7 @@ function anchorProblems(shot, at) {
     ...shot.steps.flatMap((s, i) => anchorProblem(s.at, `steps.${i}.at`, at)),
     ...(shot.stops ?? []).flatMap((s, i) => anchorProblem(s.at, `stops.${i}.at`, at)),
     ...(shot.lift ?? []).flatMap((l, i) => anchorProblem(l.at, `lift.${i}.at`, at)),
+    ...(shot.spot ?? []).flatMap((sp, i) => anchorProblem(sp.at, `spot.${i}.at`, at)),
   ];
 }
 
@@ -114,14 +121,58 @@ const PUSH_PARKED = 'a stop onto a step is parked: a push can cut the page\'s ro
 const pushProblems = (shot, look) => (!supportsKind(look, KIND) || kindData(look, KIND).pushes === true ? []
   : (shot.stops ?? []).flatMap((stop, i) => (stop.to === 'whole' ? [] : [{ path: `stops.${i}.to`, message: PUSH_PARKED }])));
 
-function shotProblems(shot, { look, at, format, recording } = {}) {
-  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...endProblems(shot), ...pushProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
+// Bleed draws the take over the whole canvas, so a drifting camera would show ground at its edge: only a still look may use it.
+const bleedProblems = (shot, look) => (shot.frame === 'bleed' && look && driftReach(look, 1) > 0
+  ? [{ path: 'frame', message: `frame "bleed" needs a still camera; look "${look.name}" drifts` }] : []);
+
+// A look that times its own camera moves (its walk data has `timing`) refuses a stop's `at`, stops out of the steps' order and a
+// step named by two stops.
+function studioProblems(shot, look) {
+  if (!supportsKind(look, KIND) || kindData(look, KIND).timing === undefined) return [];
+  const stops = shot.stops ?? [];
+  const ids = shot.steps.map((s) => s.id);
+  let before; // the latest step stop's step id, and its place in the shot
+  const named = new Map(); // step id -> the index of the stop that named it first
+  return stops.flatMap((stop, i) => {
+    const found = [];
+    if (stop.at !== undefined) found.push({ path: `stops.${i}.at`, message: `look "${look.name}" times its own camera moves: leave out at` });
+    if (stop.to === 'whole' || !ids.includes(idOf(stop.to))) return found;
+    const id = idOf(stop.to);
+    if (named.has(id)) {
+      found.push({ path: `stops.${i}.to`, message: `a step gets one stop: "${id}" is named twice (stops.${named.get(id)}.to and stops.${i}.to)` });
+    } else if (before !== undefined && ids.indexOf(id) < ids.indexOf(before)) {
+      found.push({ path: `stops.${i}.to`, message: `stops follow the steps' order: "${id}" comes before "${before}" in the shot` });
+    } else {
+      before = id;
+      named.set(id, i);
+    }
+    return found;
+  });
 }
 
-// `walkMinSeconds` with the look's lifts; a shot whose anchors do not parse has no minimum (the validator says so).
+// A look whose walk data has no `lift` draws none: a shot's `lift` is refused.
+const liftProblems = (shot, look) => (!supportsKind(look, KIND) || kindData(look, KIND).lift !== undefined ? []
+  : (shot.lift ?? []).map((_, i) => ({ path: `lift.${i}.step`, message: `look "${look.name}" draws no lift: leave lift out` })));
+
+// A look whose walk data has no `spot` draws none: a shot's `spot` is refused. A step may have a lift or a spot, not both.
+function spotProblems(shot, look) {
+  if (!supportsKind(look, KIND)) return [];
+  if (kindData(look, KIND).spot === undefined) return (shot.spot ?? []).map((_, i) => ({ path: `spot.${i}.step`, message: `look "${look.name}" draws no spot: leave spot out` }));
+  const lifted = new Set((shot.lift ?? []).map((l) => l.step));
+  return (shot.spot ?? []).flatMap((sp, i) => (lifted.has(sp.step) ? [{ path: `spot.${i}.step`, message: `step "${sp.step}" has a lift and a spot; keep one` }] : []));
+}
+
+function shotProblems(shot, { look, at, format, recording } = {}) {
+  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...bleedProblems(shot, look), ...endProblems(shot), ...pushProblems(shot, look), ...studioProblems(shot, look), ...liftProblems(shot, look), ...spotProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
+}
+
+// `walkMinSeconds` with the look's lifts and its studio camera; a shot whose anchors do not parse has no minimum (the validator says so).
 function minSeconds(shot, context) {
   try {
-    return walkMinSeconds(shot, context, { lifts: liftsOf(shot, context.look) });
+    const { prepared, look, sentences, words, seconds, index } = context;
+    // no `duration`: the cut is not clamped to the natural length, which the shot outgrows (the timeline's shot is as long as its steps)
+    const camera = Array.isArray(prepared?.steps) ? studioCamera(shot, { sentences, words, duration: undefined, index }, prepared, look?.kinds?.walk) : null;
+    return walkMinSeconds(shot, context, { lifts: liftsOf(shot, look), camera, spot: look?.kinds?.walk?.spot });
   } catch (err) {
     if (err instanceof AnchorError) return undefined;
     throw err;
@@ -141,7 +192,7 @@ function expandWalk(shot, ctx) {
   const cam = layeredCamera(camera, `shot "${shot.id}" overlays`);
   const overlay = cursorNodes(shot, ctx, setup, cam);
   return {
-    nodes: [...placeDevices([fieldNode(shot, ctx), ...laid.nodes, ...liftNodes(shot, ctx, setup, cam)], devices), ...overlay],
+    nodes: [...placeDevices([fieldNode(shot, ctx), ...laid.nodes, ...spotNodes(shot, ctx, setup), ...liftNodes(shot, ctx, setup, cam)], devices), ...overlay],
     camera,
     boxes: laid.boxes,
     hero: `${shot.id}.screen`,
@@ -172,11 +223,12 @@ registries.kinds.add(KIND, {
       frame: { enum: [...WALK_FRAMES] },
       stops: { type: 'array', maxItems: STOPS_MAX, items: { type: 'object', additionalProperties: false, required: ['to'], properties: { to: { type: 'string', pattern: STOP_PATTERN }, at: ANCHOR } } },
       lift: { type: 'array', maxItems: LIFTS_MAX, items: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', pattern: ID_PATTERN }, at: ANCHOR } } },
+      spot: { type: 'array', maxItems: SPOTS_MAX, items: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', pattern: ID_PATTERN }, box: { enum: ['row', 'self'] }, at: ANCHOR } } },
       title: { type: 'string', minLength: 1, pattern: NOT_BLANK, maxLength: TITLE_MAX },
     },
   },
   srcFields: [], // the take folder is read by scripts/v2/take.mjs, never resolved as a picture
-  steeringFields: ['steps', 'frame', 'stops', 'lift'],
+  steeringFields: ['steps', 'frame', 'stops', 'lift', 'spot'],
   heroTarget: 'screen',
   targets: (shot) => ['screen', ...(shot.steps ?? []).map((s) => `${STEP_PREFIX}${s.id}`)],
   ids: (shot) => [`${shot.id}.screen`],
@@ -185,8 +237,10 @@ registries.kinds.add(KIND, {
   review: walkReview,
   minSeconds,
   expand: (shot, ctx) => expandWalk(unmarked(shot), ctx),
-  // no `events` hook: the sound plan is not given the prepared take, so it cannot time a stop's arrival; walk stops are silent
+  // no `events` hook (that one is device events, which a look's sounds.device must name): the sound plan reads the walk through `stepEvents`, given the prepared take
+  stepEvents: walkStepEvents,
   lookData: true, // a look ships it only with a kinds.walk entry (engine/looks/index.mjs listedKinds)
+  blursCamera: true, // its camera moves take the look's motion blur (look.motionBlur: engine/graph/motion-blur.mjs)
   prepared: true,
   numbered: false,
   showsWords: false, // its narration is not its picture: captioned (engine/captions)

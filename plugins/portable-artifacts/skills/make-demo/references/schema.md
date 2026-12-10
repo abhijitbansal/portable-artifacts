@@ -10,12 +10,12 @@ not listed here is an error. A worked file is in `examples/walkthrough.demo.json
 | `source.url` | string | required; an `http` or `https` address, the first page |
 | `origins` | 1 to 5 strings | bare origins such as `https://shop.example.test` (no path, no trailing slash). Default: the origin of `source.url`, which must always be one of them |
 | `rights` | `own`, `permitted` or `third-party` | required |
-| `viewport` | `{ width, height }` | width 320 to 1920, height 320 to 1200, whole pixels. Default 1280 by 720, applied where it is read |
+| `viewport` | `{ width, height }` | width 320 to 1920, height 320 to 1200, whole pixels. Default 1440 by 810, for scout and the take, applied where it is read |
 | `session` | string | `^[a-z0-9][a-z0-9-]{0,40}$`; the name of a saved sign-in |
 | `pages` | up to 5 strings | addresses or paths scout also opens, each on an allowed origin |
 | `mask` | up to 20 targets | each `{ role, name }` or `{ css }`, written like a step's `target`. Every element it matches is covered by an opaque box in each picture of a take, and in scout's signed-out pictures. It is part of the plan the owner approves, so changing it needs a new scout and a new approval. Default: none |
 | `useCases` | 1 to 5 | `{ id, title, goal?, steps }` |
-| `look` | `keynote` or `desk` | the look of the film. Default `keynote`, applied where it is read. A word field (see below) |
+| `look` | `studio`, `keynote` or `desk` | the look of the film. Default `studio` for the 16:9 film and promo (experimental), `keynote` for the stills, applied where it is read. A word field (see below) |
 | `opening` | `{ hook, facts? }` | the start of the film. `hook` is 1 to 120 characters. `facts` is 1 to 3 entries of `{ text, value?, from }`: `text` is 1 to 80 characters, `value` is a number, `from` is `user` or an `http` or `https` address. A word field |
 | `ending` | `{ ask, say? }` | the end of the film. `ask` is 1 to 60 characters, `say` is 1 to 120. A word field |
 | `brand` | `{ name?, accent? }` | at least one key. `name` is 1 to 40 characters. `accent` is `#` and six lower-case hex digits, such as `#1f6feb`. The user approves it on the click plan, so the plan hash binds it |

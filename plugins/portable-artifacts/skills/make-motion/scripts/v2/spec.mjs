@@ -6,7 +6,7 @@ import path from 'node:path';
 import Ajv from 'ajv';
 import { registries as defaultRegistries } from '../../engine/registry.mjs';
 import { validateMode } from '../../engine/modes/index.mjs';
-import { listedKinds } from '../../engine/looks/index.mjs';
+import { listedKinds, kindSupportProblems } from '../../engine/looks/index.mjs';
 import { parseSay, SayError } from '../../engine/script/say.mjs';
 import { hintRefusals } from './voice/calls.mjs';
 import { NARRATION_SHIFT_MAX, PlacementError, buildTimeline } from '../../engine/script/timing.mjs';
@@ -519,6 +519,13 @@ function checkKindRules(shot, base, ctx, { kind, entry, shapeIsValid }) {
   }));
 }
 
+// A look with `strictKinds` refuses a shot whose kind it has no data for. A lookData kind refuses itself in its own
+// validate (kindSupportProblems), so it gets no second finding here.
+function strictKindProblems(resolved, base, look) {
+  if (look?.strictKinds !== true || !resolved.kind || resolved.kind.lookData === true) return [];
+  return kindSupportProblems(resolved.name, look).map(({ path: rel, message }) => ({ path: pathJoin(base, rel), message }));
+}
+
 // `carry.outgoing` is the shot before as a cut's `at` sees it; this shot leaves its own there for the next.
 function checkShot(shot, index, ctx, seen, carry) {
   const base = pathJoin('shots', index);
@@ -531,9 +538,12 @@ function checkShot(shot, index, ctx, seen, carry) {
   const entry = narration.hasLength ? (ctx.shifted?.timeline?.shots[index] ?? timelineShot(shot, ctx)) : null;
   const targets = kindTargets(resolved.kind, resolved.name, bounded, shape.length === 0);
   const outgoing = carry.outgoing;
-  carry.outgoing = typeof shot.id === 'string' && resolved.kind ? { id: shot.id, kind: resolved.name, targets } : null;
+  // a statement drawn as a chapter card (studio) has the box `text` only, whatever words it has: the cut says so (spec-cuts.mjs)
+  const card = resolved.name === 'statement' && ctx.look?.kinds?.statement?.chapter !== undefined ? ctx.look.name : undefined;
+  carry.outgoing = typeof shot.id === 'string' && resolved.kind ? { id: shot.id, kind: resolved.name, targets, card } : null;
   return [
     ...resolved.errors,
+    ...strictKindProblems(resolved, base, ctx.look),
     ...shape,
     ...checkShotId(shot, base, seen),
     ...narration.errors,

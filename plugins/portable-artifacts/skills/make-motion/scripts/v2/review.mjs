@@ -30,6 +30,7 @@ import { canvasSize, safeInsets, VIRAL_SAFE_ZONE } from '../../engine/formats.mj
 import { resolveAnchor } from '../../engine/script/anchors.mjs';
 import { aloneAfterFrame } from '../../engine/cuts/index.mjs';
 import { resolveShotCut } from '../../engine/cuts/resolve.mjs';
+import { withOpeningCut } from '../../engine/script/timing.mjs';
 import { auditMoments } from './plan.mjs';
 import { inSlice, sliceAuditPlan } from './slice.mjs';
 import { pageFinding } from './report.mjs';
@@ -377,7 +378,7 @@ export function kindFinding(shot, index, timing, f) {
 // `pictures` maps a src to the [width, height] the page loaded it at (session.info.pictures); `asset(src)` reads it as
 // { width, height }, or undefined for a src the page did not load (a kind's review says nothing it cannot know).
 // `prepared`: the film's prepared data by shot id (scripts/v2/prepare), whose entry for a shot a kind of `prepared: true` reads.
-function kindFindings(film, timeline, pictures = {}, prepared = {}) {
+export function kindFindings(film, timeline, pictures = {}, prepared = {}) {
   const [w, h] = canvasSize(film);
   const asset = (src) => (Array.isArray(pictures[src]) ? { width: pictures[src][0], height: pictures[src][1] } : undefined);
   const mode = registries.modes.get(film.mode ?? DEFAULT_MODE);
@@ -387,7 +388,8 @@ function kindFindings(film, timeline, pictures = {}, prepared = {}) {
     const timing = timeline.shots[index];
     const look = lookOfShot(film, index); // the shot's own look (its ground's palette, for a look that paints one a shot)
     // viralInsets: the platform safe zone the stage composes a viral look in (compositionRect), for a kind that sizes to it
-    return review(shot, { look, mode, timing, at: (ref) => resolveAnchor(ref, timing), canvas: { w, h }, asset, prepared: prepared?.[shot.id], viralInsets: safeInsets([w, h], VIRAL_SAFE_ZONE) }).map((f) => kindFinding(shot, index, timing, f));
+    // the shot with its opening cut written out, as the render and minSeconds plan it (a walk's camera reads shot.cut)
+    return review(withOpeningCut(shot, film, index, { look }), { look, mode, timing, at: (ref) => resolveAnchor(ref, timing), canvas: { w, h }, asset, prepared: prepared?.[shot.id], viralInsets: safeInsets([w, h], VIRAL_SAFE_ZONE) }).map((f) => kindFinding(shot, index, timing, f));
   });
 }
 

@@ -25,10 +25,10 @@ export const walkFilm = (shot = walkShot(), { look = 'keynote', format = '16:9',
 export const committed = () => prepareFilm(walkFilm(), { filmDir: EXAMPLES_DIR }).prepared.w;
 
 /**
- * A take of steps of `frames[i]` distinct frames each (names never repeat, so no run is idle), 960x540 at scale 3, each step
+ * A take of steps of `frames[i]` distinct frames each (names never repeat, so no run is idle), `viewport` (default 960x540) at scale 3, each step
  * with its own box (spread across the page by `boxes`, [x, y, width, height] in page px) and act on its third frame.
  */
-export function handTake(frames, boxes, { textPx = 14 } = {}) {
+export function handTake(frames, boxes, { textPx = 14, viewport = { width: 960, height: 540 } } = {}) {
   const names = [];
   const steps = frames.map((n, i) => {
     const startIndex = names.length;
@@ -36,7 +36,7 @@ export function handTake(frames, boxes, { textPx = 14 } = {}) {
     const [x, y, width, height] = boxes[i];
     return { id: `s${i}`, do: 'click', startIndex, actIndex: startIndex + 2, settledIndex: names.length - 1, pointer: { x: x + width / 2, y: y + height / 2 }, box: { x, y, width, height }, textPx };
   });
-  return { src: 'take', names, fps: 30, viewport: { width: 960, height: 540 }, scale: 3, width: 2880, height: 1620, signedIn: false, steps, distinct: names.length };
+  return { src: 'take', names, fps: 30, viewport, scale: 3, width: viewport.width * 3, height: viewport.height * 3, signedIn: false, steps, distinct: names.length };
 }
 /** A walk shot over a hand take's steps, with no say (so it plays them back to back). */
 export const handShot = (data, extra = {}) => ({ id: 'w', show: 'walk', src: 'take', hold: 5, steps: data.steps.map((s) => ({ id: s.id })), ...extra });

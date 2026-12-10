@@ -453,7 +453,10 @@ function mixGraph({ voice, cues, music, tracks = [], duration, loudness, drive, 
     labels.push('[v]');
   }
   if (cues) {
-    chains.push(`[${labels.length}:a]aformat=sample_rates=${MASTER_RATE}:channel_layouts=stereo,volume=${decibels(offsetDb)}dB[c]`);
+    const parts = [`aformat=sample_rates=${MASTER_RATE}:channel_layouts=stereo`, `volume=${decibels(offsetDb)}dB`];
+    const duck = duckFilters(cues.duck ?? []); // a cue track that ducks under the voice (studio) is shaped as the bed is
+    if (duck.length > 0) parts.push(`asetnsamples=n=${SHAPING_FRAME_SAMPLES}:p=0`, ...duck);
+    chains.push(`[${labels.length}:a]${parts.join(',')}[c]`);
     inputs.push(...ownWavInput(cues.file));
     labels.push('[c]');
   }
@@ -475,8 +478,9 @@ function mixGraph({ voice, cues, music, tracks = [], duration, loudness, drive, 
 }
 
 /**
- * The ffmpeg arguments of a mix pass. `voice` { wav, filter } (the voice track and its shaping) or none, `cues` { file }
- * (the cue track, sound/synth.mjs renderCues: its cues at their own gains) or none, `music` { file, recording, fadeFrom,
+ * The ffmpeg arguments of a mix pass. `voice` { wav, filter } (the voice track and its shaping) or none, `cues` { file, duck? }
+ * (the cue track, sound/synth.mjs renderCues: its cues at their own gains; `duck` the breakpoints of sound/duck.mjs, given
+ * for a look whose cues duck under the voice) or none, `music` { file, recording, fadeFrom,
  * duck, lufs } or none (a bed WAV, or with `recording` a user's file opened through recordingInput; `duck` the breakpoints
  * of sound/duck.mjs; `lufs` its loudness as it enters the mix, which sets its gain: musicGainDb), `duration` the film's seconds, `offsetDb` the voice's gain to target lowered from the cues and bed
  * (0 without a voice), `drive` the limiter (always on the sum). Without `gainDb` a measuring pass

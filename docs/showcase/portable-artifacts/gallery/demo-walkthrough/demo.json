@@ -1,22 +1,17 @@
 {
   "version": 1,
   "source": {
-    "url": "http://127.0.0.1:59386/showcase/"
+    "url": "http://127.0.0.1:64990/showcase/"
   },
   "origins": [
-    "http://127.0.0.1:59386"
+    "http://127.0.0.1:64990"
   ],
   "rights": "own",
-  "viewport": {
-    "width": 1280,
-    "height": 720
-  },
   "pages": [
     "/showcase/pricing",
     "/showcase/features",
     "/showcase/docs"
   ],
-  "look": "keynote",
   "useCases": [
     {
       "id": "find-pricing",
@@ -96,16 +91,16 @@
       {
         "text": "boards planned this spring",
         "value": 12000,
-        "from": "http://127.0.0.1:59386/showcase/"
+        "from": "http://127.0.0.1:64990/showcase/"
       },
       {
         "text": "minutes to a first shared plan",
         "value": 4,
-        "from": "http://127.0.0.1:59386/showcase/"
+        "from": "http://127.0.0.1:64990/showcase/"
       },
       {
         "text": "No contract and no setup call",
-        "from": "http://127.0.0.1:59386/showcase/"
+        "from": "http://127.0.0.1:64990/showcase/"
       }
     ]
   },

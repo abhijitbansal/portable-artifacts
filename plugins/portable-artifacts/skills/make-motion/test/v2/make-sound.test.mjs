@@ -20,6 +20,7 @@ import { fitBeatGrid } from '../../scripts/v2/sound/bed.mjs';
 import { writeNoise } from './helpers/clicks.mjs';
 import { writeBeatsFile } from '../../scripts/v2/sound/beats-file.mjs';
 import { NO_VOICE_NOTE } from '../../scripts/v2/voice/master.mjs';
+import { EXAMPLES_DIR } from './helpers/walk.mjs';
 
 const FPS = 30;
 const SHOTS = [
@@ -380,4 +381,26 @@ test('a full render of a viral film with a bed: one audio stream, the bed and cu
   assert.ok(report.audio.lufs <= -14 + 1, `${report.audio.lufs} LUFS`);
   assert.ok(report.audio.truePeakDb <= -1, `${report.audio.truePeakDb} dBTP`);
   assert.equal(report.audio.note, report.audio.lufs < -14 - 1 ? NO_VOICE_NOTE : null);
+});
+
+test('makeSound plans a studio walk film\'s step cues: the run hands the prepared takes to planCues', async () => {
+  const loaded = loadFilm(path.join(EXAMPLES_DIR, 'gate-walk-studio.json'));
+  const wanted = planCues(loaded.film, loaded.timeline, { prepared: loaded.prepared });
+  assert.ok(wanted.some((c) => c.cue === 'click'), 'premise: the gate film plans a click');
+  assert.ok(wanted.length > planCues(loaded.film, loaded.timeline).length, 'premise: the step cues are the difference');
+  const state = { stages: [], findings: [], audio: null };
+  await makeSound(loaded, loaded.timeline, state, { log: () => {} }, null);
+  assert.equal(state.audio.cues, wanted.length);
+});
+
+test('makeSound gives a studio voiced film a ducked cue track and a keynote one an unducked track', async () => {
+  const loaded = loadFilm(path.join(EXAMPLES_DIR, 'gate-walk-studio.json'));
+  const work = mkdtempSync(path.join(tmpdir(), 'mm-v2-make-sound-duck-'));
+  const soundOf = async (look) => {
+    const film = { ...loaded.film, look, music: undefined, cues: [{ at: 1, cue: 'click' }] }; // the explicit cue makes a cue track in both looks
+    const state = { stages: [], findings: [], audio: null };
+    return (await makeSound({ ...loaded, film }, loaded.timeline, state, { log: () => {} }, work)).sound;
+  };
+  assert.ok((await soundOf('studio')).cues.duck.length > 0);
+  assert.equal('duck' in (await soundOf('keynote')).cues, false);
 });

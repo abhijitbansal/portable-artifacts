@@ -35,16 +35,20 @@ const LINES = {
   goto: (row) => `Open ${pathOf(row.address)}`,
   click: (row) => `Click ${nameOf(row)}`,
   hover: (row) => `Point at ${nameOf(row)}`,
-  type: (row) => `Type ${sayable(row.value)} into ${nameOf(row)}`,
-  select: (row) => `Choose ${sayable(row.value)} in ${nameOf(row)}`,
+  type: (row, hideValue) => (hideValue ? `Type into ${nameOf(row)}` : `Type ${sayable(row.value)} into ${nameOf(row)}`),
+  select: (row, hideValue) => (hideValue ? `Choose an option in ${nameOf(row)}` : `Choose ${sayable(row.value)} in ${nameOf(row)}`),
   press: (row) => `Press ${sayable(row.value)}`,
   scroll: (row) => (row.target ? `Scroll to ${nameOf(row)}` : 'Scroll down'),
   wait: () => 'Wait a moment',
   show: (row) => `Here is ${nameOf(row)}`,
 };
 
-/** One sentence for a plan row: capitalised, ending in exactly one `.`, with nothing from the page that make-motion would read as markup. */
-export function sayLine(row) {
-  const body = row.intent !== null && row.intent !== undefined ? sayable(row.intent) : (LINES[row.do] ?? (() => FALLBACK))(row);
+/**
+ * One sentence for a plan row: capitalised, ending in exactly one `.`, with nothing from the page that make-motion would read as markup.
+ * `hideValue` leaves the value out of a type line (`Type into <name>`) and a select line (`Choose an option in <name>`): a studio film burns its say on screen as captions, and a masked
+ * or signed-in demo hides that value in its pictures.
+ */
+export function sayLine(row, { hideValue = false } = {}) {
+  const body = row.intent !== null && row.intent !== undefined ? sayable(row.intent) : (LINES[row.do] ?? (() => FALLBACK))(row, hideValue);
   return `${body.charAt(0).toUpperCase()}${body.slice(1)}.`;
 }

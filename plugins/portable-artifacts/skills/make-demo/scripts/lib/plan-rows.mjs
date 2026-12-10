@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { agentText } from '../../shared/agent-text.mjs';
 import { classify } from './effects.mjs';
 import { originsOf } from './spec.mjs';
+import { viewportOf } from './viewport.mjs';
 import { maskedAddress } from './digest.mjs';
 import { pageIdentity } from './page-identity.mjs';
 import { cutLeft } from './text-cut.mjs';
@@ -64,7 +65,11 @@ export function planHash(spec, rows) {
 
 // ---- is the scout this demo's ------------------------------------------------------------------------------------------------
 
-function staleErrors(spec, scout) {
+const OLD_SCOUT_VIEWPORT = { width: 1280, height: 720 }; // the size scout used before it wrote `viewport` into scout.json
+
+const sizeOf = (viewport) => JSON.stringify([viewport.width, viewport.height]);
+
+function staleErrors(spec, scout, { checkViewport }) {
   const want = { url: spec.source.url, origins: originsOf(spec), session: spec.session ?? null, named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href), mask: spec.mask ?? [] };
   const problems = [];
   if (scout?.version !== 1) problems.push('is not a version 1 file');
@@ -72,6 +77,9 @@ function staleErrors(spec, scout) {
     const have = key === 'mask' ? scout?.mask ?? [] : scout?.[key]; // a scout.json made before `mask` existed has none
     if (JSON.stringify(have) !== JSON.stringify(want[key])) problems.push(`was made for other ${label}`);
   }
+  // Not in the plan hash (that would unapprove every plan). A scout.json made before `viewport` existed was made at the demo's own
+  // viewport when it set one (2.6 already scouted there), else at 1280x720.
+  if (checkViewport && sizeOf(scout?.viewport ?? spec.viewport ?? OLD_SCOUT_VIEWPORT) !== sizeOf(viewportOf(spec))) problems.push('was made for other viewport');
   return problems.map((p) => ({ path: 'scout', message: `scout.json ${p}; run scout again` }));
 }
 
@@ -233,9 +241,10 @@ function runUseCase(world, useCase, i, first, errors) {
 /**
  * The rows of a demo, the errors that stop a plan (each { path, message }), the warnings and the hash that binds the plan.
  * `spec` is a valid demo.json, `scout` the parsed scout.json. A stale or unusable scout gives errors, no rows and a null hash.
+ * `checkViewport: false` (film and guide, which read an existing take) skips the one check that the scout was made at the viewport the demo films.
  */
-export function planRows(spec, scout) {
-  const stale = staleErrors(spec, scout);
+export function planRows(spec, scout, { checkViewport = true } = {}) {
+  const stale = staleErrors(spec, scout, { checkViewport });
   if (stale.length > 0) return { rows: [], errors: stale, warnings: [], hash: null };
   const first = scout.pages[0];
   if (!first || isWall(first)) return { rows: [], errors: [{ path: 'scout.pages[0]', message: first ? `the start ${wallText(first)}; run scout again once it opens` : 'scout.json has no page; run scout again' }], warnings: [], hash: null };

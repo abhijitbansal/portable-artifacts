@@ -46,8 +46,11 @@ function originErrors(cut, at, cuts, outgoing) {
   const where = pathJoin(at, 'at');
   if (outgoing === null || outgoing.targets === null || typeof cut.at !== 'string' || cut.at === '') return [];
   if (!cuts.has(cut.type) || cuts.get(cut.type).origin !== true) return [];
-  const { id, kind, targets } = outgoing;
+  const { id, kind, card } = outgoing;
+  // a chapter card draws one box, `text`: the word targets of its statement are not offered, in the hint or in the list
+  const targets = card === undefined ? outgoing.targets : outgoing.targets.filter((t) => !t.startsWith('word:'));
   if (targets.length === 0) return [{ path: where, message: `shot ${quote(id)} (${kind}) has no targets for a cut to open from; remove "at"` }];
+  if (card !== undefined && /^word:/.test(cut.at)) return [{ path: where, message: `shot ${quote(id)} (${kind}) is a chapter card in look ${quote(card)}, which offers only "text" to open a cut from; use at "text" or leave at out` }];
   if (targets.includes(cut.at)) return [];
   const near = didYouMean(cut.at, targets);
   const hint = near ? `did you mean "${near}"? All ` : '';

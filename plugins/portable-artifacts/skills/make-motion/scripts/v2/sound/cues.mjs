@@ -9,6 +9,8 @@ import { DEFAULT_MODE } from '../spec.mjs';
 import { wholeFilmShot } from '../../../engine/script/film-anchor.mjs';
 import { soundEvents } from './events.mjs';
 import { KNOWN_CUES } from './synth.mjs';
+import { SAMPLED_CUES, peakSeconds } from './samples.mjs';
+import { heardWordSpans } from './duck.mjs';
 
 export const CUE_GAIN_DB = -12; // dB relative to the voice bus
 export const MIN_CUE_GAP = 0.12; // seconds: no two cues kept are closer than this
@@ -16,7 +18,7 @@ const GAP_EPSILON = 1e-9; // so two cues exactly MIN_CUE_GAP apart are not split
 const CUE_PAN = 0;
 // Which cue wins when two fall within MIN_CUE_GAP: the more specific event (a number landing, then a device, then an
 // emphasis, then a cut); between equal ranks the earlier one stays. An explicit list's cues all rank the same.
-const TIE_RANK = Object.freeze({ cut: 0, emphasis: 1, device: 2, land: 3 });
+const TIE_RANK = Object.freeze({ cut: 0, open: 0, emphasis: 1, device: 2, step: 2, land: 3 });
 const EXPLICIT_RANK = 0;
 // "word:<text>" (any word form but the index one, "word:<n>" with an optional offset): across the whole film it must name
 // one shot's word, or the cue says to use the index form.
@@ -39,13 +41,38 @@ function soundsOf(look, kinds) {
   const { sounds } = look;
   if (sounds === null || typeof sounds !== 'object') throw new RangeError(`look "${look.name}" has no sounds; a look must name the cue each event makes`);
   validateLook(look);
-  const tables = [['cut', sounds.cut], ['device', sounds.device]];
+  const tables = [['cut', sounds.cut], ['device', sounds.device], ['step', sounds.step]];
   for (const [part, table] of tables) {
     for (const [key, cue] of Object.entries(table ?? {})) if (cue !== null) checkCue(cue, `look "${look.name}": sounds.${part}.${key}`);
   }
   for (const key of ['emphasis', 'land']) if (sounds[key] !== null) checkCue(sounds[key], `look "${look.name}": sounds.${key}`);
+  checkOpenAndGains(look);
   checkKindDevices(look, kinds);
   return sounds;
+}
+
+// Throws when a `sounds.open` entry is not { cue, lead?, share? } (a known cue, finite lead and share) or a `sounds.gains` key is
+// not a known cue with a finite dB value. Both tables are optional.
+function checkOpenAndGains(look) {
+  const { open, gains } = look.sounds;
+  for (const [kind, item] of Object.entries(open ?? {})) {
+    const where = `look "${look.name}": sounds.open.${kind}`;
+    if (item === null || typeof item !== 'object') throw new RangeError(`${where} must be { cue, lead?, share? }, got ${String(item)}`);
+    checkCue(item.cue, where);
+    for (const key of ['lead', 'share']) {
+      if (item[key] !== undefined && !Number.isFinite(item[key])) throw new RangeError(`${where}.${key} must be a finite number, got ${String(item[key])}`);
+    }
+  }
+  for (const [cue, db] of Object.entries(gains ?? {})) {
+    const where = `look "${look.name}": sounds.gains.${cue}`;
+    checkCue(cue, where);
+    if (!Number.isFinite(db)) throw new RangeError(`${where} must be a finite number of dB, got ${String(db)}`);
+  }
+  for (const [cue, seconds] of Object.entries(look.sounds.peaks ?? {})) {
+    const where = `look "${look.name}": sounds.peaks.${cue}`;
+    checkCue(cue, where);
+    if (!Number.isFinite(seconds)) throw new RangeError(`${where} must be a finite number of seconds, got ${String(seconds)}`);
+  }
 }
 
 // Throws when a device a kind declares (`eventDevices`) has no entry in the look's sounds.device: its events would be
@@ -67,6 +94,8 @@ const entryOf = (table, key) => (table !== null && typeof table === 'object' && 
 function cueFor(ev, sounds) {
   if (ev.kind === 'cut') return entryOf(sounds.cut, ev.cut);
   if (ev.kind === 'device') return entryOf(sounds.device, ev.device);
+  if (ev.kind === 'step') return entryOf(sounds.step, ev.step);
+  if (ev.kind === 'open') return entryOf(sounds.open, ev.show)?.cue ?? null;
   return sounds[ev.kind] ?? null;
 }
 
@@ -128,10 +157,34 @@ function explicitCues(film, timeline) {
   });
 }
 
-function plannedCues(film, timeline, sounds, kinds) {
-  return soundEvents(film, timeline, { kinds })
-    .map((ev) => ({ t: ev.t, cue: cueFor(ev, sounds), rank: TIE_RANK[ev.kind] }))
+// Where a sampled cue starts relative to its event: a look that names the cue in `sounds.peaks` (seconds after the event) has the
+// recording's own peak fall there, so a recording whose loudest moment is not at its start still sounds on its moment (studio's
+// swoosh peaks 0.995 s in, its whoosh 0.03 s). A cue the look does not name starts on its event.
+function peakShift(cue, sounds) {
+  const wanted = sounds.peaks?.[cue];
+  return sounds.samples === true && wanted !== undefined && SAMPLED_CUES.includes(cue) ? wanted - peakSeconds(cue) : 0;
+}
+
+function plannedCues(film, timeline, sounds, kinds, prepared) {
+  return soundEvents(film, timeline, { kinds, prepared })
+    .map((ev) => {
+      const cue = cueFor(ev, sounds);
+      return { t: ev.t + (cue === null ? 0 : peakShift(cue, sounds)), cue, rank: TIE_RANK[ev.kind] };
+    })
     .filter((c) => c.cue !== null);
+}
+
+/**
+ * `cues` ([{ t, ... }], not changed) with each cue moved to `gap` seconds after any onset it sits within `gap` of, either
+ * side, then past the next onset that moves it onto, so a cue never lands on top of a word's attack. New objects, same order.
+ */
+export function clearOfOnsets(cues, onsets, gap) {
+  return cues.map((c) => {
+    let t = c.t;
+    const near = () => onsets.find((o) => Math.abs(t - o) < gap - GAP_EPSILON);
+    for (let hit = near(); hit !== undefined; hit = near()) t = hit + gap; // each step moves t later (hit > t - gap), so it ends
+    return { ...c, t };
+  });
 }
 
 // Rank first (TIE_RANK, highest first), then time, then name, so the input's order never matters.
@@ -155,13 +208,27 @@ function placed(cues, timeline) {
  * film seconds or an anchor across the whole film (word:<n> and sentence:<n> count across it); a word named by its text
  * must be spoken in one shot only, else word:<n> names it. Without one, cues are planned only when the mode's
  * `cues` is true or the film says "sound": "on". Either way the look's sounds are checked. `looks`, `modes` and `kinds` are
- * the registries (default: the shared ones). An unknown cue name is an error listing the known names.
+ * the registries (default: the shared ones); `prepared` maps a shot id to its take data (a walk's steps are sounded only with it). An unknown cue name is an error listing the known names.
  */
-export function planCues(film, timeline, { looks = registries.looks, modes = registries.modes, kinds = registries.kinds } = {}) {
+export function planCues(film, timeline, { looks = registries.looks, modes = registries.modes, kinds = registries.kinds, prepared = {} } = {}) {
   const mode = modes.get(film.mode ?? DEFAULT_MODE);
   const explicit = Array.isArray(film.cues); // the author's own list is itself an opt-in, in any mode
   if (film.sound === 'off' || (!explicit && mode.cues !== true && film.sound !== 'on')) return Object.freeze([]);
   const sounds = soundsOf(looks.get(film.look ?? mode.defaultLook), kinds);
-  const cues = explicit ? explicitCues(film, timeline) : plannedCues(film, timeline, sounds, kinds);
-  return Object.freeze(placed(cues, timeline).map(({ t, cue }) => Object.freeze({ t, cue, gainDb: CUE_GAIN_DB, pan: CUE_PAN })));
+  const clearsOnsets = !explicit && film.voice !== undefined && typeof sounds.onsetGap === 'number'; // the author's own list is never moved
+  const cues = explicit ? explicitCues(film, timeline) : plannedCues(film, timeline, sounds, kinds, prepared);
+  const sounding = clearsOnsets ? clearOfOnsets(cues, heardWordSpans(timeline).map((s) => s.start), sounds.onsetGap) : cues;
+  const sampled = (cue) => sounds.samples === true && SAMPLED_CUES.includes(cue); // the look plays its recordings (the key is absent otherwise)
+  const gainOf = (cue) => CUE_GAIN_DB + (sounds.gains?.[cue] ?? 0); // the look's trim in dB
+  return Object.freeze(placed(sounding, timeline).map(({ t, cue }) => Object.freeze({ t, cue, gainDb: gainOf(cue), pan: CUE_PAN, ...(sampled(cue) ? { sample: true } : {}) })));
+}
+
+/**
+ * Whether the cue track of `film` ducks under the voice: the film has a voice and its look says `sounds.duck: true`
+ * (studio's). Read as planCues reads the look, so a look change in the film is followed.
+ */
+export function ducksCues(film, { looks = registries.looks, modes = registries.modes } = {}) {
+  if (film.voice === undefined) return false;
+  const mode = modes.get(film.mode ?? DEFAULT_MODE);
+  return looks.get(film.look ?? mode.defaultLook).sounds?.duck === true;
 }

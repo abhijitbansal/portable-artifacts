@@ -1,7 +1,7 @@
 # demo-promo
 
-A 9:16 promo (1080 by 1920, about 17 s, 4.1 MiB) of the Fernlane fixture site, drafted by fixed rules from the same take as
-`demo-walkthrough`. It shows stills of the take, not live action: the hook, three zoomed steps, a recap board and the closing card, over
+A 9:16 promo (1080 by 1920, about 17 s, 4.1 MiB) of the Fernlane fixture site, drafted by fixed rules from the earlier
+1280x720 keynote take of `demo-walkthrough` (before 2.7.0). It shows stills of the take, not live action: the hook, three zoomed steps, a recap board and the closing card, over
 the `pulse` bed with no voice. There is no walk shot in it. make-motion reported one creative finding (three screen shots in a row),
 left as drafted. `film.json` is the draft, unedited; its `src` is `take-1`, a take folder that is not committed.
 

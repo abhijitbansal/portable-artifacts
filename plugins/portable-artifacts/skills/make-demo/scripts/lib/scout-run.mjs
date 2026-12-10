@@ -16,12 +16,12 @@ import { steppedLoad, mergeSteppedSeen } from './scout-stepped.mjs';
 import { documentOf, pageIdentity } from './page-identity.mjs';
 import { maskName } from './digest.mjs';
 import { proposeBrand } from './brand.mjs';
+import { viewportOf } from './viewport.mjs';
 
 export { writeScout } from './scout-write.mjs';
 
 const MAX_PAGES = 6;
 const SKIPPED_MAX = 100;
-const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
 
 /** The start URL and the named pages as { url, entry } (entry: the index in [start, ...named]); a named page with a danger word is left out and listed as skipped. */
 function startQueue(spec, origins) {
@@ -90,7 +90,7 @@ async function walk(options, queue, skipped) {
 export async function runScout({ browser, spec, state = null, now = () => new Date() }) {
   const origins = originsOf(spec);
   const mask = spec.mask ?? [];
-  const options = { browser, origins, viewport: spec.viewport ?? DEFAULT_VIEWPORT, state, signedIn: state !== null, mask };
+  const options = { browser, origins, viewport: viewportOf(spec), state, signedIn: state !== null, mask };
   const { queue, skipped } = startQueue(spec, origins);
   const walked = await walk(options, queue, skipped);
   if (walked.stop) return { ok: false, reason: walked.stop };
@@ -104,6 +104,7 @@ export async function runScout({ browser, spec, state = null, now = () => new Da
     session: spec.session ?? null,
     named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href),
     mask, // a plan made for another mask is stale (plan-rows.mjs)
+    viewport: options.viewport, // so is one made at another size
     scoutedAt: now().toISOString(),
     stepped,
     brand, // null for third-party (a third party's brand is not taken); else { name, accent }, each with where it came from

@@ -7,35 +7,29 @@
 // postNotice: { reason, failed, dropped } (failed: a shader that would not build; dropped: effects the look asked for).
 // __seek draws frames 0 .. frameCount - 1: __seek(i, { captions, overlays, progress }) leaves out the film's captions or
 // its overlays (a logo and a progress bar over every cut: engine/page/overlay-layer.mjs) and, for tests, draws a cut at
-// `progress`. __snapshotOverlays(i) reports the overlays with their boxes (they are never in __snapshot) and
+// `progress`; blur: false draws a motion-blurred frame (the look's motionBlur) without its sub-frames. __snapshotOverlays(i) reports the overlays with their boxes (they are never in __snapshot) and
 // window.__overlayCanvases (a number) counts the pictures the overlays made for a shader cut: 0 without one.
 import { registries } from '../registry.mjs';
 import '../fields/index.mjs';
 import { buildFilm, resolveLook, shotTime } from '../graph/film.mjs';
-import { stateKey } from '../graph/sample.mjs';
 import { canvasSize, safeInsets, VIRAL_SAFE_ZONE } from '../formats.mjs';
 import { drawFrame, resetContext } from './draw.mjs';
 import { glyphStats, setGlyphPath } from './glyph-draw.mjs';
 import { annotate } from './bounds.mjs';
 import { applyFont, createMeasure } from './text-style.mjs';
 import { facesFor, loadFaces } from './fonts-shared.mjs';
-import { createPost, grainPhase } from './post.mjs';
+import { createPost } from './post.mjs';
+import { frameKeys, groundsOf } from './frame-keys.mjs';
 import { createCutPictures } from './cut-pictures.mjs';
 import { createOverlayLayer } from './overlay-layer.mjs';
 import { createAccumulator } from './accumulate.mjs';
 import { createClipFrames } from './clip-frames.mjs';
 import { resolveShotCut } from '../cuts/resolve.mjs';
-import { floodColor } from '../cuts/layers.mjs';
 import { shaderUniforms, standInOf } from '../cuts/shaders/index.mjs';
 
 // The face the review sheets stamp their tiles with; the sheet code reads window.__stampFamily.
 const STAMP_FAMILY = 'JetBrains Mono';
 const DEFAULT_SEED = 1;
-// A field registered with `animated: true` paints from the time (mesh: the blobs sway), so its frames differ though the
-// sampled tree is the same. The other fields are painted once and cached.
-const isAnimatedField = (name) => registries.fields.has(name) && registries.fields.get(name).animated === true;
-const hasAnimatedField = (nodes) => nodes.some((n) => (n.type === 'field' && isAnimatedField(n.props.field)) || hasAnimatedField(n.children));
-
 async function fetchJson(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
@@ -61,45 +55,7 @@ async function loadAssets(srcs) {
 
 const NO_CUT = Object.freeze({ cut: null, overlay: null }); // a frame the post pass runs no shader cut over
 
-const KEY_DECIMALS = 1e9; // a cut's progress in a key, rounded so float noise cannot split two equal frames
-
-const keyOfP = (p) => Math.round(p * KEY_DECIMALS) / KEY_DECIMALS;
-
-// The key of a frame's 2D state. Inside a layer or shader window the sampled nodes are the incoming shot's alone, which
-// can stand still while the cut moves: the key then carries the cut, its direction, its progress and the outgoing shot
-// (and the second it stands at, when it is live).
-// Inside a smeared window they are the still nodes alone (none for a punch): the key carries the smeared cut the same way.
-function stateKeyOf(state, look) {
-  const base = stateKey({ background: state.background, sampled: state.sampled });
-  if (state.smear !== undefined) {
-    const { name, direction, p } = state.smear.cut;
-    return `${base}|smear:${name}:${direction}:${keyOfP(p)}`;
-  }
-  if (state.cut === undefined) return base;
-  const { name, direction, p } = state.cut;
-  // a live outgoing shot stands at a different second each frame: the key carries it, so no such frame reads as held
-  const outgoing = state.from.live === true ? `:t${keyOfP(state.from.t)}` : '';
-  // a flood paints the colour its look picks for these two grounds: the key carries it, so a held frame is judged by what is drawn
-  const flood = name === 'flood' ? `|flood:${floodColor(look, groundsOf(state))}` : '';
-  return `${base}|cut:${name}:${direction}:${keyOfP(p)}|from:${state.from.shot}${outgoing}${flood}`;
-}
-
-// The keys that say whether two frames look alike, over `frameState(i)`. drawKey: the sampled state, plus the frame itself
-// when a field on screen is painted from the time (the sampled state alone does not say such a field moved). captureKey:
-// what frame i looks like once the post pass has run, the 2D key plus the grain pattern when there is grain.
-// The film's overlays (the bar moves every frame) are in the captureKey alone, never the drawKey: the stillness rule asks
-// whether the film itself holds still, and a bar that is always moving must not hide that.
-function frameKeys({ frameState, fps, grainNow, look, overlays }) {
-  const drawKey = (i) => {
-    const state = frameState(i);
-    return hasAnimatedField(state.sampled) ? `${stateKeyOf(state, look)}|frame${i}` : stateKeyOf(state, look);
-  };
-  const overlayKey = (i) => (overlays.has ? `${drawKey(i)}|overlay:${overlays.key(i / fps)}` : drawKey(i));
-  const captureKey = (i) => (grainNow() > 0 ? `${overlayKey(i)}|grain${grainPhase(i / fps)}` : overlayKey(i));
-  return { drawKey, captureKey };
-}
-
-// For frames from..to: does each equal the one before it? `key` is one of the keys above.
+// For frames from..to: does each equal the one before it? `key` is one of the keys of frameKeys (engine/page/frame-keys.mjs).
 const heldFlags = (key) => (from, to) => {
   let previous = from > 0 ? key(from - 1) : null;
   return Array.from({ length: to - from + 1 }, (_, j) => {
@@ -128,9 +84,6 @@ function lineInkOf(ctx) {
     });
   };
 }
-
-// The two grounds a cut window covers, the outgoing shot's then the incoming one's (a flood avoids both: floodColor).
-const groundsOf = (state) => [state.from.background, state.background];
 
 // The recipe a frame inside a cut window is composed by in 2D (engine/cuts/layers.mjs): a layer cut's own, or the
 // stand-in of a shader cut the post pass cannot run.
@@ -171,8 +124,9 @@ function installApi({ fps, draw, post, source, measure, frameState, keys, setGra
   // captions: false leaves the film's captions out of the frame (a poster), the rest drawn as laid out; overlays: false
   // leaves out the film's logo and progress bar (a poster, the loop check); progress (tests only) draws a frame inside a
   // cut window at that progress of the cut instead of its own
-  window.__seek = (i, { captions = true, overlays: withOverlays = true, progress } = {}) => {
-    const { cut, overlay } = draw(i, { captions, overlays: withOverlays, progress });
+  // blur: false draws a motion-blurred frame (the look's motionBlur) as its single sharp frame
+  window.__seek = (i, { captions = true, overlays: withOverlays = true, progress, blur = true } = {}) => {
+    const { cut, overlay } = draw(i, { captions, overlays: withOverlays, progress, blur });
     post.render(source, i / fps, cut ?? undefined, overlay ?? undefined);
   };
   window.__cutCanvases = cutPictures.made; // how many second pictures the cuts have made, for tests
@@ -256,7 +210,7 @@ async function init() {
   // Draws frame i into the source, then the film's overlays over it (never inside a cut's pictures). Returns { cut,
   // overlay }: the shader cut the post pass is to run over the source, or null (inside a shader cut's window the source
   // holds the incoming picture alone), and then the overlays' own picture for the post pass to lay over the cut's result.
-  const draw = (i, { captions = true, overlays: withOverlays = true, progress } = {}) => {
+  const draw = (i, { captions = true, overlays: withOverlays = true, progress, blur = true } = {}) => {
     const plain = captions ? frameState(i) : withoutCaptions(frameState(i));
     const state = progress === undefined || plain.cut === undefined ? plain : { ...plain, cut: { ...plain.cut, p: progress } };
     // frame frameCount is the instant the film ends: it can be sampled but there is no frame to draw
@@ -267,6 +221,14 @@ async function init() {
       if (showOverlays) overlays.onto(ctx, t);
       return NO_CUT;
     };
+    const blurTimes = blur ? built.blurAt(t) : null;
+    if (blurTimes !== null) {
+      // the mean of the frame's sub-frames (engine/graph/motion-blur.mjs), each whole and at its own second
+      const subs = blurTimes.map((s) => (captions ? built.frameAt(s) : withoutCaptions(built.frameAt(s))));
+      resetContext(ctx);
+      ctx.drawImage(accumulator.mean((layer, k) => drawShot(layer, { ...subs[k], t: blurTimes[k] }), blurTimes.length), 0, 0);
+      return finished();
+    }
     if (state.smear !== undefined) {
       drawSmeared(state, t);
       return finished();
@@ -285,7 +247,7 @@ async function init() {
     cutPictures.compose(ctx, state, cutRecipe(state.cut, canvas, look, groundsOf(state)), t, captions);
     return finished();
   };
-  const keys = frameKeys({ frameState, fps, grainNow: () => grain, look, overlays });
+  const keys = frameKeys({ frameState, fps, grainNow: () => grain, look, overlays, blurred: (i) => built.blurAt(i / fps) !== null });
   // the overlays alone at frame i, with their boxes, for the review (`--inspect`) and the tests; none leave __snapshot
   const overlaySnapshot = (i) => {
     frameState(i); // checks i is a frame of the film (it throws otherwise), as snapshotShot does; the overlays are sampled at i / fps
@@ -303,7 +265,9 @@ async function init() {
     // and every caller await it). A film without clips keeps the synchronous __seek.
     const drawNow = window.__seek;
     window.__seek = async (i, options) => {
-      await clipFrames.prepare(frameState(i));
+      const state = frameState(i); // checks i is a frame of the film before blurAt reads its time
+      const subTimes = options?.blur === false ? null : built.blurAt(i / fps);
+      await clipFrames.prepare(state, subTimes === null ? [] : subTimes.map(built.frameAt));
       drawNow(i, options);
     };
   }

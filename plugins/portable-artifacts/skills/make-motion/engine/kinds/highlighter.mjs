@@ -24,7 +24,7 @@ export function emphasisRuns(layout, times, timing) {
 // The box to give the highlight device for a run, so that the band it draws (BAND_HEIGHT times the box, about the same
 // middle) runs from HIGHLIGHT_PAST_INK above the run's highest ink to HIGHLIGHT_PAST_INK below its lowest: it holds the
 // words, descenders included, and with the look's display line height it clears the lines above and below.
-function bandBox({ x, y, font }, line, run, measure) {
+export function bandBox({ x, y, font }, line, run, measure) {
   const a = line.words.find((w) => w.index === run.first), b = line.words.find((w) => w.index === run.last);
   const ink = runInk(line, font, measure, run.first, run.last);
   const baseline = y + line.y;

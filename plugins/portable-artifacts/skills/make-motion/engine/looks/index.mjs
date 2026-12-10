@@ -18,6 +18,7 @@ import '../moves/index.mjs';
 import '../overlays/index.mjs';
 import { FILL_KEYS, isFillShare } from './fill.mjs';
 import { entranceErrors } from './entrance.mjs';
+import { MOTION_BLUR_KEYS } from '../graph/motion-blur.mjs';
 import { desk } from './desk.mjs';
 import { pop } from './pop.mjs';
 import { cosmos } from './cosmos.mjs';
@@ -25,6 +26,7 @@ import { ledger } from './ledger.mjs';
 import { poster } from './poster.mjs';
 import { keynote } from './keynote.mjs';
 import { marker } from './marker.mjs';
+import { studio } from './studio.mjs';
 
 /**
  * A move in a look's motion grammar. `dur` is seconds; `dist` is a travel in units; `step` (fps) makes a hand
@@ -70,6 +72,8 @@ import { marker } from './marker.mjs';
  *   with kinds.statement.entrance
  * @property {Record<string, { experimental?: boolean, experimentalTypes?: string[] }>} [kinds]  see below; a kind entry
  *   with `experimental: true` parks the kind in this look (isParkedKind), `chart.experimentalTypes` parks chart types
+ * @property {boolean} [strictKinds]  true: a shot of a kind that reads no look data (statement, number, clipping, free)
+ *   needs a `kinds` entry here too, or checkShot (scripts/v2/spec.mjs) refuses it with kindSupportProblems (studio)
  * @property {number} wordStagger  seconds between words that have no spoken time; 0 means words follow their spoken times
  * @property {{ drift: number, style: 'desk' | 'locked' }} camera  drift is a travel in units
  * @property {string[]} cuts  the cuts a film in this look may name: registered cut names (every shipped look lists all)
@@ -88,6 +92,8 @@ import { marker } from './marker.mjs';
  * @property {{ band?: number, hero?: number }} [fill]  where the review's composition rules fire for this look, each a number
  *   above 0 and at most 1 (checked by validateLook): `band`, the share of a side left empty (dead-space), `hero`, the share of
  *   the frame a hero must reach (scale-contrast); a key left out takes DEFAULT_FILL (looks/fill.mjs)
+ * @property {{ subframes: number, minSpeed: number }} [motionBlur]  a walk's camera moves over `minSpeed` canvas px per second (at
+ *   1080p) are the mean of `subframes` (2 to 8) sub-frames over half a frame (engine/graph/motion-blur.mjs; studio)
  * @property {number} keyline  width of a cut-out's keyline
  * @property {{ dx: number, dy: number, blur: number, alpha: number, color: string }} shadow  offset and blur in units, color #rrggbb
  * @property {Record<string, object>} devices  styling per device name; colours are palette keys or #rrggbb
@@ -404,6 +410,26 @@ function cutFloodErrors(name, look) {
   return [...unknown, ...outside];
 }
 
+// look.motionBlur (absent, or { subframes, minSpeed }): the sub-frames a walk's camera move is averaged over and the speed, in
+// canvas px per second at 1080p, above which it is (engine/graph/motion-blur.mjs).
+const MOTION_BLUR_RULES = Object.freeze({
+  subframes: [(v) => Number.isInteger(v) && v >= 2 && v <= 8, 'must be a whole number from 2 to 8'],
+  minSpeed: [(v) => typeof v === 'number' && Number.isFinite(v) && v > 0, 'must be a number above 0'],
+});
+
+function motionBlurErrors(name, look) {
+  const blur = look.motionBlur;
+  if (blur === undefined) return [];
+  const at = `look "${name}": motionBlur`;
+  if (!isPlainObject(blur)) return [`${at} must be an object of ${MOTION_BLUR_KEYS.join(', ')}, got ${String(blur)}`];
+  const unknown = Object.keys(blur).filter((key) => !MOTION_BLUR_KEYS.includes(key)).map((key) => `${at}.${key} is not a field; it takes ${MOTION_BLUR_KEYS.join(', ')}`);
+  const wrong = MOTION_BLUR_KEYS.flatMap((key) => {
+    const [ok, message] = MOTION_BLUR_RULES[key];
+    return ok(blur[key]) ? [] : [`${at}.${key} ${message}, got ${String(blur[key])}`];
+  });
+  return [...wrong, ...unknown];
+}
+
 /** Does `look` carry composition data for `kind` (look.kinds[kind])? */
 export const supportsKind = (look, kind) => isPlainObject(look?.kinds) && isPlainObject(look.kinds[kind]);
 
@@ -468,7 +494,7 @@ export function validateLook(look, { cuts = registries.cuts, devices = registrie
   if (kinds.length > 0) throw new RangeError(kinds.join('\n'));
   const moveErrors = [...movesErrors(look.name, look.moves, moves.names()), ...(isPlainObject(look.moves) ? entranceErrors(look.name, look) : [])];
   if (moveErrors.length > 0) throw new RangeError(moveErrors.join('\n'));
-  const cutErrors = [...cutSetErrors(look.name, look, cuts), ...cutStyleErrors(look.name, look, cuts), ...coverEdgeErrors(look.name, look), ...cutMotionErrors(look.name, look), ...cutFloodErrors(look.name, look)];
+  const cutErrors = [...cutSetErrors(look.name, look, cuts), ...cutStyleErrors(look.name, look, cuts), ...coverEdgeErrors(look.name, look), ...cutMotionErrors(look.name, look), ...cutFloodErrors(look.name, look), ...motionBlurErrors(look.name, look)];
   if (cutErrors.length > 0) throw new RangeError(cutErrors.join('\n'));
   const fill = [...fillErrors(look.name, look), ...fillShortErrors(look.name, look)];
   if (fill.length > 0) throw new RangeError(fill.join('\n'));
@@ -522,6 +548,6 @@ if (!looks.names.hidesExperimental) {
 /** Every registered look's name, the experimental ones included (--list looks --all). */
 export const allLookNames = () => registries.looks.names.all();
 
-for (const definition of [desk, pop, cosmos, ledger, poster, keynote, marker]) {
+for (const definition of [desk, pop, cosmos, ledger, poster, keynote, marker, studio]) {
   if (!registries.looks.has(definition.name)) registries.looks.add(definition.name, deepFreeze(definition));
 }

@@ -3,7 +3,8 @@
 The make-demo guide page for the Fernlane fixture site: the walkthrough film, then for each use case a list of steps and one picture per
 step (the step's own settled frame from the take). It is a make-explainer page, one HTML file; the film it embeds is the walkthrough
 (`demo-walkthrough/video.mp4`) and sits beside the page in `index.assets/section-1.mp4`, so the page plays on its own when this
-folder is copied anywhere. `walk` is experimental: the embedded film is the walkthrough, whose walk shots are.
+folder is copied anywhere. The pictures are the 1440x810 take's frames, and the embedded film is in the `studio` look, which is
+experimental.
 
 - `guide.json`: the make-explainer spec that `guide.mjs` wrote, with the titles and the picture captions rewritten by hand. Its
   `video` and picture paths (`film.mp4`, `take-1/frames/...`) are relative to the demo folder, which is not committed, so the spec

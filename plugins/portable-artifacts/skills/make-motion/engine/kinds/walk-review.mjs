@@ -1,6 +1,7 @@
 // What the review says about a walk shot (the kind's `review` hook; creative advice, never mechanical): page text too
 // small at its stop (with the take's own resolution named when it stopped the push), a step whose action leaves the frame,
-// a take step the shot jumps across, and a stop that has no room to move or cannot land. It reads the same setup the expansion
+// a take step the shot jumps across, a stop that has no room to move or cannot land, a title on a frame that draws none, and
+// (in bleed) a take cropped to fill the frame. It reads the same setup the expansion
 // does (walk-layout.mjs walkSetup) from the prepared take, so it says nothing without one. Pure and DOM-free.
 import { pointThroughCamera } from '../graph/camera.mjs';
 import { unitOf } from '../units.mjs';
@@ -19,17 +20,19 @@ const stopNumber = (s) => s.index + 1;
 const isCapped = (s) => Number.isFinite(s.cap) && s.wanted > s.cap * RESOLUTION_SLACK;
 
 // Page text of a known size that shows under READABLE_PX at its step stop. Where the take's pixels also stopped the push, the
-// message says so and points at the lift: pushing closer would only soften the frame. A stop whose text size is unknown
+// message says so and points at the lift (the spot in a look that draws one, studio): pushing closer would only soften the frame. A stop whose text size is unknown
 // gets no finding, capped or not: there is no standalone "wants Nx" finding (it fired at every stop of a high-resolution take).
-function textFindings(setup, canvas) {
+function textFindings(shot, setup, canvas) {
   const [, , iw] = setup.geo.image;
   return setup.planned.stops.filter((s) => s.id !== undefined && !s.dropped).flatMap((s) => {
     const textPx = setup.data.steps.find((t) => t.id === s.id)?.textPx;
     if (!Number.isFinite(textPx)) return [];
     const shown = textPx * (iw / setup.geo.viewport.width) * s.zoom * (REFERENCE_HEIGHT / canvas.h);
     if (shown >= READABLE_PX) return [];
-    const advice = isCapped(s) ? `the take's own resolution stops the push at ${number(s.cap)}x; lift it instead` : 'push closer or lift it';
-    return [{ path: `stops[${s.index}]`, at: s.land, message: `step "${s.id}": page text of ${textPx} px shows at ${number(shown)} px at its stop; ${advice}` }];
+    const raise = setup.look.spot === undefined ? 'lift it' : 'spot it'; // a look that draws a spot (studio, which refuses lifts) says spot
+    const advice = isCapped(s) ? `the take's own resolution stops the push at ${number(s.cap)}x; ${raise} instead` : `push closer or ${raise}`;
+    const path = s.auto === true ? `steps[${shot.steps.findIndex((r) => r.id === s.id)}]` : `stops[${s.index}]`; // an auto stop is not in the spec
+    return [{ path, at: s.land, message: `step "${s.id}": page text of ${textPx} px shows at ${number(shown)} px at its stop; ${advice}` }];
   });
 }
 
@@ -68,10 +71,28 @@ const stopFindings = (setup) => setup.planned.stops.flatMap((s) => {
   return [];
 });
 
+const ASPECT_SLACK = 0.01; // a take within 1% of the film's shape is not reported
+
+// In bleed, a take of another shape than the canvas is cut at its bottom (or its sides): the share of that side out of frame.
+function cropFindings(setup, canvas) {
+  const { frame, image, viewport } = setup.geo;
+  if (frame !== 'bleed' || Math.abs(viewport.width / viewport.height / (canvas.w / canvas.h) - 1) <= ASPECT_SLACK) return [];
+  const tall = image[3] > canvas.h;
+  const lost = Math.round((1 - (tall ? canvas.h / image[3] : canvas.w / image[2])) * 100);
+  return [{ path: 'frame', at: 0, message: `the take is ${viewport.width}x${viewport.height} page px, not the film's shape: frame "bleed" fills the frame from the take's top, so ${lost}% of its ${tall ? 'height' : 'width'} is out of frame` }];
+}
+
+// A `title` on a bleed or none frame: neither has a title row, so the title is never drawn (walk-layout.mjs).
+function titleFindings(shot, setup) {
+  const { frame } = setup.geo;
+  if (shot.title === undefined || !['bleed', 'none'].includes(frame)) return [];
+  return [{ path: 'title', at: 0, message: `a ${frame} frame has no title row, so the title is not drawn; use frame "browser" or "window", or remove it` }];
+}
+
 /** The findings of walk shot `shot` for review ctx `ctx` ({ look, canvas, timing, at, prepared, mode, viralInsets }): [{ path, at, message }]. */
 export function walkReview(shot, ctx) {
   if (!ctx.prepared || !ctx.look?.kinds?.walk) return [];
   const full = { ...ctx, unit: unitOf(ctx.canvas), captions: false };
   const setup = walkSetup(shot, full);
-  return [...textFindings(setup, ctx.canvas), ...leaveFindings(shot, setup, full), ...jumpFindings(shot, ctx.prepared), ...stopFindings(setup)];
+  return [...cropFindings(setup, ctx.canvas), ...titleFindings(shot, setup), ...textFindings(shot, setup, ctx.canvas), ...leaveFindings(shot, setup, full), ...jumpFindings(shot, ctx.prepared), ...stopFindings(setup)];
 }

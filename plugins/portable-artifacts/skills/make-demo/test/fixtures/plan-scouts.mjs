@@ -14,7 +14,7 @@ export const page = (overrides = {}) => ({
 });
 
 export const scoutOf = (pages, overrides = {}) => ({
-  version: 1, url: `${ORIGIN}/`, origins: [ORIGIN], session: null, named: [], scoutedAt: '2026-11-24T00:00:00.000Z',
+  version: 1, url: `${ORIGIN}/`, origins: [ORIGIN], session: null, named: [], viewport: { width: 1440, height: 810 }, scoutedAt: '2026-11-24T00:00:00.000Z',
   stepped: { ok: true, reason: 'still' }, pages, skipped: [], ...overrides,
 });
 

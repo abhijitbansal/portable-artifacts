@@ -222,14 +222,15 @@ test('an unknown verb is an error that names the verbs', () => {
 
 const FACT = { text: 'Plans start at 5 dollars', value: 5, from: 'https://shop.example.test/pricing' };
 
-test('the example carries look, opening, ending and brand, and is valid', () => {
+test('the example carries opening, ending and brand, names no look or viewport (the defaults apply), and is valid', () => {
   const spec = example();
-  for (const key of ['look', 'opening', 'ending', 'brand']) assert.ok(Object.hasOwn(spec, key), `the example holds ${key}`);
+  for (const key of ['opening', 'ending', 'brand']) assert.ok(Object.hasOwn(spec, key), `the example holds ${key}`);
+  for (const key of ['look', 'viewport']) assert.ok(!Object.hasOwn(spec, key), `the example leaves out ${key}`);
   assert.deepEqual(validateSpec(spec), { ok: true, errors: [] });
 });
 
-test('look is keynote or desk', () => {
-  for (const look of ['keynote', 'desk']) assert.deepEqual(errorsOf({ ...example(), look }), [], look);
+test('look is keynote, desk or studio', () => {
+  for (const look of ['keynote', 'desk', 'studio']) assert.deepEqual(errorsOf({ ...example(), look }), [], look);
   failsAt({ ...example(), look: 'pop' }, 'look');
   failsAt({ ...example(), look: 7 }, 'look');
 });

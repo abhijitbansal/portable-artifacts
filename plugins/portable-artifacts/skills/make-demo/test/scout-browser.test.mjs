@@ -80,6 +80,11 @@ test('scout of /scout/ and /danger/ touches nothing, and follows no link that is
   assert.match(skipped('Other site').reason, /change/);
 });
 
+test('scout.json records the viewport it scouted at: the demo\'s own, else the 1440x810 default', async () => {
+  assert.deepEqual((await scoutOf(specFor('/scout/docs'))).scout.viewport, { width: 1440, height: 810 });
+  assert.deepEqual((await scoutOf(specFor('/scout/docs', [], { viewport: { width: 960, height: 540 } }))).scout.viewport, { width: 960, height: 540 });
+});
+
 test('a page that moves itself to another origin has no digest, and the report says where it went', async () => {
   const { scout } = await scoutOf(specFor('/scout/', ['/danger/']));
   const jump = scout.pages.find((p) => new URL(p.url).pathname === '/scout/jump');

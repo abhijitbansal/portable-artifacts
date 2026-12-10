@@ -6,6 +6,102 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-05
+
+make-demo drafts a studio film by default: a full-frame take with a camera that pushes to each step and blurs as it moves, a
+spot on one step, a chapter card for each use case, a made voice, captions and sound. `film.mjs --promo --format 16:9` makes
+a studio promo of short walk excerpts. The `studio` look is new in this release and experimental. The changes outside
+make-demo are in make-motion: the `studio` look itself, and motion blur on walk camera moves.
+
+### Behaviour changes to know about
+
+- **make-demo: `film.mjs` drafts a studio film by default.** With no `look` in `demo.json` the draft was a keynote film; it
+  is now `studio`, and the draft carries a note that the look is experimental. Name `keynote` or `desk` in `demo.json` for the
+  old form: the window frame, the use case title and the lift. A film that must not change under an upgrade names its look.
+  A studio draft has, for each use case that plays, a chapter card and one full-frame `walk` shot with a spot on one step
+  where keynote has a lift, hard cuts at every seam, a made voice (`af_heart`) over the `drift` bed, captions and sound on.
+- **make-demo: takes and scout use 1440 by 810.** The default viewport was 1280 by 720. A frame is 4320 by 2430 pixels at 3x,
+  so a long take reaches the 3 GB cap on distinct frames sooner. A `demo.json` with its own `viewport` is not affected.
+  Re-run scout after upgrading: `scout.json` now records the viewport it was made at. One made before 2.7.0 counts at the
+  demo's own `viewport`, else at 1280 by 720, and the plan and the take refuse a scout made at another size with `was made for
+  other viewport; run scout again`. Run `scout.mjs` again, then `make.mjs`; if the plan changed, the take's gate refuses the old
+  answers and you answer the new page. A take you already have still drafts its film and guide: draft them before you scout
+  again, since a new scout can change the plan the take was made from.
+- **make-demo: `film.mjs --promo --format 16:9` is the studio promo.** A 16:9 promo with no `look`, or with `look: "studio"`,
+  is a studio promo: a hook when `demo.json` has an `opening`, a walk excerpt of the first 2 usable steps of each of the first
+  two use cases, a spot, a chapter card between them, a voice, captions and the `pulse` bed, and a closing card when it has an
+  `ending`. It is aimed at 15 to 25 s, which the code does not check. A 9:16 promo, or a 16:9 one with a named `keynote` or
+  `desk`, is unchanged: stills, with no voice. At 9:16 a `studio` look falls back to `keynote`, with a note.
+- **The studio look is new and experimental.** It is not in make-motion's look list and may change. It is the default of a
+  make-demo film draft in 2.7.0.
+- **The studio voice needs make-motion's voiceover install.** The draft speaks, so the doctor reports the install when it is
+  missing: about 313 MB, plus a 93 MB model on first use. Remove `voice` from `film.json` for a film with no narration; the
+  captions, the bed and the sound cues stay.
+
+### Added
+
+- **make-motion: the `studio` look (experimental).** A product walkthrough film: the take fills the frame (`frame: "bleed"`)
+  on paper with the `sheet` field (a hairline grid with two soft lights), the camera pushes to each step by itself and rests
+  between, a spot holds one step's box sharp inside an accent outline and washes the rest, a `statement` shot is a chapter card
+  (`kinds.statement.chapter`: a small line the camera pushes in on), a walk has sound (a `click`, a `tick` on a hover arrival
+  and a `swoosh` on a camera move, and a whoosh into each chapter card, from vendored CC0 recordings, ducked under the voice),
+  and there is one accent. It is strict about kinds: `statement`, `number`, `walk` and `end` only (`strictKinds`), so a shot of
+  any other kind is refused. The number's label clears the comma of a figure like 12,000 or 1,200 (`kinds.number.underGap` 90,
+  as marker). The review says "spot" where keynote says "lift": a look that draws a spot gets text-size findings ending
+  `push closer or spot it`. `references/walk.md` and `references/schema.md` describe the look; make-demo's draft picks a spot in
+  studio and a lift in keynote and desk by the look's name.
+- **make-motion: motion blur on walk camera moves.** A look with `motionBlur` draws a walk frame whose camera moves faster than
+  `minSpeed` as the mean of 4 sub-frames over half a frame, so a push or a pull-back streaks instead of stepping. `studio` sets
+  4 sub-frames over 120 px/s (at 1080p). A blurred frame draws 4 sub-frames, so it costs several times a sharp one (estimated
+  from the 4 draws, not timed). The first frame of a walk shot and every frame in a cut window, or whose sub-frames would cross
+  into one, stay sharp. Keynote and desk draw as before.
+- **make-demo: chapter cards in drafts.** A studio film draft puts a `statement` shot `ch-<use case id>` before each use case's
+  walk shot, saying the use case's title as one sentence. Rewrite it as a short title: captions show the spoken words.
+- **make-demo: the studio promo.** See Behaviour changes above. Its chapter cards say the film's line, and its spot skips click
+  steps.
+- **Gallery.** The walkthrough is a 1440 by 810 studio film of 35.5 s, and a new entry, the 16:9 studio promo, is 21.4 s.
+  Both were built with `SOURCE_DATE_EPOCH=1795996800`.
+
+### Known limits
+
+- Every studio cue sits in the voice's duck, which is as deep as the music bed's (9 dB), on top of the cue's own gain. On the
+  gate film the cues end 21 to 34 dB under the voice (click 21, tick 27, chime 26, swoosh 34; measured from the mix plan, not
+  by ear), so under narration they are hard to hear. A shallower duck for the cue track, tuned by ear, is the follow-up.
+- A swoosh sounds on a camera move of more than 0.3 zoom, a threshold set for a 1.45x push. The bleed frame pushes at most
+  about 1.335x, so a push onto a box taller than about 178 px or wider than about 1,020 px (in a 1080p frame) is silent. In a
+  `browser` or `window` frame with captions on, the sound plan lays the picture out as if captions were off, so it can plan
+  fewer swooshes than the camera makes.
+- The 80 ms rule that keeps a cue off a word's onset, and the minimum gap between cues, measure from a cue's start, not from
+  its recording's peak.
+- A chapter card raises the `dead-space` creative finding by construction.
+- A spot holds until the next step starts, about 0.5 s into the camera's next glide.
+- The shift that moves a cue off a word's onset has no upper bound, and a cue it moves can merge with a kept cue.
+- A push that cannot move the camera still drives a step's timing and stretch.
+- A spot on a click step outlines the box as the take recorded it, before the click. A draft never spots a click, but a spot
+  written by hand can.
+- When two cues fall within 0.12 s, a more specific event wins, and cues of equal rank (a click, a hover, a camera move) keep the
+  earlier one: a swoosh just before a click can drop the click's cue.
+- The `pop` cue is vendored with no trigger.
+- In the studio look at 9:16, a five-digit figure such as 12,000 does not fit even at the smallest size, and the render fails
+  with a safe-area finding. make-demo drafts studio at 16:9 only.
+- The bleed frame crops the page: on a take that is not 16:9 the review reports `frame "bleed" fills the frame from the
+  take's top`, with the share of height out of frame (keep the default 1440 by 810 or another 16:9 viewport, or name
+  `keynote` or `desk`), and a frame in the middle of a camera move, or a push hold on a take other than the fixture's, can
+  slice a line of text at the frame's edge.
+- The studio promo's excerpt uses the stills filter, so it drops a step whose picture matches the one before it (a click after
+  a hover on the same picture, a key press after typing), a step with no box and a step mostly outside the crop. The walk jumps
+  across the dropped step, make-motion's review says so, and the draft's note gives the stills reason.
+- On the fastest frames of a camera move the 4 sub-frames of the motion blur sit several pixels apart, so a paused frame shows
+  3 or 4 copies of the text rather than one streak. At speed it reads as blur; a sub-frame count that grows with the speed
+  would fix it.
+- Studio burns its captions into the film, so the words said about a typed or chosen value (`Type <value> into <name>`) show
+  on screen. When the demo has a `mask` or the take is signed in, the draft leaves the value out (`Type into <name>`,
+  `Choose an option in <name>`), in every look, so a keynote or desk draft of such a demo words those lines this way too;
+  otherwise put nothing private in a `type` or `select` value. The guide's captions still say the value, and a click on an
+  option (a custom dropdown or typeahead) says the option's name: rewrite that `say` line in the drafted `film.json`.
+- The gallery's 9:16 promo comes from the earlier 1280 by 720 keynote take of the walkthrough (before 2.7.0), not the new
+  studio take.
+
 ## [2.6.1] - 2026-12-03
 
 make-demo's sign-in commands no longer report an expired sign-in as saved, and `from-chrome` names the real cause when it

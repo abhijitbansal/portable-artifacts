@@ -6,7 +6,7 @@ import { isSignInPath, wallKind } from './wall.mjs';
 import { launchBrowser, liveBrowsers } from './browser.mjs';
 import { NothingSaved } from './session-store.mjs';
 
-// The same size scout-run.mjs and take-run.mjs use.
+// Not the scout and take size (viewport.mjs, 1440x810 by default): this check keeps its own 1280x720 page.
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
 const LEFT_TO = 'left to ';
 

@@ -357,7 +357,7 @@ function deskFigure(shot, ctx, { bounds, maxSize, steps }) {
 
 function deskParts(shot, ctx, steps, times) {
   const { look, canvas, unit } = ctx;
-  const extra = look.kinds?.number ?? {}; // look data a number may carry (cosmos): besideGap, sky, glow, fromStep
+  const extra = look.kinds?.number ?? {}; // look data a number may carry: besideGap, sky, glow, fromStep (cosmos), underGap (marker, studio)
   const bounds = editorialBounds(ctx);
   // with sky data and a sun the number is composed on the sky: a line from the sun to Earth (number-sky.mjs)
   if (extra.sky && hasSun(look)) {
@@ -375,8 +375,8 @@ function deskParts(shot, ctx, steps, times) {
   const deltaAt = (top) => plainDelta(ctx, `${shot.id}.delta`, shot.delta, { left: blockLeft, top, maxWidth: rightEdge - blockLeft, at: labelAt + DELTA_LAG });
   const probe = shot.delta === undefined ? null : deltaAt(0);
   const deltaUp = probe === null ? 0 : DESK.deltaGap * unit + probe.box[3] - probe.descent; // label baseline to delta baseline
-  // look data underGap (marker): the label's ink this far under the baseline, past the digits' ink box, so a hand writing it
-  // does not hang over the figure
+  // look data underGap (marker, studio): the label's ink this far under the baseline, past the digits' ink box, so a hand writing it
+  // does not hang over the figure (marker), or the label clears the comma of a thousands figure (studio)
   const underGap = (extra.underGap ?? DESK.underGap) * unit;
   const placeAt = (step) => {
     const label = deskLabel(shot, ctx, blockLeft, step, rightEdge);

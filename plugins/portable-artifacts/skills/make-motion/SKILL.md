@@ -51,7 +51,7 @@ Before writing the film, ask once. Send one message that lists every option belo
 - **assets**: pictures, screenshots, a logo or clips in the project folder. Default: none, so the film is built from type, numbers and drawn shapes. A picture a prompt names is used as given.
 - **voice**: narration made on this machine. Default: off; the film then has no sound, and each shot's length is estimated from its words. Saying yes means a one-time install of the voice package (about 313 MB installed) and its model (about 93 MB), and the doctor run in Before the first build reports their size and asks again before it installs. Captions are a separate switch, `"captions": true`, off by default. In `viral`, recommend them: many shorts are watched with the sound off.
 - **music**: a synthesised bed (`pulse`, `drift` or `tape`), a music file the user supplies, or none. Default: none. Naming a file here counts as asking for that track.
-- **sound**: short synthesised cues (pop, click, whoosh, chime, impact, riser, swoosh, drop, ding, sub, paper, marker, erase), or none. Default: none in `pro` (the film says `"sound": "on"` to have them); in `viral` they play unless the film says `"sound": "off"`. The audio opt-in rule above stands.
+- **sound**: short synthesised cues (pop, click, whoosh, chime, impact, riser, swoosh, drop, ding, tick, sub, paper, marker, erase), or none. Default: none in `pro` (the film says `"sound": "on"` to have them); in `viral` they play unless the film says `"sound": "off"`. The audio opt-in rule above stands.
 - **ask**: the closing line and what to do (for example "Try it free at example.com"), which becomes the closing `end` shot's `ask`. Default: none.
 
 If the prompt asks you to build and you cannot pause for an answer, skip the round and build with the defaults. That covers `claude -p`, `codex exec`, `copilot -p`, the eval, or any run that cannot pause for an answer. Do not ask a question in place of a film. Your final report then carries one line with the value you actually used for each option, not the defaults when the prompt settled something else:
@@ -97,7 +97,7 @@ Sharing: the MP4 is one file you can send as is; the preview page is for this ma
 
 ## Looking things up
 
-Look here before you invent a field. `node <skill-dir>/scripts/make.mjs --list kinds` prints every kind of shot with its fields and one example to copy; `--list looks`, `modes`, `devices`, `moves`, `cuts`, `fields` and `voices` print the rest. `--all` adds the parked kinds (and any experimental look; there is none today). The seventeen kinds are `statement`, `number`, `clipping`, `end`, `list`, `quote`, `compare`, `chart`, `media`, `screen`, `map`, `diagram`, `timeline`, `code`, `feed`, `free` and `walk` (a make-demo take, parked; references/walk.md). `free` takes raw nodes, for what the others do not cover.
+Look here before you invent a field. `node <skill-dir>/scripts/make.mjs --list kinds` prints every kind of shot with its fields and one example to copy; `--list looks`, `modes`, `devices`, `moves`, `cuts`, `fields` and `voices` print the rest. `--all` adds the parked kinds and the experimental look `studio`. The seventeen kinds are `statement`, `number`, `clipping`, `end`, `list`, `quote`, `compare`, `chart`, `media`, `screen`, `map`, `diagram`, `timeline`, `code`, `feed`, `free` and `walk` (a make-demo take; parked in keynote and desk, drawn in studio; references/walk.md). `free` takes raw nodes, for what the others do not cover.
 
 Each look serves the modes it names, and some kinds are not drawn in some looks. A parked kind renders with a note and the report's `kinds` lists it. An excluded kind is refused with the looks that have it. This table is checked against the code:
 
@@ -111,7 +111,7 @@ Each look serves the modes it names, and some kinds are not drawn in some looks.
 | `keynote` | pro | `number`, `clipping` | none |
 | `marker` | pro | `number`, `feed`, `chart`, `timeline`, `free` | `screen`, `code` |
 
-The `pop` look has no `ripple` cut. Finished films, in `<skill-dir>/references/examples/v2/`: `showreel-pro.json` (pro, `desk`, voice, bed, cues), `showreel-viral.json` (viral, `pop`), one per look (`look-cosmos.json`, `gate-ledger.json`, `look-poster.json`, `gate-keynote.json`, `gate-marker.json`), `kinds-b-desk.json` (map, code) and `batch-welcome.json` (`vars`).
+The `pop` look has no `ripple` cut. `studio` (experimental, pro, 16:9 product walkthroughs) draws `statement`, `number`, `end` and `walk` only: the take fills the frame, the camera pushes to each step, a shot's `spot` holds one sharp, a `statement` is a chapter card, and a walk sounds its clicks, hovers and camera moves (references/schema.md, references/walk.md). Finished films, in `<skill-dir>/references/examples/v2/`: `showreel-pro.json` (pro, `desk`, voice, bed, cues), `showreel-viral.json` (viral, `pop`), one per look (`look-cosmos.json`, `gate-ledger.json`, `look-poster.json`, `gate-keynote.json`, `gate-marker.json`), `kinds-b-desk.json` (map, code) and `batch-welcome.json` (`vars`).
 
 ## Rules
 

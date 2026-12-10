@@ -5,7 +5,7 @@
 import { parseSay, SayError } from './say.mjs';
 import { registries } from '../registry.mjs';
 import '../modes/index.mjs';
-import { cutNameOf, filmLook, resolveShotCut } from '../cuts/resolve.mjs';
+import { cutNameOf, explicitCut, filmLook, resolveShotCut } from '../cuts/resolve.mjs';
 import { withLookEmphasis } from '../kinds/emphasis-fallback.mjs';
 
 const LETTERS_PER_WORD = 5;
@@ -184,13 +184,28 @@ function kindPace(look, shot, pace) {
   return Number.isFinite(kindTail) && kindTail > pace.tail ? { ...pace, tail: kindTail } : pace;
 }
 
+// `shot` as the kind's expansion gets it: with the cut that opens it (the shot's own, the film's, the look's) written out
+// (graph/film.mjs does the same). A cut the registry does not know is the validator's to report: the shot stays as given.
+// Any other error is a bug and goes up. The film review uses it too, so it plans the walk the render plans.
+export function withOpeningCut(shot, film, index, { look, cuts } = {}) {
+  try {
+    const cut = resolveShotCut(film, index, { look, cuts });
+    return cut === null ? shot : { ...shot, cut: explicitCut(cut) };
+  } catch (err) {
+    if (err instanceof Error && /^unknown cut "/.test(err.message)) return shot;
+    throw err;
+  }
+}
+
 // The least seconds a shot's kind needs (kind.minSeconds, absent for every kind but `walk`), 0 when it names none. The
-// kind gets its sentences and words, its natural seconds, its prepared data and the film's look, and reads nothing else.
-function kindMinSeconds(shot, { kinds, film, modes, prepared, natural, sentences, words }) {
+// kind gets the shot (its cut resolved), its sentences and words, its natural seconds, its prepared data and the film's look,
+// and reads nothing else.
+function kindMinSeconds(shot, { kinds, film, modes, cuts, prepared, natural, sentences, words, index }) {
   if (!kinds.has(shot.show)) return 0;
   const hook = kinds.get(shot.show).minSeconds;
   if (typeof hook !== 'function') return 0;
-  const least = hook(shot, { sentences, words, seconds: natural, prepared: prepared?.[shot.id], look: filmLook(film, { modes }) });
+  const look = filmLook(film, { modes });
+  const least = hook(withOpeningCut(shot, film, index, { look, cuts }), { sentences, words, seconds: natural, prepared: prepared?.[shot.id], look, index });
   return Number.isFinite(least) ? least : 0;
 }
 
@@ -425,7 +440,7 @@ function narrationShifted(film, timeline, ctx) {
  * moved by s frames carries narrationAt = -s / fps (narrationStart adds it), each of its words' sound times gains it, and the
  * shown times are clamped into the shot. A shift that leaves a shot under 1 s or under its cut throws a PlacementError at
  * the field (not for a recording, which sets where its words fall).
- * A kind may declare `minSeconds(shot, { sentences, words, seconds, prepared, look })` (the `walk` kind does, from its take): a
+ * A kind may declare `minSeconds(shot, { sentences, words, seconds, prepared, look, index })` (the `walk` kind does, from its take): a
  * shot of that kind lasts at least that long, so its picture is never cut short by its words. `prepared` is the preparers'
  * data by shot id (scripts/v2/prepare; default none) and `kinds` the registry the hook is looked up in. No other kind has the
  * hook, so no other shot moves.
@@ -445,7 +460,7 @@ export function buildTimeline(given, { fps, modes = registries.modes, words, rec
   let startFrame = 0;
   const shots = film.shots.map((shot, index) => {
     const { seconds: natural, words: shotWords, sentences } = timedShot(shot, shotPace(film, shot, pace), words, index);
-    const seconds = Math.max(natural, kindMinSeconds(shot, { kinds, film, modes, prepared, natural, sentences, words: shotWords }));
+    const seconds = Math.max(natural, kindMinSeconds(shot, { kinds, film, modes, cuts, prepared, natural, sentences, words: shotWords, index }));
     const frames = toFrames(seconds, fps);
     const entry = {
       id: shot.id,

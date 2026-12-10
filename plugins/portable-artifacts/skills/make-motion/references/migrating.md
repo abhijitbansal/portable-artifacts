@@ -36,7 +36,7 @@ There is no migrator. You write the film again as a script of shots. This page s
 | `captions[].src` (a `.srt` or `.vtt` file as input) | Not in 2.0. Captions come from the narration (`"captions": true`). Put a caption file's words into `say`. `--subtitles srt` or `vtt` writes a subtitle file; it reads none |
 | Caption styles (`plain`, `pill`, `karaoke`, `kinetic`, `boxed`, `typewriter`) | Not in 2.0. Each look draws its own caption style. `"captions": true` turns them on |
 | `audio[]` (extra sound files) | `audio`: `[{ "src": "ding.wav", "at": 3 }]`, up to 20 files |
-| Cues named `kenney:<name>` | Not in 2.0. The recorded samples are gone. Cues are synthesised: `pop`, `click`, `whoosh`, `chime`, `impact`, `riser`, `swoosh`, `drop`, `ding`, `sub`, `paper`, `marker`, `erase` |
+| Cues named `kenney:<name>` | Not in 2.0, and `kenney:` names are refused. Cues are synthesised, except in the `studio` look, which plays vendored CC0 recordings for `click`, `tick`, `whoosh`, `swoosh`, `chime` and `pop` (THIRD_PARTY_NOTICES.md). The cue names are: `pop`, `click`, `whoosh`, `chime`, `impact`, `riser`, `swoosh`, `drop`, `ding`, `tick`, `sub`, `paper`, `marker`, `erase` |
 | `"beat:<n>"` times | Not in 2.0. A `beat:` anchor is refused. Cut to music with `music.beats` and `music.snap` (SKILL.md, Workflow step 10) |
 | Hand-drawn style (`style: "sketch"`), `erase` transition, hand tones, `sketch-icons.mjs`, Lucide icons | The `marker` look, with the `erase` cut. The icons are not in 2.0, and the marker hand has one colour: there are no hand tones |
 | `check.mjs` | The review inside `make.mjs`. Findings are `mechanical` or `creative` |

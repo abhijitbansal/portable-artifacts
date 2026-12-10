@@ -19,8 +19,10 @@ any agent that can run shell commands.
 - **A take**: `take.mjs` runs the approved plan once, frame by frame, and keeps 3x pictures, a contact sheet and a report.
   A looping background does not refuse it, and a use case that stops on an unseen screen or a changed control is skipped while the
   take goes on.
-- **A draft film**: `film.mjs` writes a make-motion film from the take, with no model: one walk shot per use case, one sentence per
-  step, the whole page in view with a lift on one step. The sentences are placeholders for the agent to rewrite.
+- **A draft film**: `film.mjs` writes a make-motion film from the take, with no model: by default a studio film (experimental
+  look) with a chapter card and one full-frame walk shot per use case, a camera that pushes to each step, a spot on one step, a
+  made voice, captions and sound, and one sentence per step. A named `keynote` or `desk` look keeps the whole page in view with a
+  lift on one step. The sentences are placeholders for the agent to rewrite.
 - **A guide**: `guide.mjs` writes a make-explainer spec from the take and the rendered MP4; `build.mjs` of make-explainer builds it.
 - **Signed in**: the agent never opens the take's frames, the film's sheets, the MP4 or the guide. You open them.
 
@@ -55,7 +57,7 @@ product it is, writes `demo.json`, scouts, writes the steps and hands you the pa
 ## Limits
 
 See [`references/limits.md`](references/limits.md): English danger words only, scripts on links and menus are not seen,
-frames are not listed, a plan is not a proof, and the film is voiced with a music bed, 16:9, whole view with lifts only. Field reference:
+frames are not listed, a plan is not a proof, and the film is voiced with a music bed and 16:9 only, and its default `studio` look is experimental. Field reference:
 [`references/schema.md`](references/schema.md). The take: [`references/take.md`](references/take.md).
 
 ## Tests
