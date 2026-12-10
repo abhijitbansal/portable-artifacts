@@ -8,6 +8,34 @@ when the user names a recording file. For a site with no recording, use the take
 private parts before import. You may open the recording's frames, the sheets and the rendered film to check the result, but the user's recording stays
 out of every file you commit and every prompt you hand to another agent.
 
+## After a wall: the user's own browser
+
+Scout and the take run only in this skill's own Chromium. When a site turns it away (scout exits with a wall reason, such as
+`the start page: status 403`), SKILL.md's Rules say what to tell the user and ask. Ask once per demo, with the warning: the site
+refuses automated browsers and may not want this, and outside the skill's browser there is no click plan, no approval gate and
+no masking. A yes covers this demo only. On no, stop. A CAPTCHA or "verify you are human" page is a stop in every browser:
+never solve one.
+
+On yes, make a recording, then follow the steps below:
+
+1. Use the host's tool for the user's own browser (in Claude Code, Claude in Chrome), in a new tab. Load the site and look at it
+   first: a refusal there too, or a challenge page, is a stop.
+2. Before you record, decline non-essential cookies, deny location prompts, and replace any location the site guessed (a ZIP or
+   city on the page) with a neutral one the user agrees to. Name it in the report.
+3. Record the page area only, never the tab strip, the bookmarks or other windows. On macOS run `screencapture -v -V <seconds>
+   -R<x>,<y>,<width>,<height> <file>.mov` in the background, with a 16:9 box in screen points. Take one still of the window first
+   (`screencapture -x -R...`) and read the box off it. Let the recorder end on its own timer: an interrupt writes no file. A
+   4-second test clip first proves the permission and the box.
+4. Browse the use cases at a steady pace, with no form submits, no sign-in and none of the danger words. The browser tool's own
+   GIF export keeps about one frame per action, too few for a film.
+5. `screencapture` writes a variable frame rate, so a still stretch has few frames and an imported clip comes out short (one cut
+   of 28 s gave a 14 s clip). Make it
+   constant before import: `ffmpeg -i <file>.mov -vf fps=30 -fps_mode cfr -c:v libx264 -crf 16 -pix_fmt yuv420p -an <file>-cfr.mp4`.
+6. The browser tool may draw its own label over the page (such as "Claude is working here"). It stays in the clips: tell the user.
+
+For a `third-party` site, the titles and the closing card are your own words, with no logo, brand or copied text, and the closing
+`mark` is `Source: <host>`.
+
 ## The steps
 
 1. **Find the cuts.** `node <skill-dir>/scripts/import.mjs --scenes <recording>` prints the duration, the size as shown, the codec, whether there is
