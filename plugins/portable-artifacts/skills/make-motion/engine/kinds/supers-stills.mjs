@@ -22,7 +22,7 @@ const SECOND_DECIMALS = 2;
  */
 export const STILL_SUPERS_SCHEMA = Object.freeze({
   type: 'array',
-  items: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string', minLength: 1, pattern: NOT_BLANK }, at: { type: 'number', minimum: 0 }, place: { type: 'string' }, step: {} } },
+  items: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string', minLength: 1, pattern: NOT_BLANK }, at: { type: 'number', minimum: 0 }, place: { type: 'string', pattern: NOT_BLANK }, step: {} } },
 });
 
 const secs = (t) => `${Number(t.toFixed(SECOND_DECIMALS))} s`;

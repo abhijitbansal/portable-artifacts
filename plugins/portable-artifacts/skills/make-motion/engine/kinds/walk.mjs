@@ -243,7 +243,7 @@ registries.kinds.add(KIND, {
       lift: { type: 'array', maxItems: LIFTS_MAX, items: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', pattern: ID_PATTERN }, at: ANCHOR } } },
       spot: { type: 'array', maxItems: SPOTS_MAX, items: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', pattern: ID_PATTERN }, box: { enum: ['row', 'self'] }, at: ANCHOR } } },
       // the count, the text length and the place are the kind's own refusals (supers.mjs superProblems), so their messages reach the author
-      supers: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'step'], properties: { text: { type: 'string', minLength: 1, pattern: NOT_BLANK }, step: { type: 'string', pattern: ID_PATTERN }, place: { type: 'string' } } } },
+      supers: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'step'], properties: { text: { type: 'string', minLength: 1, pattern: NOT_BLANK }, step: { type: 'string', pattern: ID_PATTERN }, place: { type: 'string', pattern: NOT_BLANK } } } },
       title: { type: 'string', minLength: 1, pattern: NOT_BLANK, maxLength: TITLE_MAX },
     },
   },
