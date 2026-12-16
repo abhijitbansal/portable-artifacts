@@ -65,13 +65,16 @@ test('the studio gate film blurs only walk camera moves', () => {
   }
 });
 
-test('no blur in a look without motionBlur, and only studio sets motionBlur', () => {
+// studio and the three looks built on its walk direction (midnight, terminal, spark) blur a moving camera; no other look does
+const BLUR_LOOKS = ['studio', 'midnight', 'terminal', 'spark'];
+
+test('no blur in a look without motionBlur, and only studio and the looks built on it set motionBlur', () => {
   const keynote = loadFilm(path.join(EXAMPLES_DIR, 'gate-walk-keynote.json'));
   assert.equal(blurredFrames(buildOf(keynote), keynote.timeline.frameCount).length, 0);
   for (const name of registries.looks.names.all()) {
     const look = registries.looks.get(name);
     assert.doesNotThrow(() => validateLook(look), name);
-    assert.equal(look.motionBlur !== undefined, name === 'studio', `${name} motionBlur`);
+    assert.equal(look.motionBlur !== undefined, BLUR_LOOKS.includes(name), `${name} motionBlur`);
   }
   assert.deepEqual(registries.looks.get('studio').motionBlur, { subframes: 4, minSpeed: 120 });
   assert.deepEqual(MOTION_BLUR_KEYS, ['subframes', 'minSpeed']);
