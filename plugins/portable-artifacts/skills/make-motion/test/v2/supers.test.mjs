@@ -60,7 +60,7 @@ test('holdSeconds is the longer of 1.5 s and a twentieth of a second a character
 
 test('a super of 42 characters passes; 43 is refused at its text', () => {
   assert.deepEqual(problems({ supers: [{ text: 'x'.repeat(42), step: 'tab' }] }), []);
-  assert.deepEqual(problems({ supers: [{ text: 'x'.repeat(43), step: 'tab' }] }), [{ path: 'supers.0.text', message: 'text is 43 characters; at most 42: shorten it' }]);
+  assert.deepEqual(problems({ supers: [{ text: 'x'.repeat(43), step: 'tab' }] }), [{ path: 'supers[0].text', message: 'text is 43 characters; at most 42: shorten it' }]);
 });
 
 test('nine supers are refused; eight pass', () => {
@@ -71,13 +71,13 @@ test('nine supers are refused; eight pass', () => {
 });
 
 test('a step the shot lacks is refused with a did-you-mean; a place that is not beside, lower or chip is refused', () => {
-  assert.deepEqual(problems({ supers: [{ text: 'Hi there', step: 'hovr' }] }), [{ path: 'supers.0.step', message: 'no step "hovr" in this shot; did you mean "hover"? (steps: open, tab, search, hover, add)' }]);
-  assert.deepEqual(problems({ supers: [{ text: 'Hi there', step: 'tab', place: 'above' }] }), [{ path: 'supers.0.place', message: 'place "above" is not one of beside, lower, chip' }]);
+  assert.deepEqual(problems({ supers: [{ text: 'Hi there', step: 'hovr' }] }), [{ path: 'supers[0].step', message: 'no step "hovr" in this shot; did you mean "hover"? (steps: open, tab, search, hover, add)' }]);
+  assert.deepEqual(problems({ supers: [{ text: 'Hi there', step: 'tab', place: 'above' }] }), [{ path: 'supers[0].place', message: 'place "above" is not one of beside, lower, chip' }]);
 });
 
 test('two supers on one step in one place are refused (the place defaults to lower); in two places they pass', () => {
   const twice = problems({ supers: [{ text: 'First', step: 'tab' }, { text: 'Second', step: 'tab', place: 'lower' }] });
-  assert.deepEqual(twice, [{ path: 'supers.1.place', message: 'step "tab" already has a lower super (supers.0); keep one' }]);
+  assert.deepEqual(twice, [{ path: 'supers[1].place', message: 'step "tab" already has a lower super (supers[0]); keep one' }]);
   assert.deepEqual(problems({ supers: [{ text: 'First', step: 'tab' }, { text: 'Second', step: 'tab', place: 'chip' }] }), []);
 });
 

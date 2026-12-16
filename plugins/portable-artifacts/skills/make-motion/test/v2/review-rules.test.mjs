@@ -20,7 +20,7 @@ const MOTION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 // here: a file not listed is never scanned, so its ids would be neither checked against the registry nor required to be
 // emitted. Never add engine/kinds: a kind's own `finding('creative', 'top', ...)` is advice that review.mjs wraps as the
 // rule `kind`, and its first argument is not a rule id.
-const SCANNED = ['engine/review/frame.mjs', 'engine/review/contrast.mjs', 'engine/review/regions.mjs', 'engine/review/outline.mjs',
+const SCANNED = ['engine/review/frame.mjs', 'engine/review/contrast.mjs', 'engine/review/regions.mjs', 'engine/review/supers.mjs', 'engine/review/outline.mjs',
   'engine/review/poster.mjs', 'engine/review/overlay.mjs', 'engine/hand/index.mjs', 'scripts/v2/review.mjs', 'scripts/v2/loop.mjs'];
 // The forms a rule must be written in to be seen: a literal `rule: 'x'` field, and the two helpers' `finding(ctx?, KIND, 'x', ...)`,
 // single-quoted, on one line, with the id in lowercase letters, digits and hyphens. A rule built any other way is invisible here.

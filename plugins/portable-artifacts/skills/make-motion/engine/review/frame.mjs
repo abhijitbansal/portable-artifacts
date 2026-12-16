@@ -53,7 +53,8 @@ import { CAP_HEIGHT, WORD_DESCENT, unionBox as union } from '../kinds/shared.mjs
 import { isSuperCard } from '../kinds/supers-time.mjs';
 import { contrastFindings } from './contrast.mjs';
 import { minSizeSuggest } from './suggest.mjs';
-import { markBoxes, showsItself } from './marks.mjs';
+import { markBoxes, overlapBy, showsItself } from './marks.mjs';
+import { superFindings } from './supers.mjs';
 import { WORD_IDENTITY, hasVisibleWord, seenWords, wordSeen } from './seen.mjs';
 import { regionFindings } from './regions.mjs';
 import { droppedMessage } from './dropped.mjs';
@@ -421,54 +422,6 @@ function cardRules(texts, cards, ctx, unit) {
   }));
 }
 
-// A `beside` super (a group `<shot>.super<k>` with props.target: { picture, space, box, step }) whose paper lies over the box it
-// points at, by more than OVERLAP_UNITS both ways: creative, since the super is the author's to move. The box is in the space of
-// the picture node `target.picture`, drawn at `space` before the camera: it stands where that node's measured box maps it.
-function superRules(sampled, ctx, unit) {
-  const limit = OVERLAP_UNITS * unit + EPSILON;
-  const pictures = new Map(), supers = [];
-  const walk = (n, opacity) => {
-    const o = opacity * (n.opacity ?? 1);
-    if (o <= 0) return;
-    if (n.type === 'image' && isBox(n.bbox)) pictures.set(n.id, n);
-    if (n.type === 'group' && isSuperCard(n.id) && n.props?.target) supers.push(n);
-    (n.children ?? []).forEach((child) => walk(child, o));
-  };
-  (Array.isArray(sampled) ? sampled : []).forEach((n) => walk(n, 1));
-  return supers.flatMap((s) => {
-    const { picture, space, box, step } = s.props.target;
-    const image = pictures.get(picture), paper = (s.children ?? []).find((c) => c.props?.textCard === true && isBox(c.bbox));
-    if (!image || !paper || !(space[2] > 0) || !(space[3] > 0)) return [];
-    const [kx, ky] = [image.bbox[2] / space[2], image.bbox[3] / space[3]];
-    const shown = [image.bbox[0] + (box[0] - space[0]) * kx, image.bbox[1] + (box[1] - space[1]) * ky, box[2] * kx, box[3] * ky];
-    if (overlapBy(paper.bbox, shown) <= limit) return [];
-    return [finding(ctx, CREATIVE, 'super-covers', `${s.id}|${step}`, `super "${s.id}" covers the box of step "${step}" it points at; shorten its text, put it on another step, or give it another place (lower or chip)`)];
-  });
-}
-
-// A screen or media shot's super (a group `<shot>.super<k>` with no props.target) whose paper lies over a mark of its own shot
-// (`<shot>.on<j>`: a highlight, circle, underline, bracket or focus ring) by more than OVERLAP_UNITS both ways: creative.
-function superMarkRules(sampled, ctx, unit) {
-  const limit = OVERLAP_UNITS * unit + EPSILON;
-  const supers = [], marks = [];
-  const walk = (n, opacity) => {
-    const o = opacity * (n.opacity ?? 1);
-    if (o <= 0) return;
-    if (n.type === 'group' && isSuperCard(n.id) && !n.props?.target) supers.push(n);
-    if (/\.on\d+$/.test(n.id)) marks.push(n.id);
-    (n.children ?? []).forEach((child) => walk(child, o));
-  };
-  (Array.isArray(sampled) ? sampled : []).forEach((n) => walk(n, 1));
-  return supers.flatMap((s) => {
-    const shot = s.id.replace(/\.super\d+$/, '');
-    const paper = (s.children ?? []).find((c) => c.props?.textCard === true && isBox(c.bbox));
-    if (!paper) return [];
-    const hit = markBoxes(sampled, marks.filter((id) => /^\.on\d+$/.test(id.slice(shot.length)) && id.startsWith(shot))).find((m) => overlapBy(paper.bbox, m.box) > limit);
-    if (!hit) return [];
-    return [finding(ctx, CREATIVE, 'super-covers', `${s.id}|${hit.id}`, `super "${s.id}" covers the mark "${hit.id}" of its shot; shorten its text, give it another place (lower or chip), or start it when the mark is gone`)];
-  });
-}
-
 // Where the pictures (image nodes: { id, order, box }) and texts (id -> order) on screen fall in the order they are
 // drawn (a node before its children).
 function drawOrder(sampled) {
@@ -543,7 +496,6 @@ const GROUND_ZOOM = 1.2;
 
 const isSpokenCaption = (t) => t.node.props?.caption !== null && typeof t.node.props?.caption === 'object';
 const outsideBox = ([x, y, w, h], [zx, zy, zw, zh], slack) => x < zx - slack || y < zy - slack || x + w > zx + zw + slack || y + h > zy + zh + slack;
-const overlapBy = (a, b) => Math.min(Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]), Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
 
 // The share of the canvas a box covers.
 function canvasShare([x, y, w, h], canvas) {
@@ -839,5 +791,5 @@ export function auditFrame(sampled, ctx) {
   const contrast = contrastFindings(texts, sampled, ctx, make);
   const regions = regionFindings(sampled, texts, ctx, make);
   const composition = ctx.restsShot === true ? compositionFindings(sampled, ctx) : [];
-  return [...lost, ...opening, ...contrast, ...regions,...textRules(texts, ctx), ...overlapRules(texts, ctx, unit), ...wordOverlapRules(texts, ctx, unit), ...hierarchyRules(texts, ctx), ...wordRules(texts, ctx), ...highlightRules(texts, ctx), ...cardRules(texts, textCards(sampled), ctx, unit), ...superRules(sampled, ctx, unit), ...superMarkRules(sampled, ctx, unit), ...coverRules(texts, sampled, ctx, unit), ...captionRules(texts, sampled, ctx, unit), ...composition];
+  return [...lost, ...opening, ...contrast, ...regions,...textRules(texts, ctx), ...overlapRules(texts, ctx, unit), ...wordOverlapRules(texts, ctx, unit), ...hierarchyRules(texts, ctx), ...wordRules(texts, ctx), ...highlightRules(texts, ctx), ...cardRules(texts, textCards(sampled), ctx, unit), ...superFindings(sampled, make, OVERLAP_UNITS * unit + EPSILON),...coverRules(texts, sampled, ctx, unit), ...captionRules(texts, sampled, ctx, unit), ...composition];
 }

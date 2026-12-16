@@ -15,7 +15,7 @@ import { pathBox, walkPlaced } from '../../engine/review/marks.mjs';
 import { safeMargin } from '../../engine/formats.mjs';
 import { STILL_START, WAIT, holdSeconds, stillEnd, stillOverlaps, stillSpans } from '../../engine/kinds/supers-time.mjs';
 import { isSuperCard } from '../../engine/kinds/supers.mjs';
-import { stillMinSeconds, stillSuperNodes, stillSuperProblems, superField } from '../../engine/kinds/supers-stills.mjs';
+import { clipSuperProblems, stillMinSeconds, stillSuperNodes, stillSuperProblems, superField } from '../../engine/kinds/supers-stills.mjs';
 import { validateFilm } from '../../scripts/v2/spec.mjs';
 import { IMAGES, FPS, all, expandIn, expandShot, filmOf, overlaps } from './helpers/kinds.mjs';
 
@@ -56,16 +56,16 @@ test('pop and marker draw no supers: the look message on each kind they draw, an
 });
 
 test('beside is refused with its reason, a step is refused, a place that is not lower or chip is named', () => {
-  assert.deepEqual(own('screen', screen({ supers: [{ text: 'Hi there', place: 'beside' }] })), [{ path: 'supers.0.place', message: 'beside needs a walk step' }]);
-  assert.deepEqual(own('media', photo({ supers: [{ text: 'Hi there', step: 'open' }] })), [{ path: 'supers.0.step', message: 'step is a walk field: time a super on this shot with at, the seconds from its start' }]);
-  assert.deepEqual(own('screen', screen({ supers: [{ text: 'Hi there', place: 'above' }] })), [{ path: 'supers.0.place', message: 'place "above" is not one of lower, chip' }]);
+  assert.deepEqual(own('screen', screen({ supers: [{ text: 'Hi there', place: 'beside' }] })), [{ path: 'supers[0].place', message: 'beside needs a walk step' }]);
+  assert.deepEqual(own('media', photo({ supers: [{ text: 'Hi there', step: 'open' }] })), [{ path: 'supers[0].step', message: 'step is a walk field: time a super on this shot with at, the seconds from its start' }]);
+  assert.deepEqual(own('screen', screen({ supers: [{ text: 'Hi there', place: 'above' }] })), [{ path: 'supers[0].place', message: 'place "above" is not one of lower, chip' }]);
 });
 
 test('at most 8 supers and 42 characters each; a film narrated by one recording cannot stretch a shot to them', () => {
   const eight = Array.from({ length: 8 }, (_, i) => ({ text: `Number ${i}`, at: i * 2 }));
   assert.deepEqual(own('screen', screen({ supers: eight })), []);
   assert.deepEqual(own('screen', screen({ supers: [...eight, { text: 'One more', at: 20 }] })), [{ path: 'supers', message: '9 supers; at most 8' }]);
-  assert.deepEqual(own('screen', screen({ supers: [{ text: 'x'.repeat(43) }] })), [{ path: 'supers.0.text', message: 'text is 43 characters; at most 42: shorten it' }]);
+  assert.deepEqual(own('screen', screen({ supers: [{ text: 'x'.repeat(43) }] })), [{ path: 'supers[0].text', message: 'text is 43 characters; at most 42: shorten it' }]);
   assert.match(problems('screen', screen({ supers: [{ text: 'Hi there' }] }), 'desk', { recording: true })[0].message, /one recording/);
 });
 
@@ -96,7 +96,7 @@ test('supers without at play in their place\'s order from 0.4 s in; one with at 
 
 test('two supers of one place that overlap in time are refused at the later one\'s at, naming the seconds; touching ones pass', () => {
   const clash = own('screen', screen({ supers: [{ text: 'First one', at: 1 }, { text: 'Second one', at: 2 }] }));
-  assert.deepEqual(clash, [{ path: 'supers.1.at', message: 'starts at 2 s while supers.0 is still up in lower until 2.5 s: start it from 2.5 s, or give it the other place' }]);
+  assert.deepEqual(clash, [{ path: 'supers[1].at', message: 'starts at 2 s while supers[0] is still up in lower until 2.5 s: start it from 2.5 s, or give it the other place' }]);
   assert.deepEqual(own('screen', screen({ supers: [{ text: 'First one', at: 1 }, { text: 'Second one', at: 2, place: 'chip' }] })), [], 'another place');
   assert.deepEqual(own('screen', screen({ supers: [{ text: 'First one', at: 1 }, { text: 'Second one', at: 2.5 }] })), [], 'starts as the first ends');
   assert.deepEqual(stillOverlaps(stillSpans([{ text: 'A', at: 0 }, { text: 'B', at: 1 }])), [{ index: 1, other: 0 }]);
@@ -116,7 +116,7 @@ test('a still lasts until its last super is gone: the shot stretches, and a film
 test('a clip is never stretched: a super past its out is refused naming the seconds, and the shot keeps its length', () => {
   const clip = (supers) => photo({ src: 'clip.mp4', hold: 2, in: 1, out: 3, supers });
   assert.deepEqual(problems('media', clip([{ text: 'Hi', at: 0.1 }])), []);
-  assert.deepEqual(problems('media', clip([{ text: LONG, at: 0.1 }])), [{ path: 'supers.0.at', message: 'ends at 2.7 s, after the clip ends at 2 s; a clip shot is never stretched: start it sooner or shorten its text' }]);
+  assert.deepEqual(problems('media', clip([{ text: LONG, at: 0.1 }])), [{ path: 'supers[0].at', message: 'ends at 2.7 s, after the clip ends at 2 s; a clip shot is never stretched: start it sooner or shorten its text' }]);
   const timeline = buildTimeline(filmOf([clip([{ text: 'Hi', at: 0.1 }])]), { fps: FPS });
   assert.equal(timeline.duration, buildTimeline(filmOf([clip(undefined)]), { fps: FPS }).duration);
 });
@@ -125,11 +125,25 @@ test('a clip whose decoded length is shorter than its supers is refused where it
   IMAGES.set('clip.mp4', { width: 1600, height: 1000, clip: { count: 60, from: 0, fps: FPS, duration: 2 } });
   try {
     const shot = (text) => ({ id: 'm', show: 'media', src: 'clip.mp4', hold: 3, supers: [{ text, at: 0.2 }] });
-    assert.throws(() => expandShot(shot(LONG), 'keynote'), /supers\.0: ends at 2\.8 s, after the clip's shot ends at 2 s/);
+    assert.throws(() => expandShot(shot(LONG), 'keynote'), /supers\[0\]: ends at 2\.8 s, after the clip's shot ends at 2 s/);
     assert.ok(supersOf(expandShot(shot('Hi'), 'keynote')).length === 1, 'a short super is drawn');
   } finally {
     IMAGES.delete('clip.mp4');
   }
+});
+
+// The clip's real length is known only once it is decoded (scripts/v2/clips.mjs prepareClips hands clipSuperProblems the decode's
+// from, count and fps): a super past it is a problem at that super, in the film's usual form, never the page's RangeError.
+test('a super that outlasts its decoded clip is a problem at that super, with or without an out', () => {
+  const decoded = { from: 0, count: 60, fps: FPS }; // 2 s
+  const clip = (supers, extra = {}) => photo({ src: 'clip.mp4', ...extra, supers });
+  const message = 'ends at 2.8 s but the clip lasts 2 s; shorten the text, move it earlier or trim less';
+  assert.deepEqual(clipSuperProblems(clip([{ text: LONG, at: 0.2 }]), decoded), [{ path: 'supers[0]', message }], 'no out');
+  assert.deepEqual(clipSuperProblems(clip([{ text: 'Hi', at: 0.2 }, { text: LONG, at: 0.2, place: 'chip' }]), decoded).map((p) => p.path), ['supers[1]'], 'the late one is named');
+  assert.deepEqual(clipSuperProblems(clip([{ text: 'Hi', at: 0.2 }]), decoded), [], 'a short super fits');
+  assert.deepEqual(clipSuperProblems(clip([{ text: LONG, at: 0.2 }], { in: 1, out: 4 }), { from: 1, count: 60, fps: FPS }).map((p) => p.message), [message], 'an out the decode falls short of');
+  assert.deepEqual(clipSuperProblems(clip([{ text: LONG, at: 0.2 }], { in: 1, out: 2 }), { from: 1, count: 90, fps: FPS }).map((p) => p.message), [message.replace('lasts 2 s', 'lasts 1 s')], 'an out shorter than the decode');
+  assert.deepEqual(clipSuperProblems(clip(undefined), decoded), [], 'no supers');
 });
 
 // ---- the boxes ----

@@ -34,11 +34,11 @@ const LEADER_WIDTH = 2; // units
 
 function itemProblems(s, i, stepIds) {
   const found = [];
-  if (typeof s.text === 'string' && s.text.length > TEXT_MAX) found.push({ path: `supers.${i}.text`, message: `text is ${s.text.length} characters; at most ${TEXT_MAX}: shorten it` });
-  if (s.place !== undefined && !PLACES.includes(s.place)) found.push({ path: `supers.${i}.place`, message: `place ${JSON.stringify(s.place)} is not one of ${PLACES.join(', ')}` });
+  if (typeof s.text === 'string' && s.text.length > TEXT_MAX) found.push({ path: `supers[${i}].text`, message: `text is ${s.text.length} characters; at most ${TEXT_MAX}: shorten it` });
+  if (s.place !== undefined && !PLACES.includes(s.place)) found.push({ path: `supers[${i}].place`, message: `place ${JSON.stringify(s.place)} is not one of ${PLACES.join(', ')}` });
   if (!stepIds.includes(s.step)) {
     const hint = didYouMean(s.step, stepIds);
-    found.push({ path: `supers.${i}.step`, message: `no step "${s.step}" in this shot${hint ? `; did you mean "${hint}"?` : ''} (steps: ${stepIds.join(', ')})` });
+    found.push({ path: `supers[${i}].step`, message: `no step "${s.step}" in this shot${hint ? `; did you mean "${hint}"?` : ''} (steps: ${stepIds.join(', ')})` });
   }
   return found;
 }
@@ -52,7 +52,7 @@ function duplicateProblems(supers) {
       first.set(key, i);
       return [];
     }
-    return [{ path: `supers.${i}.place`, message: `step "${s.step}" already has a ${placeOf(s)} super (supers.${first.get(key)}); keep one` }];
+    return [{ path: `supers[${i}].place`, message: `step "${s.step}" already has a ${placeOf(s)} super (supers[${first.get(key)}]); keep one` }];
   });
 }
 
