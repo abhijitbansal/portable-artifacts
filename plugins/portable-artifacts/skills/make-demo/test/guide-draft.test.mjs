@@ -141,6 +141,16 @@ test('a written say is trimmed and gets a full stop when it has no sentence end'
   assert.equal(guide.sections[1].items[1].title, 'Find any order.');
 });
 
+test('a written say shows without its markup in the title, alt and caption: stars, asides, pauses and hints go, the three dots stay', () => {
+  const say = 'Find *any* _quick_ order (0.5) now... [word](/ipa/) done';
+  const { guide } = draft(baseSpec({ brief: { lines: { card: { say } } } }));
+  const shown = 'Find any quick order now... word done.';
+  assert.equal(guide.sections[1].items[1].title, shown);
+  const images = guide.sections.filter((s) => s.type === 'image');
+  assert.equal(images[1].alt, shown);
+  assert.equal(images[1].caption, shown);
+});
+
 // Pinned from the guide before brief.lines existed: a demo with no lines drafts the same bytes.
 const PINNED = '8a8036f6d43c5ba12a83dbd2093432154d1181f348b5d8c0b9de7695aab26262';
 const digest = (drafted) => crypto.createHash('sha256').update(JSON.stringify(drafted)).digest('hex');

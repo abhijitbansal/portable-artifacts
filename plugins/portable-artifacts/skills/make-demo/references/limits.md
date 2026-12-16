@@ -279,7 +279,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   or a 16:9 one with a named `keynote` or `desk`, is stills. At 9:16 a `studio` look falls back to keynote, with a note.
 - **The studio promo plays at most 2 steps of each use case,** from one use case (two with `--uses`), with a spot on the last `hover`, `show`, `type`
   or `select` step of its 2-step excerpt (none when the excerpt has none), and a chapter card between two. What it leaves out is
-  named in the notes. It is the `teaser` tier, 20 to 30 s: the command prints the target and an estimate, and checks nothing. It speaks page text (control names, typed values), and captions show it.
+  named in the notes. With one use case it is the `teaser` tier, 20 to 30 s (two use cases: the brief's length, else no tier): the command prints the target and an estimate, and checks nothing. It speaks page text (control names, typed values), and captions show it.
 - **A studio promo has no recap board, no part and no 26 px note.** It plays the real page, and the camera chooses the closeness.
 - **Stills, not live action.** In the stills form, one `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded
   motion, no close-up that moves. A tall film that fills its frame is not built.

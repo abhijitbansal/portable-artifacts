@@ -109,7 +109,7 @@ make.mjs --outline gives the real length)` (`target <n> s (<a> to <b> s); ...` f
 none), and ends ` — over` or ` — under` when the draft is outside the target. The estimate comes
 from the take's seconds and the word count: read the real length from the render. The word notes, each as a `note:` line (in
 `--json`, at the end of `notes`), name the shot's path: `shots[<i>].say: <n> placeholder sentences: write them for the
-viewer` (one note per shot; `1 placeholder sentence: write it for the viewer` for one), `shots[<i>].say: the line for step "<id>" holds <n> sentences; a walk needs one per step`,
+viewer` (one note per shot; `1 placeholder sentence: write it for the viewer` for one),
 `shots[<i>].supers[<j>]: <n> words; keep a super to 7` and `shots[<i>].supers[<j>]: repeats the narration`. Fix them in
 `brief.lines` (next section), not in the film. A note is guidance, not a failure.
 
@@ -128,7 +128,8 @@ The drafted sentences are placeholders built from control names. Write the real 
 - One entry per step id: `say` is the spoken sentence, `super` the on-screen label (up to 42 characters and 7 words). The film,
   the promo and the guide read the same entries, so the three never disagree. `brief` is a word field: a take stays valid.
 - Keep one sentence per step in a walk shot, in the same order: a walk shot with a `say` needs as many sentences as `steps`. A
-  full stop ends a sentence, and so does `?` or `!`: use one at the end of each, and none inside.
+  full stop ends a sentence, and so does `?` or `!`: use one at the end of each, and none inside. `validate.mjs` refuses a line of
+  more than one sentence or with an unpaired `*` or `_`; the `...` pause never ends a sentence.
 - A super adds what the voice does not say. It never repeats the sentence, and it is not the sentence cut short.
 - The voice reads every `say` aloud, so write for the ear. Read a word with two pronunciations with make-motion's `--phonemes` and
   respell it in `say`. A walk shot cannot play in a film narrated by one recording: keep the made voice, or remove `voice`. The

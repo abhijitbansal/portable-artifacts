@@ -7,6 +7,7 @@ import { formatAjvErrors, makeResult } from '../../shared/errors.mjs';
 import { UsageError } from '../../shared/cli.mjs';
 import { agentJson, agentText } from '../../shared/agent-text.mjs';
 import { SCHEMA, LIMITS } from './schema.mjs';
+import { sentenceCount, unpairedMark } from './say-markup.mjs';
 
 export { UsageError };
 
@@ -197,9 +198,19 @@ function checkBrief(errors, spec, stepIds) {
     if (story.why === undefined) errors.push({ path: `brief.stories[${i}].why`, message: 'a story needs a why: one line on why this viewer cares' });
     if (story.evidence !== undefined) checkEvidence(errors, spec, story.evidence, `brief.stories[${i}].evidence`);
   });
-  for (const key of Object.keys(spec.brief?.lines ?? {})) {
-    if (!stepIds.has(key)) errors.push({ path: `brief.lines.${agentText(key, { max: ECHO_MAX })}`, message: `no step ${echo(key)}` });
+  for (const [key, line] of Object.entries(spec.brief?.lines ?? {})) {
+    const at = `brief.lines.${agentText(key, { max: ECHO_MAX })}`;
+    if (!stepIds.has(key)) errors.push({ path: at, message: `no step ${echo(key)}` });
+    if (line.say !== undefined) checkSay(errors, line.say, `${at}.say`);
   }
+}
+
+// A written `say` is make-motion narration markup, and a walk shot speaks one sentence per step: it holds one sentence as make-motion counts them (none
+// is fine: the drafter adds the full stop), and its * and _ pair. Otherwise make-motion refuses the drafted film.
+function checkSay(errors, say, at) {
+  const count = sentenceCount(say.trim());
+  if (count > 1) errors.push({ path: at, message: `${count} sentences; write one sentence a step` });
+  if (unpairedMark(say)) errors.push({ path: at, message: 'an unpaired * or _' });
 }
 
 function checkBrand(errors, spec) {

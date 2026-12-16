@@ -457,21 +457,22 @@ test('with every step written there are no placeholders and no word note', () =>
   const lines = Object.fromEntries(ROWS.map((r) => [r.id, { say: `Do ${r.id}.` }]));
   const { film, placeholders } = draft(withLines(lines));
   assert.deepEqual(placeholders, []);
-  assert.deepEqual(wordNotes({ shots: film.shots, placeholders, lines }), []);
+  assert.deepEqual(wordNotes({ shots: film.shots, placeholders }), []);
 });
 
-test('a written say with no sentence end gets a full stop; one with two sentences is kept and numbers the later placeholders on', () => {
-  const { film, placeholders } = draft(withLines({ open: { say: 'Start here' }, card: { say: 'One. Two.' } }));
-  assert.equal(walks(film)[0].say, 'Start here. One. Two. Click Name buy.');
-  assert.deepEqual(placeholders.filter((p) => p.shot === 3), [{ shot: 3, sentence: 4 }]);
+test('a written say with no sentence end gets a full stop, a trailing ellipsis too; each line is one sentence, so the later placeholders number on', () => {
+  const { film, placeholders } = draft(withLines({ open: { say: 'Start here' }, card: { say: 'Wait...' } }));
+  const [a] = walks(film);
+  assert.equal(a.say, 'Start here. Wait…. Click Name buy.');
+  assert.equal(sentences(a.say), a.steps.length, 'make-motion counts one sentence a step');
+  assert.deepEqual(placeholders.filter((p) => p.shot === 3), [{ shot: 3, sentence: 3 }]);
 });
 
-test('wordNotes on a draft names the placeholder and the multi-sentence line by their shot', () => {
-  const lines = { card: { say: 'One. Two.' } };
+test('wordNotes on a draft names the placeholders of a shot by their shot', () => {
+  const lines = { card: { say: 'Find any order.' } };
   const { film, placeholders } = draft(withLines(lines));
-  const notes = wordNotes({ shots: film.shots, placeholders, lines });
+  const notes = wordNotes({ shots: film.shots, placeholders });
   assert.ok(notes.includes('shots[3].say: 2 placeholder sentences: write them for the viewer'), notes.join('|'));
-  assert.ok(notes.includes('shots[3].say: the line for step "card" holds 2 sentences; a walk needs one per step'), notes.join('|'));
 });
 
 test('the film carries no supers: a super in brief.lines is not written yet', () => {

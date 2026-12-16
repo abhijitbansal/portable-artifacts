@@ -419,6 +419,31 @@ test('brief.lines: keys are step ids of any use case; say up to 200 and super up
   failsAt(withBrief({ lines: { 'open-home': { say: '' } } }), 'brief.lines.open-home.say');
 });
 
+test('brief.lines: a say holds one sentence by make-motion\'s rule; none is fine (the drafter adds the full stop)', () => {
+  const at = 'brief.lines.open-home.say';
+  const say = (text) => problemsAt(withBrief({ lines: { 'open-home': { say: text } } }), at);
+  assert.deepEqual(say('One. Two.'), ['2 sentences; write one sentence a step']);
+  assert.deepEqual(say('Find it. Then go? Now!'), ['3 sentences; write one sentence a step']);
+  assert.deepEqual(say('Use e.g. the filter.'), ['2 sentences; write one sentence a step']);
+  assert.deepEqual(say('Ask "why?" then go.'), ['2 sentences; write one sentence a step']);
+  assert.deepEqual(say('Click "Save." now'), ['2 sentences; write one sentence a step'], 'make-motion counts the words after the last end as a sentence');
+  for (const fine of ['Find it', 'Find it.', 'Wait... then go.', 'Wait...', 'Click "Save."', 'Save 3.5 percent on v2.0 now.', 'Find *any* order.', 'snake_case and 2 * 3.']) {
+    assert.deepEqual(say(fine), [], fine);
+  }
+});
+
+test('brief.lines: a say with a * or _ that does not pair is a problem', () => {
+  const at = 'brief.lines.open-home.say';
+  for (const text of ['Use _drafts to save.', 'Find *any order.', 'Use *a *b* c*.']) {
+    assert.deepEqual(problemsAt(withBrief({ lines: { 'open-home': { say: text } } }), at), ['an unpaired * or _'], text);
+  }
+  assert.deepEqual(problemsAt(withBrief({ lines: { 'open-home': { say: 'Escape \\* here.' } } }), at), []);
+});
+
+test('brief.lines: a super is not read as a say; a line with no say has no say problem', () => {
+  assert.deepEqual(errorsOf(withBrief({ lines: { 'open-home': { super: 'One. Two. *x' } } })), []);
+});
+
 test('brief.lines: a key that is no step is a problem', () => {
   assert.deepEqual(problemsAt(withBrief({ lines: { 'open-home': { say: 'Hi' }, 'no-step': { say: 'Hi' } } }), 'brief.lines.no-step'), ['no step "no-step"']);
   assert.deepEqual(problemsAt(withBrief({ lines: { 'find-pricing': { say: 'Hi' } } }), 'brief.lines.find-pricing'), ['no step "find-pricing"'], 'a use case id is not a step id');

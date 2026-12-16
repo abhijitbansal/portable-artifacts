@@ -98,8 +98,9 @@ What the length does:
   `target` in `--json`. The drafted figure is an estimate from the take's seconds and the word count, not a render. Trust the
   render's length, not the estimate. Outside the range, the line ends ` — over` or ` — under`: cut a story, or change the length
   with the user.
-- A promo is the `teaser` tier whatever length the film chose: one use case, up to 4 steps, and its target line is measured
-  against the `teaser` range (`references/promo.md`).
+- A promo of one use case is the `teaser` tier whatever length the film chose: up to 4 steps, and its target line is measured
+  against the `teaser` range. A promo of two use cases (`--uses`) is measured against `brief.length`, or against none when the
+  brief sets none (`references/promo.md`).
 - When a draft is over, cut a story or a step. Do not shrink the words to fit.
 
 ## Rank the stories

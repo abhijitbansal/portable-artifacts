@@ -3,6 +3,8 @@
 // emphasise, `(0.5)` pauses, `[x](/ipa/)` sets a sound. So every piece goes through `sayable`, which keeps only letters, digits, spaces and
 // , ' - and turns anything else into a space. One line is then exactly one sentence, whatever the page called its control.
 
+import { sentenceCount, unpairedMark, plainSay, endsSentenceLine } from './say-markup.mjs';
+
 const PIECE_MAX = 60;
 const FALLBACK = 'this step';
 const UNSAFE = /[^\p{L}\p{N} ,'-]+/gu;
@@ -51,23 +53,27 @@ export function sayLine(row) {
   return `${body.charAt(0).toUpperCase()}${body.slice(1)}.`;
 }
 
-// A sentence ends at . ? or ! followed by a space or the end of the text (make-motion's reading); `...` ends once, `3.5` not at all.
-const SENTENCE_END = /[.?!](?=\s|$)/g;
+export { sentenceCount, unpairedMark, plainSay };
 
-/** How many sentence ends `text` holds. */
-export const sentenceCount = (text) => (String(text).match(SENTENCE_END) ?? []).length;
+// A written line that ends in a pause (`Wait...`) gets its full stop after one ellipsis character (U+2026): `Wait....` would read as a longer pause,
+// still with no end, while the ellipsis character and then `.` is a pause and then the end of the sentence.
+const ELLIPSIS = String.fromCharCode(0x2026);
+const TRAILING_ELLIPSIS = new RegExp(`(?:\\.{3,}|${ELLIPSIS})+$`);
+const ELLIPSIS_STOP = `${ELLIPSIS}.`;
+
+const withFullStop = (say) => (TRAILING_ELLIPSIS.test(say) ? say.replace(TRAILING_ELLIPSIS, ELLIPSIS_STOP) : `${say}.`);
 
 const lineFor = (step, lines) => (lines !== undefined && Object.hasOwn(lines, step.id) ? lines[step.id] : undefined);
 
 /**
- * The words of one finished step: `brief.lines[step.id].say` as written (trimmed; a full stop added when it holds no sentence end), else the
+ * The words of one finished step: `brief.lines[step.id].say` as written (trimmed; a full stop added when its last word does not end a sentence), else the
  * placeholder `sayLine(row)`. -> { say, written }; `written` is false for the placeholder. `lines` is `spec.brief?.lines`.
  */
 export function lineOf(step, row, { lines } = {}) {
   const text = lineFor(step, lines)?.say;
   const say = typeof text === 'string' ? text.trim() : '';
   if (say === '') return { say: sayLine(row), written: false };
-  return { say: sentenceCount(say) === 0 ? `${say}.` : say, written: true };
+  return { say: endsSentenceLine(say) ? say : withFullStop(say), written: true };
 }
 
 /** The step's written super (trimmed), or undefined when it has none. */

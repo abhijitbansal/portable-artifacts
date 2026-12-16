@@ -471,11 +471,13 @@ test('a studio promo lists its placeholders by shot index and sentence number, b
   assert.doesNotMatch(JSON.stringify(film), /placeholder/i);
 });
 
-test('a studio promo of written lines has no placeholders; a written line with two sentences is kept', () => {
-  const lines = { card: { say: 'One. Two.' }, buy: { say: 'Three.' }, field: { say: 'Four.' } };
+test('a studio promo of written lines has no placeholders; a trailing ellipsis gets a full stop that ends its sentence', () => {
+  const lines = { card: { say: 'One.' }, buy: { say: 'Wait...' }, field: { say: 'Three.' } };
   const { film, placeholders } = promo(withLines(lines), {}, WIDE_TWO);
   assert.deepEqual(placeholders, []);
-  assert.equal(walksOf(film)[0].say, 'One. Two. Three.');
+  const [a] = walksOf(film);
+  assert.equal(a.say, 'One. Wait….');
+  assert.equal(sentences(a.say), a.steps.length);
 });
 
 test('every screen of a stills promo speaks its step: the written say, else the placeholder; the hook keeps its say; the recap has none', () => {

@@ -19,7 +19,8 @@ const WALK_PAD = 2.5; // a walk shot's seconds on top of its steps or its words:
 const SHOT_MIN = 2.5;
 const SHOT_PAD = 1; // any other shot: the words, then a beat
 const TAKE_FPS = 30; // a take is stepped at this many frames a second (take-run.mjs FPS; take.json carries it, readDemoTake does not)
-const NO_BRIEF = 'no brief: words are placeholders';
+const PROMO_TIER = 'teaser';
+const NO_BRIEF ='no brief: words are placeholders';
 const ESTIMATE = '(an estimate: make.mjs --outline gives the real length)';
 const NO_LENGTH = 'no length chosen';
 const RANGE_PAST = { over: ' — over', under: ' — under' };
@@ -35,6 +36,12 @@ export function budgetOf(length) {
     words: Math.round(length * WORDS_PER_SECOND),
   };
 }
+
+/**
+ * The length a promo is measured against: a promo of one use case aims at the teaser tier, whatever the brief chose for the film; a promo of two
+ * is budgeted by no tier, so it is measured against the brief's length when there is one, else none (undefined).
+ */
+export const promoLength = (briefLength, useCount) => (useCount > 1 ? briefLength : PROMO_TIER);
 
 /** `teaser`, or `45 s` for a number of seconds. */
 export const lengthLabel = (length) => (typeof length === 'number' ? `${length} s` : String(length));
@@ -74,6 +81,7 @@ export function stepSecondsOf(film, take) {
 function shotSeconds(shot, stepSeconds) {
   const spoken = wordsOf(shot.say) / WORDS_PER_SECOND;
   if (shot.show === 'walk') return Math.max(stepSeconds[shot.id] ?? 0, spoken) + WALK_PAD;
+  if (shot.say === undefined && typeof shot.hold === 'number' && shot.hold > 0) return shot.hold; // a shot with no words plays as long as it is held
   return Math.max(SHOT_MIN, spoken + SHOT_PAD);
 }
 

@@ -1,7 +1,7 @@
 // length.mjs: the budget of a chosen length, the notes on a plan, the estimate of a drafted film and the target line. Pure: no file, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUDGETS, budgetOf, planNotes, estimateSeconds, targetLine, stepSecondsOf } from '../scripts/lib/length.mjs';
+import { BUDGETS, budgetOf, planNotes, estimateSeconds, targetLine, stepSecondsOf, promoLength } from '../scripts/lib/length.mjs';
 
 const ESTIMATE = '(an estimate: make.mjs --outline gives the real length)';
 const words = (n) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
@@ -98,6 +98,21 @@ test('targetLine: no length, or one it does not know, says none was chosen', () 
   const { film, opts } = filmOf(71.5);
   assert.equal(targetLine(undefined, film, opts), `no length chosen; drafted about 74 s ${ESTIMATE}`);
   assert.equal(targetLine('huge', film, opts), `no length chosen; drafted about 74 s ${ESTIMATE}`);
+});
+
+test('estimateSeconds: a shot with a hold and no say takes its hold; a say wins over it', () => {
+  assert.equal(estimateSeconds({ shots: [{ id: 'recap', show: 'free', hold: 6 }] }), 6, 'a hold of 6 s, not the 2.5 s floor');
+  assert.equal(estimateSeconds({ shots: [{ id: 'zoom', show: 'screen', hold: 1.5 }] }), 2, 'a hold under the floor still counts as it is: 1.5 s');
+  assert.equal(estimateSeconds({ shots: [{ id: 'zoom', show: 'screen', hold: 6, say: words(5) }] }), 3, 'with a say its words set the length (make-motion refuses both)');
+  assert.equal(estimateSeconds({ shots: [{ id: 'x', show: 'screen', hold: 'long' }] }), 3, 'a hold that is no number is ignored');
+});
+
+test('promoLength: one use case is measured against the teaser tier; two against the brief\'s length, else no tier', () => {
+  assert.equal(promoLength(undefined, 1), 'teaser');
+  assert.equal(promoLength('tour', 1), 'teaser', 'a one-use promo stays at teaser whatever the brief says');
+  assert.equal(promoLength(undefined, 2), undefined);
+  assert.equal(promoLength('standard', 2), 'standard');
+  assert.equal(promoLength(45, 2), 45);
 });
 
 test('stepSecondsOf: a walk shot\'s seconds are its steps\' frames from startFrame to the settled frame, at the take\'s 30 fps', () => {

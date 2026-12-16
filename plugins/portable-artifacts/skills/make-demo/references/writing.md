@@ -11,6 +11,11 @@ Write the words once, into `brief.lines` in `demo.json`, one entry per step:
 
 - `say` is the spoken sentence, up to 200 characters. A walk shot speaks one sentence per step, in the step's order. End each
   with one full stop (`?` and `!` also end a sentence: none inside).
+- A `say` is make-motion narration markup, not plain text: `*word*` stresses a word, `_word_` is an aside (quicker), `...` or `…` is
+  a pause of 0.35 s and `(0.4)` one of that many seconds, `[word](/ipa/)` sets the sound of a word, and `\*` is a literal star
+  (`skills/make-motion/references/schema.md`, "Narration markup"). A pause never ends a sentence. A `*` or `_` left open is
+  refused, and so is a line of more than one sentence: `validate.mjs` names `brief.lines.<id>.say`, because make-motion would refuse
+  the film. Write one sentence a step; the guide shows the line without its marks.
 - `super` is the label on screen, up to 42 characters. Leave it out when the step needs no label: most steps do not.
 - The film, the promo and the guide read the same lines. The hook (`opening.hook`) and the facts (`opening.facts`) are written
   in `demo.json` as before, and the drafts place them as supers. The corner chip (`2 of 3 · Search`) is built from the use

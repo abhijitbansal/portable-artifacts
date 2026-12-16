@@ -2,7 +2,7 @@
 // `steps` list of its sentences and one `image` per finished step, the step's own settled frame). Pure: no file, no clock, no model.
 // Every path is relative to the folder that holds the guide, which is the demo folder: `video` as given, frames as `take-<n>/frames/<name>`.
 // The take must be of this plan (take-plan.mjs), the same check film.mjs makes.
-import { lineOf } from './say-line.mjs';
+import { lineOf, plainSay } from './say-line.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, hostOf, skippedNotes } from './take-plan.mjs';
 
@@ -19,7 +19,7 @@ function titleName(text, fallback) {
 }
 
 function useCaseSection({ useCase, steps, byId, take, written }) {
-  const lines = steps.map((s) => lineOf(s, byId.get(s.id), { lines: written }).say);
+  const lines = steps.map((s) => plainSay(lineOf(s, byId.get(s.id), { lines: written }).say)); // a written say is make-motion markup: the guide shows it plain
   const src = take.dir.split(/[\\/]/).at(-1);
   const images = steps.map((s, i) => ({ type: 'image', src: `${src}/frames/${take.frames[s.settledIndex]}`, alt: lines[i], caption: lines[i] }));
   const list = { type: 'steps', id: `uc-${useCase.id}`, title: cut(useCase.title, TITLE_MAX), items: lines.map((title) => ({ title })) };

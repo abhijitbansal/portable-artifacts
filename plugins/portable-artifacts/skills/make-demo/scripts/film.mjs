@@ -5,7 +5,7 @@
 // case (the first story's, else the first that has a step with a box on screen) or from the one or two --uses names. --format and --uses without --promo, and a format of another name, are usage. It
 // refuses a take of another plan (the plan's hash is recomputed from demo.json and scout.json), never overwrites a file (the agent may
 // have edited it) and never writes outside the demo folder. It prints the path, the shots, every note, the make-motion command to run and the target line (scripts/lib/length.mjs:
-// the brief's length, or the teaser tier for a promo, beside an estimate of the draft; also `target` in --json) and then the word notes
+// the brief's length; a one-use-case promo the teaser tier; a promo of two use cases the brief's length, else none; beside an estimate of the draft; also `target` in --json) and then the word notes
 // (scripts/lib/word-checks.mjs: a placeholder sentence left in, a super over 7 words, a super that repeats the narration; in --json they end `notes`).
 // exit 0 written, 1 refused (spec, scout, take or plan errors, an --out that is taken or outside the folder), 2 usage or a missing make-motion
 //
@@ -23,7 +23,6 @@ const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const USAGE = 'node scripts/film.mjs <demo.json> --take take-<n> [--promo [--format 9:16|16:9] [--uses <id>[,<id>]]] [--out <file>] [--json]';
 const OPTIONS = { take: { type: 'string' }, promo: { type: 'boolean' }, format: { type: 'string' }, uses: { type: 'string' }, out: { type: 'string' }, json: { type: 'boolean' } };
 const FORMATS = ['9:16', '16:9'];
-const PROMO_LENGTH = 'teaser'; // a promo aims at the teaser tier, whatever length the brief chose for the film
 const say = (line) => process.stdout.write(`${line}\n`);
 
 // `words` are the word notes (scripts/lib/word-checks.mjs). In --json they join `notes`; as text they print after the target line.
@@ -68,10 +67,11 @@ function printReport(body, json) {
   return undefined;
 }
 
-/** The target line of the draft: the film's against the brief's length, the promo's against the teaser tier. */
-async function targetOf({ film, take, spec, promo }) {
-  const { targetLine, stepSecondsOf } = await import('./lib/length.mjs');
-  return targetLine(promo ? PROMO_LENGTH : spec.brief?.length, film, { stepSeconds: stepSecondsOf(film, take) });
+/** The target line of the draft: the film's against the brief's length, a promo's as `promoLength` says (`uses` is the promo's use cases). */
+async function targetOf({ film, take, spec, uses }) {
+  const { targetLine, stepSecondsOf, promoLength } = await import('./lib/length.mjs');
+  const length = uses === undefined ? spec.brief?.length : promoLength(spec.brief?.length, uses.length);
+  return targetLine(length, film, { stepSeconds: stepSecondsOf(film, take) });
 }
 
 async function film(file, values) {
@@ -94,8 +94,8 @@ async function film(file, values) {
     besideDemo(dir, target); // a shot's `src` is the take folder's name, relative to the folder that holds the file
     fs.writeFileSync(target, `${escapeJsonInvisible(JSON.stringify(drafted.film, null, 2))}\n`, { flag: 'wx' });
     const { wordNotes } = await import('./lib/word-checks.mjs');
-    const words = wordNotes({ shots: drafted.film.shots, placeholders: drafted.placeholders, lines: spec.brief?.lines });
-    const base = { file: target, film: drafted.film, notes: drafted.notes, words, makeScript, target: await targetOf({ film: drafted.film, take, spec, promo }) };
+    const words = wordNotes({ shots: drafted.film.shots, placeholders: drafted.placeholders });
+    const base = { file: target, film: drafted.film, notes: drafted.notes, words, makeScript, target: await targetOf({ film: drafted.film, take, spec, uses: drafted.uses }) };
     if (promo) printPromoReport(promoReport({ ...base, uses: drafted.uses }), json);
     else printReport(report(base), json);
   } catch (error) {

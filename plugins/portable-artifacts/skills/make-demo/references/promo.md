@@ -15,7 +15,8 @@ A promo reads the same words as the film, from `brief.lines`: write them first, 
 `teaser` tier of `references/brief.md`, whatever `brief.length` the film chose: 20 to 30 s from one use case (the first story's
 when it has a step to show, else the first use case that has one), up to 4 steps. The command prints the target line against
 that tier and an estimate of the draft, and checks nothing else. `--uses` still names one or two use cases (6 steps in all for
-two). The stills speak: each still has its step's sentence, from `brief.lines` or the placeholder, and the command notes the placeholders as it does for the film.
+two). A promo of two use cases is a longer film than the teaser budgets for, so its target line is measured against `brief.length`
+when the brief sets one, else against no tier (`no length chosen; drafted about <n> s (...)`). The stills speak: each still has its step's sentence, from `brief.lines` or the placeholder, and the command notes the placeholders as it does for the film.
 
 ## The command
 
@@ -27,7 +28,7 @@ Options: `--format 9:16|16:9`, `--uses <id>[,<id>]`, `--out <file>`, `--json`. `
 9:16 unless `--format 16:9` is given, so a studio promo is `--promo --format 16:9`. It writes `<demo>/promo.json`. It prints the
 path, the format, the shot count, the steps in each use case, every note, the make-motion command to run next and the target line
 (`target teaser 20 to 30 s; drafted about <n> s (an estimate: make.mjs --outline gives the real length)`, with ` — over` or
-` — under` outside the range; `target` in `--json`). Exit 0 written, 1 refused, 2 usage or no make-motion beside this skill. It never overwrites a file and writes only
+` — under` outside the range; `target` in `--json`; the line for two use cases is as above). Exit 0 written, 1 refused, 2 usage or no make-motion beside this skill. It never overwrites a file and writes only
 inside the demo folder. A second promo needs `--out <new name>.json`.
 
 ## The studio promo (16:9)
@@ -45,7 +46,7 @@ inside the demo folder. A second promo needs `--out <new name>.json`.
 - The closing `end` card, when `demo.json` has `ending` (a third party's promo always closes on its source credit).
 - The root: look `studio`, one hard cut at every seam, captions on, sound on, the made voice (`af_heart`) and the `pulse` music bed.
   The accent is `brand.accent`, except for a third party. A note says the studio look is experimental.
-- It is the `teaser` tier, about 20 to 30 s. The code prints the target and an estimate and never refuses a long one. The hook and the close are short; an excerpt takes the time of its
+- With one use case it is the `teaser` tier, about 20 to 30 s (two: the brief's length, else no tier). The code prints the target and an estimate and never refuses a long one. The hook and the close are short; an excerpt takes the time of its
   two steps and their sentences.
 
 The walk's words are control names and typed values, so the studio promo speaks page text, and captions show it.
