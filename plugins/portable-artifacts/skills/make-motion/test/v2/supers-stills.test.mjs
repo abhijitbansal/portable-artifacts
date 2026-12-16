@@ -146,6 +146,30 @@ test('a super that outlasts its decoded clip is a problem at that super, with or
   assert.deepEqual(clipSuperProblems(clip(undefined), decoded), [], 'no supers');
 });
 
+// A clip shot is never stretched: a super that would still be up when its SHOT ends (a short hold or narration over a longer clip) is
+// a problem too, in the clip's form but naming the shot.
+test('a super that outlasts its shot, though not its clip, is a problem at that super', () => {
+  const decoded = { from: 0, count: 300, fps: FPS }; // 10 s
+  const clip = (supers, extra = {}) => photo({ src: 'clip.mp4', in: 0, out: 10, ...extra, supers });
+  const message = 'ends at 5.1 s but the shot lasts 3 s; shorten the text, move it earlier or hold the shot longer';
+  const late = clip([{ text: LONG, at: 2.5 }]);
+  assert.deepEqual(clipSuperProblems(late, { ...decoded, shotSeconds: 3 }), [{ path: 'supers[0]', message }], 'the shot is the shorter');
+  assert.deepEqual(clipSuperProblems(late, decoded), [], 'no shot length given: only the clip is judged');
+  assert.deepEqual(clipSuperProblems(late, { ...decoded, shotSeconds: 6 }), [], 'the shot is long enough');
+  assert.deepEqual(clipSuperProblems(clip([{ text: LONG, at: 2.5 }]), { from: 0, count: 90, fps: FPS, shotSeconds: 8 }).map((p) => p.message), ['ends at 5.1 s but the clip lasts 3 s; shorten the text, move it earlier or trim less'], 'the clip is the shorter');
+  assert.deepEqual(clipSuperProblems(clip([{ text: LONG, at: 0.2 }]), { from: 0, count: 60, fps: FPS, shotSeconds: 2 }).map((p) => p.message.includes('the clip lasts')), [true], 'both equal: the clip is named');
+});
+
+test('a super past the shot that reaches the page is a plain Error, which the run reports as a finding, never a RangeError fault', () => {
+  IMAGES.set('clip.mp4', { width: 1600, height: 1000, clip: { count: 300, from: 0, fps: FPS, duration: 10 } });
+  try {
+    const shot = { id: 'm', show: 'media', src: 'clip.mp4', in: 0, out: 10, hold: 3, supers: [{ text: LONG, at: 2.5 }] };
+    assert.throws(() => expandShot(shot, 'keynote'), (e) => e.constructor === Error && /supers\[0\]: ends at 5\.1 s, after the clip's shot ends at 3 s/.test(e.message));
+  } finally {
+    IMAGES.delete('clip.mp4');
+  }
+});
+
 // ---- the boxes ----
 
 test('a film with no supers is unchanged: no super node and the same nodes with an empty list', () => {

@@ -200,7 +200,7 @@ function besideCard(s, gid, parts, o) {
   const moves = times.map((t) => placed.delta(t));
   const keyed = (axis) => track([{ t: 0, v: 0 }, ...times.map((t, i) => ({ t, v: moves[i][axis] }))]);
   const paint = { look: o.look, style: o.style, unit: o.unit, place: s.place };
-  // props.target: what the frame review keeps the plate off (engine/review/frame.mjs superRules): the box, in the space of the
+  // props.target: what the frame review keeps the plate off (engine/review/supers.mjs): the box, in the space of the
   // picture node `picture.id` whose own rectangle is `picture.rect`
   const target = o.picture === undefined ? {} : { target: { picture: o.picture.id, space: o.picture.rect, box: o.boxOf(s), step: s.step } };
   return [node('group', gid, { x: 0, y: 0, fixed: true, ...target }, { tracks: { opacity: fadeTrack(s), x: keyed(0), y: keyed(1) }, children: [plateNode(gid, placed.plate, paint), ...placed.built.nodes] })];

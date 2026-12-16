@@ -71,17 +71,20 @@ export function stillSuperProblems(shot, { look, kind, recording, clipSeconds })
 }
 
 /**
- * The supers of a clip shot that end after the clip's decoded length, as { path: 'supers[k]', message } with paths from the shot.
- * The length is known only once the clip is decoded (scripts/v2/clips.mjs prepareClips): `from`, `count` and `fps` are the decode's
- * (its first second in the file, its frame count, its rate), so the clip lasts to the sooner of the last frame and the shot's `out`,
- * from its `in`. The same length the page draws the supers against (media.mjs clipLimit), so what passes here never throws there.
+ * The supers of a clip shot that end after the clip's decoded length or after the shot itself, as { path: 'supers[k]', message }
+ * with paths from the shot. The clip's length is known only once it is decoded (scripts/v2/clips.mjs prepareClips): `from`,
+ * `count` and `fps` are the decode's (its first second in the file, its frame count, its rate), so the clip lasts to the sooner of
+ * the last frame and the shot's `out`, from its `in`. `shotSeconds` is the shot's length on the timeline, when that is final: a
+ * clip is never stretched, so a super still up when the shot ends is refused too (the message names the shorter of the two). The
+ * same lengths the page draws the supers against (media.mjs clipLimit), so what passes here never throws there.
  */
-export function clipSuperProblems(shot, { from, count, fps }) {
+export function clipSuperProblems(shot, { from, count, fps, shotSeconds = Infinity }) {
   const supers = shot.supers ?? [];
   if (supers.length === 0 || !isReadable(supers)) return [];
-  const lasts = Math.min(from + count / fps, shot.out ?? Infinity) - (shot.in ?? 0);
+  const clipLasts = Math.min(from + count / fps, shot.out ?? Infinity) - (shot.in ?? 0);
+  const [lasts, what, fix] = shotSeconds < clipLasts ? [shotSeconds, 'shot', 'hold the shot longer'] : [clipLasts, 'clip', 'trim less'];
   return stillSpans(supers).flatMap((s, k) => (s.to > lasts + END_SLACK
-    ? [{ path: `supers[${k}]`, message: `ends at ${secs(s.to)} but the clip lasts ${secs(lasts)}; shorten the text, move it earlier or trim less` }] : []));
+    ? [{ path: `supers[${k}]`, message: `ends at ${secs(s.to)} but the ${what} lasts ${secs(lasts)}; shorten the text, move it earlier or ${fix}` }] : []));
 }
 
 /** The least seconds a still shot lasts for its supers (the kind's `minSeconds`): the second the last one ends; 0 for none. */
@@ -91,13 +94,14 @@ export const stillMinSeconds = (shot) => (isReadable(shot.supers ?? []) ? stillE
  * The nodes of a screen or media shot's supers: superNodes over the shot's stillSpans, in the safe area above the caption band
  * (superArea of `ctx`), a lower kept above `avoid` (the boxes of the kind's own caption card). `limit` is the second the picture
  * ends at, for a clip, and an error is thrown for a super that ends after it (the validator says so first where the shot gives
- * the clip's length). None for a shot with no supers.
+ * the clip's length). It is a plain Error, not a RangeError: the session reports only `page.evaluate: Error: ` as a finding
+ * (scripts/v2/session.mjs PAGE_THROWN), any other name as a machine fault. None for a shot with no supers.
  */
 export function stillSuperNodes(shot, ctx, { kind, avoid = [], limit }) {
   if ((shot.supers ?? []).length === 0) return [];
   const spans = stillSpans(shot.supers);
   const late = limit === undefined ? -1 : spans.findIndex((s) => s.to > limit + 1e-9);
-  if (late >= 0) throw new RangeError(`supers[${late}]: ends at ${secs(spans[late].to)}, after the clip's shot ends at ${secs(limit)}; a clip shot is never stretched: start it sooner, shorten its text or lengthen the shot`);
+  if (late >= 0) throw new Error(`supers[${late}]: ends at ${secs(spans[late].to)}, after the clip's shot ends at ${secs(limit)}; a clip shot is never stretched: start it sooner, shorten its text or lengthen the shot`);
   const { look, unit, canvas, measure, seed, fps } = ctx;
   return superNodes(spans, { id: shot.id, style: kindData(look, kind).supers, look, unit, canvas, measure, seed, fps, area: superArea(ctx), avoid });
 }

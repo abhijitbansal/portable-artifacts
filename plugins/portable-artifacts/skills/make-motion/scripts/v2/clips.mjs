@@ -283,7 +283,8 @@ export async function prepareClips({ film, specDir, timeline, cacheDir, canvas, 
     const [from, to] = usedRange(entry, probe.duration);
     const size = decodedSize(probe, canvas);
     const { dir, count, cached } = await cachedDecode({ ffmpeg, version, file, stream: probe.videoIndex, from, to, fps: timeline.fps, size, cacheDir, maxBytes: maxCacheBytes, inUse, signal });
-    const lateSupers = entry.uses.flatMap((use) => clipSuperProblems(film.shots[use.index], { from, count, fps: timeline.fps }).map(({ path: rel, message }) => ({ path: `shots[${use.index}].${rel}`, message })));
+    // the shot's length on this timeline is final unless music.snap still moves its cuts (a 0.25 s shift): then only the page judges it
+    const lateSupers = entry.uses.flatMap((use) => clipSuperProblems(film.shots[use.index], { from, count, fps: timeline.fps, shotSeconds: film.music?.snap === true ? undefined : timeline.shots[use.index].duration }).map(({ path: rel, message }) => ({ path: `shots[${use.index}].${rel}`, message })));
     if (lateSupers.length > 0) throw new SpecError(lateSupers);
     clips.push({ src: entry.src, file, dir, count, width: size[0], height: size[1], from, fps: timeline.fps, audio: probe.audio, duration: probe.duration, cached });
   }
