@@ -80,8 +80,10 @@ On the web (three researchers; reports in the session scratchpad, summarised in 
 ## Constraints
 
 - `demo.json` is a closed schema and the plan hash binds some fields. New brief fields are word fields (not bound), so changing
-  them never makes a take stale. Removing `mask` from the bound set changes the hash: takes made before this release are stale
-  and must be planned and taken again. The changelog says so.
+  them never makes a take stale: `brief` goes into `WORD_FIELDS` (`schema.mjs`), or it would be bound. An absent or empty
+  `mask` is already left out of the hash (`plan-rows.mjs:47-49`), so only a demo that named a `mask` or a `session` needs a new
+  plan and take. A signed-in `scout.json` made before this release holds masked names: the scout version is bumped, so the take
+  asks for a new scout instead of failing every step as a changed control.
 - make-motion changes need its own tests and, for an intended visual change, new goldens stated in the commit.
 - One headless browser at a time. Shared code is edited in `plugins/portable-artifacts/shared/` only.
 - One version bump and one changelog heading for the PR.
@@ -201,7 +203,8 @@ A new optional field on `walk`, `screen` and `clip` shots:
 
 How make-demo's drafts change:
 
-- The film opens on the product. The hook is a `lower` super over the first seconds of the first walk, spoken by the voice. No
+- The film opens on the product. The hook is a silent `lower` super over the first step of the first walk; the voice narrates that
+  step in other words, so the walk keeps one sentence per step and the super never repeats the `say`. No
   opening card, unless the user asks for one.
 - Chapter cards become a `chip` on the walk shot. Facts become `beside` supers on the step that shows them; a fact with no step
   stays a short number shot.
@@ -246,6 +249,36 @@ not a check.
   The user can name any.
 - `studio` stops being called experimental once the supers land and its gate film passes.
 
+## Settled after the builder check (2026-12-15)
+
+The check's report is `<repo>/.scratch/make-demo-director/builder-check.md`. From the code, and the designer's calls:
+
+- **make-motion has no `clip` kind.** A recording is a `media` shot with a video `src`. Read "`clip`" above as `media`.
+- **Looks today.** `screen` draws in desk, pop, cosmos, ledger, poster and keynote; `media` in those and marker. make-demo's
+  drafts are mode `pro`, so the stills promo and the recording open to desk, cosmos, ledger, poster and keynote at once.
+- **Supers are gated per kind and per look** (`kinds.walk.supers`, `kinds.screen.supers`, `kinds.media.supers`), not by walk
+  alone. They are added to walk in studio and the three new looks, and to `screen` and `media` in every look the stills promo
+  and the recording may use. Where a kind already has a device that does the job (`label`, `tag`, the slug, media's `caption`),
+  the builder builds the super on it instead of beside it. The owner asked for overlays on screenshots and recordings, so this
+  is in scope.
+- **Anchors.** `at` uses the anchor forms the kind already has (a walk's step id as `lift` and `spot` name it; seconds
+  elsewhere). No new anchor grammar.
+- **Vertical.** A walk needs a 16:9 frame. "Social" means the 9:16 stills promo with supers and a voice; a 16:9 social cut is
+  the teaser film. `spark` styles walk at 16:9 and `screen` at 9:16.
+- **The promo is the `teaser` tier**: one use case by default, `--uses` still takes two.
+- **A fact rides on a step** through an optional `step` id on the fact; without one it stays a short number shot.
+- **The professional words** are written by the agent into `film.json`, `promo.json` and `guide.json` as today; `brief` holds
+  only the product line, the audience, the length and the stories. Plan approval does not bind the story: `brief` is a word
+  field, and the plan page shows it for reading.
+- **Signed in is like signed out everywhere**: scout follows links, facts may come from a scouted page, wall reasons keep their
+  text, make-motion's "do not open" notice and its walk.md section go. `take.json` keeps `signedIn` as a plain fact.
+- **Callers of the masking code** are listed in the builder-check report (`scout-stepped.mjs:14`, `take-run.mjs:95`,
+  `take-act.mjs:88-123`, `plan-rows.mjs:91-156`, `wall.mjs:62`, `spec.mjs:168-174`, `scout-run.mjs:73`, make-motion
+  `report.mjs:100`); phase 1 removes each call, not only the module.
+- **The bed under a recording's own sound** already mixes (`clips.mjs:301`); it is not ducked. The draft sets a low bed level
+  under kept sound; ducking under clip sound is added only if that reads badly.
+- **No new font package.** The new looks use fonts the plugin already ships.
+
 ## Phases (commits on the one branch)
 
 1. Covers and masking out; signed-in rule out; docs.
@@ -267,7 +300,8 @@ time.
 
 ## Risks
 
-- **Old takes go stale** (the hash loses `mask`). Stated in the changelog; the gallery takes are redone in phase 6.
+- **Old signed-in or masked demos need a new scout, plan and take.** Stated in the changelog. No gallery demo has a `mask` or
+  a `session`; the gallery is rebuilt in phase 6 for the new films, not for the hash.
 - **A recording now shows whatever the page shows.** This is the owner's decision; the docs say it once, plainly.
 - **Supers on a moving camera** can collide with the box, the cursor or captions. The existing review rules gain one finding;
   the gate film is viewed by hand.
