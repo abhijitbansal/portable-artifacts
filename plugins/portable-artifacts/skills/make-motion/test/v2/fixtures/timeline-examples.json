@@ -959,6 +959,62 @@
    }
   ]
  },
+ "gate-midnight.json": {
+  "sha": "a289919b22fa351e2078a318b5bb1c4f5712ee13bca0c62b173f3abe5ce92f70",
+  "top": {
+   "fps": "624b60c58c9d",
+   "duration": "2d158c729752",
+   "frameCount": "3055e0d8130c",
+   "timed": "53c7890a0add"
+  },
+  "shots": [
+   {
+    "id": "35ff74aeea25",
+    "index": "5feceb66ffc8",
+    "start": "5feceb66ffc8",
+    "end": "fc0581057f96",
+    "duration": "fc0581057f96",
+    "words": "3febb14f7829",
+    "sentences": "c81a334a4607"
+   },
+   {
+    "id": "eacbe1227668",
+    "index": "6b86b273ff34",
+    "start": "fc0581057f96",
+    "end": "d47b401a0a1f",
+    "duration": "34bb7aff4d91",
+    "words": "ca3b13320c6c",
+    "sentences": "41a59c7d6230"
+   },
+   {
+    "id": "cc3ec73cd711",
+    "index": "d4735e3a265e",
+    "start": "d47b401a0a1f",
+    "end": "317a95f2e3c8",
+    "duration": "80bff5b9f078",
+    "words": "59f1b77b1eec",
+    "sentences": "2b5d9625596d"
+   },
+   {
+    "id": "413bb2aa660d",
+    "index": "4e07408562be",
+    "start": "317a95f2e3c8",
+    "end": "3ebbf7a0d3eb",
+    "duration": "6c5a959a1a4d",
+    "words": "31855df6736d",
+    "sentences": "e07916a8d5c4"
+   },
+   {
+    "id": "97959247360c",
+    "index": "4b227777d4dd",
+    "start": "3ebbf7a0d3eb",
+    "end": "2d158c729752",
+    "duration": "d9cfac58960b",
+    "words": "e16d1be4d262",
+    "sentences": "61860bddea5b"
+   }
+  ]
+ },
  "gate-pop.json": {
   "sha": "2e3e4fc15cece16fc54e4aee2d5306e87e013d8291591228cc4f5f24ff8be24d",
   "top": {
@@ -1151,6 +1207,165 @@
     "duration": "80bff5b9f078",
     "words": "c4db7869bd9a",
     "sentences": "a68567ad4a0c"
+   }
+  ]
+ },
+ "gate-spark-tall.json": {
+  "sha": "959fcd805debec6e408cac7482e5fe33dc9497905808c90edfe3cb63b059f283",
+  "top": {
+   "fps": "624b60c58c9d",
+   "duration": "591b139bd8a4",
+   "frameCount": "42f0bec3310d",
+   "timed": "53c7890a0add"
+  },
+  "shots": [
+   {
+    "id": "35ff74aeea25",
+    "index": "5feceb66ffc8",
+    "start": "5feceb66ffc8",
+    "end": "72d73db944cf",
+    "duration": "72d73db944cf",
+    "words": "dffa085be248",
+    "sentences": "f4dec76fccc5"
+   },
+   {
+    "id": "413bb2aa660d",
+    "index": "6b86b273ff34",
+    "start": "72d73db944cf",
+    "end": "08487ae90312",
+    "duration": "6c5a959a1a4d",
+    "words": "31855df6736d",
+    "sentences": "e07916a8d5c4"
+   },
+   {
+    "id": "181d90829828",
+    "index": "d4735e3a265e",
+    "start": "08487ae90312",
+    "end": "0c3b8ef6a429",
+    "duration": "9a6091c5a9d2",
+    "words": "f2c7a424803f",
+    "sentences": "105602fc7c5c"
+   },
+   {
+    "id": "97959247360c",
+    "index": "4e07408562be",
+    "start": "0c3b8ef6a429",
+    "end": "591b139bd8a4",
+    "duration": "80bff5b9f078",
+    "words": "645889ab5fea",
+    "sentences": "a68567ad4a0c"
+   }
+  ]
+ },
+ "gate-spark.json": {
+  "sha": "a289919b22fa351e2078a318b5bb1c4f5712ee13bca0c62b173f3abe5ce92f70",
+  "top": {
+   "fps": "624b60c58c9d",
+   "duration": "2d158c729752",
+   "frameCount": "3055e0d8130c",
+   "timed": "53c7890a0add"
+  },
+  "shots": [
+   {
+    "id": "35ff74aeea25",
+    "index": "5feceb66ffc8",
+    "start": "5feceb66ffc8",
+    "end": "fc0581057f96",
+    "duration": "fc0581057f96",
+    "words": "3febb14f7829",
+    "sentences": "c81a334a4607"
+   },
+   {
+    "id": "eacbe1227668",
+    "index": "6b86b273ff34",
+    "start": "fc0581057f96",
+    "end": "d47b401a0a1f",
+    "duration": "34bb7aff4d91",
+    "words": "ca3b13320c6c",
+    "sentences": "41a59c7d6230"
+   },
+   {
+    "id": "cc3ec73cd711",
+    "index": "d4735e3a265e",
+    "start": "d47b401a0a1f",
+    "end": "317a95f2e3c8",
+    "duration": "80bff5b9f078",
+    "words": "59f1b77b1eec",
+    "sentences": "2b5d9625596d"
+   },
+   {
+    "id": "413bb2aa660d",
+    "index": "4e07408562be",
+    "start": "317a95f2e3c8",
+    "end": "3ebbf7a0d3eb",
+    "duration": "6c5a959a1a4d",
+    "words": "31855df6736d",
+    "sentences": "e07916a8d5c4"
+   },
+   {
+    "id": "97959247360c",
+    "index": "4b227777d4dd",
+    "start": "3ebbf7a0d3eb",
+    "end": "2d158c729752",
+    "duration": "d9cfac58960b",
+    "words": "e16d1be4d262",
+    "sentences": "61860bddea5b"
+   }
+  ]
+ },
+ "gate-terminal.json": {
+  "sha": "a289919b22fa351e2078a318b5bb1c4f5712ee13bca0c62b173f3abe5ce92f70",
+  "top": {
+   "fps": "624b60c58c9d",
+   "duration": "2d158c729752",
+   "frameCount": "3055e0d8130c",
+   "timed": "53c7890a0add"
+  },
+  "shots": [
+   {
+    "id": "35ff74aeea25",
+    "index": "5feceb66ffc8",
+    "start": "5feceb66ffc8",
+    "end": "fc0581057f96",
+    "duration": "fc0581057f96",
+    "words": "3febb14f7829",
+    "sentences": "c81a334a4607"
+   },
+   {
+    "id": "eacbe1227668",
+    "index": "6b86b273ff34",
+    "start": "fc0581057f96",
+    "end": "d47b401a0a1f",
+    "duration": "34bb7aff4d91",
+    "words": "ca3b13320c6c",
+    "sentences": "41a59c7d6230"
+   },
+   {
+    "id": "cc3ec73cd711",
+    "index": "d4735e3a265e",
+    "start": "d47b401a0a1f",
+    "end": "317a95f2e3c8",
+    "duration": "80bff5b9f078",
+    "words": "59f1b77b1eec",
+    "sentences": "2b5d9625596d"
+   },
+   {
+    "id": "413bb2aa660d",
+    "index": "4e07408562be",
+    "start": "317a95f2e3c8",
+    "end": "3ebbf7a0d3eb",
+    "duration": "6c5a959a1a4d",
+    "words": "31855df6736d",
+    "sentences": "e07916a8d5c4"
+   },
+   {
+    "id": "97959247360c",
+    "index": "4b227777d4dd",
+    "start": "3ebbf7a0d3eb",
+    "end": "2d158c729752",
+    "duration": "d9cfac58960b",
+    "words": "e16d1be4d262",
+    "sentences": "61860bddea5b"
    }
   ]
  },

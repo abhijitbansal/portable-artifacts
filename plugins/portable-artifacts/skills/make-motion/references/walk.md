@@ -6,7 +6,7 @@ take, drawn as stored. It is never redrawn and never enlarged past the take's ow
 
 **Parked.** `walk` is parked in `keynote` and `desk` until its look gate passes. A film that names it renders, with a note, and
 the report's `kinds` lists it. `--list kinds` does not show it; `--list kinds --all` does. The experimental `studio` look draws
-it without parking it. Every other look refuses it. While it is parked the refusal ends "the looks that support it: none".
+it without parking it, and so do `midnight`, `terminal` and `spark` (Looks built on the studio walk). Every other look refuses it. While it is parked the refusal ends "the looks that support it: none".
 
 ## The take folder
 
@@ -38,8 +38,8 @@ is clamped or repaired. The error is at `shots[<i>].src` and names the take fiel
 | `frame` | `browser` (default), `window`, `none`, `bleed` | The frame the picture is drawn in. `bleed` fills the canvas with no window, chrome or shadow; it is the default in the experimental `studio` look (Limits) |
 | `stops` | 0 to 12 of `{ to, at? }` | Camera stops. `to` is `whole` or `step:<id>`; a step stop is refused in `keynote` and `desk` (Stops). `studio` allows step stops, times its own moves and refuses `at` on a stop |
 | `lift` | 0 to 4 of `{ step, at? }` | Lift the step's box out of the picture |
-| `spot` | 0 to 6 of `{ step, box?, at? }` | Hold the step's box sharp while the rest of the picture is blurred and washed (`studio` only; Spot). `box` is `self` (default) or `row` |
-| `supers` | 0 to 8 of `{ text, step, place? }` | Short text laid over the moving picture, so the product stays on screen (`studio` only; Supers; `screen` and `media` shots take them too, without `step`). `text` is 1 to 42 characters, `step` a step of the shot, `place` `lower` (default), `chip` or `beside` |
+| `spot` | 0 to 6 of `{ step, box?, at? }` | Hold the step's box sharp while the rest of the picture is blurred and washed (`studio` and the looks built on it; Spot). `box` is `self` (default) or `row` |
+| `supers` | 0 to 8 of `{ text, step, place? }` | Short text laid over the moving picture, so the product stays on screen (`studio` and the looks built on it; Supers; `screen` and `media` shots take them too, without `step`). `text` is 1 to 42 characters, `step` a step of the shot, `place` `lower` (default), `chip` or `beside` |
 | `title` | string, 1 to 40 characters | The browser frame's title. A `bleed` or `none` frame (`bleed` is the studio default) draws no title; the review says so |
 | `on` | as every shot | Marks. Targets are `screen` and `step:<id>`; the default is `screen` |
 
@@ -195,7 +195,7 @@ take has no box for (`spot on step open: the take has no box for it`); more than
 
 ## Supers
 
-A super is a few words on the picture itself (`kinds.walk.supers`, `studio` only), in place of a text card between shots. It starts
+A super is a few words on the picture itself (`kinds.walk.supers`, `studio` and the looks built on it), in place of a text card between shots. It starts
 when its step acts and shows for `max(1.5, characters / 20 + 0.5)` seconds, fading in and out
 over 0.3 s. A super longer than its step's hold stretches the hold, as a lift does: the next step waits, and the shot lasts until the
 last super is gone. One super shows at a time in each place; a later one waits for the earlier one's end plus 0.2 s.
@@ -223,7 +223,7 @@ spoken caption could find no place clear of a super. Shorten the text, put it on
 ### Supers on `screen` and `media`
 
 The `screen` kind (a screenshot) and the `media` kind (a photo or a video clip) take `supers` too, in `desk`, `cosmos`, `ledger`,
-`poster` and `keynote` (`kinds.screen.supers`, `kinds.media.supers`; `pop`, `marker` and `studio` refuse them: `look "pop" draws no
+`poster`, `keynote`, `midnight`, `terminal` and `spark` (`kinds.screen.supers`, `kinds.media.supers`; `pop`, `marker` and `studio` refuse them: `look "pop" draws no
 supers on media: leave supers out`). The plate, the type scale and the safe area are the walk's. The shape is `{ text, at?, place? }`, up to 8, `text` 1 to 42
 characters, `place` `lower` (default) or `chip`; there are no steps, so `beside` is refused (`beside needs a walk step`) and so is `step`.
 `at` is the second of the shot the super starts on (a number, 0 or more). A super without `at` plays in its place's order from 0.4 s in,
@@ -238,6 +238,22 @@ A screenshot or a photo stretches to its last super, as a walk does (a `hold` or
 stretched: a super that would end after the clip's `out` (or after the shot, or the decoded clip) is refused, naming the seconds. A
 film narrated by one recording refuses supers (a shot cannot stretch to them). On a `media` shot with a caption, a `lower` super stands
 above the caption card. The review's `super-covers` also says a super lies over a mark of its shot (a highlight or circle from `on`).
+
+## Looks built on the studio walk
+
+Three experimental looks take `studio`'s walk (the full-bleed take, the camera that pushes to each step with motion blur, the spot and the
+supers) and dress it for one audience. Each is hidden like `studio` (`--list looks --all` shows them) and draws `statement`, `number`,
+`end`, `walk`, `screen`, `media` and `free`; each has a gate film in `references/examples/v2/` that reuses the `walk-take` fixture.
+
+| Look | Modes | For | Ground and type | Accent | Gate film |
+|---|---|---|---|---|---|
+| `midnight` | `pro` | An executive or launch film | Near-black cool ground (`#0b0f1a`), off-white text, Geist Variable as in `keynote`; the spot's glow is the accent at low alpha | One cool blue | `gate-midnight.json` |
+| `terminal` | `pro` | A developer audience | Dark slate ground (`#14181d`), JetBrains Mono at 400 for every role, a faint grid, square corners | One amber | `gate-terminal.json` |
+| `spark` | `pro`, `viral` | A social film | One flat yellow ground (`#ffd60a`), near-black type in `pop`'s heavy extra-condensed caps, large supers, `pop`'s springy entrances; draws `screen` at 9:16 | One blue | `gate-spark.json`, `gate-spark-tall.json` (9:16) |
+
+Limits: no look has a block caret after a super's text (write the character in the film's text, as `gate-terminal.json` does with `█`); a
+`chip` is always a full pill, and a screen frame's corners come from the engine, so `terminal` is square in its plates, spot and cards
+but not in those two.
 
 ## Marks
 
