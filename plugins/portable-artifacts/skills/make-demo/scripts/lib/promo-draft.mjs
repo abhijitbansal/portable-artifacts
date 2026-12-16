@@ -1,14 +1,15 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
-// At 16:9 with the studio look (the default there) it is the studio promo instead: a directed `walk` of the first 2 usable steps of each chosen use case
+// The look is `options.look` (--look), else demo.json's, else the one the brief's audience suggests (schema.mjs). At 16:9 with a studio-family look (studio, the default
+// there, midnight, terminal, spark) it is the studio promo instead: a directed `walk` of the first 2 usable steps of each chosen use case
 // (the hook a lower super on the first, a chapter chip on each of two), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
 // control names and typed values are spoken and, with captions on, burned on screen. Everything below is the stills form: every other format and look,
-// drawn in keynote or desk (studio draws no stills); the stills are narrated too, with captions off.
+// drawn in one of the stills looks (a look that draws no stills, studio, is drawn in keynote); the stills are narrated too, with captions off.
 // It writes a make-motion film (version 2) of: the hook (a lower super on the first screen, or a statement when it is over 42 characters), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
 // readable part; narrated with the step's sentence, which sets its length), the recap board (a `free` shot of the frames on one grid, from 2 steps up, no sentence), and the closing `end` card, with the made voice over the pulse bed. A step whose picture and part are the same as the step before it is left out. One use case is used (the teaser tier's budget): the first story's when it has a usable step, else the first
 // that has one, or the one or two --uses names. At most 4 steps for one use case, 6 for two (up to 3 each, then the free slots go to whichever has more). In the stills form page text reaches the film through the fields the draft film passes (hook, ending, brand) and through each
 // screen's `say` (the step's sentence: written in brief.lines, else the placeholder with its control name and typed value, as `sayLine` makes it safe); captions are off, so it is heard and not shown. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
-import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
+import { DEFAULT_LOOK, FILM_LOOK, isStudioFamily, lookNote, recommendedLook, stillsLook } from './schema.mjs';
 import { BUDGETS } from './length.mjs';
 import { Refused } from './demo-out.mjs';
 import { lineOf, superOf } from './say-line.mjs';
@@ -200,9 +201,9 @@ function studioShots(excerpts, { rows, take, hookCard, hook, closes, spec }) {
   return { shots: [...head, ...walks, ...(closes ? [withoutCut(endShot(spec))] : [])], placeholders };
 }
 
-function studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, accent }) {
+function studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, accent, look }) {
   const excerpts = chosen.map(({ useCase, usable }) => ({ useCase, usable, excerpt: usable.slice(0, STUDIO_STEPS) }));
-  const notes = [STUDIO_NOTE, ...choiceNotes, ...skippedNotes(take)];
+  const notes = [lookNote(look), ...choiceNotes, ...skippedNotes(take)];
   for (const { useCase, usable } of excerpts) {
     if (usable.length > STUDIO_STEPS) notes.push(`use case ${useCase.id}: the studio promo plays its first ${STUDIO_STEPS} steps`);
   }
@@ -212,7 +213,7 @@ function studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, a
   if (hookCard) notes.push(HOOK_NOTE);
   const { shots, placeholders } = studioShots(excerpts, { rows, take, hookCard, hook, closes, spec });
   const film = {
-    version: 2, mode: 'pro', look: 'studio', format: '16:9', ...(accent === undefined ? {} : { accent }), cut: HARD, captions: true, sound: 'on', voice: { ...VOICE }, music: { ...MUSIC }, shots,
+    version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }), cut: HARD, captions: true, sound: 'on', voice: { ...VOICE }, music: { ...MUSIC }, shots,
   };
   return { film, notes, uses: excerpts.map(({ useCase, excerpt }) => ({ id: useCase.id, steps: excerpt.length })), placeholders };
 }
@@ -223,7 +224,7 @@ function studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, a
  * `options.format` is '9:16' (default) or '16:9', `options.uses` 1 or 2 use case ids. Throws a Refused (with { path, message } errors) for a take of
  * another plan, a fact from a page scout did not read, a bad option, or when no chosen use case has a step with a box on screen.
  */
-export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses } = {}) {
+export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses, look: asked } = {}) {
   const errors = [...optionProblems(spec, format, uses), ...problems({ spec, rows, scout, take })];
   if (errors.length > 0) throw new Refused(errors);
   const { chosen, notes: choiceNotes } = choose({ spec, rows, take, format, uses });
@@ -232,7 +233,8 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const hasHook = spec.opening !== undefined;
   const closes = spec.ending !== undefined || spec.rights === 'third-party';
   const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
-  if (format === '16:9' && (spec.look ?? FILM_LOOK) === 'studio') return studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, accent });
+  const wanted = asked ?? spec.look ?? recommendedLook(spec); // `--look`, then demo.json's look, then the audience's look; none means the form's own default
+  if (format === '16:9' && (wanted === undefined || isStudioFamily(wanted))) return studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, accent, look: wanted ?? FILM_LOOK });
   const shared = share(chosen);
   const steps = shared.flatMap((u) => u.kept);
   const left = shared.flatMap((u) => u.left);
@@ -242,11 +244,13 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
     const note = textNote(step, part, take.viewport, format);
     if (note !== null) notes.push(note);
   }
-  const look = stillsLook(spec);
-  if (spec.look === 'studio') notes.push(KEYNOTE_STILLS_NOTE);
+  const look = stillsLook({ look: wanted });
+  if (wanted !== undefined && look !== wanted) notes.push(KEYNOTE_STILLS_NOTE);
+  const note = lookNote(look, DEFAULT_LOOK); // a stills look make-motion has not listed is experimental: the listed look to pass is keynote
+  if (note !== null) notes.push(note);
   notes.push(...closingNotes({ spec, take, hasHook, closes }));
-  // The hook rides on the first screen as a super, unless it is over 42 characters or the look takes no supers on a screen (keynote and desk, the only
-  // stills looks today, both do: that fallback to cards is for a later widening of the looks, see draft-supers.mjs).
+  // The hook rides on the first screen as a super, unless it is over 42 characters or the look takes no supers on a screen (every stills look does
+  // today: that fallback to cards is for a look that does not, see draft-supers.mjs).
   const onScreen = takesSupers(look, 'screen');
   const hook = onScreen ? hookSuper(spec.opening?.hook) : undefined;
   const hookCard = hasHook && hook === undefined;

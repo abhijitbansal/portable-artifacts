@@ -595,3 +595,71 @@ test('with no brief.lines the film and its notes are byte for byte what they wer
   const noLines = [draft(FULL), draft(STUDIO_FULL), draft(withLines({}, FULL)), draft(baseSpec({ ...FULL, brief: { product: 'A shop', length: 'short' } }))].map(digest);
   assert.deepEqual(noLines, [PINNED.keynote, PINNED.studio, PINNED.keynote, PINNED.keynote]);
 });
+
+// ---- more looks: `--look`, the audience's recommendation and the studio family (midnight, terminal and spark draw a walk the way studio does) ----
+
+const NEW_LOOKS = ['midnight', 'terminal', 'spark'];
+const withOptions = (spec, options) => draftFilm({ spec, rows: ROWS, scout: SCOUT, take: takeOf(spec) }, options);
+const experimental = (look) => `look "${look}" is experimental: pass --look studio for the listed look`;
+const audience = (who, over = STUDIO_FULL) => baseSpec({ ...over, brief: { audience: { who } } });
+
+test('a new look drafts the film as studio does: the same shots, supers, spots, root cut, captions and sound, with its own look name and the experimental note', () => {
+  const base = draft(STUDIO_FULL);
+  for (const look of NEW_LOOKS) {
+    const { film, notes } = withOptions(STUDIO_FULL, { look });
+    assert.equal(film.look, look);
+    assert.deepEqual({ ...film, look: 'studio' }, base.film, look);
+    assert.ok(notes.includes(experimental(look)), notes.join('|'));
+    assert.equal(notes.includes(STUDIO_NOTE), false, look);
+    assert.deepEqual(notes.filter((n) => n !== experimental(look)), base.notes.filter((n) => n !== STUDIO_NOTE), look);
+  }
+});
+
+test('a demo.json naming a new look drafts it with no flag; the flag wins over demo.json, and studio asked for by name is the listed look with its own note', () => {
+  for (const look of NEW_LOOKS) assert.equal(draft(baseSpec({ ...FULL, look })).film.look, look, look);
+  assert.equal(withOptions(baseSpec({ ...FULL, look: 'desk' }), { look: 'terminal' }).film.look, 'terminal');
+  const named = withOptions(baseSpec({ ...FULL, look: 'desk' }), { look: 'studio' });
+  assert.equal(named.film.look, 'studio');
+  assert.ok(named.notes.includes(STUDIO_NOTE));
+  assert.equal(named.notes.some((n) => /is experimental: pass/.test(n)), false);
+});
+
+test('a film in keynote or desk by --look keeps its form and has no experimental note', () => {
+  for (const look of ['keynote', 'desk']) {
+    const { film, notes } = withOptions(STUDIO_FULL, { look });
+    assert.equal(film.look, look);
+    assert.equal(walks(film)[0].frame, 'window', look);
+    assert.equal(notes.some((n) => /is experimental/.test(n)), false, look);
+  }
+});
+
+test('a demo.json look outside the film looks (a stills look) draws the film in studio and says the look draws no walk', () => {
+  for (const look of ['cosmos', 'ledger', 'poster']) {
+    const { film, notes } = draft(baseSpec({ ...FULL, look }));
+    assert.equal(film.look, 'studio', look);
+    assert.equal(walks(film)[0].frame, 'bleed', look);
+    assert.ok(notes.includes(`look "${look}" draws no walk: the film uses studio`), notes.join('|'));
+    assert.ok(notes.includes(STUDIO_NOTE), 'the film is a studio film');
+  }
+  assert.equal(draft(STUDIO_FULL).notes.some((n) => /draws no walk/.test(n)), false);
+});
+
+test('with no --look and no demo.json look, the audience recommends: executive midnight, developer terminal, social spark, with the experimental note', () => {
+  for (const [who, look] of [['executive', 'midnight'], ['developer', 'terminal'], ['social', 'spark']]) {
+    const { film, notes } = draft(audience(who));
+    assert.equal(film.look, look, who);
+    assert.ok(notes.includes(experimental(look)), notes.join('|'));
+    assert.equal(film.shots.filter((s) => s.show === 'walk')[0].frame, 'bleed', who);
+  }
+});
+
+test('end-user and buyer, and a brief with no audience, draft the same bytes as no brief at all (the pinned studio film)', () => {
+  const same = [STUDIO_FULL, audience('end-user'), audience('buyer'), baseSpec({ ...STUDIO_FULL, brief: { audience: { where: 'website' } } })].map((spec) => digest(draft(spec)));
+  assert.deepEqual(same, Array(4).fill(PINNED.studio));
+});
+
+test('the recommendation yields to --look, and to a look demo.json names', () => {
+  assert.equal(withOptions(audience('executive'), { look: 'desk' }).film.look, 'desk');
+  assert.equal(draft(audience('executive', baseSpec({ ...FULL, look: 'keynote' }))).film.look, 'keynote');
+  assert.equal(draft(audience('social', baseSpec({ ...FULL, look: 'studio' }))).film.look, 'studio');
+});

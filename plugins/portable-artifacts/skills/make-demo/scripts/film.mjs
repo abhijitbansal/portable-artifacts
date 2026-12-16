@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// node scripts/film.mjs <demo.json> --take take-<n> [--promo [--format 9:16|16:9] [--uses <id>[,<id>]]] [--out <file>] [--json]
+// node scripts/film.mjs <demo.json> --take take-<n> [--promo [--format 9:16|16:9] [--uses <id>[,<id>]]] [--look <name>] [--out <file>] [--json]
 // Writes the draft film, by fixed rules and with no model, from demo.json, scout/scout.json and one take: <demo>/film.json by default. With --promo it
 // writes the promo instead (scripts/lib/promo-draft.mjs, references/promo.md): <demo>/promo.json, 9:16 unless --format says 16:9, from one use
-// case (the first story's, else the first that has a step with a box on screen) or from the one or two --uses names. --format and --uses without --promo, and a format of another name, are usage. It
+// case (the first story's, else the first that has a step with a box on screen) or from the one or two --uses names. --format and --uses without --promo, and a format of another name, are usage.
+// --look names the art direction: the film takes the film looks, a 16:9 promo any look, a 9:16 promo the stills looks (scripts/lib/schema.mjs `looksFor`); another name is usage and the message names the list. Without
+// it the look is demo.json's, else the one the brief's audience suggests, else the default (studio for a film and a 16:9 promo, keynote at 9:16). It
 // refuses a take of another plan (the plan's hash is recomputed from demo.json and scout.json), never overwrites a file (the agent may
 // have edited it) and never writes outside the demo folder. It prints the path, the shots, every note, the make-motion command to run and the target line (scripts/lib/length.mjs:
 // the brief's length; a one-use-case promo the teaser tier; a promo of two use cases the brief's length, else none; beside an estimate of the draft; also `target` in --json) and then the word notes
@@ -15,15 +17,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UsageError, parseCli, exitUsage } from '../shared/cli.mjs';
-import { escapeJsonInvisible } from '../shared/agent-text.mjs';
+import { agentJson, escapeJsonInvisible } from '../shared/agent-text.mjs';
 import { quoteArg } from '../shared/doctor.mjs';
 import { preflight } from '../shared/preflight.mjs';
 import { exitInternal } from './lib/internal-error.mjs';
+import { looksFor } from './lib/schema.mjs'; // plain data: it loads no ajv
 
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'node scripts/film.mjs <demo.json> --take take-<n> [--promo [--format 9:16|16:9] [--uses <id>[,<id>]]] [--out <file>] [--json]';
-const OPTIONS = { take: { type: 'string' }, promo: { type: 'boolean' }, format: { type: 'string' }, uses: { type: 'string' }, out: { type: 'string' }, json: { type: 'boolean' } };
+const USAGE = 'node scripts/film.mjs <demo.json> --take take-<n> [--promo [--format 9:16|16:9] [--uses <id>[,<id>]]] [--look <name>] [--out <file>] [--json]';
+const OPTIONS = { take: { type: 'string' }, promo: { type: 'boolean' }, format: { type: 'string' }, uses: { type: 'string' }, look: { type: 'string' }, out: { type: 'string' }, json: { type: 'boolean' } };
 const FORMATS = ['9:16', '16:9'];
+const LOOK_ECHO_MAX = 40;
 const say = (line) => process.stdout.write(`${line}\n`);
 
 // `words` are the word notes (scripts/lib/word-checks.mjs). In --json they join `notes`; as text they print after the target line.
@@ -96,8 +100,8 @@ async function film(file, values) {
     const take = readDemoTake(dir, values.take);
     const promo = values.promo === true;
     const drafted = promo
-      ? (await import('./lib/promo-draft.mjs')).draftPromo({ spec, rows, scout, take }, { format: values.format, uses: values.uses?.split(',') })
-      : (await import('./lib/film-draft.mjs')).draftFilm({ spec, rows, scout, take });
+      ? (await import('./lib/promo-draft.mjs')).draftPromo({ spec, rows, scout, take }, { format: values.format, uses: values.uses?.split(','), look: values.look })
+      : (await import('./lib/film-draft.mjs')).draftFilm({ spec, rows, scout, take }, { look: values.look });
     const target = outPath(dir, values.out, path.join(dir, promo ? 'promo.json' : 'film.json'));
     besideDemo(dir, target); // a shot's `src` is the take folder's name, relative to the folder that holds the file
     fs.writeFileSync(target, `${escapeJsonInvisible(JSON.stringify(drafted.film, null, 2))}\n`, { flag: 'wx' });
@@ -125,6 +129,12 @@ try {
     if (values[name] !== undefined && values.promo !== true) throw new UsageError(`--${name} needs --promo; usage: ${USAGE}`);
   }
   if (values.format !== undefined && !FORMATS.includes(values.format)) throw new UsageError(`--format is ${FORMATS.join(' or ')}; usage: ${USAGE}`);
+  if (values.look !== undefined) {
+    const promo = values.promo === true;
+    const choices = looksFor({ promo, format: values.format });
+    const form = promo ? `a ${values.format ?? FORMATS[0]} promo` : 'a film';
+    if (!choices.includes(values.look)) throw new UsageError(`--look ${agentJson(values.look, { max: LOOK_ECHO_MAX })} is not a look for ${form}; use ${choices.join(', ')}; usage: ${USAGE}`);
+  }
   if (preflight(SKILL_ROOT, { argv })) await film(positionals[0], values);
 } catch (e) {
   if (e instanceof UsageError || e?.name === 'SiblingError') exitUsage(e, { json });

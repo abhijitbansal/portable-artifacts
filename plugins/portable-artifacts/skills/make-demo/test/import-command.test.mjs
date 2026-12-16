@@ -298,6 +298,27 @@ test('a film make-motion refuses (look "nope") exits 1, names film.json and the 
   assert.ok(fs.existsSync(film));
 });
 
+test('--look draws the film in that look, over the cut list\'s own, and make-motion accepts it; the cut list copy is as checked', T, async () => {
+  const { dir, file } = setup({ look: 'desk' });
+  const r = await run([file, '--look', 'ledger']);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const out = path.join(dir, 'import-1');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'film.json'), 'utf8')).look, 'ledger');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'cuts.json'), 'utf8')).look, 'desk', 'cuts.json is the cut list as checked, not the flag');
+  const plain = setup();
+  const p = await run([plain.file]);
+  assert.equal(p.code, 0, p.stdout + p.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(plain.dir, 'import-1', 'film.json'), 'utf8')).look, 'keynote', 'no flag, no cut-list look: keynote as before');
+});
+
+test('--look with a name outside the stills looks exits 2 before any folder is made', T, async () => {
+  const { dir, file } = setup();
+  const r = await run([file, '--look', 'studio']);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /keynote, desk, cosmos, ledger, poster, midnight, terminal, spark/);
+  assert.deepEqual(importFolders(dir), []);
+});
+
 test('a missing ffmpeg and ffprobe is usage (exit 2), before any check probes the recording, and no folder is made', T, async () => {
   const { dir, file } = setup();
   const empty = fs.mkdtempSync(path.join(root, 'empty-'));

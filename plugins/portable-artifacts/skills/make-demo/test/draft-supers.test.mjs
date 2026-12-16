@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { takesSupers, holdSeconds, hookSuper, chapterChip, noSupersNote, hasPlaceableWords, fitsSuper, walkSupers, SUPER_MAX } from '../scripts/lib/draft-supers.mjs';
 
-test('the walk takes supers in studio only; screen and media in desk, cosmos, ledger, poster and keynote; pop, marker and unknown looks in none', () => {
-  assert.equal(takesSupers('studio', 'walk'), true);
+test('the walk takes supers in studio, midnight, terminal and spark; screen and media in the stills looks and those three; pop, marker and unknown looks in none', () => {
+  for (const look of ['studio', 'midnight', 'terminal', 'spark']) assert.equal(takesSupers(look, 'walk'), true, `walk ${look}`);
   for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster', 'pop', 'marker']) assert.equal(takesSupers(look, 'walk'), false, `walk ${look}`);
   for (const kind of ['screen', 'media']) {
-    for (const look of ['desk', 'cosmos', 'ledger', 'poster', 'keynote']) assert.equal(takesSupers(look, kind), true, `${kind} ${look}`);
+    for (const look of ['desk', 'cosmos', 'ledger', 'poster', 'keynote', 'midnight', 'terminal', 'spark']) assert.equal(takesSupers(look, kind), true, `${kind} ${look}`);
     for (const look of ['studio', 'pop', 'marker', 'nope']) assert.equal(takesSupers(look, kind), false, `${kind} ${look}`);
   }
   assert.equal(takesSupers('studio', 'statement'), false, 'a kind with no supers');

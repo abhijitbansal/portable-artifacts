@@ -47,6 +47,10 @@ never makes a take stale. Skip any the user already answered. Each is optional.
   film: a camera that pushes to each step, a spot on one of them, and the words as supers on the product. `midnight`, `terminal`
   and `spark` draw the same way in their own type and colour. `keynote` and `desk` keep the window frame, the use case title
   and the lift, with no supers. Recommend by audience (`references/brief.md`).
+  `film.mjs --look <name>` drafts the film in a look without editing `demo.json`; it takes the six film looks, and another name
+  (`cosmos`, `ledger` and `poster` draw no walk) exits 2 with the list. With no `--look` and no `look` in `demo.json`, a brief
+  whose `audience.who` is `executive`, `developer` or `social` drafts `midnight`, `terminal` or `spark`; any other audience drafts
+  `studio`. Those three are experimental and the draft says so in a note.
 
 Draft three openings and recommend one, with the reason. Give each as a hook and its facts. Then write the user's choice into
 `demo.json` and run `validate.mjs`.
@@ -68,7 +72,9 @@ steps in each walk shot, every note, and the make-motion command to run next. Ad
 
 What it writes, with no model:
 
-- A film, 16:9, in the look of `demo.json` (default `studio`, experimental: the draft says so in a note). The accent is
+- A film, 16:9, in the look of `--look`, else of `demo.json`, else the brief's audience (see the look above), else `studio`. `studio`, `midnight`, `terminal` and `spark` are
+  experimental: the draft says so in a note (`look "midnight" is experimental: pass --look studio for the listed look`). A `look` in `demo.json` that draws no walk
+  (`cosmos`, `ledger`, `poster`) gives the studio film and the note `look "<name>" draws no walk: the film uses studio`. The accent is
   `brand.accent`. A made voice (`af_heart`) reads each shot's `say`, over a music bed (`drift`, or `pulse` when the brief's
   `where` is `social`).
 - One `walk` shot per use case that has a finished step, named `uc-<use case id>`. Its `src` is the take folder and its `steps` the
@@ -76,7 +82,7 @@ What it writes, with no model:
 - The words come from `brief.lines`: a step's `say` is its sentence, and its `super` a `beside` label on that step (`lower` when
   the take has no box for the step: a page load has none, and `beside` needs one). A step with
   no line gets a placeholder built from the control name (`Click Pricing.`), and `film.mjs` notes it.
-- In `studio` (the default) and the other walk looks, the film opens on the product, not on a card. The hook is a silent
+- In `studio` (the default) and the other studio-family looks (`midnight`, `terminal`, `spark`), the film opens on the product, not on a card. The hook is a silent
   `lower` super on the first step, so the voice says something else about that step. Each use case's walk shot carries a corner
   `chip` (`2 of 3 · Search`) in place of a chapter card. A fact with a `step` is a `beside` super on that step; a fact without one
   stays a short number or statement shot, and so does one whose text (`<value> <text>`) is over 42 characters, or whose step has
@@ -165,7 +171,7 @@ The first checks the film without a browser. The second checks, reviews each sho
 MP4 to `<demo>/film.mp4` (the report's `output` names it). Run one headless browser at a time. Fix each `mechanical` finding at its `path` and run again.
 Read make-motion's `SKILL.md` for the report and `references/walk.md` for the walk shot.
 
-What a finding means for a draft film:
+What a finding means for a draft film ("Studio only" below means the studio family: `studio`, `midnight`, `terminal`, `spark`):
 
 | Message | What to do |
 |---|---|

@@ -2,6 +2,7 @@
 // the notes, and make-motion's own validation of the written film (made clips and a made still in a temp folder).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { draftRecordingFilm, FIT_ASPECT_TOLERANCE, STILL_FRAME } from '../scripts/lib/recording-draft.mjs';
 import { parseCues } from '../scripts/lib/recording-words.mjs';
 import { partOf } from '../scripts/lib/promo-part.mjs';
+import { STILLS_LOOKS } from '../scripts/lib/schema.mjs';
 import { siblingDir } from '../scripts/lib/siblings.mjs';
 import { makeClip } from './helpers/make-clip.mjs';
 
@@ -232,6 +234,34 @@ test('the inputs are not changed', () => {
   assert.equal(JSON.stringify({ CUTS, CLIPS, STILLS }), before);
 });
 
+// ---- looks: the draft takes any of the stills looks, from the cut list or from `--look` (a `look` option); no flag and no cut-list look is keynote, as it was ----
+
+// Pinned from the draft before the look option existed (CUTS, PROBE, CLIPS, STILLS and no cues).
+const PINNED_DRAFT = '0ca19cd53569cfaf22518458ffe75ca4999663337c38a0cc7046bdff9a62b453';
+
+test('with no look the draft is byte for byte what it was', () => {
+  assert.equal(crypto.createHash('sha256').update(JSON.stringify(draft())).digest('hex'), PINNED_DRAFT);
+});
+
+test('each stills look draws the recording; the option wins over the cut list, and the titles stay supers because every one takes them on a clip', () => {
+  for (const look of STILLS_LOOKS) {
+    for (const drawn of [draft({ cuts: { ...CUTS, look } }), draft({ look }), draft({ cuts: { ...CUTS, look: 'desk' }, look })]) {
+      assert.equal(drawn.film.look, look);
+      assert.deepEqual(ids(drawn.film), ['range-1-1', 'zoom-1', 'range-1-2', 'range-2-1', 'close'], look);
+      assert.deepEqual(drawn.film.shots[0].supers.map((s) => s.place), ['lower', 'chip'], look);
+      assert.equal(drawn.notes.some((n) => /takes no supers/.test(n)), false, look);
+    }
+  }
+});
+
+test('the three new looks add the experimental note naming keynote as the listed look; the other stills looks add none', () => {
+  for (const look of ['midnight', 'terminal', 'spark']) {
+    assert.ok(draft({ look }).notes.includes(`look "${look}" is experimental: pass --look keynote for the listed look`), look);
+    assert.ok(draft({ cuts: { ...CUTS, look } }).notes.includes(`look "${look}" is experimental: pass --look keynote for the listed look`), look);
+  }
+  for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster']) assert.equal(draft({ look }).notes.some((n) => /is experimental/.test(n)), false, look);
+});
+
 // ---- make-motion's own validation: --outline validates the film (the files it names included) and builds the timeline in Node alone. ----
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-draft-'));
@@ -276,4 +306,16 @@ test('make-motion accepts a silent film with the pulse bed', { timeout: 300000 }
   const ok = await run(file);
   assert.equal(ok.code, 0, ok.stdout + ok.stderr);
   assert.deepEqual(film.music, { bed: 'pulse' });
+});
+
+test('make-motion accepts the recording film in every stills look: titles as supers on a clip, captions, a zoom still and a muted range', { timeout: 300000 }, async () => {
+  for (const look of STILLS_LOOKS) {
+    const { film } = draft({ look, cues: [cueOf(2.5, 5, 'drag it'), cueOf(21, 23, 'muted words')] });
+    assert.equal(film.look, look);
+    assert.ok(film.shots.some((s) => s.supers !== undefined), `${look}: a title rides on a clip`);
+    const file = path.join(root, `look-${look}.json`);
+    fs.writeFileSync(file, JSON.stringify(film));
+    const ok = await run(file);
+    assert.equal(ok.code, 0, `${look}: ${ok.stdout}${ok.stderr}`);
+  }
 });

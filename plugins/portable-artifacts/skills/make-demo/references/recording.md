@@ -51,7 +51,7 @@ For a `third-party` site, the titles and the closing card are your own words, wi
    step 6 of the section above shows.
 2. **Write `cuts.json`** in a folder of its own, from the user's words. For a zoom box, open a frame and locate the control with make-motion's
    `locate.mjs`, or read it off the frame; the box is in pixels of the picture as shown.
-3. **Import.** `node <skill-dir>/scripts/import.mjs <folder>/cuts.json`. It writes a new `import-<n>/` beside the cut list (the clips, the stills, a copy of the checked cut list as `cuts.json`, and `film.json`),
+3. **Import.** `node <skill-dir>/scripts/import.mjs <folder>/cuts.json [--look <name>]`. `--look` picks the film's look without editing the cut list (the eight looks of the `look` row below; another name exits 2 and the message lists them, and it has no meaning with `--scenes` or `--compare`). It writes a new `import-<n>/` beside the cut list (the clips, the stills, a copy of the checked cut list as `cuts.json`, and `film.json`),
    has make-motion check the film as written (exit 1 naming `film.json` and its first problem when it refuses), and prints the make-motion
    command to run next. Render it as any film, with `make.mjs <folder>/import-<n>/film.json --json`, and read the findings.
 4. **Compare**, if the user wants to see the recording against the film.
@@ -87,7 +87,7 @@ The schema is closed: an unknown field is refused. A number is refused with its 
 | `zooms` | 0 to 8. `at` is a time inside a range with at least 1 s to spare on each side, at least 1 s from another zoom. `box` is `[x, y, width, height]` in pixels of the picture as shown (a phone recording turned 90 degrees has its sides swapped). `hold` is 1 to 5 s, 2.5 by default. |
 | `words` | A `.srt` or `.vtt` file (at most 1 MiB, 5000 cues). A shot takes as its caption the cue that covers the shot's midpoint. |
 | `title`, `end` | The film's title (a `chip` super on the first clip, or an opening card when it cannot be), and the closing card (`say`, with optional `ask` and `mark`). Both optional. |
-| `look`, `format` | The film's look (`keynote` by default) and format. The default format follows the recording: 16:9 for a wide one, 9:16 for a tall one. A format against the recording's shape is refused: make-motion crops the clip to a slice of it. |
+| `look`, `format` | The film's look (`keynote` by default; `keynote`, `desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` or `spark`, and `--look <name>` on the import command wins over this field; the last three are experimental and the import notes it) and format. The default format follows the recording: 16:9 for a wide one, 9:16 for a tall one. A format against the recording's shape is refused: make-motion crops the clip to a slice of it. |
 
 ## What the film is
 
@@ -96,7 +96,7 @@ The schema is closed: an unknown field is refused. A number is refused with its 
 - Titles ride on the recording. A range's `title` is a `lower` super and the film's `title` a `chip` super, both on the first clip of the film or range, starting 0.4 s in
   and shown for `max(1.5, characters / 20 + 0.5)` seconds (make-motion never stretches a clip, so the super must end before it does). A title stays a
   card, with a note, when it is over 42 characters, when its clip is too short (the first clip must play longer than 0.4 s plus that time), when a still comes
-  before the clip, or when the look takes no supers on a clip (`keynote`, `desk`, `cosmos`, `ledger` and `poster` do; `look "<name>" takes no supers: the words stay on cards`).
+  before the clip, or when the look takes no supers on a clip (`keynote`, `desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` and `spark` do; `look "<name>" takes no supers: the words stay on cards`).
 - A zoom is a still of the frame at `at`, zoomed on the box, held for `hold` seconds. The picture holds, so **the sound breaks there**, and the clip
   resumes after. Each zoom is noted.
 - No voice. The `pulse` bed always plays; where a kept range has its own sound, make-motion lowers the bed under that sound (it ducks

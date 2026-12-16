@@ -1,12 +1,12 @@
 // The draft film, by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // It writes a make-motion film (version 2) with a made voice and a music bed: an opening (a statement, then a statement or number per fact), one `walk` shot per use case with
-// one sentence per finished step, and a closing `end` card. In a look whose walk takes supers (studio) the words ride on the walk instead of cards
+// one sentence per finished step, and a closing `end` card. In a look whose walk takes supers (the studio family: studio, midnight, terminal, spark) the words ride on the walk instead of cards
 // (draft-supers.mjs): the hook, a `<n> of <N> · <title>` chip on each use case's first step, a fact with a `step`, and each written `brief.lines[step].super`;
 // a hook over 42 characters and a fact that cannot ride keep their cards. A step's sentence is its written `say` from `brief.lines` (`lineOf`), else the
 // placeholder; the words from the page (control names, typed values) pass through `sayLine`, so they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
 // fields (a step, origins, session, brand) changed after the take gives another hash and is refused.
 import { lineOf, sayable, sentenceCount } from './say-line.mjs';
-import { FILM_LOOK, STUDIO_NOTE } from './schema.mjs';
+import { FILM_LOOK, FILM_LOOKS, isStudioFamily, lookNote, recommendedLook } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
@@ -186,11 +186,12 @@ function studioWords({ spec, walked, drawn }) {
  * number from 1 in the shot's say (the film file is not marked; `wordNotes` reads this list).
  * Throws a Refused (with { path, message } errors) for a take of another plan, a take step the plan lacks, or a fact from a page scout did not read.
  */
-export function draftFilm({ spec, rows, scout, take }) {
+export function draftFilm({ spec, rows, scout, take }, { look: asked } = {}) {
   const errors = problems({ spec, rows, scout, take });
   if (errors.length > 0) throw new Refused(errors);
-  const look = spec.look ?? FILM_LOOK;
-  const isStudio = look === 'studio';
+  const wanted = asked ?? spec.look ?? recommendedLook(spec) ?? FILM_LOOK; // `--look`, then demo.json's look, then the audience's look
+  const look = FILM_LOOKS.includes(wanted) ? wanted : FILM_LOOK; // a look that draws no walk (a stills look) gives the studio film
+  const isStudio = isStudioFamily(look);
   const onProduct = takesSupers(look, 'walk'); // the hook, chapters, facts and written supers ride on the walk; else they stay cards
   const drawn = new Set(take.steps.filter((s) => isDrawn(s.box, take.viewport)).map((s) => s.id));
   const hook = onProduct ? hookSuper(spec.opening?.hook) : undefined;
@@ -209,7 +210,9 @@ export function draftFilm({ spec, rows, scout, take }) {
   const notes = [...walked.left, ...skippedNotes(take), ...walked.notes, ...words.notes];
   if (onProduct && spec.opening !== undefined && hook === undefined) notes.push(HOOK_NOTE);
   if (!onProduct && hasPlaceableWords(spec)) notes.push(noSupersNote(look));
-  if (isStudio) notes.push(STUDIO_NOTE);
+  if (look !== wanted) notes.push(`look "${wanted}" draws no walk: the film uses ${FILM_LOOK}`);
+  const note = lookNote(look);
+  if (note !== null) notes.push(note);
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the film plays the steps it finished`);
   if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the film has no closing card');
   const placeholders = walked.placeholders.map((p) => ({ ...p, shot: p.shot + opening.length }));

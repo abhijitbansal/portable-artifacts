@@ -14,7 +14,7 @@ not listed here is an error. A worked file is in `examples/walkthrough.demo.json
 | `session` | string | `^[a-z0-9][a-z0-9-]{0,40}$`; the name of a saved sign-in |
 | `pages` | up to 5 strings | addresses or paths scout also opens, each on an allowed origin |
 | `useCases` | 1 to 5 | `{ id, title, goal?, steps }` |
-| `look` | `studio`, `keynote` or `desk` | the look of the film. Default `studio` for the 16:9 film and promo (experimental), `keynote` for the stills, applied where it is read. A word field (see below) |
+| `look` | `studio`, `keynote`, `desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` or `spark` | the look of the film. A film takes `studio`, `keynote`, `desk`, `midnight`, `terminal` or `spark` (another gives the studio film and a note); the stills promo takes `keynote`, `desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` or `spark`. Default `studio` for the 16:9 film and promo (experimental), `keynote` for the stills, applied where it is read; with none named, `brief.audience.who` suggests one (brief.md). `film.mjs --look` wins over this field. A word field (see below) |
 | `opening` | `{ hook, facts? }` | the start of the film. `hook` is 1 to 120 characters. `facts` is 1 to 3 entries of `{ text, value?, from, step? }`: `text` is 1 to 80 characters, `value` is a number, `from` is `user` or an `http` or `https` address, `step` is the id of the step the fact is about. A word field |
 | `ending` | `{ ask, say? }` | the end of the film. `ask` is 1 to 60 characters, `say` is 1 to 120. A word field |
 | `brand` | `{ name?, accent? }` | at least one key. `name` is 1 to 40 characters. `accent` is `#` and six lower-case hex digits, such as `#1f6feb`. The user approves it on the click plan, so the plan hash binds it |

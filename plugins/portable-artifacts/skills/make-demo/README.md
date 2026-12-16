@@ -22,7 +22,9 @@ any agent that can run shell commands.
 - **A draft film**: `film.mjs` writes a make-motion film from the take, with no model: by default a studio film (experimental
   look) with one full-frame walk shot per use case, the hook, the opening's facts and a chapter chip as supers on the page, a
   camera that pushes to each step, a spot on one step, a made voice, captions and sound, and one sentence per step. A named `keynote` or `desk` look keeps the whole page in view with a
-  lift on one step. The sentences are placeholders for the agent to rewrite.
+  lift on one step. `--look <name>` picks the look (`film.mjs` for a film or a promo, `import.mjs` for a recording); `midnight`, `terminal` and `spark` are
+  experimental looks drawn as studio is, and with no `--look` the brief's audience suggests one (`executive` `midnight`, `developer` `terminal`,
+  `social` `spark`). A stills promo or a recording import also takes `cosmos`, `ledger` and `poster`. The sentences are placeholders for the agent to rewrite.
 - **A guide**: `guide.mjs` writes a make-explainer spec from the take and the rendered MP4; `build.mjs` of make-explainer builds it.
 - **Signed in**: treated like any other demo. Nothing is hidden, so the agent views the take's frames, the film's sheets, the MP4
   and the guide, and may hand them to a reviewer agent. Blur or cut anything private in your own editor.

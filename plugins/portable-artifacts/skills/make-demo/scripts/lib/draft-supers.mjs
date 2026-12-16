@@ -4,13 +4,14 @@
 import { plainSay } from './say-markup.mjs';
 import { cutAtWord } from './film-end.mjs';
 import { superOf } from './say-line.mjs';
+import { STILLS_LOOKS, STUDIO_FAMILY } from './schema.mjs';
 
 export const SUPER_MAX = 42; // make-motion's text cap on a super
 export const SUPERS_MAX = 8; // and its cap on the supers of one shot
-const STILL_LOOKS = ['desk', 'cosmos', 'ledger', 'poster', 'keynote']; // the looks that carry `kinds.screen.supers` and `kinds.media.supers`
-// Which looks take supers on which kind of shot (make-motion's look data: `studio` on its walk, the five above on screen and media; `pop` and
-// `marker` on none). A later task widens the looks a draft may pick: widen this table with them.
-const LOOKS_BY_KIND = { walk: ['studio'], screen: STILL_LOOKS, media: STILL_LOOKS };
+// Which looks take supers on which kind of shot (make-motion's look data: the studio family on its walk; every stills look, `midnight`, `terminal` and
+// `spark` included, on `kinds.screen.supers` and `kinds.media.supers`; `pop`, `marker` and the film's `studio` on screen and media none). A draft emits supers only
+// where this table says so. Widen it with the looks a draft may pick (schema.mjs).
+const LOOKS_BY_KIND = { walk: STUDIO_FAMILY, screen: STILLS_LOOKS, media: STILLS_LOOKS };
 const CHIP_SEPARATOR = '·';
 const HOLD_MIN = 1.5; // s: make-motion's hold of a super is max(1.5, characters / 20 + 0.5)
 const CHARS_PER_SECOND = 20;

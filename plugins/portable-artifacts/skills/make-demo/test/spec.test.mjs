@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSpec, validateSpec, originsOf } from '../scripts/lib/spec.mjs';
-import { ID_PATTERN, AUDIENCES, PLACES, LENGTH_TIERS } from '../scripts/lib/schema.mjs';
+import {
+  ID_PATTERN, AUDIENCES, PLACES, LENGTH_TIERS, LOOKS, FILM_LOOKS, STILLS_LOOKS, isStudioFamily, recommendedLook, looksFor, stillsLook, lookNote, experimentalNote, STUDIO_NOTE,
+} from '../scripts/lib/schema.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { siblingDir, SiblingError, siblingScript } from '../scripts/lib/siblings.mjs';
 
@@ -239,10 +241,53 @@ test('the example carries opening, ending and brand, names no look or viewport (
   assert.deepEqual(validateSpec(spec), { ok: true, errors: [] });
 });
 
-test('look is keynote, desk or studio', () => {
-  for (const look of ['keynote', 'desk', 'studio']) assert.deepEqual(errorsOf({ ...example(), look }), [], look);
+test('look is any of the film and stills looks; pop, marker and a number are refused', () => {
+  for (const look of ['keynote', 'desk', 'studio', 'cosmos', 'ledger', 'poster', 'midnight', 'terminal', 'spark']) assert.deepEqual(errorsOf({ ...example(), look }), [], look);
   failsAt({ ...example(), look: 'pop' }, 'look');
+  failsAt({ ...example(), look: 'marker' }, 'look');
   failsAt({ ...example(), look: 7 }, 'look');
+});
+
+test('the film takes six looks and the stills promo and the recording eight; LOOKS is their union', () => {
+  assert.deepEqual(FILM_LOOKS, ['studio', 'keynote', 'desk', 'midnight', 'terminal', 'spark']);
+  assert.deepEqual(STILLS_LOOKS, ['keynote', 'desk', 'cosmos', 'ledger', 'poster', 'midnight', 'terminal', 'spark']);
+  assert.deepEqual([...LOOKS].sort(), [...new Set([...FILM_LOOKS, ...STILLS_LOOKS])].sort());
+  assert.equal(LOOKS.length, 9);
+});
+
+test('the studio family is studio and the three new looks, which draw a walk the way studio does', () => {
+  for (const look of ['studio', 'midnight', 'terminal', 'spark']) assert.equal(isStudioFamily(look), true, look);
+  for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster', 'pop', undefined]) assert.equal(isStudioFamily(look), false, String(look));
+});
+
+test('the audience recommends a look only for executive, developer and social; every other spec recommends none', () => {
+  const withWho = (who) => ({ brief: { audience: { who } } });
+  assert.equal(recommendedLook(withWho('executive')), 'midnight');
+  assert.equal(recommendedLook(withWho('developer')), 'terminal');
+  assert.equal(recommendedLook(withWho('social')), 'spark');
+  for (const spec of [withWho('end-user'), withWho('buyer'), {}, { brief: {} }, { brief: { audience: { where: 'social' } } }]) assert.equal(recommendedLook(spec), undefined, JSON.stringify(spec));
+  for (const who of AUDIENCES) assert.ok(['midnight', 'terminal', 'spark', undefined].includes(recommendedLook(withWho(who))), who);
+});
+
+test('--look takes the film looks for a film, every look for a 16:9 promo (a walk or stills) and the stills looks for a 9:16 promo', () => {
+  assert.deepEqual(looksFor({ promo: false }), FILM_LOOKS);
+  assert.deepEqual(looksFor({ promo: false, format: '9:16' }), FILM_LOOKS, 'a film has no format flag');
+  assert.deepEqual(looksFor({ promo: true, format: '16:9' }), LOOKS);
+  assert.deepEqual(looksFor({ promo: true, format: '9:16' }), STILLS_LOOKS);
+  assert.deepEqual(looksFor({ promo: true }), STILLS_LOOKS, '9:16 is the promo default');
+});
+
+test('stillsLook is the look when stills draw it, else keynote', () => {
+  for (const look of STILLS_LOOKS) assert.equal(stillsLook({ look }), look, look);
+  for (const look of ['studio', undefined]) assert.equal(stillsLook({ look }), 'keynote', String(look));
+});
+
+test('the look notes: studio keeps its note, the three new looks are experimental and name the look to pass for the listed one', () => {
+  assert.equal(lookNote('studio'), STUDIO_NOTE);
+  assert.equal(lookNote('midnight'), 'look "midnight" is experimental: pass --look studio for the listed look');
+  assert.equal(experimentalNote('terminal'), 'look "terminal" is experimental: pass --look studio for the listed look');
+  assert.equal(lookNote('spark', 'keynote'), 'look "spark" is experimental: pass --look keynote for the listed look');
+  for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster']) assert.equal(lookNote(look), null, look);
 });
 
 test('opening: a hook of 1 to 120 characters, up to 3 facts, the object closed', () => {

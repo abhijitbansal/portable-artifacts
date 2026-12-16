@@ -5,10 +5,10 @@
 // supers on a clip, keeps a `statement` card and a note: draft-supers.mjs). The values come from the phase 6 plan, Task 1
 // (probe record): the film's format follows the recording's shape, a clip bleeds only when its aspect is near the film's, and a still shows no frame. Every shot,
 // the first too, takes the hard cut (make-motion accepts "cut" on the first shot).
-//   draftRecordingFilm({ cuts, probe, clips, stills, cues }) -> { film, notes }
-// `clips` is [{ src, from, to, audio }] in range order; `stills` [{ src, at, box: [x, y, w, h] }] in zoom order, the box in the probe's px; `cues` the
+//   draftRecordingFilm({ cuts, probe, clips, stills, cues, look }) -> { film, notes }
+// `look` is `--look` (one of the stills looks, checked by import.mjs); it wins over the cut list's `look`, and keynote is the default. `clips` is [{ src, from, to, audio }] in range order; `stills` [{ src, at, box: [x, y, w, h] }] in zoom order, the box in the probe's px; `cues` the
 // parseCues cues. The zoom's region is made here (the box scaled to a 960 px-wide viewport, then the promo's partOf), so a still carries a box, not a region.
-import { DEFAULT_LOOK } from './schema.mjs';
+import { DEFAULT_LOOK, EXPERIMENTAL_LOOKS, experimentalNote } from './schema.mjs';
 import { partOf } from './promo-part.mjs';
 import { noSupersNote, takesSupers, titleOnMedia } from './draft-supers.mjs';
 
@@ -108,15 +108,16 @@ function rangeShots({ k, clip, range, zooms, cues, fit, supersOn }) {
 }
 
 /** -> { film, notes }; see the header. */
-export function draftRecordingFilm({ cuts, probe, clips, stills, cues }) {
+export function draftRecordingFilm({ cuts, probe, clips, stills, cues, look: asked }) {
   const format = formatOf(cuts, probe);
   const fit = clipFit(probe, format);
+  const look = asked ?? cuts.look ?? DEFAULT_LOOK; // `--look`, then the cut list's look
   const notes = [];
   const zooms = (cuts.zooms ?? []).map((zoom, i) => ({ n: i + 1, at: zoom.at, hold: zoom.hold ?? ZOOM_HOLD, still: stills[i], region: regionOf(stills[i].box, probe, format) }));
   const placed = new Map(); // zoom n -> whether its range keeps sound
-  const look = cuts.look ?? DEFAULT_LOOK;
   const supersOn = takesSupers(look, 'media');
   if (!supersOn && (cuts.title !== undefined || cuts.ranges.some((r) => r.title !== undefined))) notes.push(noSupersNote(look));
+  if (EXPERIMENTAL_LOOKS.includes(look)) notes.push(experimentalNote(look, DEFAULT_LOOK)); // the listed look to pass is keynote
   const ranged = cuts.ranges.map((range, i) => {
     const clip = clips[i];
     const here = zooms.filter((z) => z.region !== null && z.at >= clip.from && z.at <= clip.to);

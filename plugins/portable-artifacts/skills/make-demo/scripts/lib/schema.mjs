@@ -19,12 +19,36 @@ export const AUDIENCES = ['end-user', 'buyer', 'executive', 'developer', 'social
 export const PLACES = ['website', 'social', 'sales', 'onboarding'];
 export const LENGTH_TIERS = ['teaser', 'standard', 'tour'];
 
-export const LOOKS = ['keynote', 'desk', 'studio'];
+// The looks a draft may use: the film (a `walk` drawn full-bleed or in a window), and the stills promo and the recording (stills and clips).
+// `midnight`, `terminal` and `spark` are in both, and are drawn as `studio` is: they are the studio family.
+export const FILM_LOOKS = ['studio', 'keynote', 'desk', 'midnight', 'terminal', 'spark'];
+export const STILLS_LOOKS = ['keynote', 'desk', 'cosmos', 'ledger', 'poster', 'midnight', 'terminal', 'spark'];
+export const LOOKS = [...new Set([...FILM_LOOKS, ...STILLS_LOOKS])];
 export const DEFAULT_LOOK = 'keynote'; // the recording draft, the recap and stills
 export const FILM_LOOK = 'studio'; // the 16:9 film draft, when demo.json names no look
-/** The look the recap and stills use: studio is a film look, so a demo.json that names it still gets keynote there. */
-export const stillsLook = (spec) => (spec.look === 'desk' ? 'desk' : 'keynote');
+export const STUDIO_FAMILY = ['studio', 'midnight', 'terminal', 'spark']; // drawn with studio's walk: pushes, a spot, supers, one root cut
+export const EXPERIMENTAL_LOOKS = ['midnight', 'terminal', 'spark']; // registered experimental in make-motion; `studio` has its own note
+/** Whether a draft gives a look studio's walk and words (the one predicate every drafter branches on). */
+export const isStudioFamily = (look) => STUDIO_FAMILY.includes(look);
+/** The look the recap and stills use: a look stills do not draw (studio) still gets keynote there. */
+export const stillsLook = (spec) => (STILLS_LOOKS.includes(spec.look) ? spec.look : DEFAULT_LOOK);
+/** The looks `--look` takes: a film the film looks; a promo at 16:9 every look (the studio family draws a walk, the rest stills); a promo at 9:16 the stills looks. */
+export const looksFor = ({ promo, format = '9:16' }) => {
+  if (!promo) return FILM_LOOKS;
+  return format === '16:9' ? LOOKS : STILLS_LOOKS;
+};
+// The look an audience suits, used only when neither `--look` nor demo.json names one. An end user and a buyer get the form's own default.
+const LOOK_BY_AUDIENCE = new Map([['executive', 'midnight'], ['developer', 'terminal'], ['social', 'spark']]);
+/** The look the brief's audience suggests, or undefined (no brief, no `who`, or an audience the default suits). */
+export const recommendedLook = (spec) => LOOK_BY_AUDIENCE.get(spec.brief?.audience?.who);
 export const STUDIO_NOTE = 'look "studio" is experimental: it is not in make-motion\'s look list and may change';
+/** The note on an experimental look (not studio): `listed` is the look to pass for one make-motion lists, which depends on the form. */
+export const experimentalNote = (look, listed = FILM_LOOK) => `look "${look}" is experimental: pass --look ${listed} for the listed look`;
+/** The note a draft carries for its look: studio's, an experimental look's, or null. */
+export function lookNote(look, listed = FILM_LOOK) {
+  if (look === 'studio') return STUDIO_NOTE;
+  return EXPERIMENTAL_LOOKS.includes(look) ? experimentalNote(look, listed) : null;
+}
 export const ACCENT_PATTERN = '^#[0-9a-f]{6}$';
 
 // 40 characters, as make-motion's take.mjs and walk.mjs accept (a test compares the two): a longer id would pass here and fail at the film.

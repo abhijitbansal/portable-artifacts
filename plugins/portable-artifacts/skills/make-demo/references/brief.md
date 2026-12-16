@@ -48,6 +48,11 @@ What the audience changes. Cohan's rule runs through every row: show the outcome
 | `developer` | The fast path, then the keyboard and the detail | Exact names, short and literal | Most: the command, the shortcut, the setting | `terminal` | Read the docs, install |
 | `social` | The payoff in the first seconds | Plain words a stranger knows | One idea | `spark` | Follow, try, open |
 
+The Look column is what `film.mjs` drafts when no `--look` and no `look` in `demo.json` is given and `brief.audience.who` is set: `end-user` and
+`buyer` draft the default (`studio` for a film and a 16:9 promo, `keynote` for a 9:16 promo), the other three draft `midnight`, `terminal` and `spark`. Those
+three are experimental, so the draft adds `look "<name>" is experimental: pass --look studio for the listed look` (in a stills form, `--look keynote`).
+A recording import has no brief: it takes `--look` or the cut list's `look`.
+
 The music bed follows where the film plays, not who watches. The draft sets `pulse` when `where` is `social` and for every
 promo, and `drift` for `onboarding`, a `tour` and other films. A `social` viewer normally goes with `where: social`. The user
 may name `pulse`, `drift` or `tape` in `film.json`.
@@ -145,9 +150,9 @@ wants: a 9:16 stills promo, or a 16:9 cut, which is the `teaser` film.
 
 ## Looks
 
-Film looks (they draw the walk): `studio`, `keynote`, `desk`, `midnight`, `terminal`, `spark`. Stills promos and recordings add
-`cosmos`, `ledger`, `poster`. Recommend by audience: `end-user` and `buyer` `studio`, `executive` `midnight`, `developer`
-`terminal`, `social` `spark`. The user may name any. `studio` is the default.
+Film looks (they draw the walk): `studio`, `keynote`, `desk`, `midnight`, `terminal`, `spark`. Stills promos and recordings take `keynote`,
+`desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` and `spark`. Recommend by audience: `end-user` and `buyer` `studio`, `executive` `midnight`, `developer`
+`terminal`, `social` `spark`. `midnight`, `terminal` and `spark` are experimental; the user may name any look with `--look <name>` on `film.mjs` (or `import.mjs` for a recording), which wins over `demo.json`'s `look`, which wins over the audience's. `studio` is the default.
 
 ## Then the words
 

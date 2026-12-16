@@ -205,7 +205,29 @@ test('a signed-in take prints no notice; a missing take, a missing --take and a 
   assert.equal(bad.code, 1);
   const help = await run(FILM, ['--help']);
   assert.equal(help.code, 0);
-  assert.match(help.stdout, /usage: node scripts\/film\.mjs <demo\.json> --take take-<n> \[--promo \[--format 9:16\|16:9\] \[--uses <id>\[,<id>\]\]\] \[--out <file>\] \[--json\]/);
+  assert.match(help.stdout, /usage: node scripts\/film\.mjs <demo\.json> --take take-<n> \[--promo \[--format 9:16\|16:9\] \[--uses <id>\[,<id>\]\]\] \[--look <name>\] \[--out <file>\] \[--json\]/);
+});
+
+// ---- --look: the film's art direction (references/walkthrough.md, promo.md) ----------------------------------------------------
+
+test('--look: a film in desk, a 9:16 promo in ledger and a 16:9 promo in desk are drafted in that look and make-motion accepts them; a name the form does not take exits 2', T, async () => {
+  const film = path.join(demo.dir, 'film-desk.json');
+  const f = await run(FILM, [demo.file, '--take', 'take-1', '--look', 'desk', '--out', film]);
+  assert.equal(f.code, 0, f.stdout + f.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(film, 'utf8')).look, 'desk');
+  const stills = path.join(demo.dir, 'promo-ledger.json');
+  const s = await run(FILM, [demo.file, '--take', 'take-1', '--promo', '--look', 'ledger', '--out', stills]);
+  assert.equal(s.code, 0, s.stdout + s.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(stills, 'utf8')).look, 'ledger');
+  const ok = await run(MAKE, [stills, '--outline', '--json']);
+  assert.equal(ok.code, 0, ok.stdout + ok.stderr);
+  const wide = path.join(demo.dir, 'promo-wide-desk.json');
+  const w = await run(FILM, [demo.file, '--take', 'take-1', '--promo', '--format', '16:9', '--look', 'desk', '--out', wide]);
+  assert.equal(w.code, 0, w.stdout + w.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(wide, 'utf8')).look, 'desk');
+  const refused = await run(FILM, [demo.file, '--take', 'take-1', '--look', 'ledger', '--out', path.join(demo.dir, 'never.json')]);
+  assert.equal(refused.code, 2, 'ledger draws no walk: a film does not take it');
+  assert.ok(!fs.existsSync(path.join(demo.dir, 'never.json')));
 });
 
 // ---- --promo: the same command, the promo by rule (references/promo.md) --------------------------------------------------------
