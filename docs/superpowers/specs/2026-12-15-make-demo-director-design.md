@@ -267,11 +267,13 @@ The check's report is `<repo>/.scratch/make-demo-director/builder-check.md`. Fro
   the teaser film. `spark` styles walk at 16:9 and `screen` at 9:16.
 - **The promo is the `teaser` tier**: one use case by default, `--uses` still takes two.
 - **A fact rides on a step** through an optional `step` id on the fact; without one it stays a short number shot.
-- **The professional words** are written by the agent into `film.json`, `promo.json` and `guide.json` as today; `brief` holds
-  only the product line, the audience, the length and the stories. Plan approval does not bind the story: `brief` is a word
-  field, and the plan page shows it for reading.
-- **Signed in is like signed out everywhere**: scout follows links, facts may come from a scouted page, wall reasons keep their
-  text, make-motion's "do not open" notice and its walk.md section go. `take.json` keeps `signedIn` as a plain fact.
+- **The professional words** live in one place, `brief.lines` in `demo.json` (`say` and `super` per step), and the film, the
+  promo and the guide all read them (changed in planning, 2026-12-15: hand edits to three files would drift). Plan approval
+  does not bind the story: `brief` is a word field, and the plan page shows it for reading.
+- **Signed in is like signed out**, with one exception: facts may come from a scouted page, wall reasons keep their text,
+  make-motion's "do not open" notice and its walk.md section go, `take.json` keeps `signedIn` as a plain fact. The exception
+  (ruled after the security review, 2026-12-15): signed in, scout opens only the URL and the named `pages` and follows no
+  links, because a GET link on a live account can change it or end the session. This is safety, not masking.
 - **Callers of the masking code** are listed in the builder-check report (`scout-stepped.mjs:14`, `take-run.mjs:95`,
   `take-act.mjs:88-123`, `plan-rows.mjs:91-156`, `wall.mjs:62`, `spec.mjs:168-174`, `scout-run.mjs:73`, make-motion
   `report.mjs:100`); phase 1 removes each call, not only the module.
