@@ -5,12 +5,12 @@
 // a hook over 42 characters and a fact that cannot ride keep their cards. A step's sentence is its written `say` from `brief.lines` (`lineOf`), else the
 // placeholder; the words from the page (control names, typed values) pass through `sayLine`, so they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
 // fields (a step, origins, session, brand) changed after the take gives another hash and is refused.
-import { lineOf, sentenceCount } from './say-line.mjs';
+import { lineOf, sentenceCount, superOf } from './say-line.mjs';
 import { FILM_LOOK, FILM_LOOKS, isStudioFamily, lookNote, recommendedLook } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
-import { HOOK_NOTE, chapterChip, hookSuper, keptCards, limitSupers, noSupersNote, placeFacts, takesSupers, walkSupers } from './draft-supers.mjs';
+import { HOOK_NOTE, chapterChip, hookSuper, keptCards, leftOutSupersNote, limitSupers, noSupersNote, placeFacts, takesSupers, walkSupers } from './draft-supers.mjs';
 
 const TITLE_MAX = 40;
 const LABEL_MAX = 40;
@@ -200,6 +200,8 @@ export function draftFilm({ spec, rows, scout, take }, { look: asked } = {}) {
   const notes = [...walked.left, ...skippedNotes(take), ...walked.notes, ...words.notes];
   if (onProduct && spec.opening !== undefined && hook === undefined) notes.push(HOOK_NOTE);
   if (!onProduct && keptCards(spec, drawn)) notes.push(noSupersNote(look));
+  const leftOut = onProduct ? 0 : take.steps.filter((s) => superOf(s, { lines: spec.brief?.lines }) !== undefined).length;
+  if (leftOut > 0) notes.push(leftOutSupersNote(look, leftOut));
   if (look !== wanted) notes.push(`look "${wanted}" draws no walk: the film uses ${FILM_LOOK}`);
   const note = lookNote(look);
   if (note !== null) notes.push(note);

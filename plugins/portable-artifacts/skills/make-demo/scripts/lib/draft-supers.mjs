@@ -22,6 +22,9 @@ export const takesSupers = (look, kind) => LOOKS_BY_KIND[kind]?.includes(look) =
 export const noSupersNote = (look) => `look "${look}" takes no supers: the words stay on cards`;
 export const HOOK_NOTE = `hook is over ${SUPER_MAX} characters: it stays a card`;
 
+/** The note for written supers a look with no supers cannot show (they have no card to fall back to); `n` is how many. */
+export const leftOutSupersNote = (look, n) => `look "${look}" takes no supers: ${n === 1 ? '1 written super is' : `${n} written supers are`} left out; use --look studio to show them`;
+
 /** How long make-motion shows a super of this text, in seconds. */
 export const holdSeconds = (text) => Math.max(HOLD_MIN, text.length / CHARS_PER_SECOND + HOLD_PAD);
 

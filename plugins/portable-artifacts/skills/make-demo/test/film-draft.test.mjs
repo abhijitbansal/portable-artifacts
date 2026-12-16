@@ -555,8 +555,23 @@ test('a take with no walk shot keeps the hook card; keynote and desk keep the ca
   assert.equal(bare.notes.some((n) => /takes no supers/.test(n)), false, 'nothing to place: no note');
 });
 
-const NO_SUPERS = /takes no supers/;
+const NO_SUPERS = /takes no supers: the words stay on cards/;
 const noSupersNotes = (look, spec) => draft(baseSpec({ ...spec, look })).notes.filter((n) => NO_SUPERS.test(n));
+const leftOutNotes = (look, spec, over = {}) => draft(baseSpec({ ...spec, look }), over).notes.filter((n) => /written supers? (is|are) left out/.test(n));
+
+test('a written super in a look with no supers on a walk is never silent: one note a draft with the count; none when the look takes it or none is written', () => {
+  const ending = { ending: { ask: 'Try it today' } };
+  const one = { ...ending, brief: { lines: { card: { super: 'Pick one' } } } };
+  const two = { ...ending, brief: { lines: { card: { super: 'Pick one' }, buy: { super: 'Then buy' }, field: { super: '  ' }, gone: { super: 'Not in the take' } } } };
+  for (const look of ['keynote', 'desk']) {
+    assert.deepEqual(leftOutNotes(look, one), [`look "${look}" takes no supers: 1 written super is left out; use --look studio to show them`], look);
+    assert.deepEqual(leftOutNotes(look, two), [`look "${look}" takes no supers: 2 written supers are left out; use --look studio to show them`], look);
+    assert.deepEqual(leftOutNotes(look, ending), [], `${look}: none written`);
+  }
+  for (const look of [undefined, 'midnight']) assert.deepEqual(leftOutNotes(look, two), [], `${look}: the look takes supers`);
+  const unfinished = leftOutNotes('keynote', one, { steps: STEPS.filter((s) => s.id !== 'card') });
+  assert.deepEqual(unfinished, [], 'a step the take did not finish plays nowhere');
+});
 
 test('the no-supers note is printed only for a card the draft kept that a look with supers would have placed: a hook that fits, or a fact on a step on screen', () => {
   const twoUseCases = { ending: { ask: 'Try it today' } }; // two use cases, no opening: no card was kept

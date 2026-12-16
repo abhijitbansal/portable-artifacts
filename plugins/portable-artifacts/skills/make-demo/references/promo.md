@@ -6,7 +6,7 @@ A promo is a short film made from a take by fixed rules. No model is called, and
   pushes to each step, a voice and captions, drawn in that look. All four are experimental.
 - **9:16, or 16:9 with a named `keynote`, `desk`, `cosmos`, `ledger` or `poster`: stills.** One still per step: no cursor and no recorded motion, with the made voice reading a sentence for each still.
   9:16 is the default format of the command, and it stays stills in `keynote` (any of six looks when named at 9:16: `keynote`, `desk`, `cosmos`, `ledger`, `poster`,
-  `spark`; `midnight` and `terminal` have not been drawn tall, so `--look midnight` or `--look terminal` at 9:16 exits 2 naming the six, and a `demo.json` `look` of `studio`, `midnight` or `terminal` falls back to `keynote` there, with a note).
+  `spark`; `midnight` and `terminal` have not been drawn tall, so `--look midnight` or `--look terminal` at 9:16 exits 2 naming the six). A `demo.json` `look` of `studio`, `midnight` or `terminal` in a 9:16 promo is drawn in `keynote` instead, and a note says so.
 
 The look is the `--look` name, else the `look` in `demo.json`, else the one `brief.audience.who` suggests (at 16:9: `executive` `midnight`, `developer` `terminal`, `social` `spark`; at 9:16 only `social` `spark`;
 `end-user`, `buyer`, no audience and, at 9:16, `executive` and `developer` keep the default: studio at 16:9, keynote at 9:16), else the default. `midnight`, `terminal` and `spark` are experimental and the draft adds the note

@@ -99,7 +99,7 @@ What it writes, with no model:
   and the walk shot keeps the window frame and its `title` (the use case title), with the whole page
   in view and no chapter card. These walks have no supers, so the words stay on cards; when a card was kept that a look with supers
   would have placed on the product (a hook of 42 characters or fewer, or a fact with a `step` that has a box on screen), a note says so
-  (`look "keynote" takes no supers: the words stay on cards`). A written `super` has no card in these looks, so it is left out without a note. A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
+  (`look "keynote" takes no supers: the words stay on cards`). A written `super` has no card in these looks, so it is left out, and one note per draft counts them (`look "keynote" takes no supers: 2 written supers are left out; use --look studio to show them`). A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
   step, never on a click; a use case with none of those has no lift. The film has no captions and no sound cues. Seams into and
   out of the product are hard cuts: the first walk shot after an opening and the closing card each carry a `cut`.
 - One sentence per step in `say`. A placeholder is built from the step's verb, control name and value. A control name or typed
