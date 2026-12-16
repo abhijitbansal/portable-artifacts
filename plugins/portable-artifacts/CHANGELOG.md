@@ -6,6 +6,55 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-16
+
+make-demo now asks who watches and how long the film runs before it plans, shows the page as it is in every take, film and guide, and
+puts the words over the product with a sound bed under every draft. make-motion adds `supers` to `screen` and `media` shots and three
+experimental looks, `midnight`, `terminal` and `spark`.
+
+### Behaviour changes to know about
+
+- **make-demo: nothing is covered or masked, signed in or out.** The `mask` field is gone and `demo.json` refuses it with `mask is no
+  longer used: remove it`. Takes, films, guides, the plan page, the digest and `scout.json` show the page as it is, the agent views a
+  signed-in take, film and guide like any other, and make-motion prints no signed-in notice on `--preview`. What stays: signed in, scout
+  opens only the start address and the pages you name in `pages`, and follows no links; a signed-in demo must sit in a git-ignored folder,
+  the whole demo folder; the session file is never opened; no step types into a password field; and a wall still stops a run. A site that
+  writes a session id into its own links or text will show it in `scout.json`, the digest and the plan page, so do not share those.
+- **make-demo: migration.** Remove `mask` from a `demo.json`. A `scout.json` made by an older release is refused for a new plan or take
+  with `this scout was made by an older release: run scout again`. Films, guides and promos of a take you already have still work.
+- **make-demo: the intake always settles the audience and proposes a length.** It asks in two rounds: who watches, where it plays and the
+  action after, before scout; then the stories, a length and a look, after scout. The length is `teaser`, `standard`, `tour` or a number
+  of seconds. The answers go in `brief` in `demo.json`.
+- **make-demo: scout reads what the site says about itself.** Each page's digest has an `about:` block with the description, the hero
+  heading, the navigation, the section headings, the calls to action and the plans, or `about: nothing found`.
+- **make-demo: the plan page opens with "What this demo shows".** It holds the product, the audience, the length and each story. Your
+  approval still binds the steps, not the story.
+- **make-demo: a chosen length is a budget.** `make.mjs` notes a plan over its budget, and `film.mjs` prints the target and an estimate of
+  the draft. A promo shows one use case by default.
+- **make-demo: the words live in `brief.lines`.** Each step has one `say` sentence and an optional `super` label; `validate.mjs` refuses a
+  line of more than one sentence or with an unpaired mark. `film.mjs` notes a placeholder sentence, a super over 7 words and a super that
+  repeats its sentence. The film, the promo and the guide read the same lines.
+- **make-demo: every draft has sound.** A film has a bed (`drift`, or `pulse` when it plays on social), a promo has `pulse`, and the stills promo
+  now has a voice that reads each step's sentence. A recording import keeps the recording's own sound where a range has it and the
+  bed ducks under that sound.
+- **make-motion: `supers` on `walk`, `screen` and `media` shots.** A super is a short label over the product picture, in a `lower`,
+  `chip` or (on a walk) `beside` place. The review gains a `super-covers` note, creative only, for a super that lies over its step's box
+  or a mark of its shot.
+- **make-demo: the drafts put the words over the product.** In studio the hook, the chapter chip, the opening's facts that have a step
+  and a step's written `super` are supers on the walk; a card stays only where a super cannot fit. A film whose cards fill over a tenth of
+  its time gets the note `<n>% of the film has no product on screen; aim for a tenth`.
+- **make-demo: `--look` and three new looks.** `film.mjs --look <name>` and `import.mjs --look <name>` pick the look. A film takes
+  `studio`, `keynote`, `desk`, `midnight`, `terminal` or `spark`; a stills promo or a recording takes `keynote`, `desk`, `cosmos`,
+  `ledger`, `poster`, `midnight`, `terminal` or `spark`; a 16:9 promo takes any of them. With no `--look`, the brief's audience picks one: `executive` `midnight`, `developer`
+  `terminal`, `social` `spark`, and `end-user` or `buyer` the default. `midnight`, `terminal` and `spark` are experimental and the draft
+  says so in a note. `studio` stays experimental.
+
+### Docs
+
+- New `skills/make-demo/references/brief.md` (the intake, the audience and length tables, the stories) and `references/writing.md` (the
+  word rules). `references/limits.md` and the make-demo `SKILL.md` lose their masking rules.
+- `skills/make-motion/references/walk.md` has the supers and the looks built on the studio walk.
+
 ## [2.7.1] - 2026-12-09
 
 make-demo can film a site that turns its browser away, in the user's own browser, when the user says so.
