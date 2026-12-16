@@ -4,6 +4,7 @@
 // into the take's frame names (scripts/v2/prepare/walk.mjs gives `data`). Pure and DOM-free.
 import { track } from '../time/track.mjs';
 import { anchorSeconds } from '../script/anchors.mjs';
+import { scheduleSupers } from './supers-time.mjs';
 
 /** A run of more than this many frames with one name is idle. */
 export const IDLE_RUN = 15;
@@ -86,6 +87,11 @@ export function walkProblems(shot, timing, data) {
       problems.push({ path: `spot[${i}].step`, message: `spot on step ${spot.step}: the take has no box for it` });
     }
   });
+  (shot.supers ?? []).forEach((sup, i) => {
+    if (sup.place === 'beside' && byId.get(sup.step) !== undefined && !hasDrawnBox(byId.get(sup.step).box, data.viewport)) {
+      problems.push({ path: `supers[${i}].step`, message: `beside super on step ${sup.step}: the take has no box for it` });
+    }
+  });
   const sentences = timing.sentences?.length ?? 0;
   if (sentences > 0 && sentences !== shot.steps.length && shot.steps.some((s) => s.at === undefined)) {
     problems.push({ path: 'steps', message: `${stepCount(shot.steps.length)}, ${sentenceCount(sentences)}: give each step a sentence or an at` });
@@ -141,6 +147,7 @@ export function walkPlan(shot, timing, data, { lifts = [], camera = null, spot }
   const anchor = (ref) => secondsOf(ref, shot, timing);
   const studio = camera === null ? null : studioPlanner(camera);
   let until = 0;
+  const done = []; // the steps planned so far, for the supers' schedule
   const steps = shot.steps.map((ref, i) => {
     const take = byId.get(ref.id);
     if (take === undefined) throw new RangeError(`steps[${i}].id: "${ref.id}" is not a step of the take`);
@@ -150,9 +157,13 @@ export function walkPlan(shot, timing, data, { lifts = [], camera = null, spot }
     const placed = studio === null ? { start: Math.max(wanted, until) } : studio.place(ref, Math.max(wanted, until), lead);
     const { start } = placed;
     const end = start + kept.length / data.fps;
-    until = end + Math.max(HOLD_MIN, liftSeconds(lifts, ref.id, end, anchor));
-    const record = { id: ref.id, start, act: start + lead, end, until, ...(placed.cam === undefined ? {} : { cam: placed.cam }) };
+    const act = start + lead;
+    // a super longer than the step's hold holds the next step back, as a lift does (superSpans: the seconds drawing uses)
+    const superEnd = Math.max(0, ...superSpans(shot, { steps: [...done, { id: ref.id, act }] }).filter((s) => s.step === ref.id).map((s) => s.to));
+    until = Math.max(end + Math.max(HOLD_MIN, liftSeconds(lifts, ref.id, end, anchor)), superEnd);
+    const record = { id: ref.id, start, act, end, until, ...(placed.cam === undefined ? {} : { cam: placed.cam }) };
     studio?.settle(record);
+    done.push(record);
     return record;
   });
   // a spot's fade-out finishes inside the shot, as a lift's return does: the shot stretches to its end
@@ -270,6 +281,16 @@ export function spotSpans(shot, timing, plan, spotData) {
     const held = Math.max(start + fade, Math.min(start + hold, next));
     return [{ k, step: spot.step, index, box: spot.box ?? 'self', start, held, end: held + fade }];
   });
+}
+
+/**
+ * The seconds each of `shot.supers` shows: scheduleSupers' [{ text, step, place, from, to }], each starting at its step's act
+ * (the step's result is on screen; in studio the push has landed). A super on a step `plan` lacks is left out. `walkPlan`
+ * counts the latest `to` of a step's supers into that step's hold, so a super is never cut and never crosses the shot's end.
+ */
+export function superSpans(shot, plan) {
+  const acts = new Map(plan.steps.map((s) => [s.id, s.act]));
+  return scheduleSupers((shot.supers ?? []).filter((s) => acts.has(s.step)), (s) => acts.get(s.step));
 }
 
 // [{ first, length }]: the runs of consecutive indexes in `kept`.

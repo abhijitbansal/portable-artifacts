@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { sample } from '../../engine/time/track.mjs';
 import { frameIndexOf } from '../../engine/kinds/media-clip.mjs';
 import { FINAL_HOLD, GLIDE, HOLD_MIN, IDLE_KEEP, IDLE_RUN, keptFrames, walkFrameTrack, walkMinSeconds, walkPlan, walkProblems } from '../../engine/kinds/walk-time.mjs';
+import { holdSeconds } from '../../engine/kinds/supers-time.mjs';
 import { prepareWalk } from '../../scripts/v2/prepare/walk.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -227,6 +228,25 @@ test('walkProblems: every step with an `at`, or a say-less shot, needs no senten
   assert.deepEqual(walkProblems({ id: 'w', steps: [{ id: 'a', at: 0 }, { id: 'b', at: 1 }] }, sentencesAt(0), SHORT), []);
   assert.deepEqual(walkProblems(refs('a', 'b'), NO_SAY, SHORT), []);
   assert.deepEqual(walkProblems(refs('a', 'b', 'c'), sentencesAt(0, 3, 6), SHORT), []);
+});
+
+test('a super holds its step like a lift: until reaches the super\'s end, and the next step waits for it', () => {
+  const text = 'A fairly long super on the first step!';
+  const plain = walkPlan(refs('a', 'b'), sentencesAt(0, 1), SHORT);
+  const plan = walkPlan({ ...refs('a', 'b'), supers: [{ text, step: 'a' }] }, sentencesAt(0, 1), SHORT);
+  assert.ok(plan.steps[0].until >= plan.steps[0].act + holdSeconds(text) - 1e-9, `${plan.steps[0].until} holds the super`);
+  assert.ok(plan.steps[0].until > plain.steps[0].until, 'longer than the bare hold');
+  assert.ok(plan.steps[1].start >= plan.steps[0].until - 1e-9, 'b waits for the super');
+  assert.deepEqual(walkPlan({ ...refs('a', 'b'), supers: [] }, sentencesAt(0, 1), SHORT), plain, 'no supers, no change');
+});
+
+test('walkProblems: a beside super on a step the take has no box for is refused at the super\'s step; a lower one is not', () => {
+  // a take with a viewport; step a has no box, step b has one
+  const boxed = { ...SHORT, viewport: { width: 1000, height: 800 }, steps: SHORT.steps.map((s) => ({ ...s, box: s.id === 'b' ? { x: 10, y: 10, width: 100, height: 40 } : null })) };
+  const [problem] = walkProblems({ ...refs('a', 'b'), supers: [{ text: 'Here', step: 'a', place: 'beside' }] }, sentencesAt(0, 3), boxed);
+  assert.equal(problem.path, 'supers[0].step');
+  assert.equal(problem.message, 'beside super on step a: the take has no box for it');
+  assert.deepEqual(walkProblems({ ...refs('a', 'b'), supers: [{ text: 'Here', step: 'a' }, { text: 'Chip', step: 'a', place: 'chip' }, { text: 'There', step: 'b', place: 'beside' }] }, sentencesAt(0, 3), boxed), []);
 });
 
 test('walkProblems: a step id the take lacks, and steps out of the take\'s order', () => {

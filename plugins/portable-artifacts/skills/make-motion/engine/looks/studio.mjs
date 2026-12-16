@@ -53,6 +53,10 @@ export const studio = {
       // a spot (kinds/walk-spot.mjs): the step's box sharp in a picture blurred by `blur` and washed in paper at `wash`, outlined in
       // the accent; blur, radius and line are canvas px at 1080p, rowMargin is page px; it fades over `fade` s and holds `hold` s
       spot: { blur: 7, wash: 0.6, radius: 14, line: 2, lineAlpha: 0.55, fade: 0.5, hold: 2.5, rowMargin: 16 },
+      // supers (kinds/supers.mjs): short text on a plate of `paper` (at `scrim` opacity) over the picture; `type` is the font role at
+      // `weight`, `size`, `radius` and `pad` are units, `ink` and `leader` palette keys (the leader joins a beside super to its box);
+      // `chipCorner` is the corner a chip stands in, the one opposite the logo's (overlays.logo.corner: top-right)
+      supers: { type: 'display', size: 32, weight: 700, ink: 'ink', paper: 'card', scrim: 0.94, radius: 10, pad: 16, leader: 'accent', chipCorner: 'top-left' },
     },
   },
 };

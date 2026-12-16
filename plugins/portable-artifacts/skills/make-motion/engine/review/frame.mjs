@@ -50,6 +50,7 @@
 // the same text lands on another sampled frame.
 import { unitOf } from '../units.mjs';
 import { CAP_HEIGHT, WORD_DESCENT, unionBox as union } from '../kinds/shared.mjs';
+import { isSuperCard } from '../kinds/supers-time.mjs';
 import { contrastFindings } from './contrast.mjs';
 import { minSizeSuggest } from './suggest.mjs';
 import { markBoxes, showsItself } from './marks.mjs';
@@ -414,9 +415,35 @@ function cardRules(texts, cards, ctx, unit) {
     const across = Math.min(t.ink[0] + t.ink[2], box[0] + box[2]) - Math.max(t.ink[0], box[0]);
     const down = Math.min(t.ink[1] + t.ink[3], box[1] + box[3]) - Math.max(t.ink[1], box[1]);
     if (across <= limit || down <= limit) return [];
+    if (isSpokenCaption(t) && isSuperCard(card)) return [finding(ctx, CREATIVE, 'super-covers', `${t.node.id}|${card}`, `${inShot(t.node.id, ctx)} runs over the super "${card}", and its style found no place in its band clear of it; shorten the super's text, give the super another step, or ${CAPTION_REMEDY}`, t.role)];
     if (isSpokenCaption(t)) return [finding(ctx, CREATIVE, 'card-overlap', `${t.node.id}|${card}`, `${inShot(t.node.id, ctx)} runs over the card "${card}", and its style found no place in its band clear of it; ${CAPTION_REMEDY}`, t.role)];
     return [finding(ctx, MECHANICAL, 'card-overlap', `${t.node.id}|${card}`, `text "${t.node.id}" runs over the card "${card}"; move it off the card or cut words`, t.role)];
   }));
+}
+
+// A `beside` super (a group `<shot>.super<k>` with props.target: { picture, space, box, step }) whose paper lies over the box it
+// points at, by more than OVERLAP_UNITS both ways: creative, since the super is the author's to move. The box is in the space of
+// the picture node `target.picture`, drawn at `space` before the camera: it stands where that node's measured box maps it.
+function superRules(sampled, ctx, unit) {
+  const limit = OVERLAP_UNITS * unit + EPSILON;
+  const pictures = new Map(), supers = [];
+  const walk = (n, opacity) => {
+    const o = opacity * (n.opacity ?? 1);
+    if (o <= 0) return;
+    if (n.type === 'image' && isBox(n.bbox)) pictures.set(n.id, n);
+    if (n.type === 'group' && isSuperCard(n.id) && n.props?.target) supers.push(n);
+    (n.children ?? []).forEach((child) => walk(child, o));
+  };
+  (Array.isArray(sampled) ? sampled : []).forEach((n) => walk(n, 1));
+  return supers.flatMap((s) => {
+    const { picture, space, box, step } = s.props.target;
+    const image = pictures.get(picture), paper = (s.children ?? []).find((c) => c.props?.textCard === true && isBox(c.bbox));
+    if (!image || !paper || !(space[2] > 0) || !(space[3] > 0)) return [];
+    const [kx, ky] = [image.bbox[2] / space[2], image.bbox[3] / space[3]];
+    const shown = [image.bbox[0] + (box[0] - space[0]) * kx, image.bbox[1] + (box[1] - space[1]) * ky, box[2] * kx, box[3] * ky];
+    if (overlapBy(paper.bbox, shown) <= limit) return [];
+    return [finding(ctx, CREATIVE, 'super-covers', `${s.id}|${step}`, `super "${s.id}" covers the box of step "${step}" it points at; shorten its text, put it on another step, or give it another place (lower or chip)`)];
+  });
 }
 
 // Where the pictures (image nodes: { id, order, box }) and texts (id -> order) on screen fall in the order they are
@@ -789,5 +816,5 @@ export function auditFrame(sampled, ctx) {
   const contrast = contrastFindings(texts, sampled, ctx, make);
   const regions = regionFindings(sampled, texts, ctx, make);
   const composition = ctx.restsShot === true ? compositionFindings(sampled, ctx) : [];
-  return [...lost, ...opening, ...contrast, ...regions,...textRules(texts, ctx), ...overlapRules(texts, ctx, unit), ...wordOverlapRules(texts, ctx, unit), ...hierarchyRules(texts, ctx), ...wordRules(texts, ctx), ...highlightRules(texts, ctx), ...cardRules(texts, textCards(sampled), ctx, unit), ...coverRules(texts, sampled, ctx, unit), ...captionRules(texts, sampled, ctx, unit), ...composition];
+  return [...lost, ...opening, ...contrast, ...regions,...textRules(texts, ctx), ...overlapRules(texts, ctx, unit), ...wordOverlapRules(texts, ctx, unit), ...hierarchyRules(texts, ctx), ...wordRules(texts, ctx), ...highlightRules(texts, ctx), ...cardRules(texts, textCards(sampled), ctx, unit), ...superRules(sampled, ctx, unit), ...coverRules(texts, sampled, ctx, unit), ...captionRules(texts, sampled, ctx, unit), ...composition];
 }

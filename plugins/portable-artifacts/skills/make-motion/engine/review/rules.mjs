@@ -63,6 +63,9 @@ export const RULES = Object.freeze([
   // frame, from W4: the film's overlays (a logo, a progress bar), which no snapshot holds
   rule('overlay-covers', [CREATIVE], 'frame', 'A landed text runs under the logo by more than 4 units both ways.',
     { capped: true, ask: 'Is there a corner of the frame where the logo would not sit under the words?' }),
+  // frame, from the walk's supers: text laid over the product picture (engine/kinds/supers.mjs)
+  rule('super-covers', [CREATIVE], 'frame', 'A super covers its step\'s box, or a spoken caption has no place clear of it.',
+    { ask: 'Is the picture under the super, or the spoken line, worth more than the super\'s words?' }),
   // film: what the whole film does
   rule('unsettled', [MECHANICAL], 'film', 'Text never lands within its shot: on every sampled frame it is still arriving or moving.'),
   rule('still', [CREATIVE], 'film', 'The picture holds still for longer than the mode allows.',

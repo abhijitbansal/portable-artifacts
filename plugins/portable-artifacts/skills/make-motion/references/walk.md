@@ -39,6 +39,7 @@ is clamped or repaired. The error is at `shots[<i>].src` and names the take fiel
 | `stops` | 0 to 12 of `{ to, at? }` | Camera stops. `to` is `whole` or `step:<id>`; a step stop is refused in `keynote` and `desk` (Stops). `studio` allows step stops, times its own moves and refuses `at` on a stop |
 | `lift` | 0 to 4 of `{ step, at? }` | Lift the step's box out of the picture |
 | `spot` | 0 to 6 of `{ step, box?, at? }` | Hold the step's box sharp while the rest of the picture is blurred and washed (`studio` only; Spot). `box` is `self` (default) or `row` |
+| `supers` | 0 to 8 of `{ text, step, place? }` | Short text laid over the moving picture, so the product stays on screen (`studio` only; Supers). `text` is 1 to 42 characters, `step` a step of the shot, `place` `lower` (default), `chip` or `beside` |
 | `title` | string, 1 to 40 characters | The browser frame's title. A `bleed` or `none` frame (`bleed` is the studio default) draws no title; the review says so |
 | `on` | as every shot | Marks. Targets are `screen` and `step:<id>`; the default is `screen` |
 
@@ -192,6 +193,33 @@ Refused: a spot in a look that draws none (`look "keynote" draws no spot: leave 
 "hover" has a lift and a spot; keep one`); a step not in the shot (with a did-you-mean, as for stops and lifts); a spot on a step the
 take has no box for (`spot on step open: the take has no box for it`); more than 6 spots.
 
+## Supers
+
+A super is a few words on the picture itself (`kinds.walk.supers`, `studio` only), in place of a text card between shots. It starts
+when its step acts and shows for `max(1.5, characters / 20 + 0.5)` seconds, fading in and out
+over 0.3 s. A super longer than its step's hold stretches the hold, as a lift does: the next step waits, and the shot lasts until the
+last super is gone. One super shows at a time in each place; a later one waits for the earlier one's end plus 0.2 s.
+
+| `place` | Where it stands |
+|---|---|
+| `lower` (default) | A lower-third line at the left margin, above the caption band. The caption zone steps round it |
+| `chip` | A small pill in the top left corner (`kinds.walk.supers.chipCorner`, opposite the logo's corner) |
+| `beside` | Next to the step's box on the side with more room, kept inside the safe area, with a leader line to the box's edge. It follows the box through the camera |
+
+Every place is the look's display face at weight 700 and 32 units (`studio`), ink on a card-coloured plate, so the text reads on any picture. A super is drawn
+over the spot and under the cursor.
+
+```json
+"supers": [{ "text": "Every order, one search", "step": "search" }, { "text": "New", "step": "tab", "place": "chip" }, { "text": "One click to add", "step": "hover", "place": "beside" }]
+```
+
+Refused: a look that draws no supers (`look "keynote" draws no supers on walk: leave supers out`); more than 8 supers; a text over 42
+characters; a step not in the shot (with a did-you-mean); a `place` that is not `beside`, `lower` or `chip`; two supers on one step in
+one place; a `beside` super on a step the take has no box for (`beside super on step open: the take has no box for it`).
+
+The review's `super-covers` (creative: it never fails a build) says a `beside` super's plate lies over its step's box, or that a
+spoken caption could find no place clear of a super. Shorten the text, put it on another step, or give it another place.
+
 ## Marks
 
 `on` works as on any shot, with the target `step:<id>`: the device aims at that step's whole box. A step with no box of its own is
@@ -217,6 +245,7 @@ The review reports these. They are advice, never errors. Each says what to chang
 | `step "<id>": page text of <n> px shows at <m> px at its stop; the take's own resolution stops the push at <z>x; lift it instead` | The push cannot go further. Add a `lift` of that step (in `studio`, the message ends `spot it instead`: add a `spot`) |
 | `step "<id>"'s action leaves the frame` | The step's box, or the pointer at its click, is outside the camera's view while it runs. Move or drop the stop before it |
 | `a <frame> frame has no title row, so the title is not drawn; use frame "browser" or "window", or remove it` | The shot sets `title` on a `bleed` or `none` frame (`<frame>` is that name; the studio default is `bleed`). Set `frame` to `browser` or `window`, or drop the title |
+| `super-covers` (creative; the review's rule id, with the shot named) | A `beside` super's plate lies over its step's box, or a spoken caption found no place clear of a super. Shorten the text, put the super on another step or another place, or turn captions off |
 | `take step "<id>" is not in this shot's steps: the film jumps across it` | Add that step, or accept the jump |
 | `stop <n> has no room to move` | The stop leaves the camera where it was. Remove it, or aim it at another step |
 | `stop <n> cannot land before stop <n+1> starts moving, so it is dropped: give the stops more time apart, or remove one` | Give the stops an `at` further apart, or remove one |
