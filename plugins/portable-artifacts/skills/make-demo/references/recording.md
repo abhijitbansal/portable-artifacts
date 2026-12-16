@@ -4,16 +4,17 @@ The user already has a screen recording and wants a short film of parts of it: a
 needed. `import.mjs` writes a draft film by fixed rules from a recording and a cut list, with no model call, and make-motion is not changed. Offer it
 when the user names a recording file. For a site with no recording, use the take and `references/walkthrough.md`.
 
-**Nothing in a recording is masked.** Names, faces, tokens and private pages in the picture or the sound stay in the clips. Ask the user to blur or cut
-private parts before import. You may open the recording's frames, the sheets and the rendered film to check the result, but the user's recording stays
-out of every file you commit and every prompt you hand to another agent.
+Nothing is hidden: a take, a film and a guide show the page as it is, and the agent looks at them. Blur or cut anything private in your own editor.
+
+Names, faces, tokens and private pages in the picture or the sound stay in the clips. You may open the recording's frames, the sheets and the
+rendered film to check the result, but the user's recording stays out of every file you commit.
 
 ## After a wall: the user's own browser
 
 Scout and the take run only in this skill's own Chromium. Only a refusal by status (scout exits with `status <code>`, such as
 `the start page: status 403`) may lead here; a bot check, a challenge frame or a CAPTCHA is a stop in every browser, and an empty
 page is a stop too. Ask once per demo, with the warning: the site refuses automated browsers and may not want this, and outside
-the skill's browser there is no click plan, no approval gate and no masking. A yes covers this demo only. On no, stop.
+the skill's browser there is no click plan and no approval gate. A yes covers this demo only. On no, stop.
 
 On yes, make a recording, then follow the steps below:
 

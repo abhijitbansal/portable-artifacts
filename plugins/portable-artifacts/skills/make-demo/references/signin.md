@@ -4,7 +4,7 @@ Read this when step 3 of SKILL.md found no saved session for the demo's origins,
 
 ## 1. Tell the user, then ask
 
-Scout reads control names and headings on their pages, which can hold private text (a person's name, an account number). It reads no field values, body text or pictures, and masks emails, long numbers and keys. Say that in one message, then offer the two ways below and let them pick. Without their yes, nothing runs.
+Scout reads control names and headings on their pages, which can hold private text (a person's name, an account number). It reads no field values or body text, and it saves a picture of each page. Nothing is hidden: a take, a film and a guide show the page as it is, and the agent looks at them. Blur or cut anything private in your own editor. Say that in one message, then offer the two ways below and let them pick. Without their yes, nothing runs.
 
 ## 2. First choice: borrow the sign-in from the Chrome they already use
 

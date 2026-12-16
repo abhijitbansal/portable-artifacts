@@ -231,23 +231,12 @@ the push is capped where the text already shows at three times its page size, so
 - A film narrated by one recording: `walk cannot play in a film narrated by one recording: its shots cannot stretch to their steps; use a made voice, or no voice`.
 - A look that has no `walk` data: `kind "walk" is not supported by look "pop"; the looks that support it: none`.
 
-## Signed-in takes
-
-A take recorded signed in (`signedIn` true in `take.json`) holds the user's own pages. The report says so for every walk shot that
-plays one: `shot "<id>" plays a signed-in take: its frames, sheets and film are the user's to look at; do not open them.` It is
-a line in the text report (`notice: ...`) and in `notices` with `--json`. Then:
-
-- Do not open the take's frames, any sheet or still made from the film, or the film.
-- Do not send any of them to a reviewer agent.
-- Work from the report and the findings. Hand the user the path to the MP4.
-
 ## Limits
 
 16:9 only. Not in a film narrated by one recording. A stop onto a step is refused in `keynote` and `desk` (Stops): the whole
 picture and lifts only; `studio` pushes to every step by itself.
 No captured parts: a lift is a crop and no sharper than the frame. Idle
-means identical frame files, so a blinking caret or a spinner plays at real speed. A covered value in the take shows as its
-grey cover at any zoom. Keynote and desk walk shots make no sound; in `studio` with `sound: "on"` a walk sounds its clicks, hovers
+means identical frame files, so a blinking caret or a spinner plays at real speed. Keynote and desk walk shots make no sound; in `studio` with `sound: "on"` a walk sounds its clicks, hovers
 and camera moves. The longer list: make-demo's `limits.md`, "The walk shot".
 
 The window is as large as fits the room at the look's `wideShare` (0.88 of the room's width): for a 16:9 take on the gate films the room's

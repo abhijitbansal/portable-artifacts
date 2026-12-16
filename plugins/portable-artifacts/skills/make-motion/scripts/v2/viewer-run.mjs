@@ -63,7 +63,7 @@ function watchFilm(options, work, viewer, io, first) {
           return;
         }
         viewer.update(next.built);
-        for (const notice of next.notices) io.log(`make: notice: ${notice}`); // an edit may add a signed-in take: stderr, stdout is the first build's
+        for (const notice of next.notices) io.log(`make: notice: ${notice}`); // stderr, stdout is the first build's
         rmSync(current, { recursive: true, force: true });
         current = next.dir;
       } catch (err) {
@@ -81,7 +81,7 @@ function watchFilm(options, work, viewer, io, first) {
 /**
  * @param {object} options parseMakeArgs's result with `preview` (and `open`)
  * @param {{ signal?: AbortSignal, log?: Function, say?: (line: string) => void, opener?: (url: string) => void,
- *   synthesise?: Function, watchMs?: number }} io say prints a `notice:` line per signed-in take, then the URL line (or
+ *   synthesise?: Function, watchMs?: number }} io say prints a `notice:` line per notice, then the URL line (or
  *   `{ ok, preview: { url }, notices? }` with --json)
  * @returns {Promise<{ exitCode: number, findings?: string[], error?: string }>}
  */

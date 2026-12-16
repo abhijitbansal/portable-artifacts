@@ -14,7 +14,7 @@ any agent that can run shell commands.
 - **Sign in**: a saved session that covers the demo's origins is reused. Otherwise `session.mjs from-chrome` borrows the sign-in
   from the Chrome you already use (Chrome 144 or later, remote debugging on, one click on Allow; turn it off again afterwards) or
   `session.mjs login` opens a window where you sign in and close it. The state is kept outside the project
-  and a plan made with it holds control names and headings only (emails, long numbers and keys masked), no pictures.
+  and a plan made with it holds control names and headings as the page has them, with its pictures, as for any site.
 - **A plan page**: made with make-explainer, one approval per `danger` step and an overall verdict.
 - **A take**: `take.mjs` runs the approved plan once, frame by frame, and keeps 3x pictures, a contact sheet and a report.
   A looping background does not refuse it, and a use case that stops on an unseen screen or a changed control is skipped while the
@@ -24,7 +24,8 @@ any agent that can run shell commands.
   made voice, captions and sound, and one sentence per step. A named `keynote` or `desk` look keeps the whole page in view with a
   lift on one step. The sentences are placeholders for the agent to rewrite.
 - **A guide**: `guide.mjs` writes a make-explainer spec from the take and the rendered MP4; `build.mjs` of make-explainer builds it.
-- **Signed in**: the agent never opens the take's frames, the film's sheets, the MP4 or the guide. You open them.
+- **Signed in**: treated like any other demo. Nothing is hidden, so the agent views the take's frames, the film's sheets, the MP4
+  and the guide, and may hand them to a reviewer agent. Blur or cut anything private in your own editor.
 
 > Agents: the instructions you follow are in [`SKILL.md`](SKILL.md) and [`references/walkthrough.md`](references/walkthrough.md).
 > This README is for people.

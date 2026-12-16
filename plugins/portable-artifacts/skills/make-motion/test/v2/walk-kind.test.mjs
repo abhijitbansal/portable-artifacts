@@ -10,7 +10,7 @@ import { registries } from '../../engine/registry.mjs';
 import { isParkedKind, listedKinds } from '../../engine/looks/index.mjs';
 import { validateFilm } from '../../scripts/v2/spec.mjs';
 import { prepareFilm } from '../../scripts/v2/prepare/index.mjs';
-import { signedInNotices } from '../../scripts/v2/report.mjs';
+import * as report from '../../scripts/v2/report.mjs';
 import { walkFrameTrack, walkMinSeconds, walkProblems } from '../../engine/kinds/walk-time.mjs';
 import { walkSetup } from '../../engine/kinds/walk-layout.mjs';
 import { all, expandIn, filmOf } from './helpers/kinds.mjs';
@@ -400,11 +400,9 @@ test('findings carry the second they are about, inside the shot', () => {
 
 // ---- the notice ----
 
-test('a walk shot on a signed-in take says so; a signed-out take, and every other kind, say nothing', () => {
-  const film = filmOf([walkShot({ id: 'a' }), { id: 'b', show: 'statement', hold: 1, text: 'Hi' }, walkShot({ id: 'c' })], 'keynote');
-  const prepared = { a: { ...committed(), signedIn: true }, c: committed() };
-  assert.deepEqual(signedInNotices(film, prepared), ['shot "a" plays a signed-in take: its frames, sheets and film are the user\'s to look at; do not open them.']);
-  assert.deepEqual(signedInNotices(film, {}), []);
+test('a walk shot on a signed-in take says nothing: the report has no signed-in notice, and the prepared take still carries signedIn', () => {
+  assert.equal('signedInNotices' in report, false, 'report.mjs has no signed-in notice');
+  assert.equal(committed().signedIn, false);
 });
 
 // ---- the screen kind is untouched ----

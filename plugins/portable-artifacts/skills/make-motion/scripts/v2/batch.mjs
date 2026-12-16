@@ -157,7 +157,7 @@ async function renderRow(row, { options, io, browser }) {
     if (exitCode === EXIT_INTERRUPTED) return { entry: null, interrupted: true };
     const status = report.error ? 'failed' : report.ok ? 'ok' : 'findings';
     const written = status === 'failed' ? null : (report.output ?? null);
-    const notices = report.notices?.length > 0 ? { notices: report.notices } : {}; // a row that plays a signed-in take: runMake's notices
+    const notices = report.notices?.length > 0 ? { notices: report.notices } : {}; // runMake's notices
     return { entry: { ...row, status, sha256: written === null ? null : sha256(written), findings: report.findings ?? [], ...notices, ...(report.error ? { error: report.error.message } : {}) }, interrupted: false };
   } catch (err) {
     if (io.signal?.aborted) return { entry: null, interrupted: true };
