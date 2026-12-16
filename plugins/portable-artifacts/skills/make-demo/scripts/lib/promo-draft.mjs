@@ -1,14 +1,15 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // At 16:9 with the studio look (the default there) it is the studio promo instead: the hook, a directed `walk` of the first 2 usable steps of each chosen use case
-// (a chapter card between), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
+// (a chapter card between two), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
 // control names and typed values are spoken and, with captions on, burned on screen. Everything below is the stills form: every other format and look,
 // drawn in keynote or desk (studio draws no stills); the stills write no page text.
 // It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
-// readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. The first two use cases that have a usable step are used (or the
-// ones --uses names), at most 6 steps in all, shared between the two (up to 3 each, then the free slots go to whichever has more). In the stills form page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
+// readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. One use case is used (the teaser tier's budget): the first story's when it has a usable step, else the first
+// that has one, or the one or two --uses names. At most 4 steps for one use case, 6 for two (up to 3 each, then the free slots go to whichever has more). In the stills form page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
 // typed value is written. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
 import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
+import { BUDGETS } from './length.mjs';
 import { Refused } from './demo-out.mjs';
 import { sayLine } from './say-line.mjs';
 import { VOICE, chapterCard, liftOf, problems, withoutCut } from './film-draft.mjs';
@@ -17,7 +18,8 @@ import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
 import { recapShot } from './promo-recap.mjs';
 
-export const PROMO_STEPS_MAX = 6;
+export const PROMO_STEPS_MAX = 6; // two named use cases
+export const PROMO_STEPS_DEFAULT = BUDGETS.teaser.steps; // one use case: the default, or one named
 export const PROMO_USES_MAX = 2;
 const ECHO_MAX = 40;
 const STEP_HOLD = 2.5;
@@ -65,34 +67,41 @@ function scan({ useCase, rows, take, format }) {
   return { useCase, usable, notes };
 }
 
-/** -> { chosen: [{ useCase, usable }], notes }: the named use cases, or the first two that have a usable step; the notes of the chosen ones only. */
+/**
+ * -> { chosen: [{ useCase, usable }], notes }: the named use cases, or one: the first story's when it has a usable step, else the first use case
+ * that has one (the teaser budget is one use case). The notes are those of the chosen ones, and for the others why they are left out.
+ */
 function choose({ spec, rows, take, format, uses }) {
   const notes = [];
   const scanned = (useCase) => scan({ useCase, rows, take, format });
-  const chosen = [];
   if (uses !== undefined) {
-    for (const id of uses) chosen.push(scanned(spec.useCases.find((u) => u.id === id)));
+    const chosen = uses.map((id) => scanned(spec.useCases.find((u) => u.id === id)));
     const empty = chosen.find((c) => c.usable.length === 0);
     if (empty) throw refuse('uses', `use case ${empty.useCase.id} has no step with a box on screen`);
-  } else {
-    for (const useCase of spec.useCases) {
-      const found = scanned(useCase);
-      if (found.usable.length === 0) notes.push(`use case ${useCase.id} left out: the take has no step of it with a box on screen`);
-      else if (chosen.length >= PROMO_USES_MAX) notes.push(`use case ${useCase.id} left out: a promo holds at most ${PROMO_USES_MAX} use cases`);
-      else chosen.push(found);
-    }
+    return { chosen, notes: chosen.flatMap((c) => c.notes) };
   }
-  return { chosen, notes: [...notes, ...chosen.flatMap((c) => c.notes)] };
+  const found = spec.useCases.map(scanned);
+  const storyId = spec.brief?.stories?.[0]?.useCase;
+  const usable = found.filter((f) => f.usable.length > 0);
+  const pick = usable.find((f) => f.useCase.id === storyId) ?? usable[0];
+  for (const f of found) {
+    if (f.usable.length === 0) notes.push(`use case ${f.useCase.id} left out: the take has no step of it with a box on screen`);
+    else if (f !== pick) notes.push(`use case ${f.useCase.id} left out: a promo holds one use case by default; --uses names up to ${PROMO_USES_MAX}`);
+  }
+  return { chosen: pick === undefined ? [] : [pick], notes: [...notes, ...(pick?.notes ?? [])] };
 }
 
+const stepCap = (chosen) => (chosen.length > 1 ? PROMO_STEPS_MAX : PROMO_STEPS_DEFAULT);
+
 /**
- * -> [{ id, kept, left }]: the PROMO_STEPS_MAX slots shared by the chosen use cases. Each takes up to ceil(max / count) of its steps, then the slots
+ * -> [{ id, kept, left }]: the slots shared by the chosen use cases: PROMO_STEPS_MAX for two, PROMO_STEPS_DEFAULT for one. Each takes up to ceil(max / count) of its steps, then the slots
  * still free go to the remaining steps of the use cases in order, so a chosen use case with a usable step is never held at 0. Order is kept.
  */
 function share(chosen) {
-  const each = Math.ceil(PROMO_STEPS_MAX / chosen.length);
+  const cap = stepCap(chosen);
+  const each = Math.ceil(cap / chosen.length);
   const counts = chosen.map((c) => Math.min(c.usable.length, each));
-  let spare = PROMO_STEPS_MAX - counts.reduce((sum, n) => sum + n, 0);
+  let spare = cap - counts.reduce((sum, n) => sum + n, 0);
   chosen.forEach((c, i) => {
     const more = Math.min(c.usable.length - counts[i], spare);
     counts[i] += more;
@@ -194,7 +203,7 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const steps = shared.flatMap((u) => u.kept);
   const left = shared.flatMap((u) => u.left);
   const notes = [...choiceNotes, ...skippedNotes(take)];
-  if (left.length > 0) notes.push(`the promo holds at most ${PROMO_STEPS_MAX} steps: left out ${left.map((s) => s.step.id).join(', ')}`);
+  if (left.length > 0) notes.push(`the promo holds at most ${stepCap(chosen)} steps: left out ${left.map((s) => s.step.id).join(', ')}`);
   for (const { step, part } of steps) {
     const note = textNote(step, part, take.viewport, format);
     if (note !== null) notes.push(note);

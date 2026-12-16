@@ -86,11 +86,16 @@ audience.
 
 What the length does:
 
-- `make.mjs` notes a plan over its step budget. Cut a step, or ask for a longer length.
-- `film.mjs` prints `target <tier> <a> to <b> s; drafted about <n> s (an estimate: make.mjs --outline gives the real length)`.
-  The drafted figure is an estimate from the take's seconds and the word count, not a render. Trust the render's length, not
-  the estimate. Outside the tier, the line says over or under: cut a story, or change the length with the user.
-- A promo aims at the `teaser` tier: one use case. The command does not apply a tier yet (`references/promo.md` says what it does).
+- `make.mjs` notes a plan over its budget, as a `creative` finding at `brief`: `length <tier or "<n> s">: <n> steps planned, the
+  budget is <m>`, and the same for use cases. With no `brief` at all it notes `no brief: words are placeholders`. Cut a step,
+  or ask for a longer length. A note never stops the build.
+- `film.mjs` prints `target <tier> <a> to <b> s; drafted about <n> s (an estimate: make.mjs --outline gives the real length)`
+  (`target <n> s (<a> to <b> s); ...` for a number of seconds, `no length chosen; ...` with none), after its other lines and as
+  `target` in `--json`. The drafted figure is an estimate from the take's seconds and the word count, not a render. Trust the
+  render's length, not the estimate. Outside the range, the line ends ` — over` or ` — under`: cut a story, or change the length
+  with the user.
+- A promo is the `teaser` tier whatever length the film chose: one use case, up to 4 steps, and its target line is measured
+  against the `teaser` range (`references/promo.md`).
 - When a draft is over, cut a story or a step. Do not shrink the words to fit.
 
 ## Rank the stories

@@ -277,9 +277,9 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 - **Two forms.** A 16:9 promo with no `look` or `look: "studio"` is the studio promo (walk excerpts, experimental). A 9:16 promo,
   or a 16:9 one with a named `keynote` or `desk`, is stills. At 9:16 a `studio` look falls back to keynote, with a note.
-- **The studio promo plays at most 2 steps of each use case,** from at most 2 use cases, with a spot on the last `hover`, `show`, `type`
-  or `select` step of its 2-step excerpt (none when the excerpt has none), and a chapter card between the two. What it leaves out is
-  named in the notes. It is aimed at 15 to 25 s, not checked by the code. It speaks page text (control names, typed values), and captions show it.
+- **The studio promo plays at most 2 steps of each use case,** from one use case (two with `--uses`), with a spot on the last `hover`, `show`, `type`
+  or `select` step of its 2-step excerpt (none when the excerpt has none), and a chapter card between two. What it leaves out is
+  named in the notes. It is the `teaser` tier, 20 to 30 s: the command prints the target and an estimate, and checks nothing. It speaks page text (control names, typed values), and captions show it.
 - **A studio promo has no recap board, no part and no 26 px note.** It plays the real page, and the camera chooses the closeness.
 - **Stills, not live action.** In the stills form, one `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded
   motion, no close-up that moves. A tall film that fills its frame is not built.
@@ -288,7 +288,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   only, with the user's own track and no `say` anywhere, as make-motion requires, so never in the studio promo, which has a voice.
 - **Voice and sound by form.** The studio promo has the made voice, captions and sound cues, and needs make-motion's voice install.
   The stills have no voice and no sound cues: the hook is shown as words, and a voice is added by hand.
-- **At most 6 steps from at most 2 use cases (stills).** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
+- **At most 4 steps from one use case, or 6 from two named with `--uses` (stills).** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
 - **Facts are left out.** The hook is `opening.hook` only, and with no `opening` there is no hook.
 - **A step is skipped, not clamped.** A step with no box, or with less than half its box on screen, is left out with a note. A take with
   no step that has a box is refused.

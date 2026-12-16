@@ -11,9 +11,11 @@ A promo is a short film made from a take by fixed rules. No model is called, and
 The director does this after the user's yes to the take (`references/take.md`), when the user wants a short clip, for Reels, TikTok
 or Shorts (9:16) or a teaser (16:9). For the full film, read `references/walkthrough.md`.
 
-A promo reads the same words as the film, from `brief.lines`: write them first, as `references/writing.md` says. The brief's
-`teaser` tier (`references/brief.md`) is the length to aim for, but the command does not apply a tier: what it does today is
-described below (the first two use cases that have a step; the stills have no voice).
+A promo reads the same words as the film, from `brief.lines`: write them first, as `references/writing.md` says. A promo is the
+`teaser` tier of `references/brief.md`, whatever `brief.length` the film chose: 20 to 30 s from one use case (the first story's
+when it has a step to show, else the first use case that has one), up to 4 steps. The command prints the target line against
+that tier and an estimate of the draft, and checks nothing else. `--uses` still names one or two use cases (6 steps in all for
+two). The stills have no voice.
 
 ## The command
 
@@ -23,16 +25,19 @@ node <skill-dir>/scripts/film.mjs <demo>/demo.json --take take-<n> --promo
 
 Options: `--format 9:16|16:9`, `--uses <id>[,<id>]`, `--out <file>`, `--json`. `--format` and `--uses` need `--promo`. The format is
 9:16 unless `--format 16:9` is given, so a studio promo is `--promo --format 16:9`. It writes `<demo>/promo.json`. It prints the
-path, the format, the shot count, the steps in each use case, every note and the make-motion command to run next. Exit 0 written, 1 refused, 2 usage or no make-motion beside this skill. It never overwrites a file and writes only
+path, the format, the shot count, the steps in each use case, every note, the make-motion command to run next and the target line
+(`target teaser 20 to 30 s; drafted about <n> s (an estimate: make.mjs --outline gives the real length)`, with ` — over` or
+` — under` outside the range; `target` in `--json`). Exit 0 written, 1 refused, 2 usage or no make-motion beside this skill. It never overwrites a file and writes only
 inside the demo folder. A second promo needs `--out <new name>.json`.
 
 ## The studio promo (16:9)
 
 - The hook: `opening.hook` as a `statement` shot, when `demo.json` has an `opening` (the opening's facts are left out; with no
   `opening` there is no hook, and a note says so).
-- Per chosen use case (the first two that have a step to show, or the ones `--uses` names): one `walk` shot `uc-<id>` of an
+- Per chosen use case (one by default, the first story's when it has a step to show, else the first that has one; or the one or two
+  `--uses` names): one `walk` shot `uc-<id>` of an
   excerpt, the first 2 usable steps of that use case (a step with no box, or mostly off screen, is not usable, as in the stills
-  rules below). A chapter card, the film's own (a `statement` that says the use case title), sits between the two use cases. What
+  rules below). With two use cases, a chapter card, the film's own (a `statement` that says the use case title), sits between them. What
   is left out is named in the notes.
 - The excerpt uses the stills filter, so a step whose picture matches the one before it is dropped too (for example a click after
   a hover on the same picture), and the walk jumps across it.
@@ -40,7 +45,7 @@ inside the demo folder. A second promo needs `--out <new name>.json`.
 - The closing `end` card, when `demo.json` has `ending` (a third party's promo always closes on its source credit).
 - The root: look `studio`, one hard cut at every seam, captions on, sound on, the made voice (`af_heart`) and the `pulse` music bed.
   The accent is `brand.accent`, except for a third party. A note says the studio look is experimental.
-- It is aimed at 15 to 25 s, not checked by the code. The hook, a card and the close are short; an excerpt takes the time of its
+- It is the `teaser` tier, about 20 to 30 s. The code prints the target and an estimate and never refuses a long one. The hook and the close are short; an excerpt takes the time of its
   two steps and their sentences.
 
 The walk's words are control names and typed values, so the studio promo speaks page text, and captions show it.
@@ -52,7 +57,7 @@ The walk's words are control names and typed values, so the studio promo speaks 
 - One `screen` shot per chosen step, with the step's box enlarged as the part. The picture is the frame where the box is: the frame the step began at when the box moved, else, for a click or key press on a link or a form control, the frame it happened at (the settled frame may show another page), else the settled frame. The box grows to at least
   320 CSS px wide at 9:16 (480 at 16:9). Each shot holds 2.5 s.
 - A step with no box (a page load) is not shown. A step whose box is mostly off screen is left out, with a note. So is a step whose picture and part are the same as the step before it (a hover on a link, then the click on it).
-- The first two use cases that have a step to show, or the ones `--uses` names, at most 6 steps in all: each takes up to 3, then free slots go to the other's remaining steps. What is left out is named.
+- One use case by default (the first story's when it has a step to show, else the first that has one), at most 4 steps. With two named by `--uses`, at most 6 steps in all: each takes up to 3, then free slots go to the other's remaining steps. What is left out is named.
 - A recap board from 2 steps up: every chosen frame on one grid (1 to 3 columns, whichever gives the largest frames), with a line through them in order.
 - The closing `end` card, when `demo.json` has `ending` (a third party's promo always closes on its source credit).
 - The look is `keynote`, or `desk` when `demo.json` names it, with its accent, no voice, no sound cues, and the `pulse` music bed (a soft kick and tick; the walkthrough's `drift` pad read as ominous under a promo).

@@ -478,4 +478,4 @@ the step's box, never repeating the voice). Push.
   Task 10; goal 7 Tasks 7 and 9; goal 8 Tasks 14 and 15.
 - A settled point changed in planning: the spec said a recording's bed sits at a low level and is ducked "only if that reads
   badly". The plan ducks it (Task 10), because make-motion has no bed level per film and the duck envelope already exists.
-- The words' single source is `brief.lines` in `demo.json`, not hand edits to `film.json`; the spec left this to the builder.
+- The words' single source is `brief.lines` in `demo.json`, not hand edits to `film.json`; the spec's Settled section was corrected to say so.

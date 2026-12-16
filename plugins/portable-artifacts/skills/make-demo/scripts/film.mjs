@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // node scripts/film.mjs <demo.json> --take take-<n> [--promo [--format 9:16|16:9] [--uses <id>[,<id>]]] [--out <file>] [--json]
 // Writes the draft film, by fixed rules and with no model, from demo.json, scout/scout.json and one take: <demo>/film.json by default. With --promo it
-// writes the promo instead (scripts/lib/promo-draft.mjs, references/promo.md): <demo>/promo.json, 9:16 unless --format says 16:9, from the first two use
-// cases that have a step with a box on screen or from the ones --uses names. --format and --uses without --promo, and a format of another name, are usage. It
+// writes the promo instead (scripts/lib/promo-draft.mjs, references/promo.md): <demo>/promo.json, 9:16 unless --format says 16:9, from one use
+// case (the first story's, else the first that has a step with a box on screen) or from the one or two --uses names. --format and --uses without --promo, and a format of another name, are usage. It
 // refuses a take of another plan (the plan's hash is recomputed from demo.json and scout.json), never overwrites a file (the agent may
-// have edited it) and never writes outside the demo folder. It prints the path, the shots, every note and the make-motion command to run.
+// have edited it) and never writes outside the demo folder. It prints the path, the shots, every note, the make-motion command to run and the target line (scripts/lib/length.mjs:
+// the brief's length, or the teaser tier for a promo, beside an estimate of the draft; also `target` in --json).
 // exit 0 written, 1 refused (spec, scout, take or plan errors, an --out that is taken or outside the folder), 2 usage or a missing make-motion
 //
 // Imports only built-ins and shared/ up here: ajv loads after preflight has found node_modules.
@@ -21,17 +22,18 @@ const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const USAGE = 'node scripts/film.mjs <demo.json> --take take-<n> [--promo [--format 9:16|16:9] [--uses <id>[,<id>]]] [--out <file>] [--json]';
 const OPTIONS = { take: { type: 'string' }, promo: { type: 'boolean' }, format: { type: 'string' }, uses: { type: 'string' }, out: { type: 'string' }, json: { type: 'boolean' } };
 const FORMATS = ['9:16', '16:9'];
+const PROMO_LENGTH = 'teaser'; // a promo aims at the teaser tier, whatever length the brief chose for the film
 const say = (line) => process.stdout.write(`${line}\n`);
 
-function report({ file, film, notes, makeScript }) {
+function report({ file, film, notes, makeScript, target }) {
   const walks = film.shots.filter((s) => s.show === 'walk').map((s) => ({ id: s.id, steps: s.steps.length }));
   const next = `node ${quoteArg(makeScript)} ${quoteArg(file)} --json`;
-  return { file, shots: film.shots.length, walks, notes, next };
+  return { file, shots: film.shots.length, walks, notes, next, target };
 }
 
-function promoReport({ file, film, uses, notes, makeScript }) {
+function promoReport({ file, film, uses, notes, makeScript, target }) {
   const next = `node ${quoteArg(makeScript)} ${quoteArg(file)} --json`;
-  return { file, format: film.format, shots: film.shots.length, uses, notes, next };
+  return { file, format: film.format, shots: film.shots.length, uses, notes, next, target };
 }
 
 function printPromoReport(body, json) {
@@ -42,6 +44,7 @@ function printPromoReport(body, json) {
   for (const u of body.uses) say(`use ${u.id}: ${u.steps} steps`);
   for (const note of body.notes) say(`note: ${note}`);
   say(`next: ${body.next}`);
+  say(body.target);
   return undefined;
 }
 
@@ -52,7 +55,14 @@ function printReport(body, json) {
   for (const w of body.walks) say(`walk ${w.id}: ${w.steps} steps`);
   for (const note of body.notes) say(`note: ${note}`);
   say(`next: ${body.next}`);
+  say(body.target);
   return undefined;
+}
+
+/** The target line of the draft: the film's against the brief's length, the promo's against the teaser tier. */
+async function targetOf({ film, take, spec, promo }) {
+  const { targetLine, stepSecondsOf } = await import('./lib/length.mjs');
+  return targetLine(promo ? PROMO_LENGTH : spec.brief?.length, film, { stepSeconds: stepSecondsOf(film, take) });
 }
 
 async function film(file, values) {
@@ -74,7 +84,7 @@ async function film(file, values) {
     const target = outPath(dir, values.out, path.join(dir, promo ? 'promo.json' : 'film.json'));
     besideDemo(dir, target); // a shot's `src` is the take folder's name, relative to the folder that holds the file
     fs.writeFileSync(target, `${escapeJsonInvisible(JSON.stringify(drafted.film, null, 2))}\n`, { flag: 'wx' });
-    const base = { file: target, film: drafted.film, notes: drafted.notes, makeScript };
+    const base = { file: target, film: drafted.film, notes: drafted.notes, makeScript, target: await targetOf({ film: drafted.film, take, spec, promo }) };
     if (promo) printPromoReport(promoReport({ ...base, uses: drafted.uses }), json);
     else printReport(report(base), json);
   } catch (error) {

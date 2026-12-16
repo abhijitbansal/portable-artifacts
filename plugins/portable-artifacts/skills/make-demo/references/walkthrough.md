@@ -105,7 +105,8 @@ Notes are not refusals: a use case left out (no finished step), a use case skipp
 a take that stopped plays the steps that finished.
 
 It also prints the length, then the word notes. The length line is `target <tier> <a> to <b> s; drafted about <n> s (an estimate:
-make.mjs --outline gives the real length)`, and says over or under when the draft is outside the target. The estimate comes
+make.mjs --outline gives the real length)` (`target <n> s (<a> to <b> s); ...` for a number of seconds, `no length chosen; ...` with
+none), and ends ` — over` or ` — under` when the draft is outside the target. The estimate comes
 from the take's seconds and the word count: read the real length from the render. The word notes are a placeholder sentence
 left in, a super over 7 words and a super that repeats the narration. Each names the shot's path. Fix them in `brief.lines`
 (next section), not in the film. A note is guidance, not a failure.

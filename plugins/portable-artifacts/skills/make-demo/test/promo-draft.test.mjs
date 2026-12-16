@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { draftPromo, PROMO_STEPS_MAX } from '../scripts/lib/promo-draft.mjs';
+import { draftPromo, PROMO_STEPS_MAX, PROMO_STEPS_DEFAULT } from '../scripts/lib/promo-draft.mjs';
+import { BUDGETS } from '../scripts/lib/length.mjs';
 import { draftFilm } from '../scripts/lib/film-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { Refused } from '../scripts/lib/demo-out.mjs';
@@ -53,7 +54,7 @@ function many(n) {
 
 test('the shot order is hook, step-1.., close; the root is 9:16 keynote with the pulse bed and no voice or cues', () => {
   const { film } = promo(FULL);
-  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'step-3', 'recap', 'close']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'recap', 'close']);
   assert.deepEqual({ version: film.version, mode: film.mode, look: film.look, format: film.format, accent: film.accent }, { version: 2, mode: 'pro', look: 'keynote', format: '9:16', accent: '#1f6feb' });
   assert.deepEqual(film.music, { bed: 'pulse' });
   assert.equal(Object.hasOwn(film, 'voice'), false);
@@ -99,10 +100,24 @@ test('with no opening there is no hook, a note says so, and the first screen is 
   assert.ok(notes.some((n) => /no opening/.test(n)), notes.join('|'));
 });
 
-test('the first two use cases with a usable step are used; a third is left out with a note', () => {
-  const { film, notes } = promo(FULL);
-  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [FRAMES[1], FRAMES[2], FRAMES[4]], 'card and buy of a, field of b; pay is c');
-  assert.ok(notes.some((n) => /use case c left out/.test(n)), notes.join('|'));
+test('the default is one use case, the first with a usable step; the others are left out with a note', () => {
+  const { film, notes, uses } = promo(FULL);
+  assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [FRAMES[1], FRAMES[2]], 'card and buy of a');
+  assert.deepEqual(uses, [{ id: 'a', steps: 2 }]);
+  for (const id of ['b', 'c']) assert.ok(notes.some((n) => n.startsWith(`use case ${id} left out`) && /one use case/.test(n) && /--uses/.test(n)), notes.join('|'));
+});
+
+test('the default use case is the first story\'s when it has a step to show, else the first use case with one', () => {
+  const story = (useCase) => ({ brief: { stories: [{ useCase, why: 'Why it matters.' }] } });
+  const idsOf = (spec) => promo({ ...FULL, ...spec }).uses.map((u) => u.id);
+  assert.deepEqual(idsOf(story('b')), ['b']);
+  assert.deepEqual(idsOf(story('c')), ['c']);
+  assert.deepEqual(idsOf({}), ['a'], 'no story: the first use case');
+  const noBox = STEPS.map((s) => (s.id === 'field' ? goto('field') : s));
+  const rows = ROWS.map((r) => (r.id === 'field' ? row('field', 'b', { do: 'goto', target: null, control: null, address: START }) : r));
+  const fallback = promo({ ...FULL, ...story('b') }, { steps: noBox }, {}, rows);
+  assert.deepEqual(fallback.uses.map((u) => u.id), ['a'], 'the story\'s use case has no step to show: the first use case with one');
+  assert.ok(fallback.notes.includes('use case b left out: the take has no step of it with a box on screen'), fallback.notes.join('|'));
 });
 
 test('--uses picks the named use cases in that order', () => {
@@ -127,12 +142,18 @@ test('a format other than 9:16 and 16:9 is refused', () => {
   assert.throws(() => promo(FULL, {}, { format: '4:5' }), (e) => e instanceof Refused && e.errors[0].path === 'format');
 });
 
-test('8 usable steps give 6 screen shots and one note naming the rest', () => {
+test('8 usable steps give 4 screen shots (the teaser budget) and one note naming the rest', () => {
   const { spec, rows, steps } = many(8);
   const { film, notes } = promo(spec, { steps }, {}, rows);
-  assert.equal(PROMO_STEPS_MAX, 6);
-  assert.equal(screens(film).length, 6);
-  assert.ok(notes.some((n) => /at most 6/.test(n) && /s6/.test(n) && /s7/.test(n)), notes.join('|'));
+  assert.equal(PROMO_STEPS_DEFAULT, BUDGETS.teaser.steps);
+  assert.equal(PROMO_STEPS_DEFAULT, 4);
+  assert.equal(screens(film).length, 4);
+  assert.ok(notes.some((n) => /at most 4/.test(n) && /s4/.test(n) && /s7/.test(n) && !/s3/.test(n)), notes.join('|'));
+});
+
+test('one named use case holds 4 steps, like the default', () => {
+  const { spec, rows, steps } = many(8);
+  assert.equal(screens(promo(spec, { steps }, { uses: ['a'] }, rows).film).length, 4);
 });
 
 test('a take with no boxed step is refused with the message that says so, not an empty promo', () => {
@@ -143,7 +164,7 @@ test('a take with no boxed step is refused with the message that says so, not an
 test('a box mostly off the page is skipped with a note, never a region outside 0..1', () => {
   const steps = STEPS.map((s) => (s.id === 'card' ? { ...s, box: { x: 900, y: 100, width: 200, height: 50 } } : s));
   const { film, notes } = promo(FULL, { steps });
-  assert.equal(screens(film).length, 2);
+  assert.equal(screens(film).length, 1);
   assert.ok(notes.some((n) => /step card/.test(n) && /off screen/.test(n)), notes.join('|'));
   for (const s of screens(film)) for (const f of s.regions.part) assert.ok(f >= 0 && f <= 1);
 });
@@ -200,9 +221,9 @@ test('a goto step is not a skipped step: it gets no note', () => {
 });
 
 test('uses lists each chosen use case with the steps the promo holds of it, after the cap', () => {
-  assert.deepEqual(promo(FULL).uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 1 }]);
+  assert.deepEqual(promo(FULL, {}, { uses: ['a', 'b'] }).uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 1 }]);
   const { spec, rows, steps } = many(PROMO_STEPS_MAX + 2);
-  assert.deepEqual(promo(spec, { steps }, {}, rows).uses, [{ id: 'a', steps: PROMO_STEPS_MAX }]);
+  assert.deepEqual(promo(spec, { steps }, {}, rows).uses, [{ id: 'a', steps: PROMO_STEPS_DEFAULT }]);
 });
 
 // ---- Fix A: the picture of a step ----
@@ -241,13 +262,13 @@ test('frame 0 (before the first picture) reads as the first picture', () => {
   assert.equal(srcOf(oneStep('click', { boxMoved: true, startFrame: 0 })), LONG[0]);
 });
 
-// ---- Fix C: two use cases share the 6 slots ----
+// ---- Fix C: two named use cases share the 6 slots ----
 
 function twoUses(nA, nB, options = {}) {
   const rows = [...Array.from({ length: nA }, (_, i) => row('a' + i, 'a')), ...Array.from({ length: nB }, (_, i) => row('b' + i, 'b'))];
   const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }, { id: 'b', title: 'B', steps: [] }] });
   const steps = rows.map((r, i) => stepOf(r.id, 'click', { settledIndex: i }));
-  return promo(spec, { steps, frames: LONG }, options, rows);
+  return promo(spec, { steps, frames: LONG }, { uses: ['a', 'b'], ...options }, rows);
 }
 
 test('a use case of 7 steps and one of 2: a gets 3 and the 1 b cannot use, b gets 2; the note names the 3 left out', () => {
@@ -255,6 +276,11 @@ test('a use case of 7 steps and one of 2: a gets 3 and the 1 b cannot use, b get
   assert.deepEqual(uses, [{ id: 'a', steps: 4 }, { id: 'b', steps: 2 }]);
   assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [0, 1, 2, 3, 7, 8].map((i) => LONG[i]), 'grouped by use case, in take order');
   assert.ok(notes.some((n) => /at most 6/.test(n) && n.endsWith('left out a4, a5, a6')), notes.join('|'));
+});
+
+test('two named use cases hold 6 steps in all', () => {
+  assert.equal(PROMO_STEPS_MAX, 6);
+  assert.equal(screens(twoUses(7, 7).film).length, 6);
 });
 
 test('6 steps and 6 steps give 3 and 3; 2 and 7 give 2 and 4; 1 and 7 give 1 and 5', () => {
@@ -274,7 +300,7 @@ test('a step showing the same picture and part as the step before it is left out
   // card is a hover settled on frame 2; buy is a link click, so it shows its act frame, also frame 2, with the same box.
   const rows = ROWS.map((r) => (r.id === 'buy' ? { ...r, control: { kind: 'link', href: START, formAction: null, formMethod: null } } : r));
   const steps = STEPS.map((s) => (s.id === 'buy' ? { ...s, actFrame: 2 } : s));
-  const { film, notes } = promo(FULL, { steps }, {}, rows);
+  const { film, notes } = promo(FULL, { steps }, { uses: ['a', 'b'] }, rows);
   assert.deepEqual(screens(film).map((s) => s.src.split('/').at(-1)), [FRAMES[1], FRAMES[4]]);
   assert.ok(notes.some((n) => n === 'step buy left out: it shows the same picture as step card'), notes.join('|'));
 });
@@ -282,10 +308,17 @@ test('a step showing the same picture and part as the step before it is left out
 // ---- The 16:9 studio promo ----
 
 const WIDE = { format: '16:9' };
+const WIDE_TWO = { ...WIDE, uses: ['a', 'b'] };
 const walksOf = (film) => film.shots.filter((s) => s.show === 'walk');
 
+test('a default 16:9 studio promo is one walk of the first use case: the hook, no chapter card, the close; a promo of two names both', () => {
+  const { film, uses } = promo(FULL, {}, WIDE);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'close']);
+  assert.deepEqual(uses, [{ id: 'a', steps: 2 }]);
+});
+
 test('a 16:9 promo with no look is the studio promo: hook, walk excerpts of at most 2 steps with a spot, a chapter card between, the close', () => {
-  const { film, notes } = promo(FULL, {}, WIDE);
+  const { film, notes } = promo(FULL, {}, WIDE_TWO);
   assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-b', 'uc-b', 'close']);
   const walks = walksOf(film);
   for (const w of walks) {
@@ -311,7 +344,7 @@ test('a 16:9 promo with no look is the studio promo: hook, walk excerpts of at m
 });
 
 test('a studio promo excerpt ending on a click spots the hover before it, or nothing', () => {
-  const { film } = promo(FULL, {}, WIDE);
+  const { film } = promo(FULL, {}, WIDE_TWO);
   const [a, b] = walksOf(film);
   assert.deepEqual(a.steps.map((s) => s.id), ['card', 'buy'], 'a ends on the click buy');
   assert.deepEqual(a.spot, [{ step: 'card' }], 'the hover card, not the click');
@@ -333,7 +366,7 @@ test('a studio promo chapter card says the same line as the film\'s', () => {
 });
 
 test('the studio promo has no opening or ending shots when the demo has none, and uses lists the excerpt lengths', () => {
-  const { film, uses, notes } = promo(baseSpec(), {}, WIDE);
+  const { film, uses, notes } = promo(baseSpec(), {}, WIDE_TWO);
   assert.deepEqual(film.shots.map((s) => s.id), ['uc-a', 'ch-b', 'uc-b']);
   assert.deepEqual(uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 1 }]);
   assert.ok(notes.some((n) => /no opening/.test(n)) && notes.some((n) => /no ending/.test(n)), notes.join('|'));
@@ -346,29 +379,31 @@ test('a use case with more than 2 usable steps is cut to its first 2 with a note
   assert.deepEqual(uses, [{ id: 'a', steps: 2 }]);
   assert.ok(notes.includes('use case a: the studio promo plays its first 2 steps'), notes.join('|'));
   assert.equal(notes.some((n) => /at most 6/.test(n)), false);
-  assert.equal(promo(FULL, {}, WIDE).notes.some((n) => /plays its first/.test(n)), false, 'a has 2 usable steps: no note');
+  assert.equal(promo(FULL, {}, WIDE_TWO).notes.some((n) => /plays its first/.test(n)), false, 'a has 2 usable steps: no note');
 });
 
 test('a use case with no boxed step is left out of the studio promo; none at all is refused', () => {
   const rows = ROWS.map((r) => (r.id === 'field' ? row('field', 'b', { do: 'goto', target: null, control: null, address: START }) : r));
   const steps = STEPS.map((s) => (s.id === 'field' ? goto('field') : s));
   const { film, notes } = promo(FULL, { steps }, WIDE, rows);
-  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-c', 'uc-c', 'close']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'close']);
   assert.ok(notes.includes('use case b left out: the take has no step of it with a box on screen'), notes.join('|'));
+  const named = promo(FULL, { steps }, { ...WIDE, uses: ['a', 'c'] }, rows).film;
+  assert.deepEqual(named.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-c', 'uc-c', 'close']);
   const none = STEPS.map((s) => ({ ...s, hasBox: false, box: null }));
   assert.throws(() => promo(FULL, { steps: none }, WIDE), (e) => e instanceof Refused && /a promo needs at least one step with a box on screen; the chosen use cases have none/.test(e.message));
 });
 
 test('a studio promo of a session or signed-in demo carries the typed value, like any other', () => {
-  assert.equal(walksOf(promo(FULL, {}, WIDE).film)[1].say, 'Type Ada into Name field.');
-  assert.equal(walksOf(promo({ ...FULL, session: 'work' }, {}, WIDE).film)[1].say, 'Type Ada into Name field.');
-  assert.equal(walksOf(promo(FULL, { signedIn: true }, WIDE).film)[1].say, 'Type Ada into Name field.');
+  assert.equal(walksOf(promo(FULL, {}, WIDE_TWO).film)[1].say, 'Type Ada into Name field.');
+  assert.equal(walksOf(promo({ ...FULL, session: 'work' }, {}, WIDE_TWO).film)[1].say, 'Type Ada into Name field.');
+  assert.equal(walksOf(promo(FULL, { signedIn: true }, WIDE_TWO).film)[1].say, 'Type Ada into Name field.');
 });
 
 test('a studio promo of a session or signed-in demo carries the chosen select value, like any other', () => {
   const rows = ROWS.map((r) => (r.id === 'field' ? { ...r, do: 'select', value: 'Premium' } : r));
   const steps = STEPS.map((s) => (s.id === 'field' ? { ...s, do: 'select' } : s));
-  const wide = (spec, over = {}) => promo(spec, { steps, ...over }, WIDE, rows).film;
+  const wide = (spec, over = {}) => promo(spec, { steps, ...over }, WIDE_TWO, rows).film;
   assert.equal(walksOf(wide(FULL))[1].say, 'Choose Premium in Name field.');
   assert.equal(walksOf(wide({ ...FULL, session: 'work' }))[1].say, 'Choose Premium in Name field.');
   assert.equal(walksOf(wide(FULL, { signedIn: true }))[1].say, 'Choose Premium in Name field.');
@@ -408,6 +443,7 @@ test('--uses picks the studio excerpts in that order', () => {
 test('the same picture with another box, or the same box on another picture, is kept', () => {
   const rows = ROWS.map((r) => (r.id === 'buy' ? { ...r, control: { kind: 'link', href: START, formAction: null, formMethod: null } } : r));
   const moved = STEPS.map((s) => (s.id === 'buy' ? { ...s, actFrame: 2, box: { ...BOX, x: 600 } } : s));
-  assert.equal(screens(promo(FULL, { steps: moved }, {}, rows).film).length, 3);
-  assert.equal(screens(promo(FULL).film).length, 3, 'same BOX, frames 2 and 3');
+  const both = { uses: ['a', 'b'] };
+  assert.equal(screens(promo(FULL, { steps: moved }, both, rows).film).length, 3);
+  assert.equal(screens(promo(FULL, {}, both).film).length, 3, 'same BOX, frames 2 and 3');
 });

@@ -78,6 +78,7 @@ test('a take of the approved plan: exit 0, film.json beside demo.json, the shots
   assert.ok(r.stdout.includes(`next: node ${MAKE} ${file} --json`), r.stdout);
   assert.doesNotMatch(r.stdout, /notice:/, 'no notice');
   assert.match(r.stdout, /note: look "studio" is experimental/);
+  assert.match(r.stdout, /^no length chosen; drafted about \d+ s \(an estimate: make\.mjs --outline gives the real length\)$/m, 'the demo has no brief.length: the target line says so');
   const film = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'ch-walk', 'uc-walk', 'close']);
   assert.equal(film.accent, '#1f6feb');
@@ -206,6 +207,7 @@ test('--promo: exit 0, promo.json beside demo.json, the format, shots, steps per
   assert.ok(r.stdout.includes(`use walk: ${stepsOf(promo)} steps`), r.stdout);
   assert.match(r.stdout, /note: the opening's facts are left out of the promo/);
   assert.ok(r.stdout.includes(`next: node ${MAKE} ${file} --json`), r.stdout);
+  assert.match(r.stdout, /^target teaser 20 to 30 s; drafted about \d+ s \(an estimate: make\.mjs --outline gives the real length\)( — (over|under))?$/m, 'a promo is measured against the teaser tier');
   assert.doesNotMatch(r.stdout, /notice:/, 'signed out: no notice');
   assert.equal(promo.format, '9:16');
   assert.ok(stepsOf(promo) >= 2, 'the fixture take gives a few boxed steps');
@@ -229,6 +231,7 @@ test('--promo --format 16:9 --out: a wide promo under a new name, accepted by ma
   assert.deepEqual(body.uses, [{ id: 'walk', steps: 2 }]);
   assert.equal(walk.steps.length, 2);
   assert.ok(Array.isArray(body.notes));
+  assert.match(body.target, /^target teaser 20 to 30 s; drafted about \d+ s \(an estimate: /);
   assert.equal(body.next, `node ${MAKE} ${out} --json`);
   assert.equal('notice' in body, false);
   const ok = await outline(out);
