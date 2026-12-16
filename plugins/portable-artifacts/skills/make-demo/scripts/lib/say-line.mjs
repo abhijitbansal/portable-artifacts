@@ -63,6 +63,9 @@ const ELLIPSIS_STOP = `${ELLIPSIS}.`;
 
 const withFullStop = (say) => (TRAILING_ELLIPSIS.test(say) ? say.replace(TRAILING_ELLIPSIS, ELLIPSIS_STOP) : `${say}.`);
 
+/** `say` as one sentence: a full stop added when its last word does not end a sentence. */
+export const asSentence = (say) => (endsSentenceLine(say) ? say : withFullStop(say));
+
 const lineFor = (step, lines) => (lines !== undefined && Object.hasOwn(lines, step.id) ? lines[step.id] : undefined);
 
 /**
@@ -73,7 +76,7 @@ export function lineOf(step, row, { lines } = {}) {
   const text = lineFor(step, lines)?.say;
   const say = typeof text === 'string' ? text.trim() : '';
   if (say === '') return { say: sayLine(row), written: false };
-  return { say: endsSentenceLine(say) ? say : withFullStop(say), written: true };
+  return { say: asSentence(say), written: true };
 }
 
 /** The step's written super (trimmed), or undefined when it has none. */

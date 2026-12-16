@@ -67,10 +67,35 @@ test('the shot order is hook, facts, walk shots, close; the root carries the loo
   assert.deepEqual(film.music, { bed: 'drift' });
   assert.equal(film.sound, undefined);
   assert.deepEqual(film.shots[0], { id: 'hook', show: 'statement', say: 'Buying is *quick*.' });
-  assert.deepEqual(film.shots[1], { id: 'fact-1', show: 'number', value: 3, label: 'Three clicks', say: 'Three clicks' });
-  assert.deepEqual(film.shots[2], { id: 'fact-2', show: 'statement', say: 'No account needed' });
+  assert.deepEqual(film.shots[1], { id: 'fact-1', show: 'number', value: 3, label: 'Three clicks', say: '3 Three clicks.' });
+  assert.deepEqual(film.shots[2], { id: 'fact-2', show: 'statement', say: 'No account needed.' });
   assert.deepEqual(film.shots.at(-1), { id: 'close', show: 'end', cut: 'cut', say: 'That is Shop.', ask: 'Try it today', mark: 'Shop' });
   assert.deepEqual(notes, ['look "keynote" takes no supers: the words stay on cards'], 'keynote draws no supers on a walk');
+});
+
+// make-motion times a number card's label by its say: a say that is the label alone ends the shot before the label settles (a real render ended ok: false).
+test('a number card says the value, then the text, as one sentence; a card from a fact with no value says its text as one; a sentence end is never doubled', () => {
+  const factShots = (facts) => draft(baseSpec({ opening: { hook: 'Hi.', facts } })).film.shots.filter((s) => s.id.startsWith('fact-'));
+  const [boards, minutes, bare, asked, shout, pause] = factShots([
+    { text: 'boards planned this spring', value: 12000, from: 'user' },
+    { text: 'minutes to a first shared plan', value: 4, from: 'user' },
+    { text: 'No account needed', from: 'user' },
+    { text: 'Ready in how many minutes?', value: 4, from: 'user' },
+    { text: 'Done!', from: 'user' },
+    { text: 'And more...', from: 'user' },
+  ]);
+  assert.equal(boards.say, '12000 boards planned this spring.');
+  assert.equal(boards.label, 'boards planned this spring', 'the label stays the text alone');
+  assert.equal(minutes.say, '4 minutes to a first shared plan.');
+  assert.equal(bare.say, 'No account needed.');
+  assert.equal(asked.say, '4 Ready in how many minutes?');
+  assert.equal(shout.say, 'Done!');
+  assert.equal(pause.say, 'And more….');
+  for (const shot of [boards, minutes, bare, asked, shout, pause]) assert.equal(sentences(shot.say), 1, shot.say);
+  // word-checks never flags a fact card: only the walk shots' steps can be placeholders.
+  const { film, placeholders } = draft(FULL);
+  assert.ok(placeholders.length > 0 && placeholders.every((p) => film.shots[p.shot].show === 'walk'), JSON.stringify(placeholders));
+  assert.deepEqual(wordNotes({ shots: film.shots, placeholders }).filter((n) => /fact-|shots\[[12]\]/.test(n)), []);
 });
 
 // The look gate (phase 4) found a dissolve laid the opening's type over the page and a fade dipped to a blank frame: both seams are hard cuts.
@@ -313,7 +338,7 @@ test('a long fact text is cut to 40 characters in the number label', () => {
   const spec = baseSpec({ opening: { hook: 'Hi', facts: [{ text, value: 5, from: 'user' }] } });
   const fact = draft(spec).film.shots[1];
   assert.equal(fact.label.length, 40);
-  assert.equal(fact.say, text);
+  assert.equal(fact.say, `5 ${text}.`);
 });
 
 // ---- the studio default: a spec with no look drafts studio (16:9 takes only; recaps, stills and 9:16 keep keynote) ----
@@ -536,7 +561,7 @@ test('a fact whose super falls past the cap of 8 goes back to its card, so it is
   const { film, notes } = draftFilm({ spec, rows, scout: SCOUT, take: { ...takeOf(spec), steps, planKey: `demo-${planHash(spec, rows)}` } });
   assert.equal(supersOf(film, 'uc-a').length, 8);
   assert.equal(JSON.stringify(supersOf(film, 'uc-a')).includes('Last fact'), false);
-  assert.deepEqual(film.shots.find((s) => s.id === 'fact-1'), { id: 'fact-1', show: 'statement', say: 'Last fact' });
+  assert.deepEqual(film.shots.find((s) => s.id === 'fact-1'), { id: 'fact-1', show: 'statement', say: 'Last fact.' });
   assert.ok(notes.some((n) => /fact 1 stays a card: .*cap/.test(n)), notes.join('|'));
 });
 
@@ -609,8 +634,9 @@ test('every walk shot of the studio draft keeps make-motion\'s super rules: at m
 
 // Pinned from the draft before brief.lines existed: a demo with no lines drafts the same bytes, film and notes. Both pins were taken again when the
 // words moved onto the walk (keynote: the draft is the old one plus the note `look "keynote" takes no supers: the words stay on cards`; studio: no
-// hook or chapter statement, and the walk shots carry the hook and the chips as `supers`).
-const PINNED = { keynote: '7319f5ac89cdd4a5603f19257cdf23643f557f8eec07137dfbda3370a03a4035', studio: 'fc916212779f4858ab3b5119f5ec9711824ca953e5a0f29ac29855a415182edd' };
+// hook or chapter statement, and the walk shots carry the hook and the chips as `supers`). Both were taken again when a fact card's `say` became a sentence
+// (`3 Three clicks.`, `No account needed.`); the only bytes that moved are those two says (checked by restoring the old says and matching the old digests).
+const PINNED = { keynote: 'cf0685c88598e4f1708c050fa258b24fa765b9dba3926425401284b9b4e706f2', studio: 'a9f0addd28fdcb0d202530b835d1a04899900ab3c7693d7757ce8f75f83c9e78' };
 const digest = ({ film, notes }) => crypto.createHash('sha256').update(JSON.stringify({ film, notes })).digest('hex');
 
 test('with no brief.lines the film and its notes are byte for byte what they were', () => {

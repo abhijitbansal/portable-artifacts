@@ -77,7 +77,8 @@ read it before you rely on a `look` label.
 - Signed in, scout follows no links. It opens the start URL and the pages named in `pages`, because a GET link on a live
   account can change it or end the session. Name the pages you want read in `pages`.
 - Nothing is masked. If a site writes a session id into its own links or text (`;jsessionid=`, `?token=`), it appears in
-  `scout.json`, the digest and the plan page. Do not share those for such a site.
+  `scout.json`, the digest and the plan page, and in a take's failure text in `take.json` and the take report. Do not share those
+  for such a site.
 - A scout made by a release before 2.8.0, signed in or out, is refused for a new plan or take ("this scout was made by an older
   release"): run scout again. A film, guide or promo of an existing take still works only when its demo had no `mask` (an empty one counts as none) and was not
   signed in. A demo that had a non-empty `mask` must scout, plan and take again (removing `mask` changes the plan, so the old take is refused as

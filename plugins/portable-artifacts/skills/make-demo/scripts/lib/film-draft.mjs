@@ -5,7 +5,7 @@
 // a hook over 42 characters and a fact that cannot ride keep their cards. A step's sentence is its written `say` from `brief.lines` (`lineOf`), else the
 // placeholder; the words from the page (control names, typed values) pass through `sayLine`, so they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
 // fields (a step, origins, session, brand) changed after the take gives another hash and is refused.
-import { lineOf, sentenceCount, superOf } from './say-line.mjs';
+import { asSentence, lineOf, sentenceCount, superOf } from './say-line.mjs';
 import { FILM_LOOK, FILM_LOOKS, isStudioFamily, lookNote, recommendedLook } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, skippedNotes } from './take-plan.mjs';
@@ -46,8 +46,9 @@ function openingShots(opening, { hookCard, keep }) {
   const facts = (opening.facts ?? []).flatMap((fact, i) => {
     const id = `fact-${i + 1}`;
     if (!keep.has(i)) return [];
-    if (fact.value === undefined) return [{ id, show: 'statement', say: fact.text }];
-    return [{ id, show: 'number', value: fact.value, label: cut(fact.text, LABEL_MAX), say: fact.text }];
+    // make-motion times a number card's label by its say: the label alone ends the shot before the label settles, so the say reads the value, then the text.
+    if (fact.value === undefined) return [{ id, show: 'statement', say: asSentence(fact.text) }];
+    return [{ id, show: 'number', value: fact.value, label: cut(fact.text, LABEL_MAX), say: asSentence(`${fact.value} ${fact.text}`) }];
   });
   return [...(hookCard ? [{ id: 'hook', show: 'statement', say: opening.hook }] : []), ...facts];
 }

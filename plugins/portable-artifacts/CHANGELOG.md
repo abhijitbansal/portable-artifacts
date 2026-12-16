@@ -9,7 +9,7 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 ## [2.8.0] - 2026-12-16
 
 make-demo now asks who watches and how long the film runs before it plans, shows the page as it is in every take, film and guide, and
-puts the words over the product with a sound bed under every draft. make-motion adds `supers` to `screen` and `media` shots and three
+puts the words over the product with a sound bed under every draft. make-motion adds `supers` to `walk`, `screen` and `media` shots and three
 experimental looks, `midnight`, `terminal` and `spark`.
 
 ### Behaviour changes to know about
@@ -19,7 +19,8 @@ experimental looks, `midnight`, `terminal` and `spark`.
   signed-in take, film and guide like any other, and make-motion prints no signed-in notice on `--preview`. What stays: signed in, scout
   opens only the start address and the pages you name in `pages`, and follows no links; a signed-in demo must sit in a git-ignored folder,
   the whole demo folder; the session file is never opened; no step types into a password field; and a wall still stops a run. A site that
-  writes a session id into its own links or text will show it in `scout.json`, the digest and the plan page, so do not share those.
+  writes a session id into its own links or text will show it in `scout.json`, the digest and the plan page, and in a take's failure text
+  in `take.json` and the take report, so do not share those.
 - **make-demo: migration.** Remove `mask` from a `demo.json`. A `scout.json` made by an older release is refused for a new plan or take
   with `this scout was made by an older release: run scout again`. Films, guides and promos of a take you already have still work only
   when its demo had no `mask` (an empty one counts as none) and was not signed in. A demo that had a non-empty `mask` must scout, plan and take again, because removing `mask`
