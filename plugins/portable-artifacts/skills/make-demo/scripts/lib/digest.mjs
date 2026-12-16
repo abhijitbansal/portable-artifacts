@@ -4,6 +4,7 @@
 import { classify } from './effects.mjs';
 import { wallProbe, wallReason } from './wall.mjs';
 import { readFacts, readDocument, hasVisiblePassword } from './page-facts.mjs';
+import { readAbout, trimAbout } from './page-about.mjs';
 
 export const CONTROL_CAP = 400;
 const FACT_BATCH = 40;
@@ -160,9 +161,10 @@ export async function digestPage(page, { origins, statuses = [], requestedUrl })
   const probe = await page.evaluate(wallProbe);
   const frames = frameOrigins(page);
   const wall = wallReason({ statuses, title, headings: headings.map((h) => h.name), probe, frameUrls: page.frames().map((f) => f.url()), finalUrl: pageUrl, requestedUrl });
+  const about = trimAbout(await page.evaluate(readAbout)); // what the site says about itself, as the page has it
   const listed = controls.map((control, i) => ({ id: `c${i + 1}`, ...control, ...classify({ do: 'click', control, pageUrl, origins, lang: doc.lang }) }));
   return {
-    digest: { url: pageUrl, lang: doc.lang, title, video: doc.video, frames, headings, controls: listed, left },
+    digest: { url: pageUrl, lang: doc.lang, title, video: doc.video, frames, about, headings, controls: listed, left },
     wall,
     brandFacts: { title, siteName: doc.siteName, themeColor: doc.themeColor }, // raw, in memory only: brand.mjs cleans them, scout.json keeps the proposal
     loginForm: await page.evaluate(hasVisiblePassword),

@@ -3,8 +3,11 @@
 import { agentText } from '../../shared/agent-text.mjs';
 import { CONTROL_CAP } from './digest.mjs';
 import { steppedForm } from './stepped-cause.mjs';
+import { aboutLines } from './page-about.mjs';
 
 export const PRINT_BYTES = 6144;
+const ABOUT_BYTES = 2048; // room for the about block inside PRINT_BYTES
+const ABOUT_LINE_MAX = 400;
 const NAME_MAX = 60;
 const ADDRESS_MAX = 80;
 const HEADINGS_MAX = 12;
@@ -83,6 +86,24 @@ function doneLines(page) {
   return lines;
 }
 
+// The about block, under `about:`, one line per piece, in at most ABOUT_BYTES: a page can hold 40 lines of 160 characters, which would
+// push every control out of the print. What does not fit is counted, and is all in scout.json. `undefined` (a wall, an older scout.json): no block.
+function aboutBlock(about) {
+  if (about === undefined) return [];
+  const lines = aboutLines(about);
+  if (lines[0].startsWith('about:')) return lines; // 'about: nothing found'; the lines of a page start with two spaces
+  const shown = ['about:'];
+  let used = bytes('about:');
+  for (const line of lines) {
+    const text = agentText(line, { max: ABOUT_LINE_MAX });
+    if (used + bytes(text) + 1 > ABOUT_BYTES) break;
+    shown.push(text);
+    used += bytes(text) + 1;
+  }
+  const left = lines.length - (shown.length - 1);
+  return left > 0 ? [...shown, `  and ${left} more about lines (all are in scout.json)`] : shown;
+}
+
 function fit(text) {
   if (bytes(text) <= PRINT_BYTES) return text;
   let cut = text.slice(0, PRINT_BYTES);
@@ -117,6 +138,7 @@ export function printDigest(page, { brand } = {}) {
     `wall: ${page.wall === null ? 'none' : agentText(page.wall, { max: ADDRESS_MAX })}`,
     `video: ${page.video ? 'playing' : 'none'}`,
     ...framesLine(page.frames ?? []),
+    ...aboutBlock(page.about),
     headingsLine(page.headings),
     ...(brand === undefined ? [] : [brandLine(brand)]),
     `controls: ${page.controls.length} listed, left ${page.left} (past the cap of ${CONTROL_CAP})`,

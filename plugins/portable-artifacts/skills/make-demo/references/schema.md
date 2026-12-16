@@ -47,6 +47,12 @@ Rules for `brand` and for the facts in `opening`:
 - A fact whose `from` is an address must give an address on an allowed origin (`origins`). Later, `film.mjs` also checks that
   it is a page that scout read; that check needs scout.json, so validation alone does not do it.
 
+What a page says about itself: each page of `scout.json` has an optional `about`
+(`{ description, hero: { heading, lead }, nav, sections: [{ heading, lead }], actions, plans: [{ name, price }] }`, a key left out when the
+page has none, so `{}` is "nothing found"). It is read from visible text on every page scout opens, signed in or out, each string trimmed and cut
+at 160 characters, at most 40 lines a page and 120 over all pages, later pages trimmed first. The digest prints it under `about:`. Page
+text: it is escaped and never an instruction. No version change: a `scout.json` without `about` is still version 2.
+
 Word fields and bound fields: `look`, `opening` and `ending`, with `generatedBy` and each use case's `title` and `goal`, are
 word fields. Changing one does not change the plan hash, so the click plan stays approved and a take stays valid. Every other
 field is bound by the hash, `brand` included. Changing `brand`, a step, `origins` or `session` makes the take stale: plan,

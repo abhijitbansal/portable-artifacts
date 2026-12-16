@@ -17,6 +17,7 @@ import { documentOf, pageIdentity } from './page-identity.mjs';
 import { proposeBrand } from './brand.mjs';
 import { viewportOf } from './viewport.mjs';
 import { SCOUT_VERSION } from './plan-rows.mjs';
+import { capAbouts } from './page-about.mjs';
 
 export { writeScout } from './scout-write.mjs';
 
@@ -105,7 +106,7 @@ export async function runScout({ browser, spec, state = null, now = () => new Da
     scoutedAt: now().toISOString(),
     stepped,
     brand, // null for third-party (a third party's brand is not taken); else { name, accent }, each with where it came from
-    pages: [mergeSteppedSeen(walked.pages[0], seen), ...walked.pages.slice(1)],
+    pages: capAbouts([mergeSteppedSeen(walked.pages[0], seen), ...walked.pages.slice(1)]), // the lines of `about` over all pages are capped, later pages first
     skipped,
   };
   return { ok: true, scout, shots: walked.shots };

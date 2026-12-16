@@ -222,6 +222,41 @@ test('control facts: kind, address, form, and one css path per element that find
   }
 });
 
+test('about: the site\'s own description, hero, navigation, sections, actions and plans are read from visible text and printed under about:', async () => {
+  const { scout } = await scoutOf(specFor('/showcase/about'));
+  const page = scout.pages[0];
+  assert.deepEqual(page.about, {
+    description: 'Fernlane is a planning board for small teams: one board, one weekly plan, one place to talk about the work.',
+    hero: { heading: 'Planning that a small team can keep up.', lead: 'Fernlane turns a loose pile of tasks into one calm weekly plan that everyone can read at a glance.' },
+    nav: ['Features', 'Pricing', 'Docs', 'About'],
+    sections: [
+      { heading: 'One shared board', lead: 'Every task lives on one board that the whole team sees.' },
+      { heading: 'A weekly plan', lead: 'Pick what matters on Monday and the week stays honest by Friday.' },
+      { heading: 'Talk beside the work', lead: 'Comments live on the card, so the answer sits next to the question.' },
+    ],
+    actions: ['Start free trial'],
+    plans: [{ name: 'Starter', price: '$0 a month' }, { name: 'Team', price: '$12 a month' }],
+  });
+  assert.ok(!JSON.stringify(page.about).includes('Hidden section'), 'a display: none section is not read');
+  const text = printDigest(page);
+  assert.match(text, /^about:$/m);
+  assert.match(text, /^ {2}hero: "Planning that a small team can keep up\." — Fernlane turns/m);
+  assert.match(text, /^ {2}nav: Features \| Pricing \| Docs \| About$/m);
+  assert.match(text, /^ {2}plan "Team": \$12 a month$/m);
+  assert.ok(Buffer.byteLength(text) <= PRINT_BYTES);
+});
+
+test('about: the showcase home page gives its description, hero heading and navigation as the page has them', async () => {
+  const { scout } = await scoutOf(specFor('/showcase/'));
+  const { about } = scout.pages[0];
+  assert.equal(about.description, 'Fernlane keeps a small team on one board.');
+  assert.equal(about.hero.heading, 'Keep the whole team on one board.');
+  assert.match(about.hero.lead, /^Fernlane turns a loose pile of tasks/);
+  assert.deepEqual(about.nav, ['Features', 'Pricing', 'Docs']);
+  assert.ok(about.actions.includes('Start free trial'));
+  assert.ok(scout.pages.length > 1 && scout.pages.filter((p) => p.controls.length > 0).every((p) => typeof p.about === 'object'), 'every page that read has an about, an empty one when it says nothing');
+});
+
 test('scout does not look inside a frame: its origin is listed, its button and heading are not, and css stays unique', async () => {
   const { scout } = await scoutOf(specFor('/scout/frame'));
   const page = scout.pages[0];
@@ -354,6 +389,7 @@ test('signed in: the digest, scout.json and the print hold the page as it is, wi
   const card = page.controls.find((c) => c.href === `${sites.origin}/login/summary`);
   assert.ok(card?.name.startsWith(PRIVATE_SEEDS[3]), 'the link that wraps a paragraph is listed under its whole name');
   assert.equal(page.url, `${sites.origin}/login/home`);
+  assert.equal(typeof page.about, 'object', 'about is read signed in as it is signed out');
   assert.ok(printDigest(page).includes(PRIVATE_SEEDS[0]), 'the print shows the page as it is');
   assert.equal(result.scout.pages.length, 1, 'signed in, no link is followed');
   assert.ok(!JSON.stringify(result.scout).includes('fixture-session'), 'the session cookie is never in scout.json');
