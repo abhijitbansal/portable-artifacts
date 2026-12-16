@@ -61,6 +61,14 @@ test('a super of 8 or more words that also repeats is noted for both faults, in 
   assert.deepEqual(notes, ['shots[0].supers[0]: 8 words; keep a super to 7', 'shots[0].supers[0]: repeats the narration']);
 });
 
+test('a chip is a drafter-made label, not copy: it gets neither the word count nor the repeat check', () => {
+  const chip = { text: '2 of 2 · Add it to a basket', step: 'add', place: 'chip' };
+  assert.deepEqual(wordNotes({ shots: [walk({ say: 'Add it to a basket.', supers: [chip] })] }), []);
+  const lower = { ...chip, place: 'lower' };
+  assert.deepEqual(wordNotes({ shots: [walk({ say: 'x.', supers: [lower] })] }), ['shots[0].supers[0]: 9 words; keep a super to 7'], 'the same text in another place is still checked');
+  assert.deepEqual(wordNotes({ shots: [walk({ say: 'x.', supers: [{ text: 'one two three four five six seven eight', place: 'chip' }] })] }), [], 'any chip');
+});
+
 test('a shot with no say gives no repeat note', () => {
   assert.deepEqual(wordNotes({ shots: [{ id: 'x', show: 'screen', supers: [{ text: 'Today bookings in order', place: 'lower' }] }] }), []);
 });

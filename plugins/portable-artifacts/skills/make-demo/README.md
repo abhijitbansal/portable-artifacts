@@ -20,8 +20,8 @@ any agent that can run shell commands.
   A looping background does not refuse it, and a use case that stops on an unseen screen or a changed control is skipped while the
   take goes on.
 - **A draft film**: `film.mjs` writes a make-motion film from the take, with no model: by default a studio film (experimental
-  look) with a chapter card and one full-frame walk shot per use case, a camera that pushes to each step, a spot on one step, a
-  made voice, captions and sound, and one sentence per step. A named `keynote` or `desk` look keeps the whole page in view with a
+  look) with one full-frame walk shot per use case, the hook, the opening's facts and a chapter chip as supers on the page, a
+  camera that pushes to each step, a spot on one step, a made voice, captions and sound, and one sentence per step. A named `keynote` or `desk` look keeps the whole page in view with a
   lift on one step. The sentences are placeholders for the agent to rewrite.
 - **A guide**: `guide.mjs` writes a make-explainer spec from the take and the rendered MP4; `build.mjs` of make-explainer builds it.
 - **Signed in**: treated like any other demo. Nothing is hidden, so the agent views the take's frames, the film's sheets, the MP4

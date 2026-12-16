@@ -83,16 +83,20 @@ The schema is closed: an unknown field is refused. A number is refused with its 
 | Field | Meaning |
 |---|---|
 | `recording` | Required. The file, relative to the folder of `cuts.json` or absolute. A regular file with a clip extension (MP4, MOV, M4V, WebM, MKV), at most 4 GiB and 600 s, one video stream and at most one audio stream. A folder, a link to one, a text file or GIF named `.mp4`, a subtitle stream or a second audio track is refused before ffmpeg decodes anything. |
-| `ranges` | Required, 1 to 8. `from` and `to` in seconds of the recording, in order, not overlapping, each 1 to 60 s, 180 s in all. `title` (up to 200 characters) adds a title card before the range. `muted` drops the range's sound. |
+| `ranges` | Required, 1 to 8. `from` and `to` in seconds of the recording, in order, not overlapping, each 1 to 60 s, 180 s in all. `title` (up to 200 characters) is a `lower` super on the range's first clip, 0.4 s in, or a title card before the range when it cannot be (see "What the film is"). `muted` drops the range's sound. |
 | `zooms` | 0 to 8. `at` is a time inside a range with at least 1 s to spare on each side, at least 1 s from another zoom. `box` is `[x, y, width, height]` in pixels of the picture as shown (a phone recording turned 90 degrees has its sides swapped). `hold` is 1 to 5 s, 2.5 by default. |
 | `words` | A `.srt` or `.vtt` file (at most 1 MiB, 5000 cues). A shot takes as its caption the cue that covers the shot's midpoint. |
-| `title`, `end` | The opening statement, and the closing card (`say`, with optional `ask` and `mark`). Both optional. |
+| `title`, `end` | The film's title (a `chip` super on the first clip, or an opening card when it cannot be), and the closing card (`say`, with optional `ask` and `mark`). Both optional. |
 | `look`, `format` | The film's look (`keynote` by default) and format. The default format follows the recording: 16:9 for a wide one, 9:16 for a tall one. A format against the recording's shape is refused: make-motion crops the clip to a slice of it. |
 
 ## What the film is
 
 - Each range plays at real speed with its own sound, as clip shots of `clip-<k>.mp4` (re-encoded, H.264 at CRF 18, so one more lossy step). The shots
   split at each zoom and at each cue edge, so a caption holds a stretch of its own. A stretch under 1 s joins its neighbour and one over 30 s is split evenly.
+- Titles ride on the recording. A range's `title` is a `lower` super and the film's `title` a `chip` super, both on the first clip of the film or range, starting 0.4 s in
+  and shown for `max(1.5, characters / 20 + 0.5)` seconds (make-motion never stretches a clip, so the super must end before it does). A title stays a
+  card, with a note, when it is over 42 characters, when its clip is too short (the first clip must play longer than 0.4 s plus that time), when a still comes
+  before the clip, or when the look takes no supers on a clip (`keynote`, `desk`, `cosmos`, `ledger` and `poster` do; `look "<name>" takes no supers: the words stay on cards`).
 - A zoom is a still of the frame at `at`, zoomed on the box, held for `hold` seconds. The picture holds, so **the sound breaks there**, and the clip
   resumes after. Each zoom is noted.
 - No voice. The `pulse` bed always plays; where a kept range has its own sound, make-motion lowers the bed under that sound (it ducks
@@ -106,7 +110,7 @@ The schema is closed: an unknown field is refused. A number is refused with its 
 ## Sound
 
 A range keeps the recording's sound unless it is `muted`. The film always has the `pulse` bed, and no voice or cues of its own. The bed is lowered
-while a range's sound plays and is at full level where nothing else sounds: under a muted range, a zoom still, a title or the close. Zoom stills are
+while a range's sound plays and is at full level where nothing else sounds: under a muted range, a zoom still, a title card or the close. Zoom stills are
 silent, so a range with a zoom has a gap in its sound, which the bed fills. A recording with no sound has the bed alone.
 
 ## The limits

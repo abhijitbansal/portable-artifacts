@@ -134,13 +134,13 @@ function promoOf(count, specOver = {}, options = {}) {
 const WITH_ENDING = { opening: { hook: 'Hello there' }, ending: { ask: 'Try it' } };
 
 test('draftPromo with 3 usable steps puts the recap just before the close; with 1 it has none', () => {
-  assert.deepEqual(promoOf(3, WITH_ENDING).film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'step-3', 'recap', 'close']);
-  assert.deepEqual(promoOf(1, WITH_ENDING).film.shots.map((s) => s.id), ['hook', 'step-1', 'close']);
+  assert.deepEqual(promoOf(3, WITH_ENDING).film.shots.map((s) => s.id), ['step-1', 'step-2', 'step-3', 'recap', 'close']);
+  assert.deepEqual(promoOf(1, WITH_ENDING).film.shots.map((s) => s.id), ['step-1', 'close']);
 });
 
 test('with no closing card the recap is the last shot; its srcs are the screen shots\' srcs', () => {
   const { film } = promoOf(2, { opening: { hook: 'Hello there' } });
-  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'recap']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['step-1', 'step-2', 'recap']);
   const screens = film.shots.filter((s) => s.show === 'screen');
   assert.deepEqual(film.shots.at(-1).srcs, screens.map((s) => s.src));
 });

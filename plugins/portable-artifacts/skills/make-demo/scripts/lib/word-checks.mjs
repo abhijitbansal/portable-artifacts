@@ -1,10 +1,11 @@
 // Cheap checks on the words of a drafted film or promo, as notes the agent fixes in `brief.lines`. Pure: no file, no clock.
 // Three faults: placeholder sentences left in (one note per shot; the drafter knows which: it passes them in, the film file is not marked), a super over
-// SUPER_WORDS_MAX words, and a super that repeats the narration. (A written line of more than one sentence is a spec problem, not a note: spec.mjs.)
+// SUPER_WORDS_MAX words, and a super that repeats the narration; a `chip` super is exempt from both. (A written line of more than one sentence is a spec problem, not a note: spec.mjs.)
 // Each note starts with the shot's path, in the bracket form the rest of make-demo's problems use: `shots[<i>].say: ...`.
 
 const SUPER_WORDS_MAX = 7;
 const REPEAT_MIN_WORDS = 3; // a super of one or two words never counts as a repeat
+const CHIP_PLACE = 'chip'; // chips are skipped by both super checks
 const NOT_WORD = /[^\p{L}\p{N}\s]+/gu;
 
 // Lower-case, everything but letters, digits and spaces stripped, spaces collapsed, as a word list.
@@ -30,6 +31,7 @@ function superNotes(shot, path) {
   const notes = [];
   (shot.supers ?? []).forEach((one, j) => {
     if (typeof one?.text !== 'string') return;
+    if (one.place === CHIP_PLACE) return; // a chip is a label the drafter made ("2 of 3 · title"), not copy the agent wrote
     const count = one.text.trim().split(/\s+/).filter((w) => w !== '').length;
     if (count > SUPER_WORDS_MAX) notes.push(`${path}.supers[${j}]: ${count} words; keep a super to ${SUPER_WORDS_MAX}`);
     const words = wordsOf(one.text);

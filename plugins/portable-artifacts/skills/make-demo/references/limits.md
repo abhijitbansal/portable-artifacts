@@ -227,8 +227,10 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   camera moves, clicks and hovers are heard); a named `keynote` or `desk` draft has no sound cues. The voice needs make-motion's
   voiceover install (about 313 MB, plus a 93 MB model on first use; the doctor's measured figure); without it the film renders only
   after `voice` is removed. There is no choice of voice or bed in `demo.json`: change them in `film.json`.
-- **Studio: a directed film, drafted once.** Each use case that plays opens on a chapter card, then a walk shot that fills the
-  frame (`frame: "bleed"`) with a spot where the keynote form has a lift. The camera pushes to every step by itself and blurs as it
+- **Studio: a directed film, drafted once.** Each use case that plays is a walk shot that fills the frame (`frame: "bleed"`) with
+  a spot where the keynote form has a lift. With two or more use cases playing, a chapter chip (a super, `1 of 3 · Title`) sits on
+  each walk's first step; one use case gets none. The hook is a `lower` super on the first step (a statement card only when it is over 42
+  characters). The camera pushes to every step by itself and blurs as it
   moves. The draft makes no `stops`, `title` or `lift`; a lift is refused in studio.
 - **Keynote and desk: whole view only.** No stop pushes in. Page text shows at about its CSS size at 1080p (measured 0.94 times
   in keynote, 1.01 in desk on a 1280-wide take; not measured again at the 1440 default), so small text stays small. The lift is the only closer look: one per use case, on the last boxed `hover`, `show`, `type` or `select`
@@ -240,7 +242,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   seam one hard cut; in keynote and desk the first walk shot after an opening and the closing card carry their own.
 - **One walk shot per use case, unless its sentences are too long.** make-motion caps a shot's `say` at 400 characters, so
   `film.mjs` splits a long use case into consecutive walk shots (`uc-<id>`, `uc-<id>-2`, ...), each with its own lift (keynote and
-  desk, with the use case title) or spot (studio; one chapter card per use case, before the first). Only the film's first walk shot
+  desk, with the use case title) or spot (studio; the chapter chip is on the first). Only the film's first walk shot
   gets the hard cut when an opening comes before it (keynote and desk).
 - **Brand is a name and an accent.** They come from `og:site_name`, the title and `theme-color` of the first page. No logo, no
   colour read from the page's own styles. A site without `theme-color` gives no accent.
@@ -278,7 +280,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Two forms.** A 16:9 promo with no `look` or `look: "studio"` is the studio promo (walk excerpts, experimental). A 9:16 promo,
   or a 16:9 one with a named `keynote` or `desk`, is stills. At 9:16 a `studio` look falls back to keynote, with a note.
 - **The studio promo plays at most 2 steps of each use case,** from one use case (two with `--uses`), with a spot on the last `hover`, `show`, `type`
-  or `select` step of its 2-step excerpt (none when the excerpt has none), and a chapter card between two. What it leaves out is
+  or `select` step of its 2-step excerpt (none when the excerpt has none). The hook is a `lower` super on the first walk's first step (a
+  statement card only when over 42 characters) and, with two use cases, each walk has a chapter chip. What it leaves out is
   named in the notes. With one use case it is the `teaser` tier, 20 to 30 s (two use cases: the brief's length, else no tier): the command prints the target and an estimate, and checks nothing. It speaks page text (control names, typed values), and captions show it.
 - **A studio promo has no recap board, no part and no 26 px note.** It plays the real page, and the camera chooses the closeness.
 - **Stills, not live action.** In the stills form, one `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded

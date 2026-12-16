@@ -33,12 +33,13 @@ inside the demo folder. A second promo needs `--out <new name>.json`.
 
 ## The studio promo (16:9)
 
-- The hook: `opening.hook` as a `statement` shot, when `demo.json` has an `opening` (the opening's facts are left out; with no
-  `opening` there is no hook, and a note says so).
+- The hook: `opening.hook` as a `lower` super on the first step of the first `walk` shot, when `demo.json` has an `opening` (the
+  opening's facts are left out; with no `opening` there is no hook, and a note says so). A hook over 42 characters keeps a
+  `statement` shot first, with the note `hook is over 42 characters: it stays a card`.
 - Per chosen use case (one by default, the first story's when it has a step to show, else the first that has one; or the one or two
   `--uses` names): one `walk` shot `uc-<id>` of an
   excerpt, the first 2 usable steps of that use case (a step with no box, or mostly off screen, is not usable, as in the stills
-  rules below). With two use cases, a chapter card, the film's own (a `statement` that says the use case title), sits between them. What
+  rules below). With two use cases, each walk's first step carries a chapter chip, the film's own (a `chip` super, `1 of 2 · <title>`); one use case has none. What
   is left out is named in the notes.
 - The excerpt uses the stills filter, so a step whose picture matches the one before it is dropped too (for example a click after
   a hover on the same picture), and the walk jumps across it.
@@ -49,14 +50,17 @@ inside the demo folder. A second promo needs `--out <new name>.json`.
 - With one use case it is the `teaser` tier, about 20 to 30 s (two: the brief's length, else no tier). The code prints the target and an estimate and never refuses a long one. The hook and the close are short; an excerpt takes the time of its
   two steps and their sentences.
 
-The walk's words are control names and typed values, so the studio promo speaks page text, and captions show it.
+The walk's words are control names and typed values, so the studio promo speaks page text, and captions show it. The film, the
+studio promo and the stills promo all place the hook (and the film its facts and the chapter chip) as supers over the product.
 
 ## The stills promo (9:16, or keynote and desk)
 
-- The hook: `opening.hook` as a `statement` shot. The opening's facts are left out. With no `opening` there is no hook, and a
-  note says so.
+- The hook: `opening.hook` as a `lower` super on the first `screen` shot, not a shot of its own (the first screen is then the
+  film's first shot and takes no `cut`). A hook over 42 characters keeps a `statement` shot, with the note `hook is over 42
+  characters: it stays a card`. The opening's facts are left out. With no `opening` there is no hook, and a note says so.
+- A step's written `super` (`brief.lines`) is a `lower` super on its screen, after the hook on the first. `keynote` and `desk` both take supers on a `screen`.
 - One `screen` shot per chosen step, with the step's box enlarged as the part. The picture is the frame where the box is: the frame the step began at when the box moved, else, for a click or key press on a link or a form control, the frame it happened at (the settled frame may show another page), else the settled frame. The box grows to at least
-  320 CSS px wide at 9:16 (480 at 16:9). Each shot says the step's sentence (`brief.lines`, else the placeholder), and the sentence sets how long the still holds. The hook keeps its `say`; the recap has none. Captions stay off, so the sentence is heard and not shown.
+  320 CSS px wide at 9:16 (480 at 16:9). Each shot says the step's sentence (`brief.lines`, else the placeholder), and the sentence sets how long the still holds. The recap has none. Captions stay off, so the sentence is heard and not shown.
 - A step with no box (a page load) is not shown. A step whose box is mostly off screen is left out, with a note. So is a step whose picture and part are the same as the step before it (a hover on a link, then the click on it).
 - One use case by default (the first story's when it has a step to show, else the first that has one), at most 4 steps. With two named by `--uses`, at most 6 steps in all: each takes up to 3, then free slots go to the other's remaining steps. What is left out is named.
 - A recap board from 2 steps up: every chosen frame on one grid (1 to 3 columns, whichever gives the largest frames), with a line through them in order.
@@ -78,8 +82,8 @@ Edit `promo.json` with your file-writing tool, only when the user asks.
 
 - Drop a shot: remove it from `shots`. In the stills form, if the recap is kept, it still shows every frame it was written with:
   remove the recap too, or run the command again with `--uses`; a dropped still takes its sentence with it. In the studio form a walk shot's `say` holds one sentence per
-  `steps` entry: drop the steps and their sentences together. To drop a use case, remove its walk and the chapter card beside it.
-- Change the hook: edit the `say` of the `hook` shot. Keep it to one line, with no `*` or `_` that is not paired.
+  `steps` entry: drop the steps and their sentences together. To drop a use case, remove its walk (its chapter chip goes with it).
+- Change the hook: edit the `text` of the hook's `lower` super (or the `say` of the `hook` statement when the hook stayed a card). Keep it to one line, with no `*` or `_` that is not paired.
 - Other use cases: run the command again with `--uses <id>` and `--out <new name>.json`.
 - Keep `promo.json` directly in the demo folder: a shot's `src` is a path from its folder.
 

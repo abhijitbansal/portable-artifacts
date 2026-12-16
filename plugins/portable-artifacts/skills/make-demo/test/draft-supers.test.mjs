@@ -1,0 +1,57 @@
+// draft-supers.mjs: which look takes supers on which kind, the hold rule, the hook and the chapter chip. Pure: no file, no browser.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { takesSupers, holdSeconds, hookSuper, chapterChip, noSupersNote, hasPlaceableWords, fitsSuper, walkSupers, SUPER_MAX } from '../scripts/lib/draft-supers.mjs';
+
+test('the walk takes supers in studio only; screen and media in desk, cosmos, ledger, poster and keynote; pop, marker and unknown looks in none', () => {
+  assert.equal(takesSupers('studio', 'walk'), true);
+  for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster', 'pop', 'marker']) assert.equal(takesSupers(look, 'walk'), false, `walk ${look}`);
+  for (const kind of ['screen', 'media']) {
+    for (const look of ['desk', 'cosmos', 'ledger', 'poster', 'keynote']) assert.equal(takesSupers(look, kind), true, `${kind} ${look}`);
+    for (const look of ['studio', 'pop', 'marker', 'nope']) assert.equal(takesSupers(look, kind), false, `${kind} ${look}`);
+  }
+  assert.equal(takesSupers('studio', 'statement'), false, 'a kind with no supers');
+  assert.equal(noSupersNote('pop'), 'look "pop" takes no supers: the words stay on cards');
+});
+
+test('holdSeconds is make-motion\'s max(1.5, characters / 20 + 0.5)', () => {
+  assert.equal(holdSeconds('Hi'), 1.5);
+  assert.equal(holdSeconds('x'.repeat(20)), 1.5);
+  assert.equal(holdSeconds('x'.repeat(42)), 42 / 20 + 0.5);
+});
+
+test('hookSuper reads the hook as a viewer does and drops one over 42 characters', () => {
+  assert.equal(hookSuper('Buying is *quick*.'), 'Buying is quick.');
+  assert.equal(hookSuper('x'.repeat(SUPER_MAX)), 'x'.repeat(SUPER_MAX));
+  assert.equal(hookSuper('x'.repeat(SUPER_MAX + 1)), undefined);
+  assert.equal(hookSuper(undefined), undefined);
+});
+
+test('chapterChip is "<n> of <N> · <title>" cut at a word to 42 characters, and the use case id for a title with no word', () => {
+  assert.equal(chapterChip(1, 3, { id: 'a', title: 'Buy a thing' }), '1 of 3 · Buy a thing');
+  assert.equal(chapterChip(2, 3, { id: 'cart', title: '(!)' }), '2 of 3 · cart');
+  const long = chapterChip(1, 2, { id: 'a', title: 'Find every order you ever placed, however old' });
+  assert.ok(long.length <= SUPER_MAX && long.startsWith('1 of 2 · Find every order'), long);
+  assert.doesNotMatch(long, / $/);
+});
+
+// make-motion counts a super's text as `text.length` (UTF-16 units: engine/kinds/supers.mjs), so a character outside the basic plane counts twice.
+test('the 42-character cap is make-motion\'s text.length: an astral character counts twice, in the hook, the chip and a written super', () => {
+  const smile = String.fromCodePoint(0x1f600);
+  assert.equal(fitsSuper(smile.repeat(21)), true, '42 units');
+  assert.equal(fitsSuper(smile.repeat(22)), false, '44 units, 22 characters');
+  assert.equal(hookSuper(smile.repeat(22)), undefined);
+  const chip = chapterChip(1, 2, { id: 'a', title: `Find ${smile.repeat(30)}` });
+  assert.ok(chip.length <= SUPER_MAX, `${chip.length} units: ${chip}`);
+  const { wants, notes } = walkSupers({ steps: [{ id: 's' }], drawn: new Set(['s']), lines: { s: { super: smile.repeat(22) } } });
+  assert.deepEqual(wants, []);
+  assert.ok(notes.some((n) => /step s super left out: over 42 characters/.test(n)), notes.join('|'));
+});
+
+test('hasPlaceableWords: an opening, two use cases or a written super; nothing else', () => {
+  assert.equal(hasPlaceableWords({ useCases: [{}] }), false);
+  assert.equal(hasPlaceableWords({ useCases: [{}], opening: { hook: 'Hi' } }), true);
+  assert.equal(hasPlaceableWords({ useCases: [{}, {}] }), true);
+  assert.equal(hasPlaceableWords({ useCases: [{}], brief: { lines: { a: { say: 'One.' } } } }), false);
+  assert.equal(hasPlaceableWords({ useCases: [{}], brief: { lines: { a: { super: 'New' } } } }), true);
+});

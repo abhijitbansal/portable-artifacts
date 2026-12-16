@@ -1,6 +1,8 @@
 // The draft film, by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // It writes a make-motion film (version 2) with a made voice and a music bed: an opening (a statement, then a statement or number per fact), one `walk` shot per use case with
-// one sentence per finished step, and a closing `end` card. A step's sentence is its written `say` from `brief.lines` (`lineOf`), else the
+// one sentence per finished step, and a closing `end` card. In a look whose walk takes supers (studio) the words ride on the walk instead of cards
+// (draft-supers.mjs): the hook, a `<n> of <N> · <title>` chip on each use case's first step, a fact with a `step`, and each written `brief.lines[step].super`;
+// a hook over 42 characters and a fact that cannot ride keep their cards. A step's sentence is its written `say` from `brief.lines` (`lineOf`), else the
 // placeholder; the words from the page (control names, typed values) pass through `sayLine`, so they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
 // fields (a step, origins, session, brand) changed after the take gives another hash and is refused.
 import { lineOf, sayable, sentenceCount } from './say-line.mjs';
@@ -8,6 +10,7 @@ import { FILM_LOOK, STUDIO_NOTE } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
+import { HOOK_NOTE, chapterChip, hasPlaceableWords, hookSuper, limitSupers, noSupersNote, placeFacts, takesSupers, walkSupers } from './draft-supers.mjs';
 
 const TITLE_MAX = 40;
 const LABEL_MAX = 40;
@@ -39,14 +42,16 @@ export function problems({ spec, rows, scout, take }) {
   return errors;
 }
 
-function openingShots(opening) {
+// The opening's cards: the hook unless it rides the first walk shot as a super, and each fact unless its index is not in `keep` (it became a super).
+function openingShots(opening, { hookCard, keep }) {
   if (opening === undefined) return [];
-  const facts = (opening.facts ?? []).map((fact, i) => {
+  const facts = (opening.facts ?? []).flatMap((fact, i) => {
     const id = `fact-${i + 1}`;
-    if (fact.value === undefined) return { id, show: 'statement', say: fact.text };
-    return { id, show: 'number', value: fact.value, label: cut(fact.text, LABEL_MAX), say: fact.text };
+    if (!keep.has(i)) return [];
+    if (fact.value === undefined) return [{ id, show: 'statement', say: fact.text }];
+    return [{ id, show: 'number', value: fact.value, label: cut(fact.text, LABEL_MAX), say: fact.text }];
   });
-  return [{ id: 'hook', show: 'statement', say: opening.hook }, ...facts];
+  return [...(hookCard ? [{ id: 'hook', show: 'statement', say: opening.hook }] : []), ...facts];
 }
 
 // make-motion's drawn-box rule (engine/kinds/walk-time.mjs hasDrawnBox): it refuses a lift or a spot on a step whose box has no area or lies wholly off the
@@ -123,32 +128,56 @@ export function placeholderSentences(lines, written) {
 }
 
 // The cut into the first walk shot, when a shot comes before it (a film's first shot takes no cut). A use case too long for one say is several
-// consecutive walk shots, uc-<id>, uc-<id>-2, ...; a number is skipped when it would be another use case's shot id. In studio each use case that
-// plays opens on one chapter card, and no shot carries a cut.
-function walkShots({ spec, rows, take }, hasOpening, isStudio) {
+// consecutive walk shots, uc-<id>, uc-<id>-2, ...; a number is skipped when it would be another use case's shot id. In studio no shot carries a cut and
+// the words ride on the walk: `held` is, for each walk shot, its step ids and the supers wanted on it (before facts and the cap: `studioWords`). The
+// chapter chip stands on the first shot of each use case when two or more play; `hook` on the first shot of the film.
+function walkShots({ spec, rows, take }, { hasOpening, isStudio, onProduct, hook, drawn }) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const rowUseCase = new Map(rows.map((r) => [r.id, r.useCase]));
   const src = take.dir.split(/[\\/]/).at(-1);
   const reserved = new Set(spec.useCases.map((u) => `uc-${u.id}`));
+  const stepsOf = (useCase) => take.steps.filter((s) => rowUseCase.get(s.id) === useCase.id);
+  const played = spec.useCases.filter((u) => stepsOf(u).length > 0);
   const left = [];
+  const notes = [];
   const shots = [];
+  const held = [];
   const placeholders = []; // { shot: index in `shots`, sentence }: draftFilm moves the index past the opening
   for (const useCase of spec.useCases) {
-    const steps = take.steps.filter((s) => rowUseCase.get(s.id) === useCase.id);
+    const steps = stepsOf(useCase);
     if (steps.length === 0) left.push(`use case ${useCase.id} left out: the take finished none of its steps`);
     let number = 1;
-    if (isStudio && steps.length > 0) shots.push(chapterCard(useCase));
     for (const chunk of chunksOf(steps, steps.map((s) => lineOf(s, byId.get(s.id), { lines: spec.brief?.lines })))) {
-      let id = number === 1 ? `uc-${useCase.id}` : `uc-${useCase.id}-${number}`;
+      const first = number === 1;
+      let id = first ? `uc-${useCase.id}` : `uc-${useCase.id}-${number}`;
       while (number > 1 && reserved.has(id)) id = `uc-${useCase.id}-${(number += 1)}`;
       number += 1;
       const make = isStudio ? studioWalkShot : walkShot;
       placeholders.push(...placeholderSentences(chunk.lines, chunk.written).map((sentence) => ({ shot: shots.length, sentence })));
+      if (onProduct) {
+        const chip = first && played.length > 1 ? chapterChip(played.indexOf(useCase) + 1, played.length, useCase) : undefined;
+        const { wants, notes: dropped } = walkSupers({ steps: chunk.steps, drawn, lines: spec.brief?.lines, chip, hook: shots.length === 0 ? hook : undefined });
+        held.push({ id, steps: chunk.steps.map((s) => s.id), wants });
+        notes.push(...dropped);
+      }
       shots.push(make({ id, useCase, steps: chunk.steps, lines: chunk.lines, src, viewport: take.viewport }));
     }
   }
   if (!isStudio && shots.length > 0 && hasOpening) shots[0] = { ...shots[0], cut: HARD };
-  return { shots, left, placeholders };
+  return { shots, left, placeholders, held, notes };
+}
+
+// The studio walk's words: the facts that ride on a step join `held`, then each shot gets its supers, in step order and at most 8.
+// -> { shots, keep: the fact indexes that stay cards, notes }.
+function studioWords({ spec, walked, drawn }) {
+  const { stay, notes } = placeFacts(spec.opening?.facts ?? [], walked.held, drawn);
+  const shots = walked.shots.map((shot, i) => {
+    const { supers, back, notes: capped } = limitSupers({ id: shot.id, steps: walked.held[i].steps, wants: walked.held[i].wants });
+    notes.push(...capped);
+    back.forEach((fact) => stay.add(fact));
+    return supers.length === 0 ? shot : { ...shot, supers };
+  });
+  return { shots, keep: stay, notes };
 }
 
 /**
@@ -162,17 +191,24 @@ export function draftFilm({ spec, rows, scout, take }) {
   if (errors.length > 0) throw new Refused(errors);
   const look = spec.look ?? FILM_LOOK;
   const isStudio = look === 'studio';
-  const walked = walkShots({ spec, rows, take }, spec.opening !== undefined, isStudio);
+  const onProduct = takesSupers(look, 'walk'); // the hook, chapters, facts and written supers ride on the walk; else they stay cards
+  const drawn = new Set(take.steps.filter((s) => isDrawn(s.box, take.viewport)).map((s) => s.id));
+  const hook = onProduct ? hookSuper(spec.opening?.hook) : undefined;
+  const walked = walkShots({ spec, rows, take }, { hasOpening: spec.opening !== undefined, isStudio, onProduct, hook, drawn });
+  const words = onProduct ? studioWords({ spec, walked, drawn }) : { shots: walked.shots, keep: new Set((spec.opening?.facts ?? []).keys()), notes: [] };
   const closes = spec.ending !== undefined || spec.rights === 'third-party';
   const end = closes ? [isStudio ? withoutCut(endShot(spec)) : endShot(spec)] : [];
-  const opening = openingShots(spec.opening);
-  const shots = [...opening, ...walked.shots, ...end];
+  const hookCard = !(hook !== undefined && walked.held.length > 0);
+  const opening = openingShots(spec.opening, { hookCard, keep: words.keep });
+  const shots = [...opening, ...words.shots, ...end];
   const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
   const root = { version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }) };
-  // Studio: every seam is a hard cut (the root `cut`, which also plays the open whoosh into each chapter card), captions on, sound on.
+  // Studio: every seam is a hard cut (the root `cut`), captions on, sound on.
   const studioRoot = isStudio ? { cut: HARD, captions: true, sound: 'on' } : {};
   const film = { ...root, ...studioRoot, voice: { ...VOICE }, music: { bed: bedOf(spec) }, shots };
-  const notes = [...walked.left, ...skippedNotes(take)];
+  const notes = [...walked.left, ...skippedNotes(take), ...walked.notes, ...words.notes];
+  if (onProduct && spec.opening !== undefined && hook === undefined) notes.push(HOOK_NOTE);
+  if (!onProduct && hasPlaceableWords(spec)) notes.push(noSupersNote(look));
   if (isStudio) notes.push(STUDIO_NOTE);
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the film plays the steps it finished`);
   if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the film has no closing card');

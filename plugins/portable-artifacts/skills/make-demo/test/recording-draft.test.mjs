@@ -46,12 +46,44 @@ test('every bled clip shot keeps its subject high, so a caption card never enlar
 const segments = (film, k) => film.shots.filter((s) => s.id.startsWith(`range-${k}-`) && s.show === 'media');
 const cueOf = (start, end, text = 'words') => ({ start, end, text });
 
-test('the shot order is title, range title, segments, zoom, segments, then the next range and the close', () => {
+test('the shot order is segments, zoom, segments, then the next range and the close; the titles are supers on the first clip, not cards', () => {
   const { film } = draft();
-  assert.deepEqual(ids(film), ['title', 'range-1-title', 'range-1-1', 'zoom-1', 'range-1-2', 'range-2-1', 'close']);
-  assert.deepEqual(film.shots[0], { id: 'title', show: 'statement', say: 'Board tour', cut: 'cut' });
-  assert.deepEqual(film.shots[1], { id: 'range-1-title', show: 'statement', say: 'Drag a card', cut: 'cut' });
+  assert.deepEqual(ids(film), ['range-1-1', 'zoom-1', 'range-1-2', 'range-2-1', 'close']);
+  assert.deepEqual(film.shots[0].supers, [{ text: 'Drag a card', at: 0.4, place: 'lower' }, { text: 'Board tour', at: 0.4, place: 'chip' }]);
+  assert.equal(film.shots.some((s) => s.show === 'statement'), false);
   assert.deepEqual(film.shots.at(-1), { id: 'close', show: 'end', cut: 'cut', say: 'That is the board.', ask: 'Try it', mark: 'Board' });
+});
+
+test('a title that cannot be a super stays a card, with a note: a short first clip, a title over 42 characters, a look with no supers', () => {
+  const cuts = (over) => ({ ...CUTS, zooms: [], ...over });
+  const short = draft({ cuts: cuts({ title: undefined, ranges: [{ from: 2, to: 3.5, title: 'Drag a card' }] }), clips: [{ src: 'clip-1.mp4', from: 2, to: 3.5, audio: true }], stills: [] });
+  assert.deepEqual(ids(short.film), ['range-1-title', 'range-1-1', 'close']);
+  assert.deepEqual(short.film.shots[0], { id: 'range-1-title', show: 'statement', say: 'Drag a card', cut: 'cut' });
+  assert.ok(short.notes.some((n) => /range 1 title stays a card: .*too short for a super/.test(n)), short.notes.join('|'));
+  const title = 'Drag the card from the backlog into the done column';
+  const long = draft({ cuts: cuts({ title, ranges: [{ from: 2, to: 12, title }] }), clips: [CLIPS[0]], stills: [] });
+  assert.ok(title.length > 42);
+  assert.deepEqual(ids(long.film).slice(0, 3), ['title', 'range-1-title', 'range-1-1']);
+  assert.equal(JSON.stringify(long.film).includes('supers'), false);
+  assert.ok(long.notes.includes('range 1 title is over 42 characters: it stays a card'), long.notes.join('|'));
+  assert.ok(long.notes.includes('the film title is over 42 characters: it stays a card'), long.notes.join('|'));
+  const pop = draft({ cuts: cuts({ look: 'pop' }) });
+  assert.deepEqual(ids(pop.film).slice(0, 3), ['title', 'range-1-title', 'range-1-1']);
+  assert.equal(JSON.stringify(pop.film).includes('supers'), false);
+  assert.ok(pop.notes.includes('look "pop" takes no supers: the words stay on cards'), pop.notes.join('|'));
+  assert.equal(draft().notes.some((n) => /takes no supers/.test(n)), false);
+});
+
+test('a super ends before its clip does: at 0.4 s plus the hold of max(1.5, characters / 20 + 0.5) is under the clip\'s hold', () => {
+  const { film } = draft();
+  for (const shot of film.shots.filter((s) => s.supers !== undefined)) {
+    for (const s of shot.supers) assert.ok(s.at + Math.max(1.5, s.text.length / 20 + 0.5) < shot.hold, `${shot.id}: ${s.text}`);
+    assert.ok(shot.supers.length <= 8 && shot.supers.every((s) => s.text.length <= 42));
+  }
+  const text = 'x'.repeat(42); // 42 / 20 + 0.5 = 2.6 s, so 3.0 s in all: a 3.0 s clip is too short, a 3.1 s one is not
+  const on = (to) => draft({ cuts: { ...CUTS, title: undefined, zooms: [], ranges: [{ from: 2, to, title: text }] }, clips: [{ src: 'clip-1.mp4', from: 2, to, audio: true }], stills: [] }).film;
+  assert.equal(on(5).shots[0].show, 'statement');
+  assert.equal(on(5.1).shots[0].show, 'media');
 });
 
 test('every shot cuts in hard, the first too (make-motion accepts "cut" on the first shot)', () => {
@@ -70,7 +102,9 @@ test('the root carries version 2, mode pro, the look (keynote by default) and no
 
 test('a segment is media with the clip, in and out from the clip start to 3 places, a hold of out minus in, and a fit', () => {
   const [a, b] = segments(draft().film, 1);
-  assert.deepEqual(a, { id: 'range-1-1', show: 'media', src: 'clip-1.mp4', in: 0, out: 4, hold: 4, fit: 'bleed', focus: [0.5, 0.3], cut: 'cut' });
+  const { supers, ...bare } = a;
+  assert.equal(supers.length, 2, 'the range title and the film title ride on the first clip');
+  assert.deepEqual(bare, { id: 'range-1-1', show: 'media', src: 'clip-1.mp4', in: 0, out: 4, hold: 4, fit: 'bleed', focus: [0.5, 0.3], cut: 'cut' });
   assert.deepEqual(b, { id: 'range-1-2', show: 'media', src: 'clip-1.mp4', in: 4, out: 10, hold: 6, fit: 'bleed', focus: [0.5, 0.3], cut: 'cut' });
 });
 
@@ -120,7 +154,7 @@ test('a cue edge splits a range, and the caption is the cue text as parseCues cu
 test('a zoom is a boundary: a cue edge just after it cannot pull the still out of place', () => {
   const { film } = draft({ cues: [cueOf(6.2, 6.5)] });
   assert.deepEqual(segments(film, 1).map((s) => [s.in, s.out]), [[0, 4], [4, 10]]);
-  assert.deepEqual(ids(film).slice(2, 5), ['range-1-1', 'zoom-1', 'range-1-2']);
+  assert.deepEqual(ids(film).slice(0, 3), ['range-1-1', 'zoom-1', 'range-1-2']);
 });
 
 test('a muted range has muted on every one of its segments, and no other segment has it', () => {

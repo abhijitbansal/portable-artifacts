@@ -1,9 +1,9 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
-// At 16:9 with the studio look (the default there) it is the studio promo instead: the hook, a directed `walk` of the first 2 usable steps of each chosen use case
-// (a chapter card between two), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
+// At 16:9 with the studio look (the default there) it is the studio promo instead: a directed `walk` of the first 2 usable steps of each chosen use case
+// (the hook a lower super on the first, a chapter chip on each of two), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
 // control names and typed values are spoken and, with captions on, burned on screen. Everything below is the stills form: every other format and look,
 // drawn in keynote or desk (studio draws no stills); the stills are narrated too, with captions off.
-// It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
+// It writes a make-motion film (version 2) of: the hook (a lower super on the first screen, or a statement when it is over 42 characters), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
 // readable part; narrated with the step's sentence, which sets its length), the recap board (a `free` shot of the frames on one grid, from 2 steps up, no sentence), and the closing `end` card, with the made voice over the pulse bed. A step whose picture and part are the same as the step before it is left out. One use case is used (the teaser tier's budget): the first story's when it has a usable step, else the first
 // that has one, or the one or two --uses names. At most 4 steps for one use case, 6 for two (up to 3 each, then the free slots go to whichever has more). In the stills form page text reaches the film through the fields the draft film passes (hook, ending, brand) and through each
 // screen's `say` (the step's sentence: written in brief.lines, else the placeholder with its control name and typed value, as `sayLine` makes it safe); captions are off, so it is heard and not shown. Every number comes from readDemoTake, which has range-checked it.
@@ -11,8 +11,9 @@ import { agentJson } from '../../shared/agent-text.mjs';
 import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
 import { BUDGETS } from './length.mjs';
 import { Refused } from './demo-out.mjs';
-import { lineOf } from './say-line.mjs';
-import { VOICE, chapterCard, liftOf, placeholderSentences, problems, withoutCut } from './film-draft.mjs';
+import { lineOf, superOf } from './say-line.mjs';
+import { HOOK_NOTE, chapterChip, fitsSuper, hookSuper, noSupersNote, takesSupers } from './draft-supers.mjs';
+import { VOICE, liftOf, placeholderSentences, problems, withoutCut } from './film-draft.mjs';
 import { skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
@@ -122,9 +123,16 @@ function pictureFrame(step, row) {
 /** The file name of the step's picture in the take's frames: frame k is frames[k - 1]; frame 0 is before the first picture. */
 const pictureOf = (step, row, take) => take.frames[Math.max(pictureFrame(step, row), 1) - 1];
 
+// The screen's supers, all `lower`, in the order they play: the hook on the first screen when it rides as a super, then the step's written super.
+function screenSupers({ step, k, hook, lines, onScreen }) {
+  if (!onScreen) return {};
+  const texts = [...(k === 0 && hook !== undefined ? [hook] : []), ...[superOf(step, { lines })].filter((t) => t !== undefined && fitsSuper(t))];
+  return texts.length === 0 ? {} : { supers: texts.map((text) => ({ text, place: 'lower' })) };
+}
+
 // One `screen` still per step, narrated with the step's sentence (its length is the sentence's: a shot takes `say` or `hold`, never both).
-// -> { screens, placeholders }: the placeholder sentences by index into the film's shots (the hook, when there is one, comes first).
-function screenShots(steps, { take, hasHook, lines }) {
+// -> { screens, placeholders }: the placeholder sentences by index into the film's shots (the hook card, when there is one, comes first).
+function screenShots(steps, { take, hookCard, hook, lines, onScreen }) {
   const folder = take.dir.split(/[\\/]/).at(-1);
   const picks = steps.map(({ step, row }) => lineOf(step, row, { lines }));
   const screens = steps.map(({ step, part, row }, k) => ({
@@ -135,9 +143,10 @@ function screenShots(steps, { take, hasHook, lines }) {
     regions: { part },
     zoom: 'part',
     say: picks[k].say,
-    ...(hasHook || k > 0 ? { cut: HARD } : {}),
+    ...screenSupers({ step, k, hook, lines, onScreen }),
+    ...(hookCard || k > 0 ? { cut: HARD } : {}),
   }));
-  const first = hasHook ? 1 : 0;
+  const first = hookCard ? 1 : 0;
   const placeholders = picks.flatMap((p, k) => (p.written ? [] : [{ shot: first + k, sentence: 1 }]));
   return { screens, placeholders };
 }
@@ -152,32 +161,41 @@ function closingNotes({ spec, take, hasHook, closes }) {
   return notes;
 }
 
-// The studio form: per chosen use case, a walk of its first STUDIO_STEPS usable steps (a chapter card, the film's own, before every one but the first).
+// The walk shot's supers: the hook (lower) on the first walk's first step, and with two use cases the chapter chip (`1 of 2 · Title`) on each walk's first step.
+const walkWords = ({ excerpt, useCase }, { k, total, hook }) => {
+  const first = excerpt[0].step.id;
+  const supers = [
+    ...(k === 0 && hook !== undefined ? [{ text: hook, step: first, place: 'lower' }] : []),
+    ...(total > 1 ? [{ text: chapterChip(k + 1, total, useCase), step: first, place: 'chip' }] : []),
+  ];
+  return supers.length === 0 ? {} : { supers };
+};
+
+// The studio form: per chosen use case, a walk of its first STUDIO_STEPS usable steps. The hook rides on the first walk as a super (a statement card
+// only when it is over 42 characters) and each use case's chapter is a chip on its walk, none for one use case.
 // The spot goes on the excerpt's last hover, show, type or select step (the film's lift rule), else none. The seams come from the film's `cut`, so no shot has one.
 // -> { shots, placeholders }: the placeholder sentences by index into `shots` and number from 1 (the same list draftFilm returns).
-function studioShots(excerpts, { rows, take, hasHook, closes, spec }) {
+function studioShots(excerpts, { rows, take, hookCard, hook, closes, spec }) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const src = take.dir.split(/[\\/]/).at(-1);
-  const head = hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : [];
+  const head = hookCard ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : [];
   const placeholders = [];
-  const walks = excerpts.flatMap(({ useCase, excerpt }, k) => {
+  const walks = excerpts.map((one, k) => {
+    const { useCase, excerpt } = one;
     const spot = liftOf(excerpt.map(({ step }) => step), take.viewport);
     const picks = excerpt.map(({ step }) => lineOf(step, byId.get(step.id), { lines: spec.brief?.lines }));
-    const cards = k > 0 ? [chapterCard(useCase)] : [];
-    const at = head.length + 2 * k; // the hook, then each earlier walk and the chapter card before this one (the first has none)
+    const at = head.length + k; // the hook card, when there is one, then each earlier walk
     placeholders.push(...placeholderSentences(picks.map((p) => p.say), picks.map((p) => p.written)).map((sentence) => ({ shot: at, sentence })));
-    return [
-      ...cards,
-      {
-        id: `uc-${useCase.id}`,
-        show: 'walk',
-        src,
-        frame: 'bleed',
-        say: picks.map((p) => p.say).join(' '),
-        steps: excerpt.map(({ step }) => ({ id: step.id })),
-        ...(spot ? { spot: [{ step: spot.id }] } : {}),
-      },
-    ];
+    return {
+      id: `uc-${useCase.id}`,
+      show: 'walk',
+      src,
+      frame: 'bleed',
+      say: picks.map((p) => p.say).join(' '),
+      steps: excerpt.map(({ step }) => ({ id: step.id })),
+      ...(spot ? { spot: [{ step: spot.id }] } : {}),
+      ...walkWords(one, { k, total: excerpts.length, hook }),
+    };
   });
   return { shots: [...head, ...walks, ...(closes ? [withoutCut(endShot(spec))] : [])], placeholders };
 }
@@ -189,7 +207,10 @@ function studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, a
     if (usable.length > STUDIO_STEPS) notes.push(`use case ${useCase.id}: the studio promo plays its first ${STUDIO_STEPS} steps`);
   }
   notes.push(...closingNotes({ spec, take, hasHook, closes }));
-  const { shots, placeholders } = studioShots(excerpts, { rows, take, hasHook, closes, spec });
+  const hook = hookSuper(spec.opening?.hook);
+  const hookCard = hasHook && hook === undefined;
+  if (hookCard) notes.push(HOOK_NOTE);
+  const { shots, placeholders } = studioShots(excerpts, { rows, take, hookCard, hook, closes, spec });
   const film = {
     version: 2, mode: 'pro', look: 'studio', format: '16:9', ...(accent === undefined ? {} : { accent }), cut: HARD, captions: true, sound: 'on', voice: { ...VOICE }, music: { ...MUSIC }, shots,
   };
@@ -224,9 +245,15 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const look = stillsLook(spec);
   if (spec.look === 'studio') notes.push(KEYNOTE_STILLS_NOTE);
   notes.push(...closingNotes({ spec, take, hasHook, closes }));
-  const { screens, placeholders } = screenShots(steps, { take, hasHook, lines: spec.brief?.lines });
+  // The hook rides on the first screen as a super, unless it is over 42 characters or the look takes no supers on a screen (keynote and desk, the only
+  // stills looks today, both do: that fallback to cards is for a later widening of the looks, see draft-supers.mjs).
+  const onScreen = takesSupers(look, 'screen');
+  const hook = onScreen ? hookSuper(spec.opening?.hook) : undefined;
+  const hookCard = hasHook && hook === undefined;
+  if (hookCard) notes.push(onScreen ? HOOK_NOTE : noSupersNote(look));
+  const { screens, placeholders } = screenShots(steps, { take, hookCard, hook, lines: spec.brief?.lines, onScreen });
   const recap = recapShot(screens, { format, viewport: take.viewport, look, accent });
-  const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];
+  const shots = [...(hookCard ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];
   const film = { version: 2, mode: 'pro', look, format, ...(accent === undefined ? {} : { accent }), voice: { ...VOICE }, music: { ...MUSIC }, shots };
   return { film, notes, uses: shared.map((u) => ({ id: u.id, steps: u.kept.length })), placeholders };
 }

@@ -1,7 +1,7 @@
 // length.mjs: the budget of a chosen length, the notes on a plan, the estimate of a drafted film and the target line. Pure: no file, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUDGETS, budgetOf, planNotes, estimateSeconds, targetLine, stepSecondsOf, promoLength } from '../scripts/lib/length.mjs';
+import { BUDGETS, budgetOf, planNotes, estimateSeconds, targetLine, stepSecondsOf, promoLength, productShare, productNote } from '../scripts/lib/length.mjs';
 
 const ESTIMATE = '(an estimate: make.mjs --outline gives the real length)';
 const words = (n) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
@@ -113,6 +113,37 @@ test('promoLength: one use case is measured against the teaser tier; two against
   assert.equal(promoLength(undefined, 2), undefined);
   assert.equal(promoLength('standard', 2), 'standard');
   assert.equal(promoLength(45, 2), 45);
+});
+
+test('productShare: the share of the estimated seconds in shots that are not walk, screen or media; a walk-walk-end film is under a fifth', () => {
+  const end = { id: 'close', show: 'end', say: words(3) }; // 2.5 s
+  const film = { shots: [walk('uc-a', words(10)), walk('uc-b', words(10)), end] }; // 6.5 + 6.5 + 2.5
+  assert.equal(productShare(film), 2.5 / 15.5);
+  assert.ok(productShare(film) < 0.2);
+  assert.equal(productShare({ shots: [walk('uc-a', words(10)), { id: 'z', show: 'screen', say: words(5) }, { id: 'm', show: 'media', hold: 4 }] }), 0, 'screen and media are product');
+  assert.equal(productShare({ shots: [{ id: 'hook', show: 'statement', say: words(5) }, walk('uc-a', words(10))] }), 3 / 9.5, 'a statement is not');
+  assert.equal(productShare({ shots: [] }), 0, 'no shots, no share');
+});
+
+test('productShare: a walk shot counts its steps\' seconds when they are given', () => {
+  const film = { shots: [walk('uc-a', 'One.'), { id: 'close', show: 'end' }] };
+  assert.equal(productShare(film, { stepSeconds: { 'uc-a': 12 } }), 2.5 / 17);
+});
+
+test('productNote: names the percentage when the share is over a tenth, else none', () => {
+  assert.equal(productNote(0.1), null);
+  assert.equal(productNote(0.12), '12% of the film has no product on screen; aim for a tenth');
+  assert.equal(productNote(0.347), '35% of the film has no product on screen; aim for a tenth');
+  assert.equal(productNote(0), null);
+});
+
+test('the product-share note, from a film: walks and a close under a tenth give none; cards before and between the walks give the note with the share', () => {
+  const end = { id: 'close', show: 'end', say: words(3) }; // 2.5 s
+  const walks = [walk('uc-a', words(30)), walk('uc-b', words(30))]; // 14.5 s each
+  assert.equal(productNote(productShare({ shots: [...walks, end] })), null, '2.5 of 31.5 s is 8%');
+  const card = (id) => ({ id, show: 'statement', say: words(3) }); // 2.5 s each
+  const carded = { shots: [card('hook'), walks[0], card('ch-b'), walks[1], end] }; // 7.5 s of 36.5
+  assert.equal(productNote(productShare(carded)), '21% of the film has no product on screen; aim for a tenth');
 });
 
 test('stepSecondsOf: a walk shot\'s seconds are its steps\' frames from startFrame to the settled frame, at the take\'s 30 fps', () => {

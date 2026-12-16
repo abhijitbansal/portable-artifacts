@@ -24,7 +24,18 @@ Write the words once, into `brief.lines` in `demo.json`, one entry per step:
   overwrites a file. An edit made only in `film.json` is lost on the next draft and never reaches the promo or the guide.
 
 Words ride on the product. A frame with text and no product is the exception: the hook when it is too long for a label, one big
-number, the closing card. Put the text on the step instead of between steps.
+number, the closing card. Put the text on the step instead of between steps. Where the drafts put each kind of word:
+
+| Word | Where it goes | When it stays a card |
+|---|---|---|
+| The hook | A `lower` super on the first step of the film (the first screen of a stills promo) | Over 42 characters (a note says so) |
+| A use case title | A corner `chip` super, `n of N · title`, on the first step of each use case (the film; none with one use case) | Look has no supers on a walk |
+| A fact with a `step` | A `beside` super on that step | Text over 42 characters, no box on the step, or another `beside` super there |
+| A step's `super` | `beside` its step on a walk (`lower` if the step has no box); `lower` on a stills screen | Look has no supers (a note says so) |
+| A recording's title, a range's title | A `chip` on the first clip; a `lower` super on the range's first clip, 0.4 s in | Over 42 characters or the clip is too short |
+
+The look decides: `studio` takes supers on a walk; `keynote`, `desk`, `cosmos`, `ledger` and `poster` on a screen or a clip. In any other look the words stay on cards and
+a note says `look "<name>" takes no supers`.
 
 ## The rules, with pairs
 
@@ -76,7 +87,7 @@ A super is a label on the product. It is not a caption: a caption is the spoken 
 
 - Sentence case, no full stop, a noun or a verb first.
 - Up to 7 words and 42 characters (Netflix's English timed-text guide uses 42 characters a line, a primary source for
-  subtitles; the 7-word cap is this skill's choice). `film.mjs` notes a super over 7 words.
+  subtitles; the 7-word cap is this skill's choice). `film.mjs` notes a super over 7 words, or one that repeats the narration. The chapter chip (`1 of 2 · Title`) is the drafter's label, not copy: it is not checked.
 - The hook is a super too. Write it as a label of up to 42 characters: a longer one stays an opening card, and a note says so.
 - Use one form across the film: all nouns (`Order search`) or all verbs (`Search orders`).
 - Never the narration's words. A viewer who reads and hears the same words gets no more from the second (Mayer's redundancy

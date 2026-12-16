@@ -7,6 +7,7 @@
 // have edited it) and never writes outside the demo folder. It prints the path, the shots, every note, the make-motion command to run and the target line (scripts/lib/length.mjs:
 // the brief's length; a one-use-case promo the teaser tier; a promo of two use cases the brief's length, else none; beside an estimate of the draft; also `target` in --json) and then the word notes
 // (scripts/lib/word-checks.mjs: a placeholder sentence left in, a super over 7 words, a super that repeats the narration; in --json they end `notes`).
+// A film (not a promo) whose cards fill over a tenth of its estimated seconds also gets the note `<n>% of the film has no product on screen; aim for a tenth`.
 // exit 0 written, 1 refused (spec, scout, take or plan errors, an --out that is taken or outside the folder), 2 usage or a missing make-motion
 //
 // Imports only built-ins and shared/ up here: ajv loads after preflight has found node_modules.
@@ -74,6 +75,13 @@ async function targetOf({ film, take, spec, uses }) {
   return targetLine(length, film, { stepSeconds: stepSecondsOf(film, take) });
 }
 
+/** The notes on how much of a film (not a promo) is cards: `<n>% of the film has no product on screen; aim for a tenth` when over a tenth, else none. */
+async function productNotes({ film, take }) {
+  const { productShare, productNote, stepSecondsOf } = await import('./lib/length.mjs');
+  const note = productNote(productShare(film, { stepSeconds: stepSecondsOf(film, take) }));
+  return note === null ? [] : [note];
+}
+
 async function film(file, values) {
   const json = values.json === true;
   const { siblingScript } = await import('./lib/siblings.mjs');
@@ -95,7 +103,8 @@ async function film(file, values) {
     fs.writeFileSync(target, `${escapeJsonInvisible(JSON.stringify(drafted.film, null, 2))}\n`, { flag: 'wx' });
     const { wordNotes } = await import('./lib/word-checks.mjs');
     const words = wordNotes({ shots: drafted.film.shots, placeholders: drafted.placeholders });
-    const base = { file: target, film: drafted.film, notes: drafted.notes, words, makeScript, target: await targetOf({ film: drafted.film, take, spec, uses: drafted.uses }) };
+    const notes = promo ? drafted.notes : [...drafted.notes, ...(await productNotes({ film: drafted.film, take }))];
+    const base = { file: target, film: drafted.film, notes, words, makeScript, target: await targetOf({ film: drafted.film, take, spec, uses: drafted.uses }) };
     if (promo) printPromoReport(promoReport({ ...base, uses: drafted.uses }), json);
     else printReport(report(base), json);
   } catch (error) {

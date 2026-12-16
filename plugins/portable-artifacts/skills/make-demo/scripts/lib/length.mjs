@@ -90,6 +90,27 @@ export function estimateSeconds(film, { stepSeconds = {} } = {}) {
   return Math.round(film.shots.reduce((sum, shot) => sum + shotSeconds(shot, stepSeconds), 0));
 }
 
+const PRODUCT_KINDS = new Set(['walk', 'screen', 'media']); // the shots that show the product picture
+const PRODUCT_SHARE_MAX = 0.1; // a tenth of the film may be cards
+
+/**
+ * The share (0 to 1) of a drafted film's estimated seconds that is in shots with no product picture: every kind but walk, screen and media.
+ * Same estimate as `estimateSeconds`, before it is rounded; `options.stepSeconds` as there. 0 for a film with no shots.
+ */
+export function productShare(film, { stepSeconds = {} } = {}) {
+  let total = 0;
+  let cards = 0;
+  for (const shot of film.shots) {
+    const seconds = shotSeconds(shot, stepSeconds);
+    total += seconds;
+    if (!PRODUCT_KINDS.has(shot.show)) cards += seconds;
+  }
+  return total === 0 ? 0 : cards / total;
+}
+
+/** The note film.mjs prints when more than a tenth of the film has no product on screen; null when the share is within it. */
+export const productNote = (share) => (share > PRODUCT_SHARE_MAX ? `${Math.round(share * 100)}% of the film has no product on screen; aim for a tenth` : null);
+
 /** The line film.mjs prints after a draft: the target of the chosen length beside the estimate, with over or under when the draft is outside it. */
 export function targetLine(length, film, options = {}) {
   const drafted = estimateSeconds(film, options);

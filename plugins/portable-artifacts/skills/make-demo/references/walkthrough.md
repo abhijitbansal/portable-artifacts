@@ -73,19 +73,25 @@ What it writes, with no model:
   `where` is `social`).
 - One `walk` shot per use case that has a finished step, named `uc-<use case id>`. Its `src` is the take folder and its `steps` the
   finished steps of that use case.
-- The words come from `brief.lines`: a step's `say` is its sentence, and its `super` a `lower` label on that step. A step with
+- The words come from `brief.lines`: a step's `say` is its sentence, and its `super` a `beside` label on that step (`lower` when
+  the take has no box for the step: a page load has none, and `beside` needs one). A step with
   no line gets a placeholder built from the control name (`Click Pricing.`), and `film.mjs` notes it.
 - In `studio` (the default) and the other walk looks, the film opens on the product, not on a card. The hook is a silent
   `lower` super on the first step, so the voice says something else about that step. Each use case's walk shot carries a corner
   `chip` (`2 of 3 · Search`) in place of a chapter card. A fact with a `step` is a `beside` super on that step; a fact without one
-  stays a short number or statement shot. A hook over 42 characters keeps its opening `statement` shot `hook`. The walk shot
+  stays a short number or statement shot, and so does one whose text (`<value> <text>`) is over 42 characters, or whose step has
+  no box or already carries a `beside` super (a note says why). A hook over 42 characters keeps its opening `statement` shot `hook`,
+  with the note `hook is over 42 characters: it stays a card`. A walk shot takes at most 8 supers and one for each step and place:
+  past 8 the first 8 in step order stay and a note counts the rest. A step's written super that has no box and meets the hook on
+  the first step is left out, with a note. The walk shot
   fills the frame (`frame: "bleed"`) and has no `title`. A spot, which holds one step's box sharp and washes the rest, goes on the last boxed `hover`, `show`, `type` or `select` step, and never on a click; a
   use case with none of those has no spot. The camera pushes to every step by itself, so there are no `stops`. The film sets
   `captions` and `sound` on, so the camera moves, clicks and hovers are heard, and the camera moves blur as they go. Every seam is
   one hard cut (the film's own `cut`; no shot carries one).
 - In a named `keynote` or `desk`, the film keeps its opening (a `statement` shot `hook`, then one shot per fact: `fact-1`, ...),
   and the walk shot keeps the window frame and its `title` (the use case title), with the whole page
-  in view and no chapter card. These walks have no supers. A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
+  in view and no chapter card. These walks have no supers, so the words stay on cards and a note says so
+  (`look "keynote" takes no supers: the words stay on cards`). A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
   step, never on a click; a use case with none of those has no lift. The film has no captions and no sound cues. Seams into and
   out of the product are hard cuts: the first walk shot after an opening and the closing card each carry a `cut`.
 - One sentence per step in `say`. A placeholder is built from the step's verb, control name and value. A control name or typed
@@ -101,8 +107,9 @@ It refuses, with the path and the cause:
 - A take step the plan does not have, a fact whose `from` is an address scout did not read, a `take.json` that is a link out of
   the demo folder or over 8 MiB, and an `--out` that exists, is not `.json` or sits outside the demo folder.
 
-Notes are not refusals: a use case left out (no finished step), a use case skipped (the row it was skipped from and why), a take that stopped (the row it stopped at), no ending. A film from
-a take that stopped plays the steps that finished.
+Notes are not refusals: a use case left out (no finished step), a use case skipped (the row it was skipped from and why), a take that stopped (the row it stopped at), no ending, a super left out (the cap of 8, a taken place), and `<n>% of the film has no product on screen; aim for a tenth` when
+more than a tenth of the estimated seconds sit in shots that are not a walk, a screen or a clip (cards, numbers, the closing card): move
+the words onto steps as supers. A film from a take that stopped plays the steps that finished.
 
 It also prints the length, then the word notes. The length line is `target <tier> <a> to <b> s; drafted about <n> s (an estimate:
 make.mjs --outline gives the real length)` (`target <n> s (<a> to <b> s); ...` for a number of seconds, `no length chosen; ...` with
@@ -111,7 +118,8 @@ from the take's seconds and the word count: read the real length from the render
 `--json`, at the end of `notes`), name the shot's path: `shots[<i>].say: <n> placeholder sentences: write them for the
 viewer` (one note per shot; `1 placeholder sentence: write it for the viewer` for one),
 `shots[<i>].supers[<j>]: <n> words; keep a super to 7` and `shots[<i>].supers[<j>]: repeats the narration`. Fix them in
-`brief.lines` (next section), not in the film. A note is guidance, not a failure.
+`brief.lines` (next section), not in the film. A `chip` super is the drafter's own label (`1 of 2 · Title`), not copy, so neither the
+word count nor the repeat check looks at it. A note is guidance, not a failure.
 
 A short promo from the same take is another command, `film.mjs ... --promo` (9:16 stills by default, a studio promo at 16:9): read
 `references/promo.md`.

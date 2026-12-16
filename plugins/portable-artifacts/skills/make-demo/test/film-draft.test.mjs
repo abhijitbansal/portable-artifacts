@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { draftFilm } from '../scripts/lib/film-draft.mjs';
+import { draftFilm, chapterCard } from '../scripts/lib/film-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { Refused } from '../scripts/lib/demo-out.mjs';
 import { STUDIO_NOTE } from '../scripts/lib/schema.mjs';
@@ -70,7 +70,7 @@ test('the shot order is hook, facts, walk shots, close; the root carries the loo
   assert.deepEqual(film.shots[1], { id: 'fact-1', show: 'number', value: 3, label: 'Three clicks', say: 'Three clicks' });
   assert.deepEqual(film.shots[2], { id: 'fact-2', show: 'statement', say: 'No account needed' });
   assert.deepEqual(film.shots.at(-1), { id: 'close', show: 'end', cut: 'cut', say: 'That is Shop.', ask: 'Try it today', mark: 'Shop' });
-  assert.deepEqual(notes, []);
+  assert.deepEqual(notes, ['look "keynote" takes no supers: the words stay on cards'], 'keynote draws no supers on a walk');
 });
 
 // The look gate (phase 4) found a dissolve laid the opening's type over the page and a fade dipped to a blank frame: both seams are hard cuts.
@@ -321,9 +321,9 @@ test('a long fact text is cut to 40 characters in the number label', () => {
 const STUDIO_FULL = baseSpec({ ...FULL, look: undefined });
 const studio = (over = {}) => draft(baseSpec({ ...FULL, look: undefined, ...over }));
 
-test('with no look the film is studio: chapter card before each use case, bleed walk shots, voice, captions, sound on, one hard cut', () => {
+test('with no look the film is studio: no hook or chapter card, bleed walk shots, voice, captions, sound on, one hard cut', () => {
   const { film, notes } = draft(STUDIO_FULL);
-  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'fact-2', 'ch-a', 'uc-a', 'ch-b', 'uc-b', 'close']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['fact-1', 'fact-2', 'uc-a', 'uc-b', 'close']);
   assert.deepEqual({ version: film.version, mode: film.mode, look: film.look, format: film.format, accent: film.accent, cut: film.cut, captions: film.captions, sound: film.sound }, { version: 2, mode: 'pro', look: 'studio', format: '16:9', accent: '#1f6feb', cut: 'cut', captions: true, sound: 'on' });
   assert.deepEqual(film.voice, { name: 'af_heart' });
   assert.deepEqual(film.music, { bed: 'drift' });
@@ -332,8 +332,7 @@ test('with no look the film is studio: chapter card before each use case, bleed 
     assert.equal(walk.frame, 'bleed', walk.id);
     for (const key of ['title', 'lift', 'stops']) assert.equal(Object.hasOwn(walk, key), false, `${walk.id} has no ${key}`);
   }
-  assert.deepEqual(film.shots.find((s) => s.id === 'ch-a'), { id: 'ch-a', show: 'statement', say: 'Buy a thing.' });
-  assert.equal(film.shots.find((s) => s.id === 'ch-b').say, 'Check the cart.');
+  assert.equal(film.shots.some((s) => s.id.startsWith('ch-') || s.id === 'hook'), false);
   assert.ok(notes.includes(STUDIO_NOTE), notes.join('|'));
 });
 
@@ -349,16 +348,17 @@ test('a studio walk shot with no liftable step carries no spot', () => {
   for (const walk of walks(film)) assert.equal(Object.hasOwn(walk, 'spot'), false, walk.id);
 });
 
-test('a chunked use case gets one chapter card', () => {
+test('a chunked use case has no chapter card; with one use case there is no chip either', () => {
   const { film } = longUseCase(20, { look: undefined });
   const ids = film.shots.map((s) => s.id);
-  assert.deepEqual(ids.slice(0, 4), ['hook', 'ch-a', 'uc-a', 'uc-a-2']);
-  assert.equal(ids.filter((id) => id.startsWith('ch-')).length, 1, 'one use case, one card');
+  assert.deepEqual(ids.slice(0, 2), ['uc-a', 'uc-a-2']);
+  assert.equal(ids.some((id) => id.startsWith('ch-')), false);
+  assert.equal(walks(film).flatMap((s) => s.supers ?? []).some((s) => s.place === 'chip'), false);
 });
 
-test('a studio film with no opening starts on the first chapter card, which takes no cut', () => {
+test('a studio film with no opening starts on the first walk shot, which takes no cut', () => {
   const { film } = studio({ opening: undefined, ending: { ask: 'Go' } });
-  assert.deepEqual(film.shots.map((s) => s.id), ['ch-a', 'uc-a', 'ch-b', 'uc-b', 'close']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['uc-a', 'uc-b', 'close']);
   assert.equal(film.cut, 'cut');
 });
 
@@ -377,18 +377,14 @@ test('a demo.json naming keynote or desk drafts the film as before', () => {
   }
 });
 
+// The chapter card is no longer drafted into a film (a chip rides on the walk), but the studio promo still draws it with this function.
 test('a chapter card\'s say is one sentence with no markup', () => {
-  const spec = baseSpec({ ...FULL, look: undefined, useCases: [{ id: 'a', title: 'Pay *now*. (2) [x](/y/)', steps: [] }, FULL.useCases[1]] });
-  const ch = draft(spec).film.shots.find((s) => s.id === 'ch-a');
+  const ch = chapterCard({ id: 'a', title: 'Pay *now*. (2) [x](/y/)' });
   assert.equal(ch.say, 'Pay now 2 x y.');
   assert.equal(sentences(ch.say), 1);
 });
 
-function chapterOf(title, id = 'a') {
-  const spec = baseSpec({ ...FULL, look: undefined, useCases: [{ id, title, steps: [] }, FULL.useCases[1]] });
-  const rows = ROWS.map((r) => (r.useCase === 'a' ? { ...r, useCase: id } : r));
-  return draft(spec, { planKey: `demo-${planHash(spec, rows)}` }, rows).film.shots.find((s) => s.id === `ch-${id}`);
-}
+const chapterOf = (title, id = 'a') => chapterCard({ id, title });
 
 test('a chapter card\'s line drops trailing punctuation before its period', () => {
   for (const [title, say] of [['Pay,', 'Pay.'], ['Pay, -', 'Pay.'], ['Pay \'', 'Pay.'], ['Sign-in:', 'Sign-in.'], ['Pay now;', 'Pay now.']]) {
@@ -446,11 +442,11 @@ test('the placeholders are listed beside the film by shot index and sentence num
   assert.deepEqual(draft(FULL).placeholders.map((p) => p.shot), [3, 3, 3, 4, 4], 'with no lines every sentence is a placeholder');
 });
 
-test('studio: the placeholders\' shot index counts the chapter cards', () => {
+test('studio: the placeholders\' shot index counts the facts that stay cards and no hook or chapter card', () => {
   const { film, placeholders } = draft(withLines({ open: { say: 'Start here.' }, card: { say: 'See the card.' }, buy: { say: 'Buy it.' } }, STUDIO_FULL));
-  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'fact-2', 'ch-a', 'uc-a', 'ch-b', 'uc-b', 'close']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['fact-1', 'fact-2', 'uc-a', 'uc-b', 'close']);
   assert.equal(walks(film)[0].say, 'Start here. See the card. Buy it.');
-  assert.deepEqual(placeholders, [{ shot: 6, sentence: 1 }, { shot: 6, sentence: 2 }]);
+  assert.deepEqual(placeholders, [{ shot: 3, sentence: 1 }, { shot: 3, sentence: 2 }]);
 });
 
 test('with every step written there are no placeholders and no word note', () => {
@@ -475,14 +471,124 @@ test('wordNotes on a draft names the placeholders of a shot by their shot', () =
   assert.ok(notes.includes('shots[3].say: 2 placeholder sentences: write them for the viewer'), notes.join('|'));
 });
 
-test('the film carries no supers: a super in brief.lines is not written yet', () => {
-  const { film } = draft(withLines({ card: { say: 'Find any order in a second.', super: 'Order search' } }, STUDIO_FULL));
-  assert.equal(JSON.stringify(film).includes('supers'), false);
-  assert.equal(JSON.stringify(film).includes('Order search'), false);
+// ---- supers: the words ride on the product, not on cards (the walk's `supers`, studio only) ----
+
+const HOOK_ONLY = baseSpec({ look: undefined, opening: { hook: 'Buying is *quick*.' }, ending: { ask: 'Try it today' } });
+const supersOf = (film, id) => film.shots.find((s) => s.id === id).supers;
+
+test('the studio hook is a lower super on the first step of the first walk shot, with no opening statement; the chapters are chips', () => {
+  const { film, notes } = draft(HOOK_ONLY);
+  assert.deepEqual(film.shots.map((s) => s.id), ['uc-a', 'uc-b', 'close']);
+  assert.equal(film.shots.some((s) => s.show === 'statement'), false);
+  assert.deepEqual(supersOf(film, 'uc-a'), [
+    { text: 'Buying is quick.', step: 'open', place: 'lower' },
+    { text: '1 of 2 · Buy a thing', step: 'open', place: 'chip' },
+  ]);
+  assert.deepEqual(supersOf(film, 'uc-b'), [{ text: '2 of 2 · Check the cart', step: 'open2', place: 'chip' }]);
+  assert.equal(notes.some((n) => /stays a card/.test(n)), false, notes.join('|'));
 });
 
-// Pinned from the draft before brief.lines existed: a demo with no lines drafts the same bytes, film and notes.
-const PINNED = { keynote: '353865cdf23a70ba45b171d931d57e64380119bb3e10e864b3e06de6aaa421fd', studio: '84d20c73213c2c20d4ab571039a774145c00d72e83f9178b8a2e08991ed9ce51' };
+test('a hook over 42 characters keeps its opening card, with the note', () => {
+  const hook = 'Everything you buy arrives in two days, guaranteed.';
+  assert.ok(hook.length > 42);
+  const { film, notes } = draft(baseSpec({ ...HOOK_ONLY, opening: { hook } }));
+  assert.deepEqual(film.shots[0], { id: 'hook', show: 'statement', say: hook });
+  assert.ok(notes.includes('hook is over 42 characters: it stays a card'), notes.join('|'));
+  assert.equal(supersOf(film, 'uc-a').some((s) => s.place === 'lower'), false);
+  assert.equal(draft(HOOK_ONLY).notes.includes('hook is over 42 characters: it stays a card'), false);
+});
+
+test('a chip is cut at a word to 42 characters; a title with no word says the use case id; one use case has no chip', () => {
+  const title = 'Find any order from the long archive in a second';
+  const spec = baseSpec({ ...HOOK_ONLY, useCases: [{ id: 'a', title, steps: [] }, { id: 'b', title: '!!!', steps: [] }] });
+  const { film } = draft(spec);
+  const chip = supersOf(film, 'uc-a').find((s) => s.place === 'chip').text;
+  assert.equal(chip, '1 of 2 · Find any order from the long');
+  assert.ok(chip.length <= 42);
+  assert.equal(supersOf(film, 'uc-b')[0].text, '2 of 2 · b');
+  const one = draft(HOOK_ONLY, { steps: STEPS.slice(0, 3) }).film;
+  assert.equal(supersOf(one, 'uc-a').some((s) => s.place === 'chip'), false, 'a use case the take left out leaves one chapter');
+});
+
+test('a fact with a step is a beside super on it; a fact with none, over 42 characters or on a step with no box stays a card', () => {
+  const facts = [
+    { text: 'Three clicks', value: 3, from: 'user', step: 'card' },
+    { text: 'No account needed', from: START },
+    { text: 'x'.repeat(43), from: 'user', step: 'buy' },
+    { text: 'Typed live', from: 'user', step: 'open2' },
+  ];
+  const { film, notes } = draft(baseSpec({ ...HOOK_ONLY, opening: { hook: 'Hi', facts } }));
+  assert.deepEqual(film.shots.map((s) => s.id), ['fact-2', 'fact-3', 'fact-4', 'uc-a', 'uc-b', 'close']);
+  assert.ok(supersOf(film, 'uc-a').some((s) => s.step === 'card' && s.place === 'beside' && s.text === '3 Three clicks'), JSON.stringify(supersOf(film, 'uc-a')));
+  assert.ok(notes.some((n) => /fact 4 stays a card: step open2 has no box/.test(n)), notes.join('|'));
+});
+
+test('a written super is beside its step; on a step with no box it is lower; the hook and a written super on one step both show', () => {
+  const lines = { open: { super: 'Start page' }, card: { super: 'Pick one' } };
+  const { film } = draft(withLines(lines, HOOK_ONLY));
+  assert.deepEqual(supersOf(film, 'uc-a').filter((s) => s.place !== 'chip'), [
+    { text: 'Buying is quick.', step: 'open', place: 'lower' },
+    { text: 'Pick one', step: 'card', place: 'beside' },
+  ]);
+  const { notes } = draft(withLines(lines, HOOK_ONLY));
+  assert.ok(notes.some((n) => /step open super left out/.test(n)), `the first step has no box, so lower is the hook's: ${notes.join('|')}`);
+  const boxed = draft(withLines({ open: { super: 'Start page' } }, HOOK_ONLY), { steps: [stepOf('open', 'goto', true), ...STEPS.slice(1)] }).film;
+  assert.deepEqual(supersOf(boxed, 'uc-a').filter((s) => s.step === 'open').map((s) => s.place), ['lower', 'chip', 'beside']);
+});
+
+test('a walk shot takes 8 supers: the first 8 in step order stay and a note counts the rest', () => {
+  const rows = Array.from({ length: 10 }, (_, i) => row(`s${i}`, 'a'));
+  const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }], look: undefined, brief: { lines: Object.fromEntries(rows.map((r) => [r.id, { super: `Note ${r.id}` }])) } });
+  const steps = rows.map((r) => stepOf(r.id, 'click', true));
+  const { film, notes } = draftFilm({ spec, rows, scout: SCOUT, take: { ...takeOf(spec), steps, planKey: `demo-${planHash(spec, rows)}` } });
+  const supers = supersOf(film, 'uc-a');
+  assert.equal(supers.length, 8);
+  assert.deepEqual(supers.map((s) => s.step), rows.slice(0, 8).map((r) => r.id));
+  assert.ok(notes.some((n) => /left out 2 supers/.test(n) && /uc-a/.test(n)), notes.join('|'));
+});
+
+test('a fact whose super falls past the cap of 8 goes back to its card, so it is never lost', () => {
+  const rows = Array.from({ length: 10 }, (_, i) => row(`s${i}`, 'a'));
+  const lines = Object.fromEntries(rows.slice(0, 9).map((r) => [r.id, { super: `Note ${r.id}` }]));
+  const opening = { hook: 'Hi', facts: [{ text: 'Last fact', from: 'user', step: 's9' }] };
+  const spec = baseSpec({ useCases: [{ id: 'a', title: 'A', steps: [] }], look: undefined, opening, brief: { lines } });
+  const steps = rows.map((r) => stepOf(r.id, 'click', true));
+  const { film, notes } = draftFilm({ spec, rows, scout: SCOUT, take: { ...takeOf(spec), steps, planKey: `demo-${planHash(spec, rows)}` } });
+  assert.equal(supersOf(film, 'uc-a').length, 8);
+  assert.equal(JSON.stringify(supersOf(film, 'uc-a')).includes('Last fact'), false);
+  assert.deepEqual(film.shots.find((s) => s.id === 'fact-1'), { id: 'fact-1', show: 'statement', say: 'Last fact' });
+  assert.ok(notes.some((n) => /fact 1 stays a card: .*cap/.test(n)), notes.join('|'));
+});
+
+test('a take with no walk shot keeps the hook card; keynote and desk keep the cards and say so', () => {
+  const empty = draft(HOOK_ONLY, { steps: [] });
+  assert.equal(empty.film.shots[0].id, 'hook');
+  for (const look of ['keynote', 'desk']) {
+    const { film, notes } = draft(baseSpec({ ...HOOK_ONLY, look, brief: { lines: { card: { super: 'Pick one' } } } }));
+    assert.equal(JSON.stringify(film).includes('supers'), false, look);
+    assert.equal(film.shots[0].id, 'hook', look);
+    assert.ok(notes.includes(`look "${look}" takes no supers: the words stay on cards`), notes.join('|'));
+  }
+  const spec = baseSpec({ useCases: [FULL.useCases[0]] });
+  const rows = ROWS.slice(0, 3);
+  const bare = draft(spec, { steps: STEPS.slice(0, 3), planKey: `demo-${planHash(spec, rows)}` }, rows);
+  assert.equal(bare.notes.some((n) => /takes no supers/.test(n)), false, 'nothing to place: no note');
+});
+
+test('every walk shot of the studio draft keeps make-motion\'s super rules: at most 8, one a step and place, 1 to 42 characters, on a step of the shot', () => {
+  const { film } = draft(HOOK_ONLY);
+  for (const shot of film.shots.filter((s) => s.show === 'walk')) {
+    assert.ok(shot.supers.length <= 8);
+    const keys = shot.supers.map((s) => `${s.step}|${s.place}`);
+    assert.equal(new Set(keys).size, keys.length, 'one super a step and place');
+    for (const s of shot.supers) assert.ok(s.text.length >= 1 && s.text.length <= 42 && shot.steps.some((x) => x.id === s.step), JSON.stringify(s));
+  }
+});
+
+// Pinned from the draft before brief.lines existed: a demo with no lines drafts the same bytes, film and notes. Both pins were taken again when the
+// words moved onto the walk (keynote: the draft is the old one plus the note `look "keynote" takes no supers: the words stay on cards`; studio: no
+// hook or chapter statement, and the walk shots carry the hook and the chips as `supers`).
+const PINNED = { keynote: '7319f5ac89cdd4a5603f19257cdf23643f557f8eec07137dfbda3370a03a4035', studio: 'fc916212779f4858ab3b5119f5ec9711824ca953e5a0f29ac29855a415182edd' };
 const digest = ({ film, notes }) => crypto.createHash('sha256').update(JSON.stringify({ film, notes })).digest('hex');
 
 test('with no brief.lines the film and its notes are byte for byte what they were', () => {

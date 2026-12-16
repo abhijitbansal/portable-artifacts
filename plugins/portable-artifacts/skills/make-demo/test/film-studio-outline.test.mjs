@@ -100,7 +100,8 @@ test('make-motion accepts the 16:9 studio promo, with and without voice (outline
     const steps = STEPS.map((s, i) => ({ ...s, settledIndex: i, startFrame: i + 1, actFrame: i + 1, boxMoved: false, box: s.hasBox ? { x: 100, y: 120, width: 200, height: 60 } : null, textPx: s.hasBox ? 20 : null }));
     const take = { dir: path.join(work, 'take-3'), signedIn: false, stoppedAt: null, skipped: [], frames, viewport: { width: 960, height: 540 }, steps, planKey: `demo-${planHash(spec, rows)}` };
     const { film, uses } = draftPromo({ spec, rows, scout: { pages: [{ url: START }] }, take }, { format: '16:9', uses: ['a', 'b'] });
-    assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-b', 'uc-b', 'close']);
+    assert.deepEqual(film.shots.map((s) => s.id), ['uc-a', 'uc-b', 'close']);
+    assert.deepEqual(film.shots.flatMap((s) => (s.supers ?? []).map((u) => u.place)), ['lower', 'chip', 'chip'], 'the hook and two chapter chips ride as supers');
     assert.deepEqual(uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 2 }]);
 
     const write = (name, value) => {
