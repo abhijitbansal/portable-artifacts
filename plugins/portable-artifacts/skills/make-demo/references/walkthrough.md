@@ -9,10 +9,10 @@ resolved paths in their `next:` line: copy them from there. `<demo>` is the demo
 
 ## The order
 
-1. Intake and scout, as in SKILL.md. Before the plan: the brand (below).
+1. Intake and scout, as in SKILL.md, with the brief (`references/brief.md`). Before the plan: the brand (below).
 2. The plan, the user's yes 1, the take.
-3. `film.mjs` drafts `<demo>/film.json`.
-4. You edit the words in `film.json`.
+3. You write the words into `brief.lines` in `demo.json` (`references/writing.md`).
+4. `film.mjs` drafts `<demo>/film.json` from them.
 5. make-motion checks and renders the film.
 6. The user's yes 2, on the MP4.
 7. `guide.mjs` writes `<demo>/guide.json`, and make-explainer builds `<demo>/guide.html`.
@@ -33,17 +33,20 @@ approve and take again.
 
 ## Ask: the opening, the ending and the look
 
-Ask in the same round as the intake, or after the take: `look`, `opening` and `ending` are word fields, so changing them never
-makes a take stale. Skip any the user already answered. Each is optional.
+Ask in round two of the intake (SKILL.md), or after the take: `look`, `opening` and `ending` are word fields, so changing them
+never makes a take stale. Skip any the user already answered. Each is optional.
 
-- **The hook.** One line, up to 120 characters, that says why the film is worth watching.
-- **Facts.** Up to 3 lines for the opening, each `{ text, value?, from }`. `text` is up to 80 characters. A fact with a `value` (a
-  number) plays as a number shot; one without plays as a statement. `from` says where the fact comes from: `user` (the user's own
-  words) or the address of a page that scout read.
-- **The ask.** The words on the closing card, up to 60 characters. `ending.say` is an optional line before it, up to 120.
-- **The look.** `studio`, `keynote` or `desk`. Default `studio`, which is experimental and draws a directed film with chapter cards,
-  a camera that pushes to each step and a spot on one of them. `keynote` and `desk` keep the window frame, the use case title and
-  the lift.
+- **The hook.** One line that says why the film is worth watching. The schema allows 120 characters, but the film shows it as a
+  silent super on the first step, which holds 42: write it within 42. A longer hook stays an opening card, and a note says so.
+- **Facts.** Up to 3 lines for the opening, each `{ text, value?, from, step? }`. `text` is up to 80 characters. `from` says where
+  the fact comes from: `user` (the user's own words) or the address of a page that scout read. A fact with a `step` (a step id)
+  is a super beside that step, so pick the step that shows it. A fact with no `step` plays as a short number shot (with a
+  `value`, a number) or a statement.
+- **The ask.** The words on the closing card, up to 60 characters, one action, verb first. `ending.say` is an optional line before it, up to 120.
+- **The look.** Film looks: `studio`, `keynote`, `desk`, `midnight`, `terminal`, `spark`. Default `studio`, which is experimental and draws a directed
+  film: a camera that pushes to each step, a spot on one of them, and the words as supers on the product. `midnight`, `terminal`
+  and `spark` draw the same way in their own type and colour. `keynote` and `desk` keep the window frame, the use case title
+  and the lift, with no supers. Recommend by audience (`references/brief.md`).
 
 Draft three openings and recommend one, with the reason. Give each as a hook and its facts. Then write the user's choice into
 `demo.json` and run `validate.mjs`.
@@ -51,7 +54,7 @@ Draft three openings and recommend one, with the reason. Give each as a hook and
 **Never invent a fact.** A number, a name or a claim comes from the user's words or from a page scout read, and `from` says
 which. If the user gave no facts, write a hook only.
 
-No opening means the film starts on the first walk shot (in studio, on the first chapter card). No ending means no closing card, and `film.mjs` says so; a third party's film still closes on its source credit.
+No opening means the film starts on the first walk shot, with no hook super. No ending means no closing card, and `film.mjs` says so; a third party's film still closes on its source credit.
 
 ## The draft film
 
@@ -66,21 +69,26 @@ steps in each walk shot, every note, and the make-motion command to run next. Ad
 What it writes, with no model:
 
 - A film, 16:9, in the look of `demo.json` (default `studio`, experimental: the draft says so in a note). The accent is
-  `brand.accent`. A made voice (`af_heart`) reads each shot's `say`, over the `drift` music bed.
-- The opening: a `statement` shot `hook`, then one shot per fact (`fact-1`, ...).
+  `brand.accent`. A made voice (`af_heart`) reads each shot's `say`, over a music bed (`drift`, or `pulse` when the brief's
+  `where` is `social`).
 - One `walk` shot per use case that has a finished step, named `uc-<use case id>`. Its `src` is the take folder and its `steps` the
   finished steps of that use case.
-- In `studio` (the default) each such use case first gets a chapter card, a `statement` shot `ch-<use case id>` that says the use
-  case's title as one sentence. The walk shot fills the frame (`frame: "bleed"`) and has no `title`. A spot, which holds one
-  step's box sharp and washes the rest, goes on the last boxed `hover`, `show`, `type` or `select` step, and never on a click; a
+- The words come from `brief.lines`: a step's `say` is its sentence, and its `super` a `lower` label on that step. A step with
+  no line gets a placeholder built from the control name (`Click Pricing.`), and `film.mjs` notes it.
+- In `studio` (the default) and the other walk looks, the film opens on the product, not on a card. The hook is a silent
+  `lower` super on the first step, so the voice says something else about that step. Each use case's walk shot carries a corner
+  `chip` (`2 of 3 · Search`) in place of a chapter card. A fact with a `step` is a `beside` super on that step; a fact without one
+  stays a short number or statement shot. A hook over 42 characters keeps its opening `statement` shot `hook`. The walk shot
+  fills the frame (`frame: "bleed"`) and has no `title`. A spot, which holds one step's box sharp and washes the rest, goes on the last boxed `hover`, `show`, `type` or `select` step, and never on a click; a
   use case with none of those has no spot. The camera pushes to every step by itself, so there are no `stops`. The film sets
   `captions` and `sound` on, so the camera moves, clicks and hovers are heard, and the camera moves blur as they go. Every seam is
   one hard cut (the film's own `cut`; no shot carries one).
-- In a named `keynote` or `desk`, the walk shot keeps the window frame and its `title` (the use case title), with the whole page
-  in view and no chapter card. A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
+- In a named `keynote` or `desk`, the film keeps its opening (a `statement` shot `hook`, then one shot per fact: `fact-1`, ...),
+  and the walk shot keeps the window frame and its `title` (the use case title), with the whole page
+  in view and no chapter card. These walks have no supers. A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
   step, never on a click; a use case with none of those has no lift. The film has no captions and no sound cues. Seams into and
   out of the product are hard cuts: the first walk shot after an opening and the closing card each carry a `cut`.
-- One sentence per step in `say`, built from the step's verb, control name and value (`Click Pricing.`). A control name or typed
+- One sentence per step in `say`. A placeholder is built from the step's verb, control name and value. A control name or typed
   value can hold full stops, stars or brackets: they are replaced by spaces, so a name can never add a sentence or markup.
 - The closing `end` shot `close`, when `demo.json` has `ending`. For `own` and `permitted`, its `mark` is the brand name. For
   `third-party`, its `mark` is `Source: <host>`, with no accent.
@@ -96,23 +104,36 @@ It refuses, with the path and the cause:
 Notes are not refusals: a use case left out (no finished step), a use case skipped (the row it was skipped from and why), a take that stopped (the row it stopped at), no ending. A film from
 a take that stopped plays the steps that finished.
 
+It also prints the length, then the word notes. The length line is `target <tier> <a> to <b> s; drafted about <n> s (an estimate:
+make.mjs --outline gives the real length)`, and says over or under when the draft is outside the target. The estimate comes
+from the take's seconds and the word count: read the real length from the render. The word notes are a placeholder sentence
+left in, a super over 7 words and a super that repeats the narration. Each names the shot's path. Fix them in `brief.lines`
+(next section), not in the film. A note is guidance, not a failure.
+
 A short promo from the same take is another command, `film.mjs ... --promo` (9:16 stills by default, a studio promo at 16:9): read
 `references/promo.md`.
 
 ## Edit the words
 
-The sentences are placeholders built from control names. Rewrite them in `film.json` for a viewer, with your file-writing tool.
-Do not run a script to edit it.
+The drafted sentences are placeholders built from control names. Write the real words before you draft, as
+`references/writing.md` says, and read it first. Write them with your file-writing tool, into `demo.json`:
 
+```json
+"brief": { "lines": { "search-orders": { "say": "Search by customer name.", "super": "Order search" } } }
+```
+
+- One entry per step id: `say` is the spoken sentence, `super` the on-screen label (up to 42 characters and 7 words). The film,
+  the promo and the guide read the same entries, so the three never disagree. `brief` is a word field: a take stays valid.
 - Keep one sentence per step in a walk shot, in the same order: a walk shot with a `say` needs as many sentences as `steps`. A
   full stop ends a sentence, and so does `?` or `!`: use one at the end of each, and none inside.
-- Keep `film.json` directly in the demo folder, beside the take folders: a shot's `src` is a path from the film's folder.
+- A super adds what the voice does not say. It never repeats the sentence, and it is not the sentence cut short.
 - The voice reads every `say` aloud, so write for the ear. Read a word with two pronunciations with make-motion's `--phonemes` and
   respell it in `say`. A walk shot cannot play in a film narrated by one recording: keep the made voice, or remove `voice`. The
   user may ask for no voice, another voice (`make.mjs --list voices`), another bed (`pulse`, `tape`) or none: change `film.json`.
-- A studio chapter card is a one-sentence `statement`: rewrite its `say` as a short title for the viewer, one sentence with a full
-  stop at the end. Captions show the spoken words, so a placeholder left in shows on screen.
-- To redraft after you changed `demo.json`, run `film.mjs` again with `--out <new name>.json`. It never overwrites `film.json`.
+- Run `film.mjs` again after any change to `brief.lines`, with `--out <new name>.json`. It never overwrites `film.json`. Keep
+  `film.json` directly in the demo folder, beside the take folders: a shot's `src` is a path from the film's folder.
+- An edit made only in `film.json` is for one shot, such as the closing line. The promo and the guide do not see it.
+- Captions show the spoken words, so a placeholder left in shows on screen.
 
 ## Check and render
 
@@ -172,8 +193,9 @@ sentences, and one picture per finished step: the step's own settled frame from 
 - `--video` must be an existing `.mp4` inside the demo folder, at most 50 MB.
 - `--out` must sit directly in the demo folder: the guide's paths are relative to its own folder. The default is `guide.json`.
 - Past 40 sections, only the last step of each use case keeps its picture, and a note says so.
-- Its sentences are the same placeholders as the draft film, not the ones you wrote in `film.json`. Edit the `steps` titles and
-  the picture `alt` and `caption` in `guide.json` with your file-writing tool before the build.
+- Its sentences are the film's, from `brief.lines`; a step with no line gets the placeholder. A sentence you changed only in
+  `film.json` is not here. Edit the `steps` titles and the picture `alt` and `caption` in `guide.json` with your file-writing
+  tool before the build.
 - A picture over make-explainer's 1.5 MB limit fails at validation, which `build.mjs` runs first. The error names the section.
   Remove that picture from `guide.json` and tell the user. The guide inlines the 3x frames, so a long guide weighs several MB.
 

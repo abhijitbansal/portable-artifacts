@@ -40,7 +40,7 @@ On yes, make a recording, then follow the steps below:
 7. The browser tool may draw its own label over the page (such as "Claude is working here"). It stays in the clips: tell the user.
 
 For a `third-party` site, the titles and the closing card are your own words, with no logo, brand or copied text, and the closing
-`mark` is `Source: <host>`.
+`mark` is `Source: <host>`. Write every title and the closing line as `references/writing.md` says.
 
 ## The steps
 
