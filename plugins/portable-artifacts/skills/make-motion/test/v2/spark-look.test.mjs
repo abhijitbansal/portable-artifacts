@@ -38,7 +38,7 @@ test('spark carries data for statement, number, end, walk, screen, media and fre
 test('pop\'s heavy extra-condensed face in caps, its scale and its springy moves; no weight sweep, no chapter card', () => {
   const l = look();
   assert.deepEqual(l.fonts, pop().fonts);
-  assert.deepEqual([...l.scale], [...pop().scale]);
+  assert.deepEqual([...l.scale], [36, 56, 96, 120, 320]); // pop's, with the fourth step 120 (the number's label)
   assert.deepEqual(l.caps, pop().caps);
   assert.deepEqual(l.moves, pop().moves);
   assert.match(l.moves.enter.ease, /^spring\(/);

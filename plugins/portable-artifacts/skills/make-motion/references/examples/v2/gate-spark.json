@@ -49,6 +49,8 @@
       "src": "dashboard.png",
       "title": "Orders dashboard",
       "url": "harbor.example/board",
+      "regions": { "region": [0.497, 0.226, 0.485, 0.476] },
+      "zoom": "region",
       "say": "The dashboard counts every paid order, region by region.",
       "supers": [{ "text": "Paid orders", "place": "lower" }]
     },

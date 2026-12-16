@@ -55,12 +55,17 @@ export const terminal = {
   shadow: { dx: 0, dy: 0, blur: 0, alpha: 0, color: PALETTE.shade },
   devices: {
     ...studio.devices,
+    // the close-up cut of a screen's region: barely a punch, as in ledger
+    punch: { scale: 1.04, dur: 0.2 },
     // a square card with a hairline edge: the media caption, the lifted region and the caption pill's plate fill (devices.card.fill)
     card: { edge: 'hairline', fill: 'card', line: 'rule', width: 1, radius: 0, layers: CARD_LAYERS },
     tag: { fill: 'card', text: 'ink2' }, // no `shape`: a square plate
     circle: { color: 'accent', width: 3, cap: 'butt', shape: 'box', pad: 0, split: true },
     label: { text: 'ink', line: 'ink2', width: 2 },
   },
+  // a shot's kicker stands on the slug card at the top right, level (no turn), as desk sets it: studio's tag slug at the top left
+  // runs through a number's big figure (kinds/slug.mjs, kinds/number.mjs)
+  slug: { turn: 0 },
   kinds: {
     ...studio.kinds,
     end: { ...studio.kinds.end, titleWeight: WEIGHT, max: 232 },

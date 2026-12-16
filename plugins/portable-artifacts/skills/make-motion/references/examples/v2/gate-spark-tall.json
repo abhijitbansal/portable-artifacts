@@ -47,9 +47,9 @@
     {
       "id": "close",
       "show": "end",
-      "say": "See every order, as it comes in.",
-      "ask": "ridgelineprints.shop/orders",
-      "mark": "Ridgeline Prints"
+      "say": "See every order.",
+      "ask": "ridgeline.shop",
+      "mark": "Ridgeline"
     }
   ]
 }

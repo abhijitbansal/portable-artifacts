@@ -35,7 +35,9 @@ export const spark = {
   modes: ['pro', 'viral'],
   fonts: pop.fonts,
   palette: PALETTE,
-  scale: pop.scale,
+  // pop's steps but the fourth: the number's label sits at step 4 (180 in pop) and its descenders ran into the delta under it;
+  // 120 keeps the label under the figure and the step between the supers' 96 and the 320 figure
+  scale: [pop.scale[0], pop.scale[1], pop.scale[2], 120, pop.scale[4]],
   grid: pop.grid,
   tracking: pop.tracking,
   caps: pop.caps,
@@ -69,6 +71,9 @@ export const spark = {
     punch: pop.devices.punch,
   },
   sounds: { ...studio.sounds, emphasis: 'pop' },
+  // a shot's kicker stands on the slug card at the top right, level (no turn), as desk sets it: studio's tag slug at the top left
+  // runs through a number's big figure and its accent plate put the digits on the accent (kinds/slug.mjs, kinds/number.mjs)
+  slug: { turn: 0 },
   kinds: {
     statement: { ...keynote.kinds.statement },
     number: { ...studio.kinds.number },

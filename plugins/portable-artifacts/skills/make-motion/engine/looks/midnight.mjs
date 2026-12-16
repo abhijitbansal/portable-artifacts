@@ -31,9 +31,14 @@ export const midnight = {
   shadow: { dx: 0, dy: 0, blur: 0, alpha: 0, color: PALETTE.shade },
   devices: {
     ...studio.devices,
+    // the close-up cut of a screen's region: barely a punch, as in ledger
+    punch: { scale: 1.04, dur: 0.2 },
     card: { ...studio.devices.card, fill: 'card', layers: CARD_LAYERS },
     label: { text: 'ink', line: 'ink2', width: 2 },
   },
+  // a shot's kicker stands on the slug card at the top right, level (no turn), as desk sets it: studio's tag slug at the top left
+  // runs through a number's big figure (kinds/slug.mjs, kinds/number.mjs)
+  slug: { turn: 0 },
   kinds: {
     ...studio.kinds,
     walk: { ...studio.kinds.walk, spot: SPOT, supers: SUPERS },
