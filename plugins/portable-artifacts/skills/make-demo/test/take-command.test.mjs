@@ -360,11 +360,10 @@ test('an intent row skips its use case: exit 0, take.json and the report list it
   assert.deepEqual(sites.saves(), []);
 });
 
-const NAMES = [{ css: 'dd:nth-child(2)' }, { css: 'td:first-child' }, { css: 'a[href="/login/summary"]' }];
 const SIGNED_STEPS = [goto('g', '/login/home'), { id: 'h', do: 'show', target: by('heading', 'Account') }, { id: 'b', do: 'hover', target: by('button', 'Switch to <email>') }];
 
 test('signed in: stdout, stderr and every text file hold no private value or cookie value; the contact sheet is written; the report says the model must not open it', T, async () => {
-  const spec = demoSpec(SIGNED_STEPS, { source: { url: `${sites.origin}/login/home` }, session: 'fixture', mask: NAMES, viewport: TALL_VIEWPORT });
+  const spec = demoSpec(SIGNED_STEPS, { source: { url: `${sites.origin}/login/home` }, session: 'fixture', viewport: TALL_VIEWPORT });
   const signed = await approved('signed', spec, { signedIn: true });
   const r = await run(script('take'), [signed.file, '--answers', signed.answers]);
   assert.equal(r.code, 0, r.stdout + r.stderr);

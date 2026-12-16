@@ -71,14 +71,10 @@ function skippedPiece(skipped) {
 }
 
 function boxLines(take) {
-  const covered = take.steps.filter((s) => count(s.covered) > 0);
   const moved = take.steps.filter((s) => s.boxMoved === true);
-  const sum = covered.reduce((n, s) => n + count(s.covered), 0);
-  const most = Math.max(0, ...covered.map((s) => count(s.covered)));
-  const coveredLine = covered.length === 0 ? 'boxes covered: none' : `boxes covered: ${sum} over ${covered.length} steps (most on one step: ${most})`;
   const movedPart = moved.length === 0 ? { lines: [essential('boxes that moved: none')], hidden: 0 } : inline(`boxes that moved: ${moved.length} steps`, moved.map((s) => s.id), { open: ' (', close: ')' });
   const again = take.again.length === 0 ? { lines: [essential('rows run again: none')], hidden: 0 } : inline('rows run again', take.again);
-  return [{ lines: [essential(coveredLine)], hidden: 0 }, movedPart, again];
+  return [movedPart, again];
 }
 
 function sections(take, { dir, total, note }) {

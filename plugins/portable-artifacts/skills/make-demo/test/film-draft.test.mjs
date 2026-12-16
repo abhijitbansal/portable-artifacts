@@ -168,7 +168,7 @@ test('a third-party demo gets a source credit as the mark, keeps the ask and has
 test('a changed brand, step or origins after the take is refused as another plan, and the message says what to do', () => {
   const taken = takeOf(FULL);
   const spec = baseSpec({ ...FULL, brand: { name: 'Shop', accent: '#ff0000' } });
-  assert.throws(() => draftFilm({ spec, rows: ROWS, scout: SCOUT, take: taken }), (e) => e instanceof Refused && e.errors[0].path === 'take.planKey' && /another plan.*plan, approve and take again/.test(e.message));
+  assert.throws(() => draftFilm({ spec, rows: ROWS, scout: SCOUT, take: taken }), (e) => e instanceof Refused && e.errors[0].path === 'take.planKey' && /another plan.*plan, approve and take again/.test(e.message) && !/mask/.test(e.message));
   const origins = baseSpec({ ...FULL, origins: ['https://shop.example.test'] });
   assert.throws(() => draftFilm({ spec: origins, rows: ROWS, scout: SCOUT, take: taken }), (e) => e.errors[0].path === 'take.planKey');
   assert.throws(() => draftFilm({ spec: FULL, rows: ROWS.slice(0, 4), scout: SCOUT, take: taken }), (e) => e.errors[0].path === 'take.planKey');
@@ -387,37 +387,26 @@ test('a chapter card for a title with no letter or digit says the use case id, n
   assert.doesNotMatch(chapterOf('(*)', 'cart').say, /this step/i);
 });
 
-// ---- a masked or signed-in demo: the typed value never reaches a caption (studio films burn their say on screen) ----
+// ---- a signed-in demo drafts typed values like any other: nothing is covered in the pictures, so nothing is left out of the words ----
 
-const MASK = [{ role: 'textbox', name: 'Name field' }];
-
-test('a demo with a mask drafts the type line without the typed value, in every field of the film', () => {
-  const { film } = draft(baseSpec({ ...FULL, look: undefined, mask: MASK }));
-  assert.equal(walks(film)[1].say, 'Open cart. Type into Name field.');
-  assert.doesNotMatch(JSON.stringify(film), /Ada/);
-});
-
-test('a demo with a session, or a take that was signed in, drafts the type line without the typed value', () => {
+test('a demo with a session, or a take that was signed in, drafts the type line with the typed value', () => {
   const session = draft(baseSpec({ ...FULL, look: undefined, session: 'work' })).film;
-  assert.doesNotMatch(JSON.stringify(session), /Ada/);
+  assert.equal(walks(session)[1].say, 'Open cart. Type Ada into Name field.');
+  assert.match(JSON.stringify(session), /Ada/);
   const signedIn = draft(STUDIO_FULL, { signedIn: true }).film;
-  assert.doesNotMatch(JSON.stringify(signedIn), /Ada/);
+  assert.equal(walks(signedIn)[1].say, 'Open cart. Type Ada into Name field.');
 });
 
-test('a masked, session or signed-in demo drafts the select line without the chosen value; one with neither keeps it', () => {
+test('a session or signed-in demo drafts the select line with the chosen value, like any other', () => {
   const rows = ROWS.map((r) => (r.id === 'field' ? { ...r, do: 'select', value: 'Premium' } : r));
   const steps = STEPS.map((s) => (s.id === 'field' ? { ...s, do: 'select' } : s));
   const film = (spec, over = {}) => draftFilm({ spec, rows, scout: SCOUT, take: takeOf(spec, { steps, planKey: `demo-${planHash(spec, rows)}`, ...over }) }).film;
   assert.equal(walks(film(baseSpec({ ...FULL, look: undefined })))[1].say, 'Open cart. Choose Premium in Name field.');
-  const masked = film(baseSpec({ ...FULL, look: undefined, mask: MASK }));
-  assert.equal(walks(masked)[1].say, 'Open cart. Choose an option in Name field.');
-  assert.doesNotMatch(JSON.stringify(masked), /Premium/);
-  assert.doesNotMatch(JSON.stringify(film(baseSpec({ ...FULL, look: undefined, session: 'work' }))), /Premium/);
-  assert.doesNotMatch(JSON.stringify(film(STUDIO_FULL, { signedIn: true })), /Premium/);
+  assert.equal(walks(film(baseSpec({ ...FULL, look: undefined, session: 'work' })))[1].say, 'Open cart. Choose Premium in Name field.');
+  assert.equal(walks(film(STUDIO_FULL, { signedIn: true }))[1].say, 'Open cart. Choose Premium in Name field.');
 });
 
-test('a demo with no mask and no session keeps the typed value in its type line', () => {
+test('a demo with no session keeps the typed value in its type line', () => {
   assert.equal(walks(draft(STUDIO_FULL).film)[1].say, 'Open cart. Type Ada into Name field.');
   assert.equal(walks(draft(FULL).film)[1].say, 'Open cart. Type Ada into Name field.');
-  assert.equal(walks(draft(baseSpec({ ...FULL, mask: [] })).film)[1].say, 'Open cart. Type Ada into Name field.', 'an empty mask hides nothing');
 });

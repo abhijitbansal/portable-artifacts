@@ -11,7 +11,7 @@ import { agentJson } from '../../shared/agent-text.mjs';
 import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { sayLine } from './say-line.mjs';
-import { VOICE, chapterCard, hidesTypedValues, liftOf, problems, withoutCut } from './film-draft.mjs';
+import { VOICE, chapterCard, liftOf, problems, withoutCut } from './film-draft.mjs';
 import { skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
@@ -143,7 +143,6 @@ function closingNotes({ spec, take, hasHook, closes }) {
 function studioShots(excerpts, { rows, take, hasHook, closes, spec }) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const src = take.dir.split(/[\\/]/).at(-1);
-  const hideValue = hidesTypedValues({ spec, take });
   const walks = excerpts.flatMap(({ useCase, excerpt }, k) => {
     const spot = liftOf(excerpt.map(({ step }) => step), take.viewport);
     return [
@@ -153,7 +152,7 @@ function studioShots(excerpts, { rows, take, hasHook, closes, spec }) {
         show: 'walk',
         src,
         frame: 'bleed',
-        say: excerpt.map(({ step }) => sayLine(byId.get(step.id), { hideValue })).join(' '),
+        say: excerpt.map(({ step }) => sayLine(byId.get(step.id))).join(' '),
         steps: excerpt.map(({ step }) => ({ id: step.id })),
         ...(spot ? { spot: [{ step: spot.id }] } : {}),
       },

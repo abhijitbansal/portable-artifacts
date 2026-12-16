@@ -8,7 +8,7 @@ const ORIGIN = 'http://127.0.0.1:4100';
 const OTHER = 'http://127.0.0.1:4200';
 const bytes = (text) => Buffer.byteLength(text);
 
-const step = (id, extra = {}) => ({ id, do: 'click', effect: 'change', startFrame: 0, actFrame: 1, settleFrame: 2, pointer: { x: 1, y: 1 }, box: null, boxMoved: false, covered: 0, settle: { capped: false }, settledIndex: 1, ...extra });
+const step = (id, extra = {}) => ({ id, do: 'click', effect: 'change', startFrame: 0, actFrame: 1, settleFrame: 2, pointer: { x: 1, y: 1 }, box: null, boxMoved: false, settle: { capped: false }, settledIndex: 1, ...extra });
 
 const takeOf = (over = {}) => ({
   version: 1,
@@ -136,17 +136,17 @@ test('a long download name is cut by agentText', () => {
   assert.match(text, /more characters\]/);
 });
 
-test('boxes covered, controls that moved and rows run again are counted and named', () => {
-  const steps = [step('g', { covered: 0 }), step('t', { covered: 3 }), step('f', { covered: 5, boxMoved: true }), step('h', { covered: 5, boxMoved: true })];
+test('controls that moved and rows run again are counted and named, and nothing is said of covers', () => {
+  const steps = [step('g'), step('t'), step('f', { boxMoved: true }), step('h', { boxMoved: true })];
   const text = takeReport(takeOf({ steps, again: ['t', 'f'] }), { dir: DIR, total: 4 });
-  assert.match(text, /boxes covered: 13 over 3 steps \(most on one step: 5\)/);
+  assert.doesNotMatch(text, /covered/);
   assert.match(text, /boxes that moved: 2 steps \(f, h\)/);
   assert.match(text, /rows run again: t, f/);
 });
 
-test('a take with no row run again and no cover says none', () => {
+test('a take with no row run again and no moved box says none, and prints no covered line', () => {
   const text = takeReport(takeOf(), { dir: DIR, total: 3 });
-  assert.match(text, /boxes covered: none/);
+  assert.doesNotMatch(text, /covered/);
   assert.match(text, /boxes that moved: none/);
   assert.match(text, /rows run again: none/);
 });

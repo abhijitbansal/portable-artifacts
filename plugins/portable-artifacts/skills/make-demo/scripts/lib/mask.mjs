@@ -20,7 +20,7 @@ export function maskText(text) {
     .replace(NUMBER_RUN, (run) => (digitCount(run) >= NUMBER_DIGITS ? '<number>' : run));
 }
 
-/** The patterns of maskText as plain strings and a number, so a page can run them (take-mask.mjs): one source of truth. */
+/** The patterns of maskText as plain strings and a number, so a page can run them: one source of truth. */
 export const MASK_PATTERNS = { email: EMAIL.source, key: KEY.source, number: NUMBER_RUN.source, numberDigits: NUMBER_DIGITS };
 
 /**

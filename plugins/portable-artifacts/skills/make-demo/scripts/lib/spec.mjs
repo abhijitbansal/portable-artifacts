@@ -12,6 +12,7 @@ export { UsageError };
 
 const ajv = new Ajv({ allErrors: true, strict: true, verbose: true, allowUnionTypes: true });
 const validateSchema = ajv.compile(SCHEMA);
+const MASK_REMOVED = 'mask is no longer used: remove it';
 const ECHO_MAX = 80; // the longest user text an error message echoes (see agent-text.mjs)
 const echo = (value) => agentJson(value, { max: ECHO_MAX });
 
@@ -185,9 +186,15 @@ function checkBrand(errors, spec) {
  * Validate a parsed demo.json. Returns { ok, errors: [{ path, message }] }, plus `warnings` when there are any.
  * Never throws on bad input: a spec that is not an object is a list of errors.
  */
-export function validateSpec(spec) {
-  if (!validateSchema(spec)) return makeResult(formatAjvErrors(validateSchema.errors));
+export function validateSpec(input) {
   const errors = [];
+  let spec = input;
+  if (input !== null && typeof input === 'object' && Object.hasOwn(input, 'mask')) {
+    const { mask: _removed, ...rest } = input; // the one message stands for the key: the schema no longer knows it
+    errors.push({ path: 'mask', message: MASK_REMOVED });
+    spec = rest;
+  }
+  if (!validateSchema(spec)) return makeResult([...errors, ...formatAjvErrors(validateSchema.errors)]);
   checkOrigins(errors, spec);
   checkPages(errors, spec);
   checkUseCases(errors, spec);

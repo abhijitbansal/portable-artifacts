@@ -2,11 +2,11 @@
 // It writes a make-motion film (version 2) with a made voice and a music bed: an opening (a statement, then a statement or number per fact), one `walk` shot per use case with
 // one sentence per finished step, and a closing `end` card. The words from the page (control names, typed values) pass through `sayLine`, so
 // they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
-// fields (a step, origins, mask, session, brand) changed after the take gives another hash and is refused.
+// fields (a step, origins, session, brand) changed after the take gives another hash and is refused.
 import { sayLine, sayable } from './say-line.mjs';
 import { FILM_LOOK, STUDIO_NOTE } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
-import { isSignedIn, planProblems, skippedNotes } from './take-plan.mjs';
+import { planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 
 const TITLE_MAX = 40;
@@ -24,9 +24,6 @@ const cut = (text, max) => [...text].slice(0, max).join('').trim();
 const HAS_WORD = /[\p{L}\p{N}]/u;
 const TRAILING_MARK = /[ ,'-]+$/;
 export const withoutCut = ({ cut: _seam, ...shot }) => shot; // studio's seams come from the film's `cut`
-
-/** True when a drafted type line must leave its value out: the demo has a mask, or the take is signed in. The film and the studio promo both ask. */
-export const hidesTypedValues = ({ spec, take }) => (spec.mask ?? []).length > 0 || isSignedIn({ spec, take });
 
 /** The plan and fact problems of a draft ({ path, message } list); the promo reuses them. */
 export function problems({ spec, rows, scout, take }) {
@@ -115,7 +112,6 @@ function walkShots({ spec, rows, take }, hasOpening, isStudio) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const rowUseCase = new Map(rows.map((r) => [r.id, r.useCase]));
   const src = take.dir.split(/[\\/]/).at(-1);
-  const hideValue = hidesTypedValues({ spec, take });
   const reserved = new Set(spec.useCases.map((u) => `uc-${u.id}`));
   const left = [];
   const shots = [];
@@ -124,7 +120,7 @@ function walkShots({ spec, rows, take }, hasOpening, isStudio) {
     if (steps.length === 0) left.push(`use case ${useCase.id} left out: the take finished none of its steps`);
     let number = 1;
     if (isStudio && steps.length > 0) shots.push(chapterCard(useCase));
-    for (const chunk of chunksOf(steps, steps.map((s) => sayLine(byId.get(s.id), { hideValue })))) {
+    for (const chunk of chunksOf(steps, steps.map((s) => sayLine(byId.get(s.id))))) {
       let id = number === 1 ? `uc-${useCase.id}` : `uc-${useCase.id}-${number}`;
       while (number > 1 && reserved.has(id)) id = `uc-${useCase.id}-${(number += 1)}`;
       number += 1;

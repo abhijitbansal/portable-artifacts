@@ -23,7 +23,7 @@ export function signInOutcome(result) {
 
 /** One signed-in visit of `url` in `browser` with the copied `state`. */
 export async function checkSignIn({ browser, url, origins, state, viewport = DEFAULT_VIEWPORT, visit = visitPage }) {
-  return signInOutcome(await visit(browser, { url, origins, viewport, state, signedIn: true, id: 'start', mask: [] }));
+  return signInOutcome(await visit(browser, { url, origins, viewport, state, signedIn: true, id: 'start' }));
 }
 
 export const unconfirmedLine = (kind) => `saved, but could not confirm the sign-in: ${kind}`;

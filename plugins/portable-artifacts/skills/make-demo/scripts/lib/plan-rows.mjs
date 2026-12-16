@@ -45,8 +45,7 @@ function canonical(value) {
 }
 
 function withoutWords(spec) {
-  const { generatedBy, look, opening, ending, mask, ...kept } = spec;
-  const rest = Array.isArray(mask) && mask.length === 0 ? kept : { ...kept, ...(mask === undefined ? {} : { mask }) }; // an empty mask is no mask
+  const { generatedBy, look, opening, ending, ...rest } = spec;
   if (!Array.isArray(rest.useCases)) return rest;
   return { ...rest, useCases: rest.useCases.map(({ title, goal, ...useCase }) => useCase) };
 }
@@ -70,12 +69,11 @@ const OLD_SCOUT_VIEWPORT = { width: 1280, height: 720 }; // the size scout used 
 const sizeOf = (viewport) => JSON.stringify([viewport.width, viewport.height]);
 
 function staleErrors(spec, scout, { checkViewport }) {
-  const want = { url: spec.source.url, origins: originsOf(spec), session: spec.session ?? null, named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href), mask: spec.mask ?? [] };
+  const want = { url: spec.source.url, origins: originsOf(spec), session: spec.session ?? null, named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href) };
   const problems = [];
   if (scout?.version !== 1) problems.push('is not a version 1 file');
-  for (const [key, label] of [['url', 'url'], ['origins', 'origins'], ['session', 'session'], ['named', 'pages'], ['mask', 'mask']]) {
-    const have = key === 'mask' ? scout?.mask ?? [] : scout?.[key]; // a scout.json made before `mask` existed has none
-    if (JSON.stringify(have) !== JSON.stringify(want[key])) problems.push(`was made for other ${label}`);
+  for (const [key, label] of [['url', 'url'], ['origins', 'origins'], ['session', 'session'], ['named', 'pages']]) {
+    if (JSON.stringify(scout?.[key]) !== JSON.stringify(want[key])) problems.push(`was made for other ${label}`);
   }
   // Not in the plan hash (that would unapprove every plan). A scout.json made before `viewport` existed was made at the demo's own
   // viewport when it set one (2.6 already scouted there), else at 1280x720.
