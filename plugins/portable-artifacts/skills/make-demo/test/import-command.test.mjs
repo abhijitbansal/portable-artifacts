@@ -287,13 +287,22 @@ test('a range from 1e-7 s imports: times reach ffmpeg in plain decimals', T, asy
   assert.ok(fs.existsSync(path.join(dir, 'import-1', 'film.json')));
 });
 
-test('a film make-motion refuses (look "nope") exits 1, names film.json and the look problem, and the file stays', T, async () => {
-  const { dir, file } = setup({ look: 'nope' });
+test('a cut list look outside the stills looks exits 1 naming the allowed looks, before any clip is encoded: no import folder is made', T, async () => {
+  for (const look of ['nope', 'studio']) {
+    const { dir, file } = setup({ look });
+    const r = await run([file]);
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /look: .*is not a look for a recording; use keynote, desk, cosmos, ledger, poster, midnight, terminal, spark/, look);
+    assert.deepEqual(importFolders(dir), [], `${look}: nothing was encoded`);
+  }
+});
+
+test('a film make-motion refuses (a title with an unpaired mark) exits 1, names film.json and the problem, and the file stays', T, async () => {
+  const { dir, file } = setup({ title: 'A *broken title' });
   const r = await run([file]);
   assert.equal(r.code, 1, r.stdout + r.stderr);
   const film = path.join(fs.realpathSync(dir), 'import-1', 'film.json');
   assert.ok(r.stdout.includes(film), r.stdout);
-  assert.match(r.stdout, /look: unknown look "nope"/);
   assert.match(r.stdout, /edit film\.json or the cut list/);
   assert.ok(fs.existsSync(film));
 });

@@ -45,9 +45,19 @@ export function chapterChip(n, total, useCase) {
   return chip;
 }
 
-/** Whether a demo has words a look with supers would have placed on the product: the film then says so in a look without. */
-export const hasPlaceableWords = ({ opening, useCases, brief }) => opening !== undefined || useCases.length > 1
-  || Object.values(brief?.lines ?? {}).some((line) => typeof line?.super === 'string' && line.super.trim() !== '');
+// A fact's words as a super: its value, then its text (the same in `placeFacts`).
+const factSuper = (fact) => (fact.value === undefined ? plainSay(fact.text) : `${fact.value} ${plainSay(fact.text)}`);
+
+/**
+ * Whether a film in a look with no supers kept a card that a look with supers would have placed on the product: a hook that fits as a super, or a
+ * fact whose step has a box on screen (`drawn`, step ids) and whose words fit. The film then says so. A fact with no step, a hook or fact over 42
+ * characters, and a written super (it has no card) are not counted; the use case chip is not a card either (the walk's own title names the use case).
+ */
+export const keptCards = ({ opening }, drawn) => {
+  if (opening === undefined) return false;
+  if (hookSuper(opening.hook) !== undefined) return true;
+  return (opening.facts ?? []).some((fact) => fact.step !== undefined && drawn.has(fact.step) && fitsSuper(factSuper(fact)));
+};
 
 /**
  * A title as a super on a `media` shot (a clip is never stretched, so the super must end before it does): at 0.4 s, for as long as make-motion
@@ -96,7 +106,7 @@ export function placeFacts(facts, held, drawn) {
   const stay = new Set();
   const notes = [];
   facts.forEach((fact, i) => {
-    const text = fact.value === undefined ? plainSay(fact.text) : `${fact.value} ${plainSay(fact.text)}`;
+    const text = factSuper(fact);
     const shot = held.find((h) => h.steps.includes(fact.step));
     let why = null;
     if (fact.step === undefined || !fitsSuper(text)) why = '';

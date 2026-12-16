@@ -73,7 +73,7 @@ steps in each walk shot, every note, and the make-motion command to run next. Ad
 What it writes, with no model:
 
 - A film, 16:9, in the look of `--look`, else of `demo.json`, else the brief's audience (see the look above), else `studio`. `studio`, `midnight`, `terminal` and `spark` are
-  experimental: the draft says so in a note (`look "midnight" is experimental: pass --look studio for the listed look`). A `look` in `demo.json` that draws no walk
+  experimental: the draft says so in a note (`look "midnight" is experimental: pass --look keynote for a listed look`). A `look` in `demo.json` that draws no walk
   (`cosmos`, `ledger`, `poster`) gives the studio film and the note `look "<name>" draws no walk: the film uses studio`. The accent is
   `brand.accent`. A made voice (`af_heart`) reads each shot's `say`, over a music bed (`drift`, or `pulse` when the brief's
   `where` is `social`).
@@ -89,15 +89,17 @@ What it writes, with no model:
   no box or already carries a `beside` super (a note says why). A hook over 42 characters keeps its opening `statement` shot `hook`,
   with the note `hook is over 42 characters: it stays a card`. A walk shot takes at most 8 supers and one for each step and place:
   past 8 the first 8 in step order stay and a note counts the rest. A step's written super that has no box and meets the hook on
-  the first step is left out, with a note. The walk shot
+  the first step is left out, with a note. A hook or a fact placed as a super is shown, not spoken: its card, which carried the line to the
+  voice, is gone, so the voice reads the step's `say` only. The walk shot
   fills the frame (`frame: "bleed"`) and has no `title`. A spot, which holds one step's box sharp and washes the rest, goes on the last boxed `hover`, `show`, `type` or `select` step, and never on a click; a
   use case with none of those has no spot. The camera pushes to every step by itself, so there are no `stops`. The film sets
   `captions` and `sound` on, so the camera moves, clicks and hovers are heard, and the camera moves blur as they go. Every seam is
   one hard cut (the film's own `cut`; no shot carries one).
 - In a named `keynote` or `desk`, the film keeps its opening (a `statement` shot `hook`, then one shot per fact: `fact-1`, ...),
   and the walk shot keeps the window frame and its `title` (the use case title), with the whole page
-  in view and no chapter card. These walks have no supers, so the words stay on cards and a note says so
-  (`look "keynote" takes no supers: the words stay on cards`). A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
+  in view and no chapter card. These walks have no supers, so the words stay on cards; when a card was kept that a look with supers
+  would have placed on the product (a hook of 42 characters or fewer, or a fact with a `step` that has a box on screen), a note says so
+  (`look "keynote" takes no supers: the words stay on cards`). A written `super` has no card in these looks, so it is left out without a note. A lift (the page dims, a pill rises) goes on the last boxed `hover`, `show`, `type` or `select`
   step, never on a click; a use case with none of those has no lift. The film has no captions and no sound cues. Seams into and
   out of the product are hard cuts: the first walk shot after an opening and the closing card each carry a `cut`.
 - One sentence per step in `say`. A placeholder is built from the step's verb, control name and value. A control name or typed
@@ -114,7 +116,7 @@ It refuses, with the path and the cause:
   the demo folder or over 8 MiB, and an `--out` that exists, is not `.json` or sits outside the demo folder.
 
 Notes are not refusals: a use case left out (no finished step), a use case skipped (the row it was skipped from and why), a take that stopped (the row it stopped at), no ending, a super left out (the cap of 8, a taken place), and `<n>% of the film has no product on screen; aim for a tenth` when
-more than a tenth of the estimated seconds sit in shots that are not a walk, a screen or a clip (cards, numbers, the closing card): move
+more than a tenth of the estimated seconds sit in shots that are not a walk, a screen or a clip (cards and numbers; the closing card is not counted, it stays whatever you do): move
 the words onto steps as supers. A film from a take that stopped plays the steps that finished.
 
 It also prints the length, then the word notes. The length line is `target <tier> <a> to <b> s; drafted about <n> s (an estimate:

@@ -565,7 +565,7 @@ test('with no brief.lines the promo is byte for byte what it was, stills and stu
 // ---- more looks: `--look`, the audience's recommendation, the studio family and five stills looks ----
 
 const NEW_LOOKS = ['midnight', 'terminal', 'spark'];
-const experimental = (look, listed = 'studio') => `look "${look}" is experimental: pass --look ${listed} for the listed look`;
+const experimental = (look) => `look "${look}" is experimental: pass --look keynote for a listed look`;
 const audience = (who, base = FULL) => baseSpec({ ...base, brief: { audience: { who } } });
 const ONE = { uses: ['c'] }; // one usable step: no recap board, which needs the look registered in make-motion
 const { registries } = await import(pathToFileURL(path.join(SKILL, '..', 'make-motion', 'engine', 'registry.mjs')).href);
@@ -584,8 +584,8 @@ test('a 16:9 promo in a new look is the studio promo drawn in it: the same walks
   }
 });
 
-test('a 9:16 promo in each stills look draws that look: the hook rides the first screen as a super, the voice and the pulse bed are the same', () => {
-  for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster', ...NEW_LOOKS]) {
+test('a 9:16 promo in each of its six looks draws that look: the hook rides the first screen as a super, the voice and the pulse bed are the same', () => {
+  for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster', 'spark']) {
     const { film } = promo(FULL, {}, { ...ONE, look });
     assert.equal(film.look, look);
     assert.equal(film.format, '9:16');
@@ -608,23 +608,42 @@ test('a stills promo in cosmos, ledger or poster, from the flag or from demo.jso
   }
 });
 
-test('a stills promo in a new look carries the experimental note naming keynote as the listed look; with two or more steps its recap is the look\'s own paper (when make-motion has registered the look)', () => {
-  for (const look of NEW_LOOKS) {
-    assert.ok(promo(FULL, {}, { ...ONE, look }).notes.includes(experimental(look, 'keynote')), look);
-    if (!registries.looks.has(look)) continue; // make-motion has not registered it yet: the recap board cannot take its palette
-    const { film } = promo(FULL, {}, { look });
-    const recap = film.shots.find((s) => s.id === 'recap');
-    assert.equal(recap.background, recapShot(screens(film), { format: '9:16', viewport: { width: 960, height: 540 }, look, accent: '#1f6feb' }).background, look);
-  }
+test('a 9:16 stills promo in spark carries the experimental note naming keynote, a listed look; with two or more steps its recap is the look\'s own paper (when make-motion has registered the look)', () => {
+  const look = 'spark';
+  assert.ok(promo(FULL, {}, { ...ONE, look }).notes.includes(experimental(look)), look);
+  if (!registries.looks.has(look)) return; // make-motion has not registered it yet: the recap board cannot take its palette
+  const { film } = promo(FULL, {}, { look });
+  const recap = film.shots.find((s) => s.id === 'recap');
+  assert.equal(recap.background, recapShot(screens(film), { format: '9:16', viewport: { width: 960, height: 540 }, look, accent: '#1f6feb' }).background, look);
 });
 
-test('the recommendation: executive midnight, developer terminal, social spark, as the studio promo at 16:9 and stills at 9:16; the flag and demo.json win', () => {
+test('a 16:9 stills promo in midnight or terminal is the studio promo drawn in it, with the experimental note naming keynote', () => {
+  for (const look of ['midnight', 'terminal']) assert.ok(promo(FULL, {}, { ...WIDE_TWO, look }).notes.includes(experimental(look)), look);
+});
+
+test('midnight and terminal are not drawn at 9:16: a demo.json that names one gets keynote, with a note naming the look; spark, desk and the rest are kept', () => {
+  for (const look of ['midnight', 'terminal']) {
+    const { film, notes } = promo(baseSpec({ ...FULL, look }), {}, ONE);
+    assert.equal(film.look, 'keynote', look);
+    assert.ok(notes.includes(`the 9:16 promo is drawn in keynote: look "${look}" is not drawn at 9:16`), notes.join('|'));
+    assert.equal(notes.some((n) => /is experimental/.test(n)), false, `${look}: keynote is not experimental`);
+  }
+  assert.equal(promo(baseSpec({ ...FULL, look: 'spark' }), {}, ONE).film.look, 'spark');
+});
+
+test('the recommendation: executive midnight, developer terminal at 16:9; social spark at both forms; at 9:16 executive and developer keep keynote; the flag and demo.json win', () => {
   for (const [who, look] of [['executive', 'midnight'], ['developer', 'terminal'], ['social', 'spark']]) {
     assert.equal(promo(audience(who), {}, WIDE_TWO).film.look, look, who);
     assert.equal(walksOf(promo(audience(who), {}, WIDE_TWO).film).length, 2, who);
+  }
+  const social = promo(audience('social'), {}, ONE);
+  assert.equal(social.film.look, 'spark');
+  assert.ok(social.notes.includes(experimental('spark')));
+  for (const who of ['executive', 'developer']) {
     const stills = promo(audience(who), {}, ONE);
-    assert.equal(stills.film.look, look, who);
-    assert.ok(stills.notes.includes(experimental(look, 'keynote')), who);
+    assert.equal(stills.film.look, 'keynote', who);
+    assert.equal(stills.notes.some((n) => /is experimental|drawn in keynote/.test(n)), false, who);
+    assert.equal(digest(promo(audience(who))), PINNED.stills, `${who} at 9:16 is the pinned default draft`);
   }
   assert.equal(promo(audience('executive'), {}, { ...WIDE_TWO, look: 'desk' }).film.look, 'desk');
   assert.equal(promo(audience('social', baseSpec({ ...FULL, look: 'desk' })), {}, ONE).film.look, 'desk');

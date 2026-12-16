@@ -3,13 +3,13 @@
 // Writes the draft film, by fixed rules and with no model, from demo.json, scout/scout.json and one take: <demo>/film.json by default. With --promo it
 // writes the promo instead (scripts/lib/promo-draft.mjs, references/promo.md): <demo>/promo.json, 9:16 unless --format says 16:9, from one use
 // case (the first story's, else the first that has a step with a box on screen) or from the one or two --uses names. --format and --uses without --promo, and a format of another name, are usage.
-// --look names the art direction: the film takes the film looks, a 16:9 promo any look, a 9:16 promo the stills looks (scripts/lib/schema.mjs `looksFor`); another name is usage and the message names the list. Without
+// --look names the art direction: the film takes the film looks, a 16:9 promo any look, a 9:16 promo six of the stills looks (midnight and terminal have not been drawn tall; scripts/lib/schema.mjs `looksFor`); another name is usage and the message names the list. Without
 // it the look is demo.json's, else the one the brief's audience suggests, else the default (studio for a film and a 16:9 promo, keynote at 9:16). It
 // refuses a take of another plan (the plan's hash is recomputed from demo.json and scout.json), never overwrites a file (the agent may
 // have edited it) and never writes outside the demo folder. It prints the path, the shots, every note, the make-motion command to run and the target line (scripts/lib/length.mjs:
 // the brief's length; a one-use-case promo the teaser tier; a promo of two use cases the brief's length, else none; beside an estimate of the draft; also `target` in --json) and then the word notes
 // (scripts/lib/word-checks.mjs: a placeholder sentence left in, a super over 7 words, a super that repeats the narration; in --json they end `notes`).
-// A film (not a promo) whose cards fill over a tenth of its estimated seconds also gets the note `<n>% of the film has no product on screen; aim for a tenth`.
+// A film (not a promo) whose cards, the closing card not counted, fill over a tenth of its estimated seconds also gets the note `<n>% of the film has no product on screen; aim for a tenth`.
 // exit 0 written, 1 refused (spec, scout, take or plan errors, an --out that is taken or outside the folder), 2 usage or a missing make-motion
 //
 // Imports only built-ins and shared/ up here: ajv loads after preflight has found node_modules.

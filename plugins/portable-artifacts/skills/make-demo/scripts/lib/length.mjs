@@ -91,11 +91,13 @@ export function estimateSeconds(film, { stepSeconds = {} } = {}) {
 }
 
 const PRODUCT_KINDS = new Set(['walk', 'screen', 'media']); // the shots that show the product picture
+const CLOSING_KIND = 'end'; // the closing card stays whatever the film does, so it is not counted as "no product"
 const PRODUCT_SHARE_MAX = 0.1; // a tenth of the film may be cards
 
 /**
- * The share (0 to 1) of a drafted film's estimated seconds that is in shots with no product picture: every kind but walk, screen and media.
- * Same estimate as `estimateSeconds`, before it is rounded; `options.stepSeconds` as there. 0 for a film with no shots.
+ * The share (0 to 1) of a drafted film's estimated seconds that is in cards: shots that are neither a product kind (walk, screen, media) nor the closing
+ * `end` card, over the film's seconds (the end card included). Same estimate as `estimateSeconds`, before it is rounded; `options.stepSeconds` as there.
+ * 0 for a film with no seconds.
  */
 export function productShare(film, { stepSeconds = {} } = {}) {
   let total = 0;
@@ -103,7 +105,7 @@ export function productShare(film, { stepSeconds = {} } = {}) {
   for (const shot of film.shots) {
     const seconds = shotSeconds(shot, stepSeconds);
     total += seconds;
-    if (!PRODUCT_KINDS.has(shot.show)) cards += seconds;
+    if (!PRODUCT_KINDS.has(shot.show) && shot.show !== CLOSING_KIND) cards += seconds;
   }
   return total === 0 ? 0 : cards / total;
 }

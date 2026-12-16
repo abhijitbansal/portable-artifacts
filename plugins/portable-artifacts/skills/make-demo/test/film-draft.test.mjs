@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { draftFilm, chapterCard } from '../scripts/lib/film-draft.mjs';
+import { draftFilm } from '../scripts/lib/film-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { Refused } from '../scripts/lib/demo-out.mjs';
 import { STUDIO_NOTE } from '../scripts/lib/schema.mjs';
@@ -377,26 +377,6 @@ test('a demo.json naming keynote or desk drafts the film as before', () => {
   }
 });
 
-// The chapter card is no longer drafted into a film (a chip rides on the walk), but the studio promo still draws it with this function.
-test('a chapter card\'s say is one sentence with no markup', () => {
-  const ch = chapterCard({ id: 'a', title: 'Pay *now*. (2) [x](/y/)' });
-  assert.equal(ch.say, 'Pay now 2 x y.');
-  assert.equal(sentences(ch.say), 1);
-});
-
-const chapterOf = (title, id = 'a') => chapterCard({ id, title });
-
-test('a chapter card\'s line drops trailing punctuation before its period', () => {
-  for (const [title, say] of [['Pay,', 'Pay.'], ['Pay, -', 'Pay.'], ['Pay \'', 'Pay.'], ['Sign-in:', 'Sign-in.'], ['Pay now;', 'Pay now.']]) {
-    assert.equal(chapterOf(title).say, say, title);
-  }
-});
-
-test('a chapter card for a title with no letter or digit says the use case id, not a placeholder', () => {
-  assert.equal(chapterOf('!!!', 'buy-now').say, 'Buy-now.');
-  assert.doesNotMatch(chapterOf('(*)', 'cart').say, /this step/i);
-});
-
 // ---- a signed-in demo drafts typed values like any other: nothing is covered in the pictures, so nothing is left out of the words ----
 
 test('a demo with a session, or a take that was signed in, drafts the type line with the typed value', () => {
@@ -575,6 +555,22 @@ test('a take with no walk shot keeps the hook card; keynote and desk keep the ca
   assert.equal(bare.notes.some((n) => /takes no supers/.test(n)), false, 'nothing to place: no note');
 });
 
+const NO_SUPERS = /takes no supers/;
+const noSupersNotes = (look, spec) => draft(baseSpec({ ...spec, look })).notes.filter((n) => NO_SUPERS.test(n));
+
+test('the no-supers note is printed only for a card the draft kept that a look with supers would have placed: a hook that fits, or a fact on a step on screen', () => {
+  const twoUseCases = { ending: { ask: 'Try it today' } }; // two use cases, no opening: no card was kept
+  const longHook = 'This hook is far too long to ride a walk as a super';
+  for (const look of ['keynote', 'desk']) {
+    assert.deepEqual(noSupersNotes(look, twoUseCases), [], `${look}: two use cases and no opening`);
+    assert.deepEqual(noSupersNotes(look, { ...twoUseCases, brief: { lines: { card: { super: 'Pick one' } } } }), [], `${look}: a written super has no card`);
+    assert.deepEqual(noSupersNotes(look, { ...twoUseCases, opening: { hook: longHook } }), [], `${look}: a hook over 42 characters is a card in every look`);
+    assert.equal(noSupersNotes(look, { ...twoUseCases, opening: { hook: 'Buying is quick.' } }).length, 1, `${look}: the hook card`);
+    assert.equal(noSupersNotes(look, { ...twoUseCases, opening: { hook: longHook, facts: [{ text: 'Three clicks', value: 3, from: 'user', step: 'card' }] } }).length, 1, `${look}: a fact with a step`);
+    assert.deepEqual(noSupersNotes(look, { ...twoUseCases, opening: { hook: longHook, facts: [{ text: 'Three clicks', value: 3, from: 'user' }] } }), [], `${look}: a fact with no step`);
+  }
+});
+
 test('every walk shot of the studio draft keeps make-motion\'s super rules: at most 8, one a step and place, 1 to 42 characters, on a step of the shot', () => {
   const { film } = draft(HOOK_ONLY);
   for (const shot of film.shots.filter((s) => s.show === 'walk')) {
@@ -600,7 +596,7 @@ test('with no brief.lines the film and its notes are byte for byte what they wer
 
 const NEW_LOOKS = ['midnight', 'terminal', 'spark'];
 const withOptions = (spec, options) => draftFilm({ spec, rows: ROWS, scout: SCOUT, take: takeOf(spec) }, options);
-const experimental = (look) => `look "${look}" is experimental: pass --look studio for the listed look`;
+const experimental = (look) => `look "${look}" is experimental: pass --look keynote for a listed look`;
 const audience = (who, over = STUDIO_FULL) => baseSpec({ ...over, brief: { audience: { who } } });
 
 test('a new look drafts the film as studio does: the same shots, supers, spots, root cut, captions and sound, with its own look name and the experimental note', () => {

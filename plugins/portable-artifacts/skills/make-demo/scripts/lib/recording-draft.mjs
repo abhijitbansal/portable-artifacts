@@ -117,7 +117,7 @@ export function draftRecordingFilm({ cuts, probe, clips, stills, cues, look: ask
   const placed = new Map(); // zoom n -> whether its range keeps sound
   const supersOn = takesSupers(look, 'media');
   if (!supersOn && (cuts.title !== undefined || cuts.ranges.some((r) => r.title !== undefined))) notes.push(noSupersNote(look));
-  if (EXPERIMENTAL_LOOKS.includes(look)) notes.push(experimentalNote(look, DEFAULT_LOOK)); // the listed look to pass is keynote
+  if (EXPERIMENTAL_LOOKS.includes(look)) notes.push(experimentalNote(look));
   const ranged = cuts.ranges.map((range, i) => {
     const clip = clips[i];
     const here = zooms.filter((z) => z.region !== null && z.at >= clip.from && z.at <= clip.to);

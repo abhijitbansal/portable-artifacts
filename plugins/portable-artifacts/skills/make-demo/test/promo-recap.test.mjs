@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { recapShot } from '../scripts/lib/promo-recap.mjs';
 import { draftPromo } from '../scripts/lib/promo-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
-import { STILLS_LOOKS, isStudioFamily } from '../scripts/lib/schema.mjs';
+import { STILLS_LOOKS, TALL_LOOKS, isStudioFamily } from '../scripts/lib/schema.mjs';
 import { siblingDir } from '../scripts/lib/siblings.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -187,12 +187,12 @@ test('make-motion validates a promo with the recap at both formats in keynote an
   }
 });
 
-test('make-motion validates a stills promo with the recap in every stills look at 9:16, and in each one that is not the studio family at 16:9, with the hook and a written super riding as supers (outline only, no render)', async () => {
+test('make-motion validates a stills promo with the recap in each of the six looks at 9:16, and in each stills look that is not the studio family at 16:9, with the hook and a written super riding as supers (outline only, no render)', async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-looks-'));
   fs.cpSync(FIXTURE_TAKE, path.join(work, 'take-3'), { recursive: true });
   try {
     for (const format of ['9:16', '16:9']) {
-      for (const look of STILLS_LOOKS) {
+      for (const look of format === '9:16' ? TALL_LOOKS : STILLS_LOOKS) {
         if (format === '16:9' && isStudioFamily(look)) continue; // at 16:9 the studio family draws the walk promo (film-studio-outline.test.mjs)
         const { film } = promoOf(3, { ...WITH_ENDING, look, brief: { lines: { s1: { say: 'Open it.', super: 'Open it up' } } } }, { format });
         assert.equal(film.look, look);

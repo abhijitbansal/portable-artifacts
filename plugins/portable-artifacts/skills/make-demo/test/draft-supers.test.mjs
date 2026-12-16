@@ -1,7 +1,7 @@
 // draft-supers.mjs: which look takes supers on which kind, the hold rule, the hook and the chapter chip. Pure: no file, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { takesSupers, holdSeconds, hookSuper, chapterChip, noSupersNote, hasPlaceableWords, fitsSuper, walkSupers, SUPER_MAX } from '../scripts/lib/draft-supers.mjs';
+import { takesSupers, holdSeconds, hookSuper, chapterChip, noSupersNote, keptCards, fitsSuper, walkSupers, SUPER_MAX } from '../scripts/lib/draft-supers.mjs';
 
 test('the walk takes supers in studio, midnight, terminal and spark; screen and media in the stills looks and those three; pop, marker and unknown looks in none', () => {
   for (const look of ['studio', 'midnight', 'terminal', 'spark']) assert.equal(takesSupers(look, 'walk'), true, `walk ${look}`);
@@ -48,10 +48,16 @@ test('the 42-character cap is make-motion\'s text.length: an astral character co
   assert.ok(notes.some((n) => /step s super left out: over 42 characters/.test(n)), notes.join('|'));
 });
 
-test('hasPlaceableWords: an opening, two use cases or a written super; nothing else', () => {
-  assert.equal(hasPlaceableWords({ useCases: [{}] }), false);
-  assert.equal(hasPlaceableWords({ useCases: [{}], opening: { hook: 'Hi' } }), true);
-  assert.equal(hasPlaceableWords({ useCases: [{}, {}] }), true);
-  assert.equal(hasPlaceableWords({ useCases: [{}], brief: { lines: { a: { say: 'One.' } } } }), false);
-  assert.equal(hasPlaceableWords({ useCases: [{}], brief: { lines: { a: { super: 'New' } } } }), true);
+test('keptCards: a hook that fits as a super, or a fact with a step on screen that fits; no card of any other kind', () => {
+  const drawn = new Set(['s']);
+  assert.equal(keptCards({ useCases: [{}] }, drawn), false, 'no opening');
+  assert.equal(keptCards({ useCases: [{}], opening: { hook: 'Hi' } }, drawn), true, 'the hook would be a super');
+  assert.equal(keptCards({ useCases: [{}, {}] }, drawn), false, 'two use cases: the title is on the walk, not a card');
+  assert.equal(keptCards({ useCases: [{}], brief: { lines: { a: { super: 'New' } } } }, drawn), false, 'a written super has no card');
+  assert.equal(keptCards({ useCases: [{}], opening: { hook: 'x'.repeat(SUPER_MAX + 1) } }, drawn), false, 'a hook over 42 characters is a card in every look');
+  const long = 'x'.repeat(SUPER_MAX + 1);
+  assert.equal(keptCards({ useCases: [{}], opening: { hook: long, facts: [{ text: 'Three clicks', value: 3, step: 's' }] } }, drawn), true, 'a fact with a step would be a beside super');
+  assert.equal(keptCards({ useCases: [{}], opening: { hook: long, facts: [{ text: 'Three clicks', value: 3 }] } }, drawn), false, 'a fact with no step is a card in every look');
+  assert.equal(keptCards({ useCases: [{}], opening: { hook: long, facts: [{ text: 'Three clicks', value: 3, step: 'gone' }] } }, drawn), false, 'a step with no box on screen');
+  assert.equal(keptCards({ useCases: [{}], opening: { hook: long, facts: [{ text: long, step: 's' }] } }, drawn), false, 'a fact over 42 characters');
 });

@@ -5,12 +5,12 @@ A promo is a short film made from a take by fixed rules. No model is called, and
 - **16:9 with no look named, or the look `studio`, `midnight`, `terminal` or `spark`: a studio promo.** Walk excerpts of the take: the real page, a camera that
   pushes to each step, a voice and captions, drawn in that look. All four are experimental.
 - **9:16, or 16:9 with a named `keynote`, `desk`, `cosmos`, `ledger` or `poster`: stills.** One still per step: no cursor and no recorded motion, with the made voice reading a sentence for each still.
-  9:16 is the default format of the command, and it stays stills in `keynote` (any of the eight stills looks when named: `keynote`, `desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal`,
-  `spark`; a `studio` look falls back to `keynote` there, and a note says so).
+  9:16 is the default format of the command, and it stays stills in `keynote` (any of six looks when named at 9:16: `keynote`, `desk`, `cosmos`, `ledger`, `poster`,
+  `spark`; `midnight` and `terminal` have not been drawn tall, so `--look midnight` or `--look terminal` at 9:16 exits 2 naming the six, and a `demo.json` `look` of `studio`, `midnight` or `terminal` falls back to `keynote` there, with a note).
 
-The look is the `--look` name, else the `look` in `demo.json`, else the one `brief.audience.who` suggests (`executive` `midnight`, `developer` `terminal`, `social` `spark`;
-`end-user`, `buyer` and no audience keep the default: studio at 16:9, keynote at 9:16), else the default. `midnight`, `terminal` and `spark` are experimental and the draft adds the note
-`look "<name>" is experimental: pass --look studio for the listed look` (in the stills form, `--look keynote`).
+The look is the `--look` name, else the `look` in `demo.json`, else the one `brief.audience.who` suggests (at 16:9: `executive` `midnight`, `developer` `terminal`, `social` `spark`; at 9:16 only `social` `spark`;
+`end-user`, `buyer`, no audience and, at 9:16, `executive` and `developer` keep the default: studio at 16:9, keynote at 9:16), else the default. `midnight`, `terminal` and `spark` are experimental and the draft adds the note
+`look "<name>" is experimental: pass --look keynote for a listed look`.
 
 The director does this after the user's yes to the take (`references/take.md`), when the user wants a short clip, for Reels, TikTok
 or Shorts (9:16) or a teaser (16:9). For the full film, read `references/walkthrough.md`.
@@ -29,7 +29,7 @@ node <skill-dir>/scripts/film.mjs <demo>/demo.json --take take-<n> --promo
 ```
 
 Options: `--format 9:16|16:9`, `--uses <id>[,<id>]`, `--look <name>`, `--out <file>`, `--json`. `--format` and `--uses` need `--promo`. The format is
-9:16 unless `--format 16:9` is given, so a studio promo is `--promo --format 16:9`. `--look` takes the eight stills looks at 9:16 and every look at 16:9
+9:16 unless `--format 16:9` is given, so a studio promo is `--promo --format 16:9`. `--look` takes six looks at 9:16 (`keynote`, `desk`, `cosmos`, `ledger`, `poster`, `spark`) and every look at 16:9
 (`studio`, `keynote`, `desk`, `midnight`, `terminal`, `spark`, `cosmos`, `ledger`, `poster`); any other name exits 2 and the message lists the looks that form takes. It writes `<demo>/promo.json`. It prints the
 path, the format, the shot count, the steps in each use case, every note, the make-motion command to run next and the target line
 (`target teaser 20 to 30 s; drafted about <n> s (an estimate: make.mjs --outline gives the real length)`, with ` — over` or
@@ -63,7 +63,7 @@ studio promo and the stills promo all place the hook (and the film its facts and
 - The hook: `opening.hook` as a `lower` super on the first `screen` shot, not a shot of its own (the first screen is then the
   film's first shot and takes no `cut`). A hook over 42 characters keeps a `statement` shot, with the note `hook is over 42
   characters: it stays a card`. The opening's facts are left out. With no `opening` there is no hook, and a note says so.
-- A step's written `super` (`brief.lines`) is a `lower` super on its screen, after the hook on the first. All eight stills looks take supers on a `screen`.
+- A step's written `super` (`brief.lines`) is a `lower` super on its screen, after the hook on the first. Every stills look takes supers on a `screen`.
 - One `screen` shot per chosen step, with the step's box enlarged as the part. The picture is the frame where the box is: the frame the step began at when the box moved, else, for a click or key press on a link or a form control, the frame it happened at (the settled frame may show another page), else the settled frame. The box grows to at least
   320 CSS px wide at 9:16 (480 at 16:9). Each shot says the step's sentence (`brief.lines`, else the placeholder), and the sentence sets how long the still holds. The recap has none. Captions stay off, so the sentence is heard and not shown.
 - A step with no box (a page load) is not shown. A step whose box is mostly off screen is left out, with a note. So is a step whose picture and part are the same as the step before it (a hover on a link, then the click on it).

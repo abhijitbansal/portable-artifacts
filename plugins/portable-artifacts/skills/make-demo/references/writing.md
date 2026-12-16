@@ -31,11 +31,11 @@ number, the closing card. Put the text on the step instead of between steps. Whe
 | The hook | A `lower` super on the first step of the film (the first screen of a stills promo) | Over 42 characters (a note says so) |
 | A use case title | A corner `chip` super, `n of N · title`, on the first step of each use case (the film; none with one use case) | Look has no supers on a walk |
 | A fact with a `step` | A `beside` super on that step | Text over 42 characters, no box on the step, or another `beside` super there |
-| A step's `super` | `beside` its step on a walk (`lower` if the step has no box); `lower` on a stills screen | Look has no supers (a note says so) |
+| A step's `super` | `beside` its step on a walk (`lower` if the step has no box); `lower` on a stills screen | Look has no supers (a walk's super is left out; there is no card for it) |
 | A recording's title, a range's title | A `chip` on the first clip; a `lower` super on the range's first clip, 0.4 s in | Over 42 characters or the clip is too short |
 
-The look decides: `studio` takes supers on a walk; `keynote`, `desk`, `cosmos`, `ledger` and `poster` on a screen or a clip. In any other look the words stay on cards and
-a note says `look "<name>" takes no supers`.
+The look decides: the studio family (`studio`, `midnight`, `terminal`, `spark`) takes supers on a walk; the stills looks (`keynote`, `desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal`, `spark`) on a screen or a clip. In any other look the words stay on cards and
+a note says `look "<name>" takes no supers`. A hook or a fact placed as a super is shown, not spoken: the card that carried it to the voice is gone, so write what the voice should say in the step's `say`.
 
 ## The rules, with pairs
 

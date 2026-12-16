@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSpec, validateSpec, originsOf } from '../scripts/lib/spec.mjs';
 import {
-  ID_PATTERN, AUDIENCES, PLACES, LENGTH_TIERS, LOOKS, FILM_LOOKS, STILLS_LOOKS, isStudioFamily, recommendedLook, looksFor, stillsLook, lookNote, experimentalNote, STUDIO_NOTE,
+  ID_PATTERN, AUDIENCES, PLACES, LENGTH_TIERS, LOOKS, FILM_LOOKS, STILLS_LOOKS, TALL_LOOKS, isStudioFamily, recommendedLook, looksFor, stillsLook, lookNote, experimentalNote, STUDIO_NOTE,
 } from '../scripts/lib/schema.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { siblingDir, SiblingError, siblingScript } from '../scripts/lib/siblings.mjs';
@@ -269,24 +269,37 @@ test('the audience recommends a look only for executive, developer and social; e
   for (const who of AUDIENCES) assert.ok(['midnight', 'terminal', 'spark', undefined].includes(recommendedLook(withWho(who))), who);
 });
 
-test('--look takes the film looks for a film, every look for a 16:9 promo (a walk or stills) and the stills looks for a 9:16 promo', () => {
+test('at 9:16 the audience recommends only spark: executive and developer get none (the form\'s own default), because midnight and terminal are not drawn there', () => {
+  const withWho = (who) => ({ brief: { audience: { who } } });
+  assert.equal(recommendedLook(withWho('social'), { format: '9:16' }), 'spark');
+  for (const who of ['executive', 'developer', 'end-user', 'buyer']) assert.equal(recommendedLook(withWho(who), { format: '9:16' }), undefined, who);
+  assert.equal(recommendedLook(withWho('executive'), { format: '16:9' }), 'midnight');
+  assert.equal(recommendedLook(withWho('developer')), 'terminal', 'no format is the film or 16:9 form');
+});
+
+test('--look takes the film looks for a film, every look for a 16:9 promo (a walk or stills) and six stills looks for a 9:16 promo', () => {
+  assert.deepEqual(TALL_LOOKS, ['keynote', 'desk', 'cosmos', 'ledger', 'poster', 'spark']);
+  assert.ok(TALL_LOOKS.every((look) => STILLS_LOOKS.includes(look)), 'every tall look is a stills look');
   assert.deepEqual(looksFor({ promo: false }), FILM_LOOKS);
   assert.deepEqual(looksFor({ promo: false, format: '9:16' }), FILM_LOOKS, 'a film has no format flag');
   assert.deepEqual(looksFor({ promo: true, format: '16:9' }), LOOKS);
-  assert.deepEqual(looksFor({ promo: true, format: '9:16' }), STILLS_LOOKS);
-  assert.deepEqual(looksFor({ promo: true }), STILLS_LOOKS, '9:16 is the promo default');
+  assert.deepEqual(looksFor({ promo: true, format: '9:16' }), TALL_LOOKS);
+  assert.deepEqual(looksFor({ promo: true }), TALL_LOOKS, '9:16 is the promo default');
+  for (const list of [FILM_LOOKS, STILLS_LOOKS, LOOKS, TALL_LOOKS]) assert.ok(list.includes('keynote'), `keynote, the listed look the notes name, is in ${list.join(',')}`);
 });
 
-test('stillsLook is the look when stills draw it, else keynote', () => {
+test('stillsLook is the look when stills draw it, else keynote; a list narrows it', () => {
   for (const look of STILLS_LOOKS) assert.equal(stillsLook({ look }), look, look);
   for (const look of ['studio', undefined]) assert.equal(stillsLook({ look }), 'keynote', String(look));
+  for (const look of TALL_LOOKS) assert.equal(stillsLook({ look }, TALL_LOOKS), look, look);
+  for (const look of ['midnight', 'terminal', 'studio']) assert.equal(stillsLook({ look }, TALL_LOOKS), 'keynote', look);
 });
 
-test('the look notes: studio keeps its note, the three new looks are experimental and name the look to pass for the listed one', () => {
+test('the look notes: studio keeps its note, the three new looks are experimental and name keynote, a look make-motion lists', () => {
   assert.equal(lookNote('studio'), STUDIO_NOTE);
-  assert.equal(lookNote('midnight'), 'look "midnight" is experimental: pass --look studio for the listed look');
-  assert.equal(experimentalNote('terminal'), 'look "terminal" is experimental: pass --look studio for the listed look');
-  assert.equal(lookNote('spark', 'keynote'), 'look "spark" is experimental: pass --look keynote for the listed look');
+  assert.equal(lookNote('midnight'), 'look "midnight" is experimental: pass --look keynote for a listed look');
+  assert.equal(experimentalNote('terminal'), 'look "terminal" is experimental: pass --look keynote for a listed look');
+  assert.equal(lookNote('spark'), 'look "spark" is experimental: pass --look keynote for a listed look');
   for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster']) assert.equal(lookNote(look), null, look);
 });
 

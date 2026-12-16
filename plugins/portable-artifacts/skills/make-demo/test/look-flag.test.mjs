@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { FILM_LOOKS, STILLS_LOOKS, LOOKS } from '../scripts/lib/schema.mjs';
+import { FILM_LOOKS, STILLS_LOOKS, TALL_LOOKS, LOOKS } from '../scripts/lib/schema.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILM = path.join(SKILL, 'scripts', 'film.mjs');
@@ -20,11 +20,14 @@ test('a film takes the film looks: a stills look is usage and the message names 
   assert.ok(r.stderr.includes('--look'), r.stderr);
 });
 
-test('a 9:16 promo takes the stills looks: studio is usage and the message names the eight; so does the default format', () => {
-  for (const args of [['--promo', '--look', 'studio'], ['--promo', '--format', '9:16', '--look', 'studio']]) {
-    const r = run(FILM, filmArgs(...args));
-    assert.equal(r.status, 2, r.stdout + r.stderr);
-    assert.ok(r.stderr.includes(STILLS_LOOKS.join(', ')), r.stderr);
+test('a 9:16 promo takes six looks: studio, midnight and terminal are usage and the message names the six; so does the default format', () => {
+  for (const look of ['studio', 'midnight', 'terminal']) {
+    for (const args of [['--promo', '--look', look], ['--promo', '--format', '9:16', '--look', look]]) {
+      const r = run(FILM, filmArgs(...args));
+      assert.equal(r.status, 2, r.stdout + r.stderr);
+      assert.ok(r.stderr.includes(TALL_LOOKS.join(', ')), r.stderr);
+      assert.ok(!r.stderr.includes('midnight, terminal'), 'the list does not offer the two looks it refuses');
+    }
   }
 });
 

@@ -254,10 +254,10 @@ test('each stills look draws the recording; the option wins over the cut list, a
   }
 });
 
-test('the three new looks add the experimental note naming keynote as the listed look; the other stills looks add none', () => {
+test('the three new looks add the experimental note naming keynote, a listed look; the other stills looks add none', () => {
   for (const look of ['midnight', 'terminal', 'spark']) {
-    assert.ok(draft({ look }).notes.includes(`look "${look}" is experimental: pass --look keynote for the listed look`), look);
-    assert.ok(draft({ cuts: { ...CUTS, look } }).notes.includes(`look "${look}" is experimental: pass --look keynote for the listed look`), look);
+    assert.ok(draft({ look }).notes.includes(`look "${look}" is experimental: pass --look keynote for a listed look`), look);
+    assert.ok(draft({ cuts: { ...CUTS, look } }).notes.includes(`look "${look}" is experimental: pass --look keynote for a listed look`), look);
   }
   for (const look of ['keynote', 'desk', 'cosmos', 'ledger', 'poster']) assert.equal(draft({ look }).notes.some((n) => /is experimental/.test(n)), false, look);
 });

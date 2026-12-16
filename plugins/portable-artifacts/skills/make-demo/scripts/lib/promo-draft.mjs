@@ -3,13 +3,13 @@
 // there, midnight, terminal, spark) it is the studio promo instead: a directed `walk` of the first 2 usable steps of each chosen use case
 // (the hook a lower super on the first, a chapter chip on each of two), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
 // control names and typed values are spoken and, with captions on, burned on screen. Everything below is the stills form: every other format and look,
-// drawn in one of the stills looks (a look that draws no stills, studio, is drawn in keynote); the stills are narrated too, with captions off.
+// drawn in one of the stills looks (a look that draws no stills, studio, is drawn in keynote, and so are midnight and terminal at 9:16, where they have not been drawn); the stills are narrated too, with captions off.
 // It writes a make-motion film (version 2) of: the hook (a lower super on the first screen, or a statement when it is over 42 characters), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
 // readable part; narrated with the step's sentence, which sets its length), the recap board (a `free` shot of the frames on one grid, from 2 steps up, no sentence), and the closing `end` card, with the made voice over the pulse bed. A step whose picture and part are the same as the step before it is left out. One use case is used (the teaser tier's budget): the first story's when it has a usable step, else the first
 // that has one, or the one or two --uses names. At most 4 steps for one use case, 6 for two (up to 3 each, then the free slots go to whichever has more). In the stills form page text reaches the film through the fields the draft film passes (hook, ending, brand) and through each
 // screen's `say` (the step's sentence: written in brief.lines, else the placeholder with its control name and typed value, as `sayLine` makes it safe); captions are off, so it is heard and not shown. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
-import { DEFAULT_LOOK, FILM_LOOK, isStudioFamily, lookNote, recommendedLook, stillsLook } from './schema.mjs';
+import { FILM_LOOK, STILLS_LOOKS, TALL_LOOKS, isStudioFamily, lookNote, recommendedLook, stillsLook } from './schema.mjs';
 import { BUDGETS } from './length.mjs';
 import { Refused } from './demo-out.mjs';
 import { lineOf, superOf } from './say-line.mjs';
@@ -26,7 +26,8 @@ export const PROMO_USES_MAX = 2;
 const ECHO_MAX = 40;
 const MUSIC = { bed: 'pulse' }; // drift's open-fifth pad reads as ominous under a short promo; pulse is a light kick and tick
 const STUDIO_STEPS = 2; // the studio promo plays the first 2 usable steps of each use case
-const KEYNOTE_STILLS_NOTE = 'the 9:16 promo is drawn in keynote: studio draws no stills';
+// The 9:16 promo falls back to keynote for a look it does not draw: studio draws no stills; midnight and terminal have not been drawn tall.
+const keynoteStillsNote = (look) => `the 9:16 promo is drawn in keynote: ${look === 'studio' ? 'studio draws no stills' : `look "${look}" is not drawn at 9:16`}`;
 const NO_STEPS = 'a promo needs at least one step with a box on screen; the chosen use cases have none';
 
 const refuse = (path, message) => new Refused({ path, message });
@@ -233,7 +234,7 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses,
   const hasHook = spec.opening !== undefined;
   const closes = spec.ending !== undefined || spec.rights === 'third-party';
   const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
-  const wanted = asked ?? spec.look ?? recommendedLook(spec); // `--look`, then demo.json's look, then the audience's look; none means the form's own default
+  const wanted = asked ?? spec.look ?? recommendedLook(spec, { format }); // `--look`, then demo.json's look, then the audience's look; none means the form's own default
   if (format === '16:9' && (wanted === undefined || isStudioFamily(wanted))) return studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, accent, look: wanted ?? FILM_LOOK });
   const shared = share(chosen);
   const steps = shared.flatMap((u) => u.kept);
@@ -244,9 +245,9 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses,
     const note = textNote(step, part, take.viewport, format);
     if (note !== null) notes.push(note);
   }
-  const look = stillsLook({ look: wanted });
-  if (wanted !== undefined && look !== wanted) notes.push(KEYNOTE_STILLS_NOTE);
-  const note = lookNote(look, DEFAULT_LOOK); // a stills look make-motion has not listed is experimental: the listed look to pass is keynote
+  const look = stillsLook({ look: wanted }, format === '9:16' ? TALL_LOOKS : STILLS_LOOKS);
+  if (wanted !== undefined && look !== wanted) notes.push(keynoteStillsNote(wanted));
+  const note = lookNote(look);
   if (note !== null) notes.push(note);
   notes.push(...closingNotes({ spec, take, hasHook, closes }));
   // The hook rides on the first screen as a super, unless it is over 42 characters or the look takes no supers on a screen (every stills look does

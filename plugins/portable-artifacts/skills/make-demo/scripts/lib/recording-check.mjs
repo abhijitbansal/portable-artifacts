@@ -14,6 +14,7 @@ import { agentText } from '../../shared/agent-text.mjs';
 import { Refused } from './demo-out.mjs';
 import { gitWouldTrack } from './take-folder.mjs';
 import { siblingDir } from './siblings.mjs';
+import { STILLS_LOOKS } from './schema.mjs'; // plain data: it loads no ajv
 
 const motion = (rel) => import(pathToFileURL(path.join(siblingDir('make-motion'), rel)).href);
 const { probeClip, clipProblem, isClipSrc, MAX_CLIP_SECONDS, MAX_CLIPS } = await motion('scripts/v2/clips.mjs');
@@ -73,6 +74,9 @@ export function readCuts(file) {
     throw new Refused(problem(path.basename(file), `cannot be read as JSON (${error.code ?? error.message})`));
   }
   if (!validateSchema(cuts)) throw new Refused(formatAjvErrors(validateSchema.errors));
+  if (cuts.look !== undefined && !STILLS_LOOKS.includes(cuts.look)) {
+    throw new Refused(problem('look', `${echo(cuts.look)} is not a look for a recording; use ${STILLS_LOOKS.join(', ')}`));
+  }
   return cuts;
 }
 

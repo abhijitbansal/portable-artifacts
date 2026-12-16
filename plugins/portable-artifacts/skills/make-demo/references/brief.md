@@ -49,8 +49,9 @@ What the audience changes. Cohan's rule runs through every row: show the outcome
 | `social` | The payoff in the first seconds | Plain words a stranger knows | One idea | `spark` | Follow, try, open |
 
 The Look column is what `film.mjs` drafts when no `--look` and no `look` in `demo.json` is given and `brief.audience.who` is set: `end-user` and
-`buyer` draft the default (`studio` for a film and a 16:9 promo, `keynote` for a 9:16 promo), the other three draft `midnight`, `terminal` and `spark`. Those
-three are experimental, so the draft adds `look "<name>" is experimental: pass --look studio for the listed look` (in a stills form, `--look keynote`).
+`buyer` draft the default (`studio` for a film and a 16:9 promo, `keynote` for a 9:16 promo), the other three draft `midnight`, `terminal` and `spark`, except that a 9:16 promo
+drafts only `spark` for `social`: `executive` and `developer` keep `keynote` there, because `midnight` and `terminal` have not been drawn tall. Those
+three looks are experimental, so the draft adds `look "<name>" is experimental: pass --look keynote for a listed look`.
 A recording import has no brief: it takes `--look` or the cut list's `look`.
 
 The music bed follows where the film plays, not who watches. The draft sets `pulse` when `where` is `social` and for every
@@ -150,9 +151,10 @@ wants: a 9:16 stills promo, or a 16:9 cut, which is the `teaser` film.
 
 ## Looks
 
-Film looks (they draw the walk): `studio`, `keynote`, `desk`, `midnight`, `terminal`, `spark`. Stills promos and recordings take `keynote`,
-`desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` and `spark`. Recommend by audience: `end-user` and `buyer` `studio`, `executive` `midnight`, `developer`
-`terminal`, `social` `spark`. `midnight`, `terminal` and `spark` are experimental; the user may name any look with `--look <name>` on `film.mjs` (or `import.mjs` for a recording), which wins over `demo.json`'s `look`, which wins over the audience's. `studio` is the default.
+Film looks (they draw the walk): `studio`, `keynote`, `desk`, `midnight`, `terminal`, `spark`. A recording takes `keynote`,
+`desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` and `spark`; a 16:9 promo takes all nine looks and a 9:16 stills promo six (`keynote`, `desk`, `cosmos`, `ledger`, `poster`, `spark`).
+Recommend by audience: `end-user` and `buyer` `studio`, `executive` `midnight`, `developer`
+`terminal`, `social` `spark` (a 9:16 promo: only `social` `spark`). `midnight`, `terminal` and `spark` are experimental; the user may name any look with `--look <name>` on `film.mjs` (or `import.mjs` for a recording), which wins over `demo.json`'s `look`, which wins over the audience's. `studio` is the default.
 
 ## Then the words
 

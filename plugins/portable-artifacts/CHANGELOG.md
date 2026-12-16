@@ -42,12 +42,16 @@ experimental looks, `midnight`, `terminal` and `spark`.
   or a mark of its shot.
 - **make-demo: the drafts put the words over the product.** In studio the hook, the chapter chip, the opening's facts that have a step
   and a step's written `super` are supers on the walk; a card stays only where a super cannot fit. A film whose cards fill over a tenth of
-  its time gets the note `<n>% of the film has no product on screen; aim for a tenth`.
+  its time, the closing card not counted, gets the note `<n>% of the film has no product on screen; aim for a tenth`. A hook or a fact
+  placed as a super is shown, not spoken.
 - **make-demo: `--look` and three new looks.** `film.mjs --look <name>` and `import.mjs --look <name>` pick the look. A film takes
-  `studio`, `keynote`, `desk`, `midnight`, `terminal` or `spark`; a stills promo or a recording takes `keynote`, `desk`, `cosmos`,
-  `ledger`, `poster`, `midnight`, `terminal` or `spark`; a 16:9 promo takes any of them. With no `--look`, the brief's audience picks one: `executive` `midnight`, `developer`
-  `terminal`, `social` `spark`, and `end-user` or `buyer` the default. `midnight`, `terminal` and `spark` are experimental and the draft
-  says so in a note. `studio` stays experimental.
+  `studio`, `keynote`, `desk`, `midnight`, `terminal` or `spark`; a recording takes `keynote`, `desk`, `cosmos`, `ledger`, `poster`,
+  `midnight`, `terminal` or `spark`; a 16:9 promo takes any of the nine; a 9:16 stills promo takes six (`keynote`, `desk`, `cosmos`,
+  `ledger`, `poster`, `spark`), because `midnight` and `terminal` have not been drawn tall. With no `--look`, the brief's audience picks
+  one: `executive` `midnight`, `developer` `terminal`, `social` `spark`, and `end-user` or `buyer` the default (a 9:16 promo takes only
+  the `social` suggestion, and `executive` and `developer` keep `keynote`). `midnight`, `terminal` and `spark` are experimental and the
+  draft says so in a note, `look "<name>" is experimental: pass --look keynote for a listed look`. `studio` stays experimental. A cut
+  list's `look` is checked against the recording's looks when the list is read.
 
 ### Docs
 

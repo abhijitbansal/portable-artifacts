@@ -7,7 +7,8 @@ import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { siblingDir } from '../scripts/lib/siblings.mjs';
-import { checkCuts, RECORDING_MAX_BYTES, RECORDING_MAX_SECONDS, RANGES_MAX_SECONDS } from '../scripts/lib/recording-check.mjs';
+import { checkCuts, readCuts, RECORDING_MAX_BYTES, RECORDING_MAX_SECONDS, RANGES_MAX_SECONDS } from '../scripts/lib/recording-check.mjs';
+import { STILLS_LOOKS } from '../scripts/lib/schema.mjs';
 import { Refused } from '../scripts/lib/demo-out.mjs';
 import { makeClip } from './helpers/make-clip.mjs';
 
@@ -191,6 +192,16 @@ test('the cut list is a closed schema: an unknown key and a missing recording ar
   const dir = folder();
   fs.writeFileSync(path.join(dir, 'cuts.json'), JSON.stringify({ title: 't', ranges: [{ from: 1, to: 3 }] }));
   assert.deepEqual(paths(await refusal(path.join(dir, 'cuts.json'))), ['recording']);
+});
+
+test('a cut list look outside the recording looks is refused when the list is read, naming the looks, before the recording is touched', async () => {
+  for (const look of ['studio', 'pop', 'x'.repeat(100)]) {
+    const errors = await refusal(cutsFor({ look }, { clip: null })); // no recording file: only the look can be what is refused
+    assert.deepEqual(paths(errors), ['look'], look);
+    assert.ok(errors[0].message.includes(STILLS_LOOKS.join(', ')), errors[0].message);
+    assert.ok(errors[0].message.length < 300, 'a hostile name is not echoed whole');
+  }
+  for (const look of STILLS_LOOKS) assert.equal(readCuts(cutsFor({ look }, { clip: null })).look, look, look);
 });
 
 test('a words file must be a .srt or .vtt and at most 1 MiB', async () => {

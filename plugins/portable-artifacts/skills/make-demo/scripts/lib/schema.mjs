@@ -24,30 +24,35 @@ export const LENGTH_TIERS = ['teaser', 'standard', 'tour'];
 export const FILM_LOOKS = ['studio', 'keynote', 'desk', 'midnight', 'terminal', 'spark'];
 export const STILLS_LOOKS = ['keynote', 'desk', 'cosmos', 'ledger', 'poster', 'midnight', 'terminal', 'spark'];
 export const LOOKS = [...new Set([...FILM_LOOKS, ...STILLS_LOOKS])];
-export const DEFAULT_LOOK = 'keynote'; // the recording draft, the recap and stills
+// The stills promo at 9:16: `midnight` and `terminal` have never been rendered tall, so they are kept out of it until they are (the 16:9 stills promo and the recording keep them).
+export const TALL_LOOKS = STILLS_LOOKS.filter((look) => look !== 'midnight' && look !== 'terminal');
+export const DEFAULT_LOOK = 'keynote'; // the recording draft, the recap and stills; the one listed look every form takes (in make-motion's look list)
 export const FILM_LOOK = 'studio'; // the 16:9 film draft, when demo.json names no look
 export const STUDIO_FAMILY = ['studio', 'midnight', 'terminal', 'spark']; // drawn with studio's walk: pushes, a spot, supers, one root cut
 export const EXPERIMENTAL_LOOKS = ['midnight', 'terminal', 'spark']; // registered experimental in make-motion; `studio` has its own note
 /** Whether a draft gives a look studio's walk and words (the one predicate every drafter branches on). */
 export const isStudioFamily = (look) => STUDIO_FAMILY.includes(look);
-/** The look the recap and stills use: a look stills do not draw (studio) still gets keynote there. */
-export const stillsLook = (spec) => (STILLS_LOOKS.includes(spec.look) ? spec.look : DEFAULT_LOOK);
-/** The looks `--look` takes: a film the film looks; a promo at 16:9 every look (the studio family draws a walk, the rest stills); a promo at 9:16 the stills looks. */
+/** The look the recap and stills use: a look `looks` (the stills looks) does not draw, such as studio, still gets keynote there. */
+export const stillsLook = (spec, looks = STILLS_LOOKS) => (looks.includes(spec.look) ? spec.look : DEFAULT_LOOK);
+/** The looks `--look` takes: a film the film looks; a promo at 16:9 every look (the studio family draws a walk, the rest stills); a promo at 9:16 the tall looks. */
 export const looksFor = ({ promo, format = '9:16' }) => {
   if (!promo) return FILM_LOOKS;
-  return format === '16:9' ? LOOKS : STILLS_LOOKS;
+  return format === '16:9' ? LOOKS : TALL_LOOKS;
 };
 // The look an audience suits, used only when neither `--look` nor demo.json names one. An end user and a buyer get the form's own default.
 const LOOK_BY_AUDIENCE = new Map([['executive', 'midnight'], ['developer', 'terminal'], ['social', 'spark']]);
-/** The look the brief's audience suggests, or undefined (no brief, no `who`, or an audience the default suits). */
-export const recommendedLook = (spec) => LOOK_BY_AUDIENCE.get(spec.brief?.audience?.who);
+/** The look the brief's audience suggests, or undefined (no brief, no `who`, an audience the default suits, or at 9:16 a look that form does not draw). */
+export const recommendedLook = (spec, { format = '16:9' } = {}) => {
+  const look = LOOK_BY_AUDIENCE.get(spec.brief?.audience?.who);
+  return format === '9:16' && !TALL_LOOKS.includes(look) ? undefined : look;
+};
 export const STUDIO_NOTE = 'look "studio" is experimental: it is not in make-motion\'s look list and may change';
-/** The note on an experimental look (not studio): `listed` is the look to pass for one make-motion lists, which depends on the form. */
-export const experimentalNote = (look, listed = FILM_LOOK) => `look "${look}" is experimental: pass --look ${listed} for the listed look`;
+/** The note on an experimental look (not studio): keynote is in make-motion's look list and in every form's list. */
+export const experimentalNote = (look) => `look "${look}" is experimental: pass --look ${DEFAULT_LOOK} for a listed look`;
 /** The note a draft carries for its look: studio's, an experimental look's, or null. */
-export function lookNote(look, listed = FILM_LOOK) {
+export function lookNote(look) {
   if (look === 'studio') return STUDIO_NOTE;
-  return EXPERIMENTAL_LOOKS.includes(look) ? experimentalNote(look, listed) : null;
+  return EXPERIMENTAL_LOOKS.includes(look) ? experimentalNote(look) : null;
 }
 export const ACCENT_PATTERN = '^#[0-9a-f]{6}$';
 

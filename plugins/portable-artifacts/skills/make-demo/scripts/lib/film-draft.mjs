@@ -5,12 +5,12 @@
 // a hook over 42 characters and a fact that cannot ride keep their cards. A step's sentence is its written `say` from `brief.lines` (`lineOf`), else the
 // placeholder; the words from the page (control names, typed values) pass through `sayLine`, so they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
 // fields (a step, origins, session, brand) changed after the take gives another hash and is refused.
-import { lineOf, sayable, sentenceCount } from './say-line.mjs';
+import { lineOf, sentenceCount } from './say-line.mjs';
 import { FILM_LOOK, FILM_LOOKS, isStudioFamily, lookNote, recommendedLook } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
-import { HOOK_NOTE, chapterChip, hasPlaceableWords, hookSuper, limitSupers, noSupersNote, placeFacts, takesSupers, walkSupers } from './draft-supers.mjs';
+import { HOOK_NOTE, chapterChip, hookSuper, keptCards, limitSupers, noSupersNote, placeFacts, takesSupers, walkSupers } from './draft-supers.mjs';
 
 const TITLE_MAX = 40;
 const LABEL_MAX = 40;
@@ -28,8 +28,6 @@ const LIVELY_BED = 'pulse';
 const bedOf = (spec) => (spec.brief?.audience?.where === 'social' ? LIVELY_BED : CALM_BED);
 
 const cut = (text, max) => [...text].slice(0, max).join('').trim();
-const HAS_WORD = /[\p{L}\p{N}]/u;
-const TRAILING_MARK = /[ ,'-]+$/;
 export const withoutCut = ({ cut: _seam, ...shot }) => shot; // studio's seams come from the film's `cut`
 
 /** The plan and fact problems of a draft ({ path, message } list); the promo reuses them. */
@@ -62,8 +60,8 @@ const isDrawn = (box, viewport) => box !== null && box.width > 0 && box.height >
 // The last finished step of the use case that has a drawn box and shows a card, a field or a panel; else none.
 export const liftOf = (steps, viewport) => steps.findLast((s) => LIFTABLE.has(s.do) && isDrawn(s.box, viewport));
 
-// The studio form: a full-bleed shot, no title (the chapter card names the use case), and a spot where the keynote form has a lift (the studio
-// look refuses a lift). The seam cuts come from the film's own `cut`, so the shot has none.
+// The studio form: a full-bleed shot, no title (with two or more use cases a chip on the first step names each; with one, nothing does), and a spot where
+// the keynote form has a lift (the studio look refuses a lift). The seam cuts come from the film's own `cut`, so the shot has none.
 function studioWalkShot({ id, steps, lines, src, viewport }) {
   const spot = liftOf(steps, viewport);
   return {
@@ -75,14 +73,6 @@ function studioWalkShot({ id, steps, lines, src, viewport }) {
     steps: steps.map((s) => ({ id: s.id })),
     ...(spot ? { spot: [{ step: spot.id }] } : {}),
   };
-}
-
-// One sentence, no markup: the use case title through `sayable`, capitalised, ending in one `.`. A title with no letter or digit says the use
-// case id instead, and a trailing , ' or - (which `sayable` keeps) is dropped so the period does not follow it.
-export function chapterCard(useCase) {
-  const named = HAS_WORD.test(useCase.title) ? useCase.title : useCase.id;
-  const title = sayable(named).replace(TRAILING_MARK, '');
-  return { id: `ch-${useCase.id}`, show: 'statement', say: `${title.charAt(0).toUpperCase()}${title.slice(1)}.` };
 }
 
 function walkShot({ id, useCase, steps, lines, src, viewport }) {
@@ -209,7 +199,7 @@ export function draftFilm({ spec, rows, scout, take }, { look: asked } = {}) {
   const film = { ...root, ...studioRoot, voice: { ...VOICE }, music: { bed: bedOf(spec) }, shots };
   const notes = [...walked.left, ...skippedNotes(take), ...walked.notes, ...words.notes];
   if (onProduct && spec.opening !== undefined && hook === undefined) notes.push(HOOK_NOTE);
-  if (!onProduct && hasPlaceableWords(spec)) notes.push(noSupersNote(look));
+  if (!onProduct && keptCards(spec, drawn)) notes.push(noSupersNote(look));
   if (look !== wanted) notes.push(`look "${wanted}" draws no walk: the film uses ${FILM_LOOK}`);
   const note = lookNote(look);
   if (note !== null) notes.push(note);
