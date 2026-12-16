@@ -28,10 +28,10 @@ test('trimAbout lineMax is an option, and a string at the limit is not cut', () 
   assert.equal(trimAbout({ description: 'abcdefghij' }, { lineMax: 5 }).description, 'abcd…');
 });
 
-test('trimAbout caps 50 section lines at 40', () => {
-  const about = trimAbout({ sections: sections(50) });
-  assert.equal(about.sections.length, 40);
-  assert.equal(aboutLines(about).length, 40);
+test('trimAbout caps the printed lines of a page at perPage (40 by default; the item caps keep a page under it)', () => {
+  const about = trimAbout({ sections: sections(50) }, { perPage: 10 });
+  assert.equal(about.sections.length, 10);
+  assert.equal(aboutLines(about).length, 10);
   assert.equal(about.sections[0].heading, 'Section 1', 'the first ones stay');
 });
 
@@ -59,6 +59,38 @@ test('trimAbout does not change what it was given', () => {
   const before = JSON.stringify(raw);
   trimAbout(raw);
   assert.equal(JSON.stringify(raw), before);
+});
+
+test('trimAbout bounds hostile data in Node: 100,000 nav items and a 5,000,000-character description come back as 12 items and at most 160 characters', () => {
+  const about = trimAbout({ description: 'd'.repeat(5_000_000), nav: Array.from({ length: 100_000 }, (_, i) => `Item ${i}`) });
+  assert.equal(about.nav.length, 12);
+  assert.ok([...about.description].length <= 160);
+});
+
+test('trimAbout caps sections at 12, actions at 6 and plans at 8 before it counts lines, and cuts nav, action and plan names to 60 characters', () => {
+  const long = 'n'.repeat(500);
+  const about = trimAbout({
+    sections: sections(500),
+    actions: Array.from({ length: 500 }, () => long),
+    plans: Array.from({ length: 500 }, () => ({ name: long, price: '$1' })),
+    nav: [long],
+  });
+  assert.equal(about.sections.length, 12);
+  assert.equal(about.actions.length, 6);
+  assert.equal(about.plans.length, 8);
+  assert.equal([...about.actions[0]].length, 60);
+  assert.equal([...about.plans[0].name].length, 60);
+  assert.equal([...about.nav[0]].length, 60);
+});
+
+test('trimAbout takes only strings and arrays: numbers, null and nested objects become empty strings and arrays, and nothing throws', () => {
+  const weird = { description: 5, hero: { heading: 7, lead: { x: 1 } }, nav: 3, sections: { a: 1 }, actions: 'Start', plans: null };
+  assert.deepEqual(trimAbout(weird), {});
+  assert.deepEqual(trimAbout({ description: null, hero: 4, nav: [1, null, { a: 1 }, ['x'], 'Docs'], sections: [5, { heading: 9, lead: 1 }, { heading: 'S', lead: { a: 1 } }], actions: [false], plans: [{ name: [], price: 3 }, { name: 'P', price: {} }] }), {
+    nav: ['Docs'],
+    sections: [{ heading: 'S', lead: '' }],
+    plans: [{ name: 'P', price: '' }],
+  });
 });
 
 // ---- aboutLines ----
@@ -96,7 +128,7 @@ test('capAbouts keeps three pages of 60 lines to 120 lines in all: the first two
   const capped = capAbouts(pages);
   assert.equal(aboutLines(capped[0].about).length, 60);
   assert.equal(aboutLines(capped[1].about).length, 60);
-  assert.deepEqual(capped[2].about, {});
+  assert.deepEqual(capped[2].about, { leftOut: true });
   assert.deepEqual(capped.map((p) => p.id), ['p1', 'p2', 'p3']);
   assert.equal(capped[2].url, 'http://h.test/p3', 'only about changes');
 });
@@ -112,7 +144,15 @@ test('capAbouts total is an option; pages without an about (a wall) pass through
   const capped = capAbouts([pageOf('p1', { sections: sections(5) }), { id: 'p2', url: 'x', wall: 'a wall' }, pageOf('p3', { sections: sections(5) })], 6);
   assert.equal(aboutLines(capped[0].about).length, 5);
   assert.equal('about' in capped[1], false);
-  assert.deepEqual(capped[2].about, {}, 'one line is left and the page has no description or hero');
+  assert.deepEqual(capped[2].about, { leftOut: true }, 'one line is left and the page has no description or hero');
+});
+
+test('a page the total cap left out prints "about: left out (over the 120-line total)", not "nothing found"; a page that had nothing still says nothing found', () => {
+  const capped = capAbouts([pageOf('p1', { sections: sections(120) }), pageOf('p2', { sections: sections(3) }), pageOf('p3', {})]);
+  assert.deepEqual(aboutLines(capped[1].about), ['about: left out (over the 120-line total)']);
+  assert.deepEqual(capped[2].about, {}, 'a page with nothing is not marked as left out');
+  assert.deepEqual(aboutLines(capped[2].about), ['about: nothing found']);
+  assert.deepEqual(aboutLines({}), ['about: nothing found']);
 });
 
 test('capAbouts does not change the pages it was given', () => {

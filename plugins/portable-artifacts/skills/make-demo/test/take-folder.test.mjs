@@ -64,6 +64,18 @@ test('refuseTracked: in a git work tree it refuses when git would track any file
   assert.throws(() => refuseTracked(repo('scout/\nclick-plan/\n')), TakeFolderRefused, 'click-plan.json and click-plan.html stay trackable');
 });
 
+test('refuseTracked passes only when the whole demo folder is ignored: the named files ignored one by one, shots/ and a made-up file name are not enough', () => {
+  const named = 'scout/\nclick-plan/\nclick-plan.json\nclick-plan.html\n';
+  assert.throws(() => refuseTracked(repo(named)), TakeFolderRefused, 'the files scout and build write are ignored, shots/ and the take folders are not');
+  const root = repo('demo/\n');
+  const demo = path.join(root, 'demo');
+  fs.mkdirSync(demo);
+  assert.doesNotThrow(() => refuseTracked(demo), 'the demo folder is ignored whole');
+  const other = repo('demo/shots/\ndemo/scout/\n');
+  fs.mkdirSync(path.join(other, 'demo'));
+  assert.throws(() => refuseTracked(path.join(other, 'demo')), TakeFolderRefused, 'two sub-folders of the demo folder ignored');
+});
+
 test('an ignored take folder is take-1, then take-2', () => {
   const demo = repo('take-*/\n');
   assert.equal(takeDir(demo, options()).n, 1);

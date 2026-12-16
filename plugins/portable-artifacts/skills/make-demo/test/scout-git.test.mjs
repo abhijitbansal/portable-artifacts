@@ -48,6 +48,12 @@ test('ignoring only scout/ and click-plan/ is not enough: the plan files scout a
   assert.match(r.stderr, /git would track what the demo folder holds/);
 });
 
+test('ignoring the four paths of the old list is still refused: shots/ and the take folders would be tracked', () => {
+  const r = run([demoIn('scout/\nclick-plan/\nclick-plan.json\nclick-plan.html\n', { session: 'work' })]);
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /git would track what the demo folder holds/);
+});
+
 test('the same refusal as one JSON line with --json', () => {
   const r = run([demoIn(undefined, { session: 'work' }), '--json']);
   assert.equal(r.status, 1, r.stderr);

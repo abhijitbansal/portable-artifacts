@@ -86,8 +86,9 @@ function doneLines(page) {
   return lines;
 }
 
-// The about block, under `about:`, one line per piece, in at most ABOUT_BYTES: a page can hold 40 lines of 160 characters, which would
-// push every control out of the print. What does not fit is counted, and is all in scout.json. `undefined` (a wall, an older scout.json): no block.
+// The about block, under `about:`, the printed lines of aboutLines (a line may hold several pieces, such as the navigation names), in at most
+// ABOUT_BYTES before the count line below: a page can hold 40 lines of 160 characters, which would push every control out of the print. What
+// does not fit is counted, and is all in scout.json. `undefined` (a wall, an older scout.json): no block.
 function aboutBlock(about) {
   if (about === undefined) return [];
   const lines = aboutLines(about);

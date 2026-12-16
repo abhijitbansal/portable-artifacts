@@ -1,8 +1,8 @@
 // The folder of one take: `take-<n>/` beside demo.json, n one past the highest there is.
 //   takeDir(demoDir, { planKey, again, rows })  -> { dir, n, again: [row ids] }   makes the folder; throws TakeFolderRefused when it must not
 //   gitWouldTrack(baseDir, paths) -> boolean: the git check, exported for import.mjs (a folder it writes holds a recording's frames)
-//   refuseTracked(demoDir): the same check for every file scout and build write into the demo folder (scout/, click-plan.json, click-plan.html,
-//     click-plan/) of a demo with a session; throws TakeFolderRefused
+//   refuseTracked(demoDir): for a demo with a session, passes only when the whole demo folder is ignored (it holds scout/, click-plan.json,
+//     click-plan.html, click-plan/, shots/ and the take folders); throws TakeFolderRefused
 // `rows` are the plan rows about to run (take-gate.mjs). Refused when:
 //   - the demo folder is inside a git work tree and git would track anything a take writes (take-<n>/take.json, contact.jpg, frames/x.jpg,
 //     downloads/x: each one is checked, because a pattern such as `*.json` ignores one kind only): ignore it first, with a line such as
@@ -21,8 +21,9 @@ import { SCRATCH_TIMEOUT_MS, hardenedGitEnv, gitBaseArgs, spawnGit } from '../..
 const TAKE_FOLDER = /^take-(\d+)$/;
 const ROW_ECHO_MAX = 40;
 const WRITTEN = ['take.json', 'contact.jpg', 'frames/x.jpg', 'downloads/x']; // one path of each kind a take writes
-// One path of each kind scout and build write beside demo.json: scout's file and pictures, the plan's file and page (its pictures are inside it), its pictures.
-const SIGNED_IN_WRITTEN = ['scout/scout.json', 'scout/p1.jpg', 'click-plan.json', 'click-plan.html', 'click-plan/p1.jpg'];
+// A made-up file name straight inside the demo folder: it is ignored only when the whole folder is (scout/, click-plan.*, shots/ and the take
+// folders are all inside it), which a fixed list of the files scout and build write would not say.
+const DEMO_PROBE = 'make-demo-probe';
 const changes = (entry) => entry?.effect === 'change' || entry?.effect === 'danger';
 
 /** The take folder cannot be made, or must not be (the message says why and what to do). */
@@ -45,9 +46,9 @@ export function gitWouldTrack(baseDir, paths) {
   return paths.some((file) => git(baseDir, ['check-ignore', '--no-index', '-q', '--', file]).status !== 0);
 }
 
-/** Throws TakeFolderRefused when git would track a file scout or build writes into the demo folder (a demo with a session). Checked before the first write. */
+/** Throws TakeFolderRefused unless the whole demo folder is ignored by git (a demo with a session; no git work tree passes). Checked before the first write. */
 export function refuseTracked(demoDir) {
-  if (!gitWouldTrack(demoDir, SIGNED_IN_WRITTEN.map((file) => path.join(demoDir, file)))) return;
+  if (!gitWouldTrack(demoDir, [path.join(demoDir, DEMO_PROBE)])) return;
   throw new TakeFolderRefused('git would track what the demo folder holds (pictures and text of a signed-in site); keep the whole demo folder out of git, for example add it to a .gitignore');
 }
 

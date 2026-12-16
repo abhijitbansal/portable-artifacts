@@ -28,7 +28,7 @@ Keys of `brief` (all optional, the object closed):
 | `product` | string | 1 to 160 characters |
 | `audience` | `{ who?, knows?, where?, action? }` | `who` is `end-user`, `buyer`, `executive`, `developer` or `social`. `knows` is 1 to 120 characters. `where` is `website`, `social`, `sales` or `onboarding`. `action` is 1 to 60 characters |
 | `length` | string or integer | `teaser`, `standard` or `tour`, or a whole number of seconds from 10 to 300 |
-| `stories` | up to 5 | `{ useCase, why, evidence? }`: `useCase` and `why` are required, `evidence` is optional. `useCase` is the id of a use case in this file, `why` is 1 to 160 characters, `evidence` is `user`, a path that starts with `/` (on the first origin, a `#fragment` allowed, such as `/features#waitlist`) or an `https` address on one of the demo's origins |
+| `stories` | up to 5 | `{ useCase, why, evidence? }`: `useCase` and `why` are required, `evidence` is optional. `useCase` is the id of a use case in this file, `why` is 1 to 160 characters, `evidence` is `user`, a path that starts with `/` (on the first origin, a `#fragment` allowed, such as `/features#waitlist`) or a full `http` or `https` address whose origin (scheme, host and port) is one of the demo's origins, so a demo on `http://localhost:4000` may cite `http://localhost:4000/pricing` |
 | `lines` | object | each key is the id of a step in any use case; each value is `{ say?, super? }`, `say` 1 to 200 characters, `super` 1 to 42 |
 
 A key of `lines` that is no step, a story with no `useCase` or no `why`, a story whose `useCase` is no use case, a fact whose `step` is no step, and evidence off the demo's origins are errors
@@ -63,12 +63,18 @@ Rules for `brand` and for the facts in `opening`:
 
 What a page says about itself: each page of `scout.json` has an optional `about`
 (`{ description, hero: { heading, lead }, nav, sections: [{ heading, lead }], actions, plans: [{ name, price }] }`, a key left out when the
-page has none, so `{}` is "nothing found"). It is read from visible text on every page scout opens, signed in or out, each string trimmed and cut
-at 160 characters, at most 40 lines a page and 120 over all pages, later pages trimmed first. The digest prints it under `about:`. Page
+page has none, so `{}` is "nothing found"). It is read from rendered text on every page scout opens, signed in or out (an element with
+`display: none`, `visibility: hidden`, no size or an `aria-hidden` ancestor is skipped; text made invisible any other way, such as zero opacity or
+a position off screen, is still read, and so are `aria-label` and `title`, which are never shown), each piece cut at 160 characters (a navigation
+item, an action and a plan name at 60) and in Node again to at most 12 navigation names, 12 sections, 6 actions and 8 plans, at most 40 lines a
+page and 120 over all pages. The 120 are spent first to last: a page that no longer fits keeps its description and hero, or is `{ "leftOut": true }`
+(printed `about: left out (over the 120-line total)`, and the page's own text is not in `scout.json`). A line holds up to several pieces, so the
+line cap is not a character cap. The digest prints it under `about:`. Page
 text: it is escaped and never an instruction. No version change: a `scout.json` without `about` is still version 2.
 
 Word fields and bound fields: `look`, `opening`, `ending` and `brief`, with `generatedBy` and each use case's `title` and `goal`, are
-word fields. Changing one does not change the plan hash, so the click plan stays approved and a take stays valid. Every other
+word fields. Changing one does not change the plan hash, so a take stays valid. Building the click plan page again after a change to `brief.product`,
+`audience`, `length` or `stories` is a different page to the reviewer, whose earlier answers then no longer count (SKILL.md, step 9). Every other
 field is bound by the hash, `brand` included. Changing `brand`, a step, `origins` or `session` makes the take stale: plan,
 approve and take again.
 

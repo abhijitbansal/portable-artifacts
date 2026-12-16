@@ -7,6 +7,7 @@ const PER_PAGE = 40; // printed lines of one page
 const LINE_MAX = 160; // characters of one piece of text
 const TOTAL = 120; // printed lines over all pages
 const NOTHING = 'about: nothing found';
+const LEFT_OUT = `about: left out (over the ${TOTAL}-line total)`;
 // Dropped first to last when a page has more lines than it may keep; the hero and then the description are the last to go.
 const DROP_ORDER = ['sections', 'plans', 'actions', 'nav'];
 
@@ -100,9 +101,18 @@ export function readAbout() {
 
 // ---- plain data ----
 
-// One piece of text: trimmed, whitespace collapsed, at most `max` characters (the last is `…` when it was cut).
+// readAbout runs in the page's own JavaScript, so a hostile page can defeat its caps: what it returns is bounded again here, in Node.
+const MAX_NAV = 12;
+const MAX_SECTIONS = 12;
+const MAX_ACTIONS = 6;
+const MAX_PLANS = 8;
+const NAME_MAX = 60; // characters of a navigation item, an action and a plan name
+const PREFIX_FACTOR = 4; // a string is cut to this many times the limit before it is trimmed or split into characters
+
+// One piece of text: only a string counts (anything else is ''), trimmed, whitespace collapsed, at most `max` characters (the last is `…` when it was cut).
 function cut(text, max) {
-  const chars = [...String(text ?? '').replace(/\s+/g, ' ').trim()];
+  if (typeof text !== 'string') return '';
+  const chars = [...text.slice(0, max * PREFIX_FACTOR).replace(/\s+/g, ' ').trim()];
   return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : chars.join('');
 }
 
@@ -120,8 +130,12 @@ function contentLines(about) {
   return lines;
 }
 
-/** The printed form of one page's about: the lines under an `about:` header, or `['about: nothing found']` when there are none. */
+/**
+ * The printed form of one page's about: the lines under an `about:` header, `['about: nothing found']` when there are none, or
+ * `['about: left out (over the 120-line total)']` for a page capAbouts marked `leftOut`.
+ */
 export function aboutLines(about) {
+  if (about?.leftOut === true) return [LEFT_OUT];
   const lines = contentLines(about ?? {});
   return lines.length > 0 ? lines : [NOTHING];
 }
@@ -133,19 +147,21 @@ export function aboutLines(about) {
  */
 export function trimAbout(raw, { perPage = PER_PAGE, lineMax = LINE_MAX } = {}) {
   const text = (value) => cut(value, lineMax);
-  const items = (list, keep) => (Array.isArray(list) ? list : []).map(keep).filter(Boolean);
+  const name = (value) => cut(value, Math.min(lineMax, NAME_MAX));
+  // Only an array counts (anything else is empty), cut to `max` items before anything is read from them.
+  const items = (list, max, keep) => (Array.isArray(list) ? list.slice(0, max) : []).map(keep).filter(Boolean);
   const about = {};
   const description = text(raw?.description);
   if (description) about.description = description;
   const hero = { heading: text(raw?.hero?.heading), lead: text(raw?.hero?.lead) };
   if (hero.heading || hero.lead) about.hero = hero;
-  const nav = items(raw?.nav, text);
+  const nav = items(raw?.nav, MAX_NAV, name);
   if (nav.length > 0) about.nav = nav;
-  const sections = items(raw?.sections, (s) => (text(s?.heading) ? { heading: text(s.heading), lead: text(s.lead) } : null));
+  const sections = items(raw?.sections, MAX_SECTIONS, (s) => (text(s?.heading) ? { heading: text(s.heading), lead: text(s.lead) } : null));
   if (sections.length > 0) about.sections = sections;
-  const actions = items(raw?.actions, text);
+  const actions = items(raw?.actions, MAX_ACTIONS, name);
   if (actions.length > 0) about.actions = actions;
-  const plans = items(raw?.plans, (p) => (text(p?.name) ? { name: text(p.name), price: text(p.price) } : null));
+  const plans = items(raw?.plans, MAX_PLANS, (p) => (name(p?.name) ? { name: name(p.name), price: text(p.price) } : null));
   if (plans.length > 0) about.plans = plans;
   while (contentLines(about).length > perPage) {
     const key = DROP_ORDER.find((k) => about[k]?.length > 0);
@@ -160,8 +176,9 @@ export function trimAbout(raw, { perPage = PER_PAGE, lineMax = LINE_MAX } = {}) 
 
 /**
  * The pages with their about kept to `total` printed lines over all of them (aboutLines(about).length each), first pages first. A page
- * that no longer fits keeps its description and hero only, and when even those do not fit it keeps nothing (`{}`). A page with no
- * `about` key (a wall) passes through. Returns new page objects; nothing given is changed.
+ * that no longer fits keeps its description and hero only, and when even those do not fit it keeps `{ leftOut: true }` (printed as
+ * "left out", not "nothing found"; a page that had nothing keeps `{}`). A page with no `about` key (a wall) passes through. Returns new
+ * page objects; nothing given is changed.
  */
 export function capAbouts(pages, total = TOTAL) {
   let left = total;
@@ -172,11 +189,12 @@ export function capAbouts(pages, total = TOTAL) {
       left -= whole;
       return page;
     }
+    if (contentLines(page.about).length === 0) return page; // nothing to drop: it still says "nothing found"
     const brief = {};
     if (page.about.description) brief.description = page.about.description;
     if (page.about.hero) brief.hero = page.about.hero;
-    const kept = Object.keys(brief).length > 0 && aboutLines(brief).length <= left ? brief : {};
-    left -= Object.keys(kept).length > 0 ? aboutLines(kept).length : 0;
-    return { ...page, about: kept };
+    const fits = Object.keys(brief).length > 0 && aboutLines(brief).length <= left;
+    left -= fits ? aboutLines(brief).length : 0;
+    return { ...page, about: fits ? brief : { leftOut: true } };
   });
 }

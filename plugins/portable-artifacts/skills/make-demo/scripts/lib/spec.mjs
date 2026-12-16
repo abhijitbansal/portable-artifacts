@@ -180,10 +180,11 @@ function checkFacts(errors, spec, stepIds) {
 
 // ---- brief ---------------------------------------------------------------------------------------------------------------
 
-// A story's evidence is "user", a path on the start URL's origin, or an https address on an allowed origin; anything else is not on the origins.
+// A story's evidence is "user", a path on the start URL's origin, or a full http(s) address whose origin is one of the allowed origins (the
+// scheme is part of the origin, so a demo on http://localhost:4000 cites http://localhost:4000/pricing); anything else is not on the origins.
 function checkEvidence(errors, spec, evidence, at) {
   if (evidence === 'user') return;
-  const isAddress = evidence.startsWith('/') || evidence.startsWith('https://');
+  const isAddress = evidence.startsWith('/') || /^https?:\/\//.test(evidence);
   if (isAddress && hasUserinfo(evidence, spec.source.url)) errors.push({ path: at, message: USERINFO_MESSAGE });
   else if (!isAddress || !insideOrigins(evidence, spec)) errors.push({ path: at, message: "not on this demo's origins" });
 }

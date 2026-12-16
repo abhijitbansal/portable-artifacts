@@ -403,6 +403,15 @@ test('brief.stories: evidence may use an extra origin, and may not carry a user 
   assert.ok(!messages(secret).includes('pw@'), 'the password is never echoed');
 });
 
+test('brief.stories: a full address is accepted when its origin is one of the demo origins, whatever the scheme', () => {
+  const { opening: _opening, ...rest } = example(); // its facts cite the example's own https origin
+  const local = (evidence, origins) => ({ ...rest, source: { url: 'http://localhost:4000/home' }, origins, brief: { stories: [storyOf({ evidence })] } });
+  assert.deepEqual(errorsOf(local('http://localhost:4000/pricing', ['http://localhost:4000'])), [], 'an http demo cites its own page');
+  assert.deepEqual(errorsOf(local('http://docs.example.test/start', ['http://localhost:4000', 'http://docs.example.test'])), [], 'an http extra origin');
+  assert.deepEqual(problemsAt(local('https://localhost:4000/pricing', ['http://localhost:4000']), 'brief.stories[0].evidence'), ["not on this demo's origins"], 'another scheme is another origin');
+  assert.deepEqual(problemsAt(local('http://localhost:4001/pricing', ['http://localhost:4000']), 'brief.stories[0].evidence'), ["not on this demo's origins"], 'another port');
+});
+
 test('brief.lines: keys are step ids of any use case; say up to 200 and super up to 42', () => {
   assert.deepEqual(errorsOf(withBrief({ lines: { 'open-home': { say: 'x'.repeat(200), super: 'x'.repeat(42) }, 'type-query': {}, 'open-first-result': { say: 'Hi' } } })), [], 'steps of both use cases');
   failsAt(withBrief({ lines: { 'open-home': { say: 'x'.repeat(201) } } }), 'brief.lines.open-home.say');

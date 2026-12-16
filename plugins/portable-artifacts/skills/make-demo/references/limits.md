@@ -49,7 +49,7 @@ read it before you rely on a `look` label.
   cap, so a page that retries in a loop makes a long `scout.json`.
 - **The start address.** `source.url` is not checked for a danger word and is opened twice: you typed it.
 - **A click plan needs no ffmpeg.** `make.mjs` builds it with node, the browser and make-explainer only. `doctor.mjs --for film` adds make-motion; `--for import` adds ffmpeg too, for `import.mjs`.
-- **Site pictures skip the git check, signed out.** Scout and build write their pictures without the git-track check that take and import run, unless the demo has a `session`: then both refuse before writing when git would track any file they write into the demo folder (`scout/`, `click-plan.json`, `click-plan.html`, `click-plan/`). Keep the whole demo folder out of git. They stop at a folder that is a link or leads out of the repository either way.
+- **Site pictures skip the git check, signed out.** Scout and build write their pictures without the git-track check that take and import run, unless the demo has a `session`: then both refuse before writing unless git ignores the whole demo folder (it also holds `shots/` and the take folders). Keep the whole demo folder out of git. They stop at a folder that is a link or leads out of the repository either way.
 
 ## Signed-in sites
 
