@@ -110,7 +110,7 @@ const BRAND_SCHEMA = {
 };
 
 // The brief: who the film is for, how long, which stories and the written lines. A word field, so every key is optional and none is bound by the plan hash.
-// Which use case, step and origin a value names is checked in spec.mjs.
+// Which use case, step and origin a value names is checked in spec.mjs, and so is a story's required `useCase` and `why`.
 const AUDIENCE_SCHEMA = {
   type: 'object',
   additionalProperties: false,

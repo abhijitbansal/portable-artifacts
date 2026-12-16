@@ -191,7 +191,9 @@ function checkEvidence(errors, spec, evidence, at) {
 function checkBrief(errors, spec, stepIds) {
   const useCaseIds = new Set(spec.useCases.map((u) => u.id));
   (spec.brief?.stories ?? []).forEach((story, i) => {
-    if (story.useCase !== undefined && !useCaseIds.has(story.useCase)) errors.push({ path: `brief.stories[${i}].useCase`, message: `no use case ${echo(story.useCase)}` });
+    if (story.useCase === undefined) errors.push({ path: `brief.stories[${i}].useCase`, message: 'a story needs a use case: the id of a use case in this file' });
+    else if (!useCaseIds.has(story.useCase)) errors.push({ path: `brief.stories[${i}].useCase`, message: `no use case ${echo(story.useCase)}` });
+    if (story.why === undefined) errors.push({ path: `brief.stories[${i}].why`, message: 'a story needs a why: one line on why this viewer cares' });
     if (story.evidence !== undefined) checkEvidence(errors, spec, story.evidence, `brief.stories[${i}].evidence`);
   });
   for (const key of Object.keys(spec.brief?.lines ?? {})) {

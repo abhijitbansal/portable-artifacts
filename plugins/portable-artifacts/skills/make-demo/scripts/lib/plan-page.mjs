@@ -1,4 +1,4 @@
-// The rows of a click plan as a make-explainer plan page: a summary, the use case's words and one table per use case, the rows that
+// The rows of a click plan as a make-explainer plan page: the brief (what this demo shows), a summary, the use case's words and one table per use case, the rows that
 // change something, a picture per scouted page with numbered boxes, what scout saw the site send, links it left
 // alone, one approval per danger row, and the verdict. Our own words pass make-explainer's lint (no filler, titles that state a
 // claim, under 8 words). Anything a page said, or the demo author typed, goes in as inline code only: backticks become quotes,
@@ -103,6 +103,44 @@ function steppedPoint(stepped) {
   const { kind, cause } = steppedForm(stepped);
   if (kind === 'still') return 'Frame by frame: still.';
   return kind === 'note' ? `Frame by frame: did not go still (${cause}); the take records it anyway.` : `Frame by frame: cannot be taken (${cause}).`;
+}
+
+// The brief opens the page, so the owner approves the story and the clicks together. Every word in it is the author's: it is code, cut at
+// 200 characters (the schema lets a product and a why run to 160), never markup. The rows, as "- " items: the product, the audience
+// (and what it knows), the length, then one item per story, in order.
+const NO_BRIEF = 'No brief was written for this demo.';
+const BRIEF_MAX = 200;
+const briefCode = (text, max = BRIEF_MAX) => code(text, { max });
+
+function audienceRows(audience = {}) {
+  const who = [audience.who, audience.where].filter(Boolean).map((part) => briefCode(part)).join(', ');
+  const next = audience.action === undefined ? '' : `next step: ${briefCode(audience.action)}`;
+  const line = [who, next].filter(Boolean).join('; ');
+  return [
+    ...(line === '' ? [] : [`Audience: ${line}`]),
+    ...(audience.knows === undefined ? [] : [`Audience knows: ${briefCode(audience.knows)}`]),
+  ];
+}
+
+const lengthRow = (length) => (length === undefined ? [] : [`Length: ${typeof length === 'number' ? `${length} s` : briefCode(length)}`]);
+
+function storyRow(story, spec) {
+  const title = spec.useCases.find((u) => u.id === story.useCase)?.title ?? story.useCase;
+  const from = story.evidence === undefined ? '' : ` (from ${briefCode(story.evidence, ADDRESS_MAX)})`;
+  return `${code(title)} — ${briefCode(story.why)}${from}`;
+}
+
+function briefSection(spec) {
+  const { brief = {} } = spec;
+  const stories = (brief.stories ?? []).map((story) => storyRow(story, spec));
+  const facts = [
+    ...(brief.product === undefined ? [] : [`Product: ${briefCode(brief.product)}`]),
+    ...audienceRows(brief.audience),
+    ...lengthRow(brief.length),
+  ];
+  const bullets = (items) => items.map((item) => `- ${item}`).join('\n');
+  const parts = [...(facts.length > 0 ? [bullets(facts)] : []), ...(stories.length > 0 ? ['The stories, in order:', bullets(stories)] : [])];
+  return { type: 'text', title: 'What this demo shows', label: 'Brief', text: parts.length > 0 ? parts.join('\n\n') : NO_BRIEF };
 }
 
 function summary(spec, scout, rows, hash) {
@@ -220,6 +258,7 @@ export function planPage(spec, scout, result, pictures = new Map()) {
     meta: { status: 'Needs your approval' },
     ...(spec.generatedBy === undefined ? {} : { generatedBy: spec.generatedBy }),
     sections: [
+      briefSection(spec),
       summary(spec, scout, rows, hash),
       ...intentNote(rows),
       ...useCaseTables(spec, rows, ctx),

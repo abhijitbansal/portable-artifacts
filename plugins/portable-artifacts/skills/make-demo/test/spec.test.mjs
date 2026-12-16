@@ -360,12 +360,25 @@ test('brief.length: a tier, or a whole number of seconds from 10 to 300', () => 
   for (const length of [9, 301, 'long', 12.5, true]) failsAt(withBrief({ length }), 'brief.length');
 });
 
+const storyOf = (extra) => ({ useCase: 'find-pricing', why: 'Buyers ask about cost first', ...extra });
+
 test('brief.stories: up to 5, with why up to 160 characters', () => {
-  const story = { useCase: 'find-pricing' };
+  const story = storyOf();
   assert.deepEqual(errorsOf(withBrief({ stories: Array(5).fill(story) })), [], 'five stories');
   failsAt(withBrief({ stories: Array(6).fill(story) }), 'brief.stories');
-  assert.deepEqual(errorsOf(withBrief({ stories: [{ why: 'x'.repeat(160) }] })), [], 'why of 160');
-  failsAt(withBrief({ stories: [{ why: 'x'.repeat(161) }] }), 'brief.stories[0].why');
+  assert.deepEqual(errorsOf(withBrief({ stories: [storyOf({ why: 'x'.repeat(160) })] })), [], 'why of 160');
+  failsAt(withBrief({ stories: [storyOf({ why: 'x'.repeat(161) })] }), 'brief.stories[0].why');
+});
+
+test('brief.stories: useCase and why are required, evidence is optional', () => {
+  assert.deepEqual(errorsOf(withBrief({ stories: [storyOf()] })), [], 'no evidence is fine');
+  const { useCase: _u, ...noUseCase } = storyOf();
+  const { why: _w, ...noWhy } = storyOf();
+  assert.deepEqual(problemsAt(withBrief({ stories: [storyOf(), noUseCase] }), 'brief.stories[1].useCase'), ['a story needs a use case: the id of a use case in this file']);
+  assert.deepEqual(problemsAt(withBrief({ stories: [noWhy] }), 'brief.stories[0].why'), ['a story needs a why: one line on why this viewer cares']);
+  assert.equal(problemsAt(withBrief({ stories: [{}] }), 'brief.stories[0].useCase').length, 1, 'an empty story lacks both');
+  assert.equal(problemsAt(withBrief({ stories: [{}] }), 'brief.stories[0].why').length, 1, 'an empty story lacks both');
+  assert.deepEqual(problemsAt(withBrief({ stories: [storyOf()] }), 'brief.stories[0].useCase'), []);
 });
 
 test('brief.stories: a use case that does not exist is a problem', () => {
@@ -375,7 +388,7 @@ test('brief.stories: a use case that does not exist is a problem', () => {
 });
 
 test('brief.stories: evidence is user, a path, or an address on the demo origins', () => {
-  const evidence = (value) => withBrief({ stories: [{ evidence: value }] });
+  const evidence = (value) => withBrief({ stories: [storyOf({ evidence: value })] });
   const good = ['user', '/', '/pricing', '/features#waitlist', 'https://shop.example.test/pricing'];
   for (const value of good) assert.deepEqual(errorsOf(evidence(value)), [], value);
   const bad = ['https://other.example.test/x', '//other.example.test/x', 'http://shop.example.test/x', 'pricing', 'the internet', 'ftp://shop.example.test/x'];
@@ -383,9 +396,9 @@ test('brief.stories: evidence is user, a path, or an address on the demo origins
 });
 
 test('brief.stories: evidence may use an extra origin, and may not carry a user name or password', () => {
-  const spec = { ...example(), origins: ['https://shop.example.test', 'https://docs.example.test'], brief: { stories: [{ evidence: 'https://docs.example.test/start' }] } };
+  const spec = { ...example(), origins: ['https://shop.example.test', 'https://docs.example.test'], brief: { stories: [storyOf({ evidence: 'https://docs.example.test/start' })] } };
   assert.deepEqual(errorsOf(spec), [], 'an extra origin');
-  const secret = withBrief({ stories: [{ evidence: 'https://me:pw@shop.example.test/x' }] });
+  const secret = withBrief({ stories: [storyOf({ evidence: 'https://me:pw@shop.example.test/x' })] });
   assert.match(problemsAt(secret, 'brief.stories[0].evidence').join(), /user name or password/);
   assert.ok(!messages(secret).includes('pw@'), 'the password is never echoed');
 });

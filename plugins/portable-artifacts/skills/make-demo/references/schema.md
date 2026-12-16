@@ -28,11 +28,11 @@ Keys of `brief` (all optional, the object closed):
 | `product` | string | 1 to 160 characters |
 | `audience` | `{ who?, knows?, where?, action? }` | `who` is `end-user`, `buyer`, `executive`, `developer` or `social`. `knows` is 1 to 120 characters. `where` is `website`, `social`, `sales` or `onboarding`. `action` is 1 to 60 characters |
 | `length` | string or integer | `teaser`, `standard` or `tour`, or a whole number of seconds from 10 to 300 |
-| `stories` | up to 5 | `{ useCase?, why?, evidence? }`: `useCase` is the id of a use case in this file, `why` is 1 to 160 characters, `evidence` is `user`, a path that starts with `/` (on the first origin, a `#fragment` allowed, such as `/features#waitlist`) or an `https` address on one of the demo's origins |
+| `stories` | up to 5 | `{ useCase, why, evidence? }`: `useCase` and `why` are required, `evidence` is optional. `useCase` is the id of a use case in this file, `why` is 1 to 160 characters, `evidence` is `user`, a path that starts with `/` (on the first origin, a `#fragment` allowed, such as `/features#waitlist`) or an `https` address on one of the demo's origins |
 | `lines` | object | each key is the id of a step in any use case; each value is `{ say?, super? }`, `say` 1 to 200 characters, `super` 1 to 42 |
 
-A key of `lines` that is no step, a story whose `useCase` is no use case, a fact whose `step` is no step, and evidence off the demo's origins are errors
-(`brief.lines.<id>: no step "<id>"`, `brief.stories[<i>].useCase: no use case "<id>"`, `opening.facts[<i>].step: no step "<id>"`, `brief.stories[<i>].evidence: not on this demo's origins`).
+A key of `lines` that is no step, a story with no `useCase` or no `why`, a story whose `useCase` is no use case, a fact whose `step` is no step, and evidence off the demo's origins are errors
+(`brief.lines.<id>: no step "<id>"`, `brief.stories[<i>].useCase: a story needs a use case: …`, `brief.stories[<i>].why: a story needs a why: …`, `brief.stories[<i>].useCase: no use case "<id>"`, `opening.facts[<i>].step: no step "<id>"`, `brief.stories[<i>].evidence: not on this demo's origins`).
 
 A use case has 1 to 20 `steps`, and its first step is a `goto`. A step is `{ id, do, target?, value?, intent? }`.
 Every `id`, of a use case or a step, is `^[a-z][a-z0-9-]{0,39}$` (up to 40 characters, as make-motion takes) and unique across the whole file.
