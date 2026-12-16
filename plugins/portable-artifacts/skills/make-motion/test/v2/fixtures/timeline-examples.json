@@ -1211,11 +1211,11 @@
   ]
  },
  "gate-spark-tall.json": {
-  "sha": "959fcd805debec6e408cac7482e5fe33dc9497905808c90edfe3cb63b059f283",
+  "sha": "9a63bb772b3d1e3928f63337e9db281cdcc77f5c4c54cd4bb06a97370d290415",
   "top": {
    "fps": "624b60c58c9d",
-   "duration": "591b139bd8a4",
-   "frameCount": "42f0bec3310d",
+   "duration": "de13561a65c3",
+   "frameCount": "9be3da431e0a",
    "timed": "53c7890a0add"
   },
   "shots": [
@@ -1250,10 +1250,10 @@
     "id": "97959247360c",
     "index": "4e07408562be",
     "start": "0c3b8ef6a429",
-    "end": "591b139bd8a4",
-    "duration": "80bff5b9f078",
-    "words": "645889ab5fea",
-    "sentences": "a68567ad4a0c"
+    "end": "de13561a65c3",
+    "duration": "fd32889147a1",
+    "words": "3cbb733fd3d5",
+    "sentences": "4aad8c2d740b"
    }
   ]
  },
