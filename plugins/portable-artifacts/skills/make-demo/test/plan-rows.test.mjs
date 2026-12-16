@@ -312,5 +312,19 @@ test('the hash changes when a row effect or a page address changes, and not for 
   shuffled.useCases = [Object.fromEntries(Object.entries(spec.useCases[0]).reverse())];
   shuffled.useCases[0].steps = spec.useCases[0].steps.map((s) => Object.fromEntries(Object.entries(s).reverse()));
   assert.equal(planHash(shuffled, rows), reference);
-  assert.deepEqual(WORD_FIELDS, ['generatedBy', 'useCases[].title', 'useCases[].goal', 'look', 'opening', 'ending']);
+  assert.deepEqual(WORD_FIELDS, ['generatedBy', 'useCases[].title', 'useCases[].goal', 'look', 'opening', 'ending', 'brief']);
+});
+
+test('brief is a word field: adding it, or changing its lines, stories or length, leaves the hash alone', () => {
+  const spec = base();
+  const rows = planRows(spec, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { viewport: BASE_VIEWPORT })).rows;
+  const reference = planHash(spec, rows);
+  const brief = { product: 'A shop', audience: { who: 'buyer', where: 'website' }, length: 'standard', stories: [{ useCase: spec.useCases[0].id, why: 'Cost', evidence: 'user' }], lines: { save: { say: 'Save it.', super: 'Save' } } };
+  assert.equal(planHash({ ...spec, brief }, rows), reference, 'adding a brief');
+  const edited = structuredClone(brief);
+  edited.lines.save = { say: 'A different line.' };
+  edited.length = 90;
+  edited.stories = [];
+  assert.equal(planHash({ ...spec, brief: edited }, rows), reference, 'editing a brief');
+  assert.equal(planHash({ ...spec, brief: {} }, rows), reference, 'an empty brief');
 });

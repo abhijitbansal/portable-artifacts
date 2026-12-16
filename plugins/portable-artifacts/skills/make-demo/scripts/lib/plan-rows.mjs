@@ -18,7 +18,7 @@ import { pageIdentity } from './page-identity.mjs';
 import { cutLeft } from './text-cut.mjs';
 
 /** Fields that hold only words: changing one does not change the hash. Every other field of demo.json is bound by it. */
-export const WORD_FIELDS = ['generatedBy', 'useCases[].title', 'useCases[].goal', 'look', 'opening', 'ending'];
+export const WORD_FIELDS = ['generatedBy', 'useCases[].title', 'useCases[].goal', 'look', 'opening', 'ending', 'brief'];
 
 const HASH_CHARS = 12;
 const ECHO_MAX = 80;
@@ -42,7 +42,7 @@ function canonical(value) {
 }
 
 function withoutWords(spec) {
-  const { generatedBy, look, opening, ending, ...rest } = spec;
+  const { generatedBy, look, opening, ending, brief, ...rest } = spec;
   if (!Array.isArray(rest.useCases)) return rest;
   return { ...rest, useCases: rest.useCases.map(({ title, goal, ...useCase }) => useCase) };
 }

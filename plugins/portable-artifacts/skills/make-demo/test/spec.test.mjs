@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSpec, validateSpec, originsOf } from '../scripts/lib/spec.mjs';
-import { ID_PATTERN } from '../scripts/lib/schema.mjs';
+import { ID_PATTERN, AUDIENCES, PLACES, LENGTH_TIERS } from '../scripts/lib/schema.mjs';
+import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { siblingDir, SiblingError, siblingScript } from '../scripts/lib/siblings.mjs';
 
 const EXAMPLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../references/examples/walkthrough.demo.json');
@@ -14,7 +15,12 @@ const example = () => structuredClone(loadSpec(EXAMPLE).spec);
 // would also trip a rule those fields carry (a fact's address, a third party's brand, a signed-in fact).
 const plain = () => { const { look, opening, ending, brand, ...rest } = example(); return rest; };
 const step = (extra) => ({ id: 'a-step', do: 'click', target: { css: '#x' }, ...extra });
-const withSteps = (steps) => ({ ...example(), useCases: [{ id: 'uc', title: 'A use case', steps: [{ id: 'go', do: 'goto', value: '/' }, ...steps] }] });
+// The example's brief and fact step name its own use cases and steps: they go with them.
+const withSteps = (steps) => {
+  const { brief, opening, ...rest } = example();
+  const facts = opening.facts.map(({ step: _step, ...fact }) => fact);
+  return { ...rest, opening: { ...opening, facts }, useCases: [{ id: 'uc', title: 'A use case', steps: [{ id: 'go', do: 'goto', value: '/' }, ...steps] }] };
+};
 const errorsOf = (spec) => validateSpec(spec).errors;
 const messages = (spec) => errorsOf(spec).map((e) => `${e.path}: ${e.message}`).join('\n');
 const failsAt = (spec, pathPart) => assert.ok(errorsOf(spec).some((e) => e.path.includes(pathPart)), `expected an error at ${pathPart}, got:\n${messages(spec)}`);
@@ -305,6 +311,111 @@ test('signed in, a fact may come from the user or from a page address, as signed
   assert.deepEqual(errorsOf(opening('user')), [], 'user is fine');
   assert.deepEqual(errorsOf(opening('https://shop.example.test/pricing')), [], 'a page address is fine');
   failsAt(opening('https://other.example.test/plans'), 'opening.facts[0].from');
+});
+
+// ---- brief (word field: audience, length, stories, written lines) ----
+
+const BRIEF = () => ({
+  product: 'A shop for outdoor gear',
+  audience: { who: 'buyer', knows: 'has camped before', where: 'website', action: 'Start free' },
+  length: 'standard',
+  stories: [{ useCase: 'find-pricing', why: 'Buyers ask about cost first', evidence: '/pricing#plans' }],
+  lines: { 'open-pricing': { say: 'One click to the plans.', super: 'Plans' } },
+});
+const withBrief = (brief) => ({ ...example(), brief });
+const problemsAt = (spec, at) => errorsOf(spec).filter((e) => e.path === at).map((e) => e.message);
+
+test('the schema exports the audiences, places and length tiers', () => {
+  assert.deepEqual(AUDIENCES, ['end-user', 'buyer', 'executive', 'developer', 'social']);
+  assert.deepEqual(PLACES, ['website', 'social', 'sales', 'onboarding']);
+  assert.deepEqual(LENGTH_TIERS, ['teaser', 'standard', 'tour']);
+});
+
+test('brief: a full valid brief is valid, and so is an empty one or none', () => {
+  assert.deepEqual(validateSpec(withBrief(BRIEF())), { ok: true, errors: [] });
+  assert.deepEqual(errorsOf(withBrief({})), [], 'an empty brief');
+  assert.deepEqual(errorsOf(example()), [], 'no brief');
+});
+
+test('brief: the object and its audience, stories and lines are closed', () => {
+  failsAt(withBrief({ extra: 1 }), 'brief');
+  failsAt(withBrief({ audience: { extra: 1 } }), 'brief.audience');
+  failsAt(withBrief({ stories: [{ extra: 1 }] }), 'brief.stories[0]');
+  failsAt(withBrief({ lines: { 'open-pricing': { extra: 1 } } }), 'brief.lines');
+});
+
+test('brief: product, knows and action have length limits, audience.who and where are enums', () => {
+  assert.deepEqual(errorsOf(withBrief({ product: 'x'.repeat(160), audience: { knows: 'x'.repeat(120), action: 'x'.repeat(60) } })), [], 'at the limits');
+  failsAt(withBrief({ product: 'x'.repeat(161) }), 'brief.product');
+  failsAt(withBrief({ audience: { knows: 'x'.repeat(121) } }), 'brief.audience.knows');
+  failsAt(withBrief({ audience: { action: 'x'.repeat(61) } }), 'brief.audience.action');
+  for (const who of AUDIENCES) assert.deepEqual(errorsOf(withBrief({ audience: { who } })), [], who);
+  for (const where of PLACES) assert.deepEqual(errorsOf(withBrief({ audience: { where } })), [], where);
+  failsAt(withBrief({ audience: { who: 'pirate' } }), 'brief.audience.who');
+  failsAt(withBrief({ audience: { where: 'moon' } }), 'brief.audience.where');
+});
+
+test('brief.length: a tier, or a whole number of seconds from 10 to 300', () => {
+  for (const length of [...LENGTH_TIERS, 10, 90, 300]) assert.deepEqual(errorsOf(withBrief({ length })), [], String(length));
+  for (const length of [9, 301, 'long', 12.5, true]) failsAt(withBrief({ length }), 'brief.length');
+});
+
+test('brief.stories: up to 5, with why up to 160 characters', () => {
+  const story = { useCase: 'find-pricing' };
+  assert.deepEqual(errorsOf(withBrief({ stories: Array(5).fill(story) })), [], 'five stories');
+  failsAt(withBrief({ stories: Array(6).fill(story) }), 'brief.stories');
+  assert.deepEqual(errorsOf(withBrief({ stories: [{ why: 'x'.repeat(160) }] })), [], 'why of 160');
+  failsAt(withBrief({ stories: [{ why: 'x'.repeat(161) }] }), 'brief.stories[0].why');
+});
+
+test('brief.stories: a use case that does not exist is a problem', () => {
+  assert.deepEqual(problemsAt(withBrief({ stories: [{ useCase: 'find-pricing' }, { useCase: 'no-such' }] }), 'brief.stories[1].useCase'), ['no use case "no-such"']);
+  assert.deepEqual(problemsAt(withBrief({ stories: [{ useCase: 'find-pricing' }] }), 'brief.stories[0].useCase'), []);
+  assert.deepEqual(problemsAt(withBrief({ stories: [{ useCase: 'open-home' }] }), 'brief.stories[0].useCase'), ['no use case "open-home"'], 'a step id is not a use case id');
+});
+
+test('brief.stories: evidence is user, a path, or an address on the demo origins', () => {
+  const evidence = (value) => withBrief({ stories: [{ evidence: value }] });
+  const good = ['user', '/', '/pricing', '/features#waitlist', 'https://shop.example.test/pricing'];
+  for (const value of good) assert.deepEqual(errorsOf(evidence(value)), [], value);
+  const bad = ['https://other.example.test/x', '//other.example.test/x', 'http://shop.example.test/x', 'pricing', 'the internet', 'ftp://shop.example.test/x'];
+  for (const value of bad) assert.deepEqual(problemsAt(evidence(value), 'brief.stories[0].evidence'), ["not on this demo's origins"], value);
+});
+
+test('brief.stories: evidence may use an extra origin, and may not carry a user name or password', () => {
+  const spec = { ...example(), origins: ['https://shop.example.test', 'https://docs.example.test'], brief: { stories: [{ evidence: 'https://docs.example.test/start' }] } };
+  assert.deepEqual(errorsOf(spec), [], 'an extra origin');
+  const secret = withBrief({ stories: [{ evidence: 'https://me:pw@shop.example.test/x' }] });
+  assert.match(problemsAt(secret, 'brief.stories[0].evidence').join(), /user name or password/);
+  assert.ok(!messages(secret).includes('pw@'), 'the password is never echoed');
+});
+
+test('brief.lines: keys are step ids of any use case; say up to 200 and super up to 42', () => {
+  assert.deepEqual(errorsOf(withBrief({ lines: { 'open-home': { say: 'x'.repeat(200), super: 'x'.repeat(42) }, 'type-query': {}, 'open-first-result': { say: 'Hi' } } })), [], 'steps of both use cases');
+  failsAt(withBrief({ lines: { 'open-home': { say: 'x'.repeat(201) } } }), 'brief.lines.open-home.say');
+  failsAt(withBrief({ lines: { 'open-home': { super: 'x'.repeat(43) } } }), 'brief.lines.open-home.super');
+  failsAt(withBrief({ lines: { 'open-home': { say: '' } } }), 'brief.lines.open-home.say');
+});
+
+test('brief.lines: a key that is no step is a problem', () => {
+  assert.deepEqual(problemsAt(withBrief({ lines: { 'open-home': { say: 'Hi' }, 'no-step': { say: 'Hi' } } }), 'brief.lines.no-step'), ['no step "no-step"']);
+  assert.deepEqual(problemsAt(withBrief({ lines: { 'find-pricing': { say: 'Hi' } } }), 'brief.lines.find-pricing'), ['no step "find-pricing"'], 'a use case id is not a step id');
+});
+
+test('the example carries a brief, one fact with a step and one line, and its plan hash is the same without them', () => {
+  const spec = example();
+  assert.ok(spec.brief?.lines && Object.keys(spec.brief.lines).length >= 1, 'the example has a line');
+  assert.ok(spec.opening.facts.some((f) => f.step !== undefined), 'the example has a fact with a step');
+  const { brief, ...rest } = spec;
+  const bare = { ...rest, opening: { ...rest.opening, facts: rest.opening.facts.map(({ step: _step, ...fact }) => fact) } };
+  assert.equal(planHash(spec, []), planHash(bare, []));
+});
+
+test('opening.facts[].step is optional and names a step', () => {
+  const opening = (fact) => ({ ...example(), opening: { hook: 'A hook', facts: [fact] } });
+  assert.deepEqual(errorsOf(opening({ text: 'A fact', from: 'user', step: 'open-pricing' })), [], 'a real step');
+  assert.deepEqual(problemsAt(opening({ text: 'A fact', from: 'user', step: 'no-step' }), 'opening.facts[0].step'), ['no step "no-step"']);
+  failsAt(opening({ text: 'A fact', from: 'user', step: 7 }), 'opening.facts[0].step');
 });
 
 test('siblingDir is the folder next to this skill; a missing sibling names the install command', () => {

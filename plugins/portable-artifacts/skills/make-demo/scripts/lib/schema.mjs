@@ -10,7 +10,14 @@ export const LIMITS = {
   waitSeconds: [0.1, 10],
   typedValue: 300, // characters in a `type` or `select` value: the plan page shows it whole
   hook: 120, facts: 3, factText: 80, ask: 60, say: 120, brandName: 40, // characters, or a count for facts
+  briefProduct: 160, briefKnows: 120, briefAction: 60, briefWhy: 160, briefSay: 200, briefSuper: 42, // characters
+  briefStories: 5,
+  briefSeconds: [10, 300],
 };
+
+export const AUDIENCES = ['end-user', 'buyer', 'executive', 'developer', 'social'];
+export const PLACES = ['website', 'social', 'sales', 'onboarding'];
+export const LENGTH_TIERS = ['teaser', 'standard', 'tour'];
 
 export const LOOKS = ['keynote', 'desk', 'studio'];
 export const DEFAULT_LOOK = 'keynote'; // the recording draft, the recap and stills
@@ -71,6 +78,7 @@ const FACT_SCHEMA = {
     text: text(LIMITS.factText),
     value: { type: 'number' },
     from: { type: 'string', pattern: '^(user|https?://.+)$', description: '"user", or an http or https address on an allowed origin' },
+    step: { ...word, description: 'the id of the step this fact is about' },
   },
 };
 
@@ -101,6 +109,53 @@ const BRAND_SCHEMA = {
   },
 };
 
+// The brief: who the film is for, how long, which stories and the written lines. A word field, so every key is optional and none is bound by the plan hash.
+// Which use case, step and origin a value names is checked in spec.mjs.
+const AUDIENCE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    who: { enum: AUDIENCES },
+    knows: text(LIMITS.briefKnows),
+    where: { enum: PLACES },
+    action: text(LIMITS.briefAction),
+  },
+};
+
+const STORY_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    useCase: word,
+    why: text(LIMITS.briefWhy),
+    evidence: { ...word, description: '"user", a path such as /features#waitlist, or an https address on an allowed origin' },
+  },
+};
+
+const LINE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { say: text(LIMITS.briefSay), super: text(LIMITS.briefSuper) },
+};
+
+const BRIEF_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    product: text(LIMITS.briefProduct),
+    audience: AUDIENCE_SCHEMA,
+    length: {
+      anyOf: [
+        { enum: LENGTH_TIERS },
+        { type: 'integer', minimum: LIMITS.briefSeconds[0], maximum: LIMITS.briefSeconds[1] },
+      ],
+    },
+    stories: { type: 'array', maxItems: LIMITS.briefStories, items: STORY_SCHEMA },
+    // The keys are step ids; any key is read here, and one that is no step is a problem in spec.mjs.
+    lines: { type: 'object', additionalProperties: LINE_SCHEMA },
+  },
+};
+
 export const SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -126,6 +181,7 @@ export const SCHEMA = {
     opening: OPENING_SCHEMA,
     ending: ENDING_SCHEMA,
     brand: BRAND_SCHEMA,
+    brief: BRIEF_SCHEMA,
     generatedBy: GENERATED_BY_SCHEMA,
   },
 };

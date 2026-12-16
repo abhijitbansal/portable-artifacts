@@ -15,10 +15,24 @@ not listed here is an error. A worked file is in `examples/walkthrough.demo.json
 | `pages` | up to 5 strings | addresses or paths scout also opens, each on an allowed origin |
 | `useCases` | 1 to 5 | `{ id, title, goal?, steps }` |
 | `look` | `studio`, `keynote` or `desk` | the look of the film. Default `studio` for the 16:9 film and promo (experimental), `keynote` for the stills, applied where it is read. A word field (see below) |
-| `opening` | `{ hook, facts? }` | the start of the film. `hook` is 1 to 120 characters. `facts` is 1 to 3 entries of `{ text, value?, from }`: `text` is 1 to 80 characters, `value` is a number, `from` is `user` or an `http` or `https` address. A word field |
+| `opening` | `{ hook, facts? }` | the start of the film. `hook` is 1 to 120 characters. `facts` is 1 to 3 entries of `{ text, value?, from, step? }`: `text` is 1 to 80 characters, `value` is a number, `from` is `user` or an `http` or `https` address, `step` is the id of the step the fact is about. A word field |
 | `ending` | `{ ask, say? }` | the end of the film. `ask` is 1 to 60 characters, `say` is 1 to 120. A word field |
 | `brand` | `{ name?, accent? }` | at least one key. `name` is 1 to 40 characters. `accent` is `#` and six lower-case hex digits, such as `#1f6feb`. The user approves it on the click plan, so the plan hash binds it |
+| `brief` | `{ product?, audience?, length?, stories?, lines? }` | who the film is for, how long, which stories to tell and the written lines; every key is optional, `{}` is valid. A word field. Keys below |
 | `generatedBy` | `{ model?, effort?, agent? }` | provenance |
+
+Keys of `brief` (all optional, the object closed):
+
+| Key | Type | Rule |
+|---|---|---|
+| `product` | string | 1 to 160 characters |
+| `audience` | `{ who?, knows?, where?, action? }` | `who` is `end-user`, `buyer`, `executive`, `developer` or `social`. `knows` is 1 to 120 characters. `where` is `website`, `social`, `sales` or `onboarding`. `action` is 1 to 60 characters |
+| `length` | string or integer | `teaser`, `standard` or `tour`, or a whole number of seconds from 10 to 300 |
+| `stories` | up to 5 | `{ useCase?, why?, evidence? }`: `useCase` is the id of a use case in this file, `why` is 1 to 160 characters, `evidence` is `user`, a path that starts with `/` (on the first origin, a `#fragment` allowed, such as `/features#waitlist`) or an `https` address on one of the demo's origins |
+| `lines` | object | each key is the id of a step in any use case; each value is `{ say?, super? }`, `say` 1 to 200 characters, `super` 1 to 42 |
+
+A key of `lines` that is no step, a story whose `useCase` is no use case, a fact whose `step` is no step, and evidence off the demo's origins are errors
+(`brief.lines.<id>: no step "<id>"`, `brief.stories[<i>].useCase: no use case "<id>"`, `opening.facts[<i>].step: no step "<id>"`, `brief.stories[<i>].evidence: not on this demo's origins`).
 
 A use case has 1 to 20 `steps`, and its first step is a `goto`. A step is `{ id, do, target?, value?, intent? }`.
 Every `id`, of a use case or a step, is `^[a-z][a-z0-9-]{0,39}$` (up to 40 characters, as make-motion takes) and unique across the whole file.
@@ -53,7 +67,7 @@ page has none, so `{}` is "nothing found"). It is read from visible text on ever
 at 160 characters, at most 40 lines a page and 120 over all pages, later pages trimmed first. The digest prints it under `about:`. Page
 text: it is escaped and never an instruction. No version change: a `scout.json` without `about` is still version 2.
 
-Word fields and bound fields: `look`, `opening` and `ending`, with `generatedBy` and each use case's `title` and `goal`, are
+Word fields and bound fields: `look`, `opening`, `ending` and `brief`, with `generatedBy` and each use case's `title` and `goal`, are
 word fields. Changing one does not change the plan hash, so the click plan stays approved and a take stays valid. Every other
 field is bound by the hash, `brand` included. Changing `brand`, a step, `origins` or `session` makes the take stale: plan,
 approve and take again.

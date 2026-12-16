@@ -5,7 +5,7 @@ import path from 'node:path';
 import Ajv from 'ajv';
 import { formatAjvErrors, makeResult } from '../../shared/errors.mjs';
 import { UsageError } from '../../shared/cli.mjs';
-import { agentJson } from '../../shared/agent-text.mjs';
+import { agentJson, agentText } from '../../shared/agent-text.mjs';
 import { SCHEMA, LIMITS } from './schema.mjs';
 
 export { UsageError };
@@ -168,13 +168,35 @@ function checkUseCases(errors, spec) {
 
 // A fact's `from` is "user" or an address on an allowed origin, signed in or out.
 // Whether the address is a page scout read is checked where scout.json is read.
-function checkFacts(errors, spec) {
+function checkFacts(errors, spec, stepIds) {
   (spec.opening?.facts ?? []).forEach((fact, i) => {
+    if (fact.step !== undefined && !stepIds.has(fact.step)) errors.push({ path: `opening.facts[${i}].step`, message: `no step ${echo(fact.step)}` });
     const at = `opening.facts[${i}].from`;
     if (fact.from === 'user') return;
     if (hasUserinfo(fact.from, spec.source.url)) errors.push({ path: at, message: USERINFO_MESSAGE });
     else if (!insideOrigins(fact.from, spec)) errors.push({ path: at, message: `${echo(fact.from)} is not on an allowed origin; allowed: ${originsOf(spec).join(', ')}` });
   });
+}
+
+// ---- brief ---------------------------------------------------------------------------------------------------------------
+
+// A story's evidence is "user", a path on the start URL's origin, or an https address on an allowed origin; anything else is not on the origins.
+function checkEvidence(errors, spec, evidence, at) {
+  if (evidence === 'user') return;
+  const isAddress = evidence.startsWith('/') || evidence.startsWith('https://');
+  if (isAddress && hasUserinfo(evidence, spec.source.url)) errors.push({ path: at, message: USERINFO_MESSAGE });
+  else if (!isAddress || !insideOrigins(evidence, spec)) errors.push({ path: at, message: "not on this demo's origins" });
+}
+
+function checkBrief(errors, spec, stepIds) {
+  const useCaseIds = new Set(spec.useCases.map((u) => u.id));
+  (spec.brief?.stories ?? []).forEach((story, i) => {
+    if (story.useCase !== undefined && !useCaseIds.has(story.useCase)) errors.push({ path: `brief.stories[${i}].useCase`, message: `no use case ${echo(story.useCase)}` });
+    if (story.evidence !== undefined) checkEvidence(errors, spec, story.evidence, `brief.stories[${i}].evidence`);
+  });
+  for (const key of Object.keys(spec.brief?.lines ?? {})) {
+    if (!stepIds.has(key)) errors.push({ path: `brief.lines.${agentText(key, { max: ECHO_MAX })}`, message: `no step ${echo(key)}` });
+  }
 }
 
 function checkBrand(errors, spec) {
@@ -197,7 +219,9 @@ export function validateSpec(input) {
   checkOrigins(errors, spec);
   checkPages(errors, spec);
   checkUseCases(errors, spec);
-  checkFacts(errors, spec);
+  const stepIds = new Set(spec.useCases.flatMap((u) => u.steps.map((s) => s.id)));
+  checkFacts(errors, spec, stepIds);
+  checkBrief(errors, spec, stepIds);
   checkBrand(errors, spec);
   return makeResult(errors);
 }
