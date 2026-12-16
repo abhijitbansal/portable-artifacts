@@ -1,5 +1,5 @@
 // Hand-built scout.json objects and demo specs for the plan tests, shaped like what scout writes (see scripts/lib/scout-page.mjs):
-// a danger page, a page of hostile names, and a signed-in page whose names and addresses are masked. No browser is needed.
+// a danger page, a page of hostile names, and a signed-in page (names and addresses as the page has them). No browser is needed.
 const ORIGIN = 'http://127.0.0.1:4001';
 
 export const control = (overrides = {}) => ({
@@ -14,7 +14,7 @@ export const page = (overrides = {}) => ({
 });
 
 export const scoutOf = (pages, overrides = {}) => ({
-  version: 1, url: `${ORIGIN}/`, origins: [ORIGIN], session: null, named: [], viewport: { width: 1440, height: 810 }, scoutedAt: '2026-11-24T00:00:00.000Z',
+  version: 2, url: `${ORIGIN}/`, origins: [ORIGIN], session: null, named: [], viewport: { width: 1440, height: 810 }, scoutedAt: '2026-11-24T00:00:00.000Z',
   stepped: { ok: true, reason: 'still' }, pages, skipped: [], ...overrides,
 });
 
@@ -75,19 +75,19 @@ export const dangerSpec = () => specOf([], {
   ] }],
 });
 
-/** Signed in: names masked, addresses origin plus masked path, the stored effects as scout computed them from the real names. */
+/** Signed in: names and addresses as the page has them, like any scout. */
 export const loginScout = () => scoutOf([page({
   url: `${ORIGIN}/login/home`,
   fromEntry: 0,
   title: 'Account',
-  headings: [{ level: 2, name: 'Signed in as <email>', box: { x: 32, y: 48, width: 500, height: 40 } }],
+  headings: [{ level: 2, name: 'Signed in as maria.ostrowski@example.test', box: { x: 32, y: 48, width: 500, height: 40 } }],
   controls: [
-    control({ id: 'c1', name: 'Switch to <email>', css: 's1', kind: 'button', effect: 'change' }),
-    control({ id: 'c2', name: 'Card <number>', css: 's2', role: 'link', kind: 'link', href: `${ORIGIN}/login/card/<id>`, hrefCut: true, effect: 'look', reason: 'a plain link to a page on the allowed origins' }),
+    control({ id: 'c1', name: 'Switch to maria.ostrowski@example.test', css: 's1', kind: 'button', effect: 'change' }),
+    control({ id: 'c2', name: 'Card 4111 1111 1111 1111', css: 's2', role: 'link', kind: 'link', href: `${ORIGIN}/login/card/4111111111111111`, effect: 'look', reason: 'a plain link to a page on the allowed origins' }),
     control({ id: 'c3', name: 'Remove card', css: 's3', kind: 'button', submits: true, formAction: `${ORIGIN}/login/remove`, formMethod: 'post', effect: 'danger', reason: 'the name holds the danger word "remove"' }),
-    control({ id: 'c4', name: 'Next', css: 's4', role: 'link', kind: 'link', href: `${ORIGIN}/login/summary`, hrefCut: false, effect: 'look', reason: 'a plain link to a page on the allowed origins' }),
+    control({ id: 'c4', name: 'Next', css: 's4', role: 'link', kind: 'link', href: `${ORIGIN}/login/summary`, effect: 'look', reason: 'a plain link to a page on the allowed origins' }),
   ],
-}), page({ id: 'p2', url: `${ORIGIN}/login/summary`, fromEntry: 1, title: 'Summary', headings: [{ level: 1, name: 'Summary', box: { x: 32, y: 48, width: 300, height: 40 } }], controls: [control({ id: 'c1', name: 'Back', css: 'k1', role: 'link', kind: 'link', href: `${ORIGIN}/login/home`, hrefCut: false, effect: 'look', reason: 'a plain link to a page on the allowed origins' })] })], { url: `${ORIGIN}/login/home`, session: 'fixture', named: [`${ORIGIN}/login/summary`] });
+}), page({ id: 'p2', url: `${ORIGIN}/login/summary`, fromEntry: 1, title: 'Summary', headings: [{ level: 1, name: 'Summary', box: { x: 32, y: 48, width: 300, height: 40 } }], controls: [control({ id: 'c1', name: 'Back', css: 'k1', role: 'link', kind: 'link', href: `${ORIGIN}/login/home`, effect: 'look', reason: 'a plain link to a page on the allowed origins' })] })], { url: `${ORIGIN}/login/home`, session: 'fixture', named: [`${ORIGIN}/login/summary`] });
 
 export const loginSpec = () => specOf([], {
   source: { url: `${ORIGIN}/login/home` },
@@ -99,6 +99,6 @@ export const loginSpec = () => specOf([], {
     { id: 'go', do: 'goto', value: '/login/home' },
     { id: 'next', do: 'click', target: { role: 'link', name: 'Next' } },
     { id: 'back', do: 'click', target: { role: 'link', name: 'Back' } },
-    { id: 'say', do: 'type', target: { role: 'button', name: 'Switch to <email>' }, value: 'maria.ostrowski@example.test' },
+    { id: 'say', do: 'type', target: { role: 'button', name: 'Switch to maria.ostrowski@example.test' }, value: 'maria.ostrowski@example.test' },
   ] }],
 });

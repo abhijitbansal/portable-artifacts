@@ -32,7 +32,7 @@ function stop(errors, { json, label }) {
 function loadScout(dir, file) {
   try {
     const scout = JSON.parse(fs.readFileSync(path.join(dir, 'scout', 'scout.json'), 'utf8'));
-    if (scout?.version === 1 && Array.isArray(scout.pages)) return { scout };
+    if (Number.isInteger(scout?.version) && Array.isArray(scout.pages)) return { scout }; // plan-rows.mjs refuses an old version
   } catch {
     // missing or unreadable: the same answer
   }

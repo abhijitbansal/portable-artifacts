@@ -189,18 +189,27 @@ test('a spec with errors: exit 1 and the errors', async () => {
   assert.match(r.stdout, /source/);
 });
 
-test('no scout.json, an unreadable one, or one that is not version 1: "run scout first" and the scout command', async () => {
+test('no scout.json, an unreadable one, or one with no whole-number version: "run scout first" and the scout command', async () => {
   const none = write(path.join(work, 'no-scout'), demoSpec());
   const unreadable = copyOfScouted('unreadable');
   fs.writeFileSync(path.join(unreadable, 'scout', 'scout.json'), '{ not json');
-  const old = copyOfScouted('old-version');
-  const scout = JSON.parse(fs.readFileSync(path.join(old, 'scout', 'scout.json'), 'utf8'));
-  fs.writeFileSync(path.join(old, 'scout', 'scout.json'), JSON.stringify({ ...scout, version: 2 }));
-  for (const file of [none, path.join(unreadable, 'demo.json'), path.join(old, 'demo.json')]) {
+  const odd = copyOfScouted('odd-version');
+  const scout = JSON.parse(fs.readFileSync(path.join(odd, 'scout', 'scout.json'), 'utf8'));
+  fs.writeFileSync(path.join(odd, 'scout', 'scout.json'), JSON.stringify({ ...scout, version: 'two' }));
+  for (const file of [none, path.join(unreadable, 'demo.json'), path.join(odd, 'demo.json')]) {
     const r = await run(script('build'), [file]);
     assert.equal(r.code, 1, file);
     assert.ok(r.stdout.includes(`run scout first: node ${script('scout')} ${file}`), `${file}: ${r.stdout}`);
   }
+});
+
+test('a scout made by an older release (version 1) is refused: run scout again', async () => {
+  const old = copyOfScouted('old-release');
+  const scout = JSON.parse(fs.readFileSync(path.join(old, 'scout', 'scout.json'), 'utf8'));
+  fs.writeFileSync(path.join(old, 'scout', 'scout.json'), JSON.stringify({ ...scout, version: 1 }));
+  const r = await run(script('build'), [path.join(old, 'demo.json')]);
+  assert.equal(r.code, 1);
+  assert.ok(r.stdout.includes('this scout was made by an older release: run scout again'), r.stdout);
 });
 
 test('a scout made for other pages is stale: run scout again', async () => {

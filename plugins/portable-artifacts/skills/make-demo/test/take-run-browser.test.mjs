@@ -393,7 +393,7 @@ test('a goto row to a page that opens a stream on load settles: the load request
 
 // ---- signed in ----
 
-const SIGNED_STEPS = [goto('g', '/login/home'), { id: 'h', do: 'show', target: by('heading', 'Account') }, { id: 'b', do: 'hover', target: by('button', 'Switch to <email>') }];
+const SIGNED_STEPS = [goto('g', '/login/home'), { id: 'h', do: 'show', target: by('heading', 'Account') }, { id: 'b', do: 'hover', target: by('button', `Switch to ${PRIVATE_SEEDS[0]}`) }];
 
 async function signedPlan() {
   sites.reset();
@@ -404,18 +404,18 @@ async function signedPlan() {
   return planOf(SIGNED_STEPS, { spec, scouted: result.scout });
 }
 
-test('signed in: no private value is in take.json', T, async () => {
+test('signed in: the take runs as signed out, take.json says signedIn, and no cookie value is in it', T, async () => {
   const plan = await signedPlan();
   const { take: result } = await take(SIGNED_STEPS, { plan, state: SIGNED_IN });
   assert.equal(result.stopped, null);
   assert.equal(result.signedIn, true);
-  const everything = JSON.stringify(result);
-  for (const seed of [...PRIVATE_SEEDS, 'fixture-session']) assert.ok(!everything.includes(seed), `leaked: ${seed}`);
+  assert.ok(!JSON.stringify(result).includes('fixture-session'), 'the session cookie value is never written');
 });
 
-test('signed in: a stop that comes from an error carries the error name only', T, async () => {
+test('signed in: a stop that comes from an error carries the first line of the browser\'s text, as signed out', T, async () => {
   const plan = await signedPlan();
   const select = (rows) => rows.map((row) => (row.id === 'b' ? { ...row, do: 'select', value: 'x' } : row)); // selecting in a button: the browser's error text is not ours
   const { take: result } = await take(SIGNED_STEPS, { plan, state: SIGNED_IN, mutate: select });
-  assert.deepEqual(result.stopped, { row: 'b', reason: 'stopped: Error' });
+  assert.equal(result.stopped.row, 'b');
+  assert.ok(result.stopped.reason.length > 0 && !result.stopped.reason.includes('\n'), result.stopped.reason);
 });

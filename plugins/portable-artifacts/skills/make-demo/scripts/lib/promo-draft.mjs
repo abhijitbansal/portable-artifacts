@@ -1,7 +1,7 @@
 // The promo by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // At 16:9 with the studio look (the default there) it is the studio promo instead: the hook, a directed `walk` of the first 2 usable steps of each chosen use case
 // (a chapter card between), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
-// control names and typed values are spoken and, with captions on, burned on screen (a masked or signed-in demo drafts its type line without the value). Everything below is the stills form: every other format and look,
+// control names and typed values are spoken and, with captions on, burned on screen. Everything below is the stills form: every other format and look,
 // drawn in keynote or desk (studio draws no stills); the stills write no page text.
 // It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
 // readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. The first two use cases that have a usable step are used (or the

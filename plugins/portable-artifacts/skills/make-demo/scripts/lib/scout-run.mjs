@@ -1,22 +1,22 @@
 // The scout walk: the start URL, then the named `pages`, then plain links, breadth first, 6 pages in all (a page that cannot be used
 // counts). Nothing is clicked, typed or submitted; a link is followed only when `isFollowable` says it is a look without a query
-// (effects.mjs). With a session (`state`) only the start URL and the named pages are opened, and links are not listed one by one.
+// (effects.mjs). A scout with a session (`state`) reads and follows exactly as one without.
 //
 // A page that cannot be used is a page of scout.json with an empty `controls` and its reason in `wall`: `left to <origin>` (a redirect
 // or a script moved it to another origin: no digest of that site, and the request to it was refused before it was sent unless the
 // server redirected, see the tests), `did not load (<code>)`, `could not be read (<error name>)`, a wall reason, or `not signed in`.
 // The first page unusable stops the scout (`{ ok: false, reason }`, nothing written); a later one is listed and the walk goes on.
 // `skipped` lists links not followed, by reason. Each page opened for the start URL or a named page records `fromEntry`, its index in
-// [start URL, ...named pages]: a number, never an address, so a signed-in plan can say which page a `goto` opened (plan-rows.mjs).
+// [start URL, ...named pages].
 // A hash that starts `#/` or `#!` is a route of its own page; a link to one is the same document and is not followed (page-identity.mjs).
 import { classify, isFollowable } from './effects.mjs';
 import { originsOf } from './spec.mjs';
 import { visitPage } from './scout-page.mjs';
 import { steppedLoad, mergeSteppedSeen } from './scout-stepped.mjs';
 import { documentOf, pageIdentity } from './page-identity.mjs';
-import { maskName } from './digest.mjs';
 import { proposeBrand } from './brand.mjs';
 import { viewportOf } from './viewport.mjs';
+import { SCOUT_VERSION } from './plan-rows.mjs';
 
 export { writeScout } from './scout-write.mjs';
 
@@ -57,7 +57,7 @@ function addSkipped(list, more) {
 }
 
 async function walk(options, queue, skipped) {
-  const { origins, signedIn } = options;
+  const { origins } = options;
   const pages = [];
   const shots = new Map();
   const queued = new Set(queue.map((q) => pageIdentity(q.url)));
@@ -70,7 +70,6 @@ async function walk(options, queue, skipped) {
     if (!result.ok) continue;
     if (pages.length === 1) brandFacts = result.brandFacts;
     if (result.shot) shots.set(id, result.shot);
-    if (signedIn) continue;
     const sorted = sortLinks(result, origins);
     addSkipped(skipped, sorted.skipped);
     for (const href of sorted.follow) {
@@ -89,15 +88,14 @@ async function walk(options, queue, skipped) {
  */
 export async function runScout({ browser, spec, state = null, now = () => new Date() }) {
   const origins = originsOf(spec);
-  const options = { browser, origins, viewport: viewportOf(spec), state, signedIn: state !== null };
+  const options = { browser, origins, viewport: viewportOf(spec), state };
   const { queue, skipped } = startQueue(spec, origins);
   const walked = await walk(options, queue, skipped);
   if (walked.stop) return { ok: false, reason: walked.stop };
   const { stepped, seen } = await steppedLoad(browser, { ...options, url: spec.source.url });
-  // Signed in, the name passes through the same masking as the headings; the address is the masked one the page entry holds.
-  const brand = proposeBrand({ ...walked.brandFacts, url: walked.pages[0].url }, { rights: spec.rights, mask: options.signedIn ? maskName : undefined });
+  const brand = proposeBrand({ ...walked.brandFacts, url: walked.pages[0].url }, { rights: spec.rights });
   const scout = {
-    version: 1,
+    version: SCOUT_VERSION,
     url: spec.source.url,
     origins,
     session: spec.session ?? null,

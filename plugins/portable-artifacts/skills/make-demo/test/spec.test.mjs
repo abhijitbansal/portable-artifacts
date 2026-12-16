@@ -291,11 +291,11 @@ test('a fact from an address must sit on an allowed origin', () => {
   failsAt(opening('https://other.example.test/plans'), 'opening.facts[0].from');
 });
 
-test('signed in, a fact comes from the user', () => {
+test('signed in, a fact may come from the user or from a page address, as signed out', () => {
   const opening = (from) => ({ ...example(), session: 'my-shop', opening: { hook: 'A hook', facts: [{ text: 'A fact', from }] } });
   assert.deepEqual(errorsOf(opening('user')), [], 'user is fine');
-  const found = errorsOf(opening('https://shop.example.test/pricing'));
-  assert.ok(found.some((e) => e.path === 'opening.facts[0].from' && e.message === "signed in, a fact comes from the user's own words"), messages(opening('https://shop.example.test/pricing')));
+  assert.deepEqual(errorsOf(opening('https://shop.example.test/pricing')), [], 'a page address is fine');
+  failsAt(opening('https://other.example.test/plans'), 'opening.facts[0].from');
 });
 
 test('siblingDir is the folder next to this skill; a missing sibling names the install command', () => {

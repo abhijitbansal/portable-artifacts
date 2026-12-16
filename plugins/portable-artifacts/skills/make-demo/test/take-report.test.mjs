@@ -88,7 +88,7 @@ test('a skipped reason and ids are written out through agentText, in the report 
   assert.ok(skippedJson([{ useCase: 'a', row: 'r', reason: 'x'.repeat(1000) }])[0].reason.length < 260, 'a long reason is cut');
 });
 
-test('non-GET requests are listed as method, origin, masked path and count, never a body; so are refused moves, dialogs, popups, errors', () => {
+test('non-GET requests are listed as method, origin, path and count, never a body; so are refused moves, dialogs, popups, errors', () => {
   const seen = seenWith({
     requests: [{ method: 'POST', origin: ORIGIN, path: '/take/save', count: 1 }, { method: 'POST', origin: OTHER, path: '/foreign/', count: 3 }],
     refused: [{ method: 'GET', origin: OTHER, path: '/away' }, { method: 'POST', origin: ORIGIN, path: '/p', popup: true }],
@@ -151,11 +151,10 @@ test('a take with no row run again and no moved box says none, and prints no cov
   assert.match(text, /rows run again: none/);
 });
 
-test('signed in: the report says the frames and the contact sheet are for the user, and that the model must not open them', () => {
+test('signed in or out, the report is the same: no notice about opening the frames', () => {
   const text = takeReport(takeOf({ signedIn: true }), { dir: DIR, total: 3 });
-  assert.match(text, /signed in: .*do not open/i);
-  const out = takeReport(takeOf(), { dir: DIR, total: 3 });
-  assert.ok(!/do not open/i.test(out));
+  assert.ok(!/do not open|signed in/i.test(text));
+  assert.equal(text, takeReport(takeOf(), { dir: DIR, total: 3 }));
 });
 
 test('a take of 3,000 requests prints at most 6,144 bytes and says how many lines it left out', () => {

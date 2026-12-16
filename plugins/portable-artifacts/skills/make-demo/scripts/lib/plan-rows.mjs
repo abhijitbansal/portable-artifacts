@@ -4,18 +4,16 @@
 //   page     the address of the page the step is on (a goto: the one it opens); null when the screen is not seen yet
 //   target   { id, role, name, css } of the one control scout saw (a heading has css null), or null
 //   control  { kind, href, formAction, formMethod } of that control, or null: what the hash binds and the plan page shows
-//   address  a goto's address from demo.json, resolved (never masked); null for any other step
+//   address  a goto's address from demo.json, resolved; null for any other step
 // Where a step is: `goto` sets the page; a look click on a link to a scouted page moves there; a look disclosure, type, select, hover,
 // scroll, wait and show stay; a change or danger click, a press, or a goto or link to an unscouted page makes the screen unknown until
 // the next goto, and a step with a target there is an error ("not seen yet: use intent"). An intent row has effect change and cannot run.
-// Signed in, names and addresses in scout.json are masked, so a click takes the stored effect and a press the stricter of stored and
-// recomputed; signed out every effect is computed again from the names and addresses as scout saw them.
+// Every effect is computed again from the names and addresses as scout saw them, signed in or out.
 import { createHash } from 'node:crypto';
 import { agentText } from '../../shared/agent-text.mjs';
 import { classify } from './effects.mjs';
 import { originsOf } from './spec.mjs';
 import { viewportOf } from './viewport.mjs';
-import { maskedAddress } from './digest.mjs';
 import { pageIdentity } from './page-identity.mjs';
 import { cutLeft } from './text-cut.mjs';
 
@@ -24,7 +22,6 @@ export const WORD_FIELDS = ['generatedBy', 'useCases[].title', 'useCases[].goal'
 
 const HASH_CHARS = 12;
 const ECHO_MAX = 80;
-const RANK = { look: 0, change: 1, danger: 2 };
 const NOT_SEEN = 'not seen yet: use intent';
 const INTENT_REASON = 'not seen yet, so it cannot run until it names a target';
 const VALUE_VERBS = new Set(['type', 'select', 'press']); // a step that sends keys: never to a password field
@@ -68,10 +65,15 @@ const OLD_SCOUT_VIEWPORT = { width: 1280, height: 720 }; // the size scout used 
 
 const sizeOf = (viewport) => JSON.stringify([viewport.width, viewport.height]);
 
+/** The version scout.json is written at: 2 since scout stopped masking. */
+export const SCOUT_VERSION = 2;
+const OLDER_SCOUT = { path: 'scout', message: 'this scout was made by an older release: run scout again' };
+
 function staleErrors(spec, scout, { checkViewport }) {
+  if (Number.isInteger(scout?.version) && scout.version < SCOUT_VERSION) return [OLDER_SCOUT];
   const want = { url: spec.source.url, origins: originsOf(spec), session: spec.session ?? null, named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href) };
   const problems = [];
-  if (scout?.version !== 1) problems.push('is not a version 1 file');
+  if (scout?.version !== SCOUT_VERSION) problems.push(`is not a version ${SCOUT_VERSION} file`);
   for (const [key, label] of [['url', 'url'], ['origins', 'origins'], ['session', 'session'], ['named', 'pages']]) {
     if (JSON.stringify(scout?.[key]) !== JSON.stringify(want[key])) problems.push(`was made for other ${label}`);
   }
@@ -86,31 +88,23 @@ const wallText = (page) => `page ${page.id} is a wall (${echo(page.wall)})`;
 
 // ---- finding pages and controls ----------------------------------------------------------------------------------------------
 
-// Signed out, a page is found by its address (a hash route counts, a plain fragment does not). Signed in, scout.json holds only masked
-// addresses, so a masked path says nothing about which page it was: a goto names a scouted page only when its address is the start
-// address or one named in `pages` (each scouted page records the index of the entry it was opened for, `fromEntry`), and a click on a
-// link only when one scouted page has that masked address and the stored address lost nothing to masking.
+// A page is found by its address (a hash route counts, a plain fragment does not), signed in or out.
 function makeWorld(spec, scout) {
-  const signedIn = scout.session !== null;
   const starts = [scout.url, ...scout.named].map(pageIdentity);
   const pagesAt = (wanted) => scout.pages.filter((p) => pageIdentity(p.url) === wanted);
   return {
-    spec, scout, signedIn, origins: originsOf(spec),
+    spec, scout, origins: originsOf(spec),
     absolute: (value) => new URL(value, spec.source.url).href,
     /** The scouted page a goto opens, or null. */
     pageForGoto(address) {
       const wanted = pageIdentity(address);
-      if (signedIn) {
-        const entry = starts.indexOf(wanted);
-        return entry < 0 ? null : scout.pages.find((p) => p.fromEntry === entry) ?? null;
-      }
       const hits = pagesAt(wanted);
       if (hits.length === 0 && wanted === starts[0]) return scout.pages[0] ?? null; // the start page may have redirected
       return hits.length === 1 ? hits[0] : null;
     },
     /** The scouted page a look click on this link opens, or null when that cannot be known. */
     pageForLink(control) {
-      if (control.href === null || (signedIn && control.hrefCut !== false)) return null;
+      if (control.href === null) return null;
       const hits = pagesAt(pageIdentity(control.href));
       return hits.length === 1 ? hits[0] : null;
     },
@@ -143,15 +137,7 @@ function resolveTarget(page, target, at) {
 
 // ---- effects and transitions -------------------------------------------------------------------------------------------------
 
-const stricter = (a, b) => (RANK[b.effect] > RANK[a.effect] ? b : a);
-
-function effectOf(world, page, step, control) {
-  const computed = classify({ do: step.do, control, value: step.value, pageUrl: page.url, origins: world.origins, lang: page.lang });
-  if (!world.signedIn || !control?.effect) return computed;
-  const stored = { effect: control.effect, reason: control.reason };
-  if (step.do === 'click') return stored;
-  return step.do === 'press' ? stricter(computed, stored) : computed;
-}
+const effectOf = (world, page, step, control) => classify({ do: step.do, control, value: step.value, pageUrl: page.url, origins: world.origins, lang: page.lang });
 
 /** The page the screen is on after a step: a look click on a link goes to the one scouted page at its address, else it is unknown. */
 function nextPage(world, page, step, { effect, control }) {
@@ -173,8 +159,7 @@ function gotoStep(world, row, step) {
   const address = world.absolute(step.value);
   const page = world.pageForGoto(address);
   const effect = classify({ do: 'goto', value: address, pageUrl: world.spec.source.url, origins: world.origins });
-  const shown = world.signedIn ? maskedAddress(address) : address;
-  return { row: { ...row, ...effect, page: page?.url ?? shown, pageId: page?.id ?? null, address }, page };
+  return { row: { ...row, ...effect, page: page?.url ?? address, pageId: page?.id ?? null, address }, page };
 }
 
 function intentStep(row, step, page) {

@@ -33,7 +33,7 @@ test('boxesOf: one box per control, numbered with every row on it, the strictest
   ]);
 });
 
-test('signed in: no browser is started, no picture is made, and old click-plan pictures are removed', async () => {
+test('a signed-in scout with no picture of a page: no browser is started, none is made, and old click-plan pictures are removed', async () => {
   const dir = folder();
   fs.mkdirSync(path.join(dir, 'click-plan'));
   fs.writeFileSync(path.join(dir, 'click-plan', 'p3.jpg'), 'old');

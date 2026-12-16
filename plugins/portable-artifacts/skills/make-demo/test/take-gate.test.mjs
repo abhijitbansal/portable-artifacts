@@ -91,10 +91,17 @@ test('a plan the scout cannot back is refused with planRows\' own paths', () => 
   const result = gate({ spec: ghost, scout: made.scout, clickPlan: made.clickPlan, answers: answersOf(made.clickPlan) });
   assert.equal(result.ok, false);
   assert.deepEqual(paths(result), ['useCases[0].steps[1].target']);
-  const stale = gate({ spec: calmSpec(), scout: { ...made.scout, version: 2 }, clickPlan: made.clickPlan, answers: answersOf(made.clickPlan) });
+  const stale = gate({ spec: calmSpec(), scout: { ...made.scout, session: 'work' }, clickPlan: made.clickPlan, answers: answersOf(made.clickPlan) });
   assert.equal(stale.ok, false);
   assert.deepEqual(paths(stale), ['scout']);
   assert.match(text(stale), /run scout again/);
+});
+
+test('a scout.json of version 1, made before text masking was removed, is refused with the older-release message', () => {
+  const made = calm();
+  const result = gate({ spec: made.spec, scout: { ...made.scout, version: 1 }, clickPlan: made.clickPlan, answers: answersOf(made.clickPlan) });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
 });
 
 test('a verdict other than approve is refused: approve-with-changes, not-yet and none', () => {

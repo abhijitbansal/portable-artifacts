@@ -4,7 +4,6 @@
 // (which is not a request) is how a frame gets in. A step id is text under its picture, never markup.
 //   contactSheet(browser, take, dir) -> Promise<path of contact.jpg>
 // Past MAX_CELLS steps (fewer for a tall viewport: a page is at most MAX_SHEET_HEIGHT px high) the last cell says how many are not shown.
-// Signed in, the frames are masked already and the sheet is for the user's eyes; the report says the model must not open it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { agentText } from '../../shared/agent-text.mjs';

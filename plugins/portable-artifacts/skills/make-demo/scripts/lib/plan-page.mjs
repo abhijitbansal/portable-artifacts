@@ -1,11 +1,10 @@
 // The rows of a click plan as a make-explainer plan page: a summary, the use case's words and one table per use case, the rows that
-// change something, a picture per scouted page with numbered boxes (signed out only), what scout saw the site send, links it left
+// change something, a picture per scouted page with numbered boxes, what scout saw the site send, links it left
 // alone, one approval per danger row, and the verdict. Our own words pass make-explainer's lint (no filler, titles that state a
 // claim, under 8 words). Anything a page said, or the demo author typed, goes in as inline code only: backticks become quotes,
 // "TODO:" is broken, invisible characters are written as code points, and text is cut (names and addresses at 80 and 200 characters,
 // a typed value at 300, which demo.json cannot pass). A typed value is the author's own words: it is shown as written, signed in too.
 import { agentText } from '../../shared/agent-text.mjs';
-import { maskedAddress } from './digest.mjs';
 import { MAX_HEIGHT } from './shot.mjs';
 import { steppedForm } from './stepped-cause.mjs';
 import { cutLeft } from './text-cut.mjs';
@@ -29,17 +28,15 @@ export function code(text, { max = TEXT_MAX, verbatim = false, left = false } = 
   return `\`${left ? cutLeft(flat, { max }) : agentText(flat, { max })}\``;
 }
 
-const readable = (text) => text.replaceAll('%3Cid%3E', '<id>'); // a masked path id
-
 const pathOf = (address) => {
-  try { return readable(new URL(address).pathname); } catch { return String(address); }
+  try { return new URL(address).pathname; } catch { return String(address); }
 };
 
 /** An address as the owner needs to read it: path, query and hash, and the origin whenever it is not the start page's. */
 function shown(address, startOrigin) {
   try {
     const url = new URL(address);
-    const where = readable(`${url.pathname}${url.search}${url.hash}`);
+    const where = `${url.pathname}${url.search}${url.hash}`;
     return url.origin === startOrigin ? where : `${url.origin}${where}`;
   } catch {
     return String(address);
@@ -156,7 +153,6 @@ function intentNote(rows) {
 }
 
 function images(rows, ctx) {
-  if (ctx.signedIn) return [];
   return [...ctx.pictures].filter(([id]) => rows.some((r) => r.pageId === id)).map(([id, src]) => ({
     type: 'image', title: `Boxes number the rows on ${id}`, label: 'Screenshot', src,
     alt: `Page ${id} of the scouted site, with a numbered box on each control a row uses.`,
@@ -170,8 +166,8 @@ function requestsSection(scout) {
   return [table('The site sent requests of its own', 'Requests', ['page', 'method', 'where', 'times'], seen, 'Scout saw these while it read the pages. This plan does not allow them yet.')];
 }
 
-function skippedSection(scout, signedIn) {
-  const rows = (scout.skipped ?? []).map((s) => [code(s.name), code(signedIn ? maskedAddress(s.url) ?? '' : s.url), s.reason]);
+function skippedSection(scout) {
+  const rows = (scout.skipped ?? []).map((s) => [code(s.name), code(s.url), s.reason]);
   if (rows.length === 0) return [];
   return [table('Scout left some links alone', 'Skipped', ['name', 'address', 'reason'], rows, 'Scout opened none of these.')];
 }
@@ -211,12 +207,11 @@ function brandSection(spec, scout, ctx) {
 
 /**
  * The explainer spec for a click plan. `result` is planRows' answer (no errors); `pictures` maps a page id to the path of its picture
- * beside the plan (signed out only; a signed-in plan shows none whatever is passed).
+ * beside the plan.
  */
 export function planPage(spec, scout, result, pictures = new Map()) {
   const { rows, hash } = result;
-  const signedIn = scout.session !== null;
-  const ctx = { signedIn, pictures: signedIn ? new Map() : pictures, startOrigin: new URL(spec.source.url).origin };
+  const ctx = { pictures, startOrigin: new URL(spec.source.url).origin };
   return {
     title: 'Click plan, nothing clicked yet',
     subtitle: `${plural(rows.length, 'step')} in ${plural(spec.useCases.length, 'use case')}; none of them has run.`,
@@ -231,7 +226,7 @@ export function planPage(spec, scout, result, pictures = new Map()) {
       ...changesTable(rows, ctx),
       ...images(rows, ctx),
       ...requestsSection(scout),
-      ...skippedSection(scout, signedIn),
+      ...skippedSection(scout),
       ...approvals(rows, ctx),
       ...brandSection(spec, scout, ctx),
       { type: 'verdict', id: 'verdict', title: 'Approve, change or stop this plan', label: 'Your verdict', text: `Approve exactly these ${rows.length} rows, bound by the hash ${code(hash)}?` },

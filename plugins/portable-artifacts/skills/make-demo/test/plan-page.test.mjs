@@ -204,20 +204,18 @@ test('a page with no row gets no image, and a control below the picture says so 
   assert.match(sections(out, 'table')[0].rows[1][3], /below the picture/);
 });
 
-test('a signed-in plan has no image and shows a typed value as the author wrote it, never a page value', () => {
+test('a signed-in plan has its pictures and shows page values as the page has them', () => {
   const out = build(loginSpec(), loginScout(), new Map([['p1', 'click-plan/p1.jpg']]));
-  assert.equal(sections(out, 'image').length, 0);
+  assert.deepEqual(sections(out, 'image').map((i) => i.src), ['click-plan/p1.jpg']);
   const text = JSON.stringify(out);
   assert.ok(text.includes('`maria.ostrowski@example.test`'), 'the typed value is the author\'s own words in demo.json');
-  assert.ok(!text.includes('Ostrowski') && !text.includes('4111'), 'no page value');
+  assert.ok(text.includes('Switch to maria.ostrowski@example.test'), 'a control name is shown as scout saw it');
 });
 
-test('a signed-in plan shows a skipped address as origin and masked path only', () => {
+test('a signed-in plan shows a skipped address whole', () => {
   const scout = { ...loginScout(), skipped: [{ name: 'named page', url: 'http://127.0.0.1:4001/login/card/4111111111111111?holder=Maria+Ostrowski', reason: 'danger: the address holds the danger word "card"' }] };
   const text = JSON.stringify(build(loginSpec(), scout));
-  assert.ok(!text.includes('4111111111111111'));
-  assert.ok(!text.includes('Ostrowski'));
-  assert.ok(text.includes('/login/card/<id>'));
+  assert.ok(text.includes('/login/card/4111111111111111?holder=Maria+Ostrowski'));
 });
 
 test('non-GET requests seen are a table; none seen is a sentence; skipped links are a table in code', () => {

@@ -51,11 +51,10 @@ test('a click row shows the link address, or the method and action of the form, 
   assert.match(cells[3], /to `\/a{199}…\[\d+ more characters\]`/, 'cut at 200');
 });
 
-test('a masked address prints <id>, not %3Cid%3E', () => {
+test('a signed-in address with a long number in its path prints as it is', () => {
   const spec = { ...loginSpec(), useCases: [{ id: 'uc', title: 'T', steps: [{ id: 'open', do: 'goto', value: '/login/home' }, { id: 'card', do: 'hover', target: { css: 's2' } }] }] };
   const cell = firstTable(build(spec, loginScout())).rows[1][3];
-  assert.ok(cell.includes('to `/login/card/<id>`'), cell);
-  assert.ok(!JSON.stringify(build(spec, loginScout())).includes('%3Cid%3E'));
+  assert.ok(cell.includes('to `/login/card/4111111111111111`'), cell);
 });
 
 test('the target cell starts with the page and the control id, so two rows that read the same can be told apart', () => {

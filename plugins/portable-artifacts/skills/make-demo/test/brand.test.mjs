@@ -2,7 +2,7 @@
 // null, a name is escaped and cut, and the page's own cleaning is never trusted.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accentOf, nameOf, proposeBrand } from '../scripts/lib/brand.mjs';
+import { accentOf, nameOf, proposeBrand, NAME_MAX } from '../scripts/lib/brand.mjs';
 import { printDigest } from '../scripts/lib/digest-print.mjs';
 import { page } from './fixtures/plan-scouts.mjs';
 
@@ -77,11 +77,10 @@ test('the digest prints one brand line, escaped, or says none or not read', () =
   assert.ok(!odd.includes('\u0007'));
 });
 
-test('proposeBrand signed in: the name passes through the mask first, and a name the mask reduced to its length is dropped', async () => {
-  const { maskName } = await import('../scripts/lib/digest.mjs');
-  const masked = proposeBrand(first({ siteName: 'Harbor for maria.ostrowski@example.test' }), { rights: 'own', mask: maskName });
-  assert.equal(masked.name.text, 'Harbor for <email>');
-  const long = proposeBrand(first({ siteName: 'x'.repeat(100), title: 'T'.repeat(100) }), { rights: 'own', mask: maskName });
-  assert.equal(long.name, null, 'a long text is body text, not a name');
-  assert.equal(long.accent.color, '#1f6feb', 'the colour is not text and is kept');
+test('proposeBrand has one rule: the name is the page\'s own text, cut at 40 characters, never masked or dropped', () => {
+  const plain = proposeBrand(first({ siteName: 'Harbor for maria.ostrowski@example.test' }), { rights: 'own' });
+  assert.equal(plain.name.text, 'Harbor for maria.ostrowski@example.test');
+  const long = proposeBrand(first({ siteName: 'x'.repeat(100), title: 'T'.repeat(100) }), { rights: 'own' });
+  assert.equal(long.name.text, 'x'.repeat(NAME_MAX));
+  assert.equal(long.accent.color, '#1f6feb');
 });

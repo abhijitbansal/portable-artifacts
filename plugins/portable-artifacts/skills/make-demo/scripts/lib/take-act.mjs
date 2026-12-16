@@ -1,6 +1,6 @@
 // One approved row of a take, run against the live page under the stepped clock (stepper.mjs).
-//   liveControl(page, row, { signedIn, scoutPage })  is the control still the one the owner approved? { ok, locator, box, facts } or { ok: false, reason }
-//   act(page, stepper, row, { signedIn, pointer, onFrame, scoutPage, live })  move the pointer over 10 frames, do the act, settle
+//   liveControl(page, row, { scoutPage })  is the control still the one the owner approved? { ok, locator, box, facts } or { ok: false, reason }
+//   act(page, stepper, row, { pointer, onFrame, scoutPage, live })  move the pointer over 10 frames, do the act, settle
 //
 // What the stopped clock needed (phase 2 task 1, measured on the loopback fixtures in test/take-act-browser.test.mjs):
 //  - Playwright's own actionability waits use animation frames, which do not come while the clock is stopped, so no act uses a
@@ -21,7 +21,7 @@
 // Frame numbers are film frames, `round(stepper.now() * 30 / 1000)`, so `settleFrame - startFrame` is the number of steps the act took
 // and `onFrame` ran once after each. `scroll` with a `value` scrolls to that many pixels from the top; with a target it centres the target.
 import { StepTimeout, scrollTo } from './stepper.mjs';
-import { controlOf, maskControl, maskName, walkTree } from './digest.mjs';
+import { controlOf, walkTree } from './digest.mjs';
 import { readFacts } from './page-facts.mjs';
 
 const FPS = 30;
@@ -35,7 +35,6 @@ const NAV_GRACE_MS = 60;
 const NAV_POLL_MS = 5;
 const NAV_REAL_MS = 4000;
 const SETTLE_TRIES = 3;
-const LENGTH_ONLY_NAME = /^<text \d+>$/;
 const COMPARED = ['role', 'name', 'kind', 'href', 'formAction', 'formMethod'];
 
 /**
@@ -84,22 +83,19 @@ async function liveTwins(page, target) {
 
 const scoutTwins = (scoutPage, target) => scoutPage.controls.filter((c) => c.role === target.role && c.name === target.name).length;
 
-/** The live control in the shape of a plan row's control: signed in, masked exactly as scout masked it. `null` when the element is no control. */
-function liveShape(read, row, signedIn) {
-  if (row.target.css === null) return { role: read.role, name: signedIn ? maskName(read.name) : read.name, kind: 'heading', href: null, formAction: null, formMethod: null };
+/** The live control in the shape of a plan row's control. `null` when the element is no control. */
+function liveShape(read, row) {
+  if (row.target.css === null) return { role: read.role, name: read.name, kind: 'heading', href: null, formAction: null, formMethod: null };
   const control = controlOf({ role: read.role, name: read.name, box: read.box }, read.facts);
   if (control === null) return null;
-  const shaped = signedIn ? maskControl(control) : control;
-  return { role: shaped.role, name: shaped.name, kind: shaped.kind, href: shaped.href, formAction: shaped.formAction, formMethod: shaped.formMethod };
+  return { role: control.role, name: control.name, kind: control.kind, href: control.href, formAction: control.formAction, formMethod: control.formMethod };
 }
 
-/** The first field that differs from what the plan bound, or null. A stored `<text N>` name is only a length, so the name is not compared. */
+/** The first field that differs from what the plan bound, or null. */
 function firstDifference(live, row) {
   const wanted = { role: row.target.role, name: row.target.name, ...row.control };
-  const lengthOnly = LENGTH_ONLY_NAME.test(row.target.name);
   if (live === null) return 'kind';
   return COMPARED.find((field) => {
-    if (field === 'name' && lengthOnly) return false;
     if (row.target.css === null && !['role', 'name'].includes(field)) return false;
     return live[field] !== wanted[field];
   }) ?? null;
@@ -107,20 +103,20 @@ function firstDifference(live, row) {
 
 /**
  * Is the live control the approved one? Located by the row's css (a heading, css null: by role and exact name); exactly one visible
- * element, else `no match` or `2 matches`. Signed out a twin elsewhere on the page (more of this role and name than scout listed) is
- * `2 matches` too. Signed in names and addresses are masked as scout masked them, and twins are not counted (names are masked).
+ * element, else `no match` or `2 matches`. A twin elsewhere on the page (more of this role and name than scout listed) is
+ * `2 matches` too.
  * `scoutPage` is the scouted page entry; without it twins are not counted.
  */
-export async function liveControl(page, row, { signedIn, scoutPage = null }) {
+export async function liveControl(page, row, { scoutPage = null }) {
   const found = await visibleOnes(locate(page, row.target));
   if (found.length === 0) return { ok: false, reason: 'no match' };
   if (found.length > 1) return { ok: false, reason: `${found.length} matches` };
   const locator = found[0];
   const read = await readElement(locator);
-  if (!signedIn && scoutPage && row.target.css !== null && row.target.name !== '' && (await liveTwins(page, row.target)) > scoutTwins(scoutPage, row.target)) {
+  if (scoutPage && row.target.css !== null && row.target.name !== '' && (await liveTwins(page, row.target)) > scoutTwins(scoutPage, row.target)) {
     return { ok: false, reason: '2 matches' };
   }
-  const different = firstDifference(liveShape(read, row, signedIn), row);
+  const different = firstDifference(liveShape(read, row), row);
   if (different) return { ok: false, reason: `the control changed: ${different}` };
   return { ok: true, locator, box: read.box, facts: read.facts };
 }
@@ -164,9 +160,9 @@ const ON_TARGET = new Set(['click', 'type', 'select', 'press']);
  * on the control runs liveControl again and goes to that fresh element, never to what the css matched before; anything else (hover,
  * show, scroll) keeps the first one. A click is also refused when something covers the control.
  */
-async function arrive(page, row, found, { signedIn, scoutPage }) {
+async function arrive(page, row, found, { scoutPage }) {
   if (!ON_TARGET.has(row.do)) return { current: found, arrived: await found.locator.boundingBox({ timeout: LOCATE_MS }) };
-  const fresh = await liveControl(page, row, { signedIn, scoutPage });
+  const fresh = await liveControl(page, row, { scoutPage });
   if (!fresh.ok) throw new ActRefused(fresh.reason);
   if (row.do === 'click' && !(await isUncovered(fresh.locator))) throw new ActRefused('the control is covered by something else');
   return { current: fresh, arrived: fresh.box };
@@ -279,10 +275,10 @@ const sameBox = (a, b) => Boolean(a) && Boolean(b) && a.x === b.x && a.y === b.y
  * it is then). `onFrame()` is awaited after every step, settle steps included. `onActStart()` is called once the row has passed every
  * check and just before its input goes out (so a row cut off later by a cap or an error was still a row that acted).
  */
-export async function act(page, stepper, row, { signedIn, pointer = null, onFrame = null, onActStart = null, scoutPage = null, live = null }) {
+export async function act(page, stepper, row, { pointer = null, onFrame = null, onActStart = null, scoutPage = null, live = null }) {
   const startFrame = frameOf(stepper);
   stepper.markStep(); // a request started from here on is this step's own: settle waits for it however long the act ran
-  const found = row.target ? (live ?? await liveControl(page, row, { signedIn, scoutPage })) : null;
+  const found = row.target ? (live ?? await liveControl(page, row, { scoutPage })) : null;
   if (found && !found.ok) throw new ActRefused(found.reason);
   const frames = async (n) => {
     for (let i = 0; i < n; i += 1) {
@@ -298,7 +294,7 @@ export async function act(page, stepper, row, { signedIn, pointer = null, onFram
     await movePointer(page, frames, at, centre(box));
     let here;
     try {
-      here = await arrive(page, row, found, { signedIn, scoutPage });
+      here = await arrive(page, row, found, { scoutPage });
     } catch (error) {
       if (error instanceof ActRefused) error.pointer = centre(box); // the glide ended here: the next row starts from it
       throw error;

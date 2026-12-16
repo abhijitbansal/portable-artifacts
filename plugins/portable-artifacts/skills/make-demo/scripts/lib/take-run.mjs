@@ -28,8 +28,6 @@
 // left to ask): take-text.mjs.
 // Downloads are saved as `downloads/<row id>-<k><ext>` (ext: the last `.xxx` of the suggested name when it is 1 to 8 letters or digits),
 // a file over 100 MB is deleted and listed `skipped: 'too large'`. A name the site suggested is never a path.
-// Signed in, take.json holds no text from the page that scout.json does not: stop reasons from an error are the error's name only,
-// and a download's name is masked first.
 import fs from 'node:fs';
 import path from 'node:path';
 import { agentText } from '../../shared/agent-text.mjs';
@@ -39,7 +37,6 @@ import { installStepper, StepTimeout } from './stepper.mjs';
 import { act, ActRefused } from './take-act.mjs';
 import { frameStore } from './frames.mjs';
 import { originsOf } from './spec.mjs';
-import { maskText } from './mask.mjs';
 import { failureReason } from './scout-stepped.mjs';
 import { smallestText } from './take-text.mjs';
 import { viewportOf } from './viewport.mjs';
@@ -80,10 +77,10 @@ function frameTaker({ page, stepper, store, limits }) {
 
 // ---- downloads ---------------------------------------------------------------------------------------------------------------------
 
-/** Save one Playwright Download under a name of our own; the entry for `seen.downloads`. `owner` is { dir, signedIn }. Exported for its test. */
-export async function saveDownload({ dir, signedIn }, row, download, k) {
+/** Save one Playwright Download under a name of our own; the entry for `seen.downloads`. `owner` is { dir }. Exported for its test. */
+export async function saveDownload({ dir }, row, download, k) {
   const suggested = download.suggestedFilename();
-  const name = agentText(signedIn ? maskText(suggested) : suggested);
+  const name = agentText(suggested);
   const file = `downloads/${row.id}-${k}${EXTENSION.exec(suggested)?.[0] ?? ''}`;
   const target = path.join(dir, file);
   try {
@@ -146,10 +143,10 @@ function sentWrite(ctx, row, before) {
   return null;
 }
 
-/** Why a row stopped, from what it threw. Ours say it in words; anything else is the browser's text (signed in: its name only). */
-function reasonOf(error, signedIn) {
+/** Why a row stopped, from what it threw. Ours say it in words; anything else is the browser's text. */
+function reasonOf(error) {
   if (error instanceof TakeLimit || error instanceof ActRefused || error instanceof StepTimeout) return error.message;
-  return failureReason(error, signedIn);
+  return failureReason(error);
 }
 
 // ---- the rows ----------------------------------------------------------------------------------------------------------------------
@@ -186,11 +183,11 @@ async function runRow(ctx, row) {
   let result;
   try {
     const onActStart = () => ctx.ran.push({ id: row.id, effect: row.effect });
-    result = await act(ctx.page, ctx.stepper, row, { signedIn: ctx.signedIn, pointer: ctx.pointer, onFrame: ctx.onFrame, onActStart, scoutPage });
+    result = await act(ctx.page, ctx.stepper, row, { pointer: ctx.pointer, onFrame: ctx.onFrame, onActStart, scoutPage });
   } catch (error) {
     await keepDownloads(ctx, row);
     if (error instanceof ActRefused && error.pointer !== null) ctx.pointer = error.pointer;
-    return { row: row.id, reason: reasonOf(error, ctx.signedIn), skippable: error instanceof ActRefused };
+    return { row: row.id, reason: reasonOf(error), skippable: error instanceof ActRefused };
   }
   ctx.pointer = result.pointer;
   ctx.steps.push(stepEntry(row, result, ctx, await textSizeOf(ctx.page, result.box)));

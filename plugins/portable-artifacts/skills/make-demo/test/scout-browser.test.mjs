@@ -182,7 +182,7 @@ test('stepped cause per fixture', { timeout: 180000 }, async () => {
 
 test('the stepped load of a first page whose content arrives by a 6 s fetch on load waits for it', { timeout: 60000 }, async () => {
   const began = Date.now();
-  const { stepped } = await steppedLoad(browser, { url: `${sites.origin}/slow/load-fetch.html?ms=6000`, origins: [sites.origin], viewport: { width: 1280, height: 720 }, state: null, signedIn: false });
+  const { stepped } = await steppedLoad(browser, { url: `${sites.origin}/slow/load-fetch.html?ms=6000`, origins: [sites.origin], viewport: { width: 1280, height: 720 }, state: null });
   assert.equal(stepped.ok, true, stepped.reason);
   assert.ok(Date.now() - began >= 5500, `settled after ${Date.now() - began} ms, before the reply`);
 });
@@ -337,28 +337,26 @@ const signedIn = async () => {
 };
 
 // The fixture server only answers a signed-in request while its own signed-in flag is up, and reset() lowers it: sign in after reset().
-test('signed in: none of the five private values is in the digest, scout.json or the print; names are masked; no picture', async () => {
+test('signed in: the digest, scout.json and the print hold the page as it is, with a picture, and links are followed as signed out', async () => {
   sites.reset();
   const state = await signedIn();
   const live = await (await fetch(`${sites.origin}/login/home`, { headers: { cookie: 'sid=fixture-session' } })).text();
   assert.ok(PRIVATE_SEEDS.every((seed) => live.includes(seed)), 'control: the live page holds all five');
   const result = await runScout({ browser, spec: specFor('/login/home', [], { session: 'fixture' }), state });
   assert.equal(result.ok, true, result.reason);
-  const everything = JSON.stringify(result.scout) + result.scout.pages.map(printDigest).join('\n');
-  for (const seed of [...PRIVATE_SEEDS, 'fixture-session', 'holder=', '4111111111111111']) assert.ok(!everything.includes(seed), `leaked: ${seed}`);
   const page = result.scout.pages[0];
-  assert.equal(page.shot, null);
-  assert.equal(result.shots.size, 0);
-  assert.ok(page.headings.some((h) => h.name === 'Signed in as <email>'));
-  assert.ok(control(page, 'Switch to <email>'));
+  assert.equal(page.shot, 'scout/p1.jpg');
+  assert.ok(result.shots.has('p1'));
+  assert.ok(page.headings.some((h) => h.name === `Signed in as ${PRIVATE_SEEDS[0]}`));
+  assert.ok(control(page, `Switch to ${PRIVATE_SEEDS[0]}`));
+  assert.ok(control(page, `Card ${PRIVATE_SEEDS[2]}`));
+  assert.equal(control(page, `Card ${PRIVATE_SEEDS[2]}`).href, `${sites.origin}/login/card/4111111111111111?holder=Maria+Ostrowski`);
   const card = page.controls.find((c) => c.href === `${sites.origin}/login/summary`);
-  assert.ok(card, 'control: the link that wraps a paragraph was listed');
-  assert.match(card.name, /^<text \d+>$/, 'a name that is body text is only its length');
-  assert.ok(control(page, 'Card <number>'));
-  assert.equal(control(page, 'Card <number>').href, `${sites.origin}/login/card/<id>`);
+  assert.ok(card?.name.startsWith(PRIVATE_SEEDS[3]), 'the link that wraps a paragraph is listed under its whole name');
   assert.equal(page.url, `${sites.origin}/login/home`);
-  assert.equal(result.scout.pages.length, 1, 'with a session nothing is followed');
-  assert.deepEqual(result.scout.skipped, []);
+  assert.ok(printDigest(page).includes(PRIVATE_SEEDS[0]), 'the print shows the page as it is');
+  assert.ok(result.scout.pages.length > 1, 'a link to a look page is followed, as signed out');
+  assert.ok(!JSON.stringify(result.scout).includes('fixture-session'), 'the session cookie is never in scout.json');
   assert.equal(sites.requests().some((r) => r.path === '/login/signout'), false);
 });
 

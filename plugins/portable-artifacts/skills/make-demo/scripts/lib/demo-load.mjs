@@ -16,7 +16,7 @@ export function stop(errors, { json, demo, skillRoot }) {
 function readScout(dir) {
   try {
     const scout = JSON.parse(fs.readFileSync(path.join(dir, 'scout', 'scout.json'), 'utf8'));
-    return scout?.version === 1 && Array.isArray(scout.pages) ? scout : null;
+    return Number.isInteger(scout?.version) && Array.isArray(scout.pages) ? scout : null; // plan-rows.mjs refuses an old version
   } catch {
     return null;
   }

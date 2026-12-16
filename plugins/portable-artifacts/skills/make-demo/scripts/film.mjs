@@ -21,18 +21,17 @@ const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const USAGE = 'node scripts/film.mjs <demo.json> --take take-<n> [--promo [--format 9:16|16:9] [--uses <id>[,<id>]]] [--out <file>] [--json]';
 const OPTIONS = { take: { type: 'string' }, promo: { type: 'boolean' }, format: { type: 'string' }, uses: { type: 'string' }, out: { type: 'string' }, json: { type: 'boolean' } };
 const FORMATS = ['9:16', '16:9'];
-const signedInNotice = (what) => `this ${what} plays a signed-in take: its sheets and MP4 are the user's to look at; do not open them or send them to an agent.`;
 const say = (line) => process.stdout.write(`${line}\n`);
 
-function report({ file, film, notes, signedIn, makeScript }) {
+function report({ file, film, notes, makeScript }) {
   const walks = film.shots.filter((s) => s.show === 'walk').map((s) => ({ id: s.id, steps: s.steps.length }));
   const next = `node ${quoteArg(makeScript)} ${quoteArg(file)} --json`;
-  return { file, shots: film.shots.length, walks, notes, next, notice: signedIn ? signedInNotice('film') : null };
+  return { file, shots: film.shots.length, walks, notes, next };
 }
 
-function promoReport({ file, film, uses, notes, signedIn, makeScript }) {
+function promoReport({ file, film, uses, notes, makeScript }) {
   const next = `node ${quoteArg(makeScript)} ${quoteArg(file)} --json`;
-  return { file, format: film.format, shots: film.shots.length, uses, notes, next, notice: signedIn ? signedInNotice('promo') : null };
+  return { file, format: film.format, shots: film.shots.length, uses, notes, next };
 }
 
 function printPromoReport(body, json) {
@@ -43,7 +42,6 @@ function printPromoReport(body, json) {
   for (const u of body.uses) say(`use ${u.id}: ${u.steps} steps`);
   for (const note of body.notes) say(`note: ${note}`);
   say(`next: ${body.next}`);
-  if (body.notice) say(`notice: ${body.notice}`);
   return undefined;
 }
 
@@ -54,7 +52,6 @@ function printReport(body, json) {
   for (const w of body.walks) say(`walk ${w.id}: ${w.steps} steps`);
   for (const note of body.notes) say(`note: ${note}`);
   say(`next: ${body.next}`);
-  if (body.notice) say(`notice: ${body.notice}`);
   return undefined;
 }
 
@@ -69,7 +66,6 @@ async function film(file, values) {
   const { Refused, outPath, besideDemo } = await import('./lib/demo-out.mjs');
   try {
     const { readDemoTake } = await import('./lib/take-read.mjs');
-    const { isSignedIn } = await import('./lib/take-plan.mjs');
     const take = readDemoTake(dir, values.take);
     const promo = values.promo === true;
     const drafted = promo
@@ -78,7 +74,7 @@ async function film(file, values) {
     const target = outPath(dir, values.out, path.join(dir, promo ? 'promo.json' : 'film.json'));
     besideDemo(dir, target); // a shot's `src` is the take folder's name, relative to the folder that holds the file
     fs.writeFileSync(target, `${escapeJsonInvisible(JSON.stringify(drafted.film, null, 2))}\n`, { flag: 'wx' });
-    const base = { file: target, film: drafted.film, notes: drafted.notes, signedIn: isSignedIn({ spec, take }), makeScript };
+    const base = { file: target, film: drafted.film, notes: drafted.notes, makeScript };
     if (promo) printPromoReport(promoReport({ ...base, uses: drafted.uses }), json);
     else printReport(report(base), json);
   } catch (error) {

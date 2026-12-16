@@ -1,5 +1,5 @@
 // What a row binds and where a step stands: the hash covers the control's address and form, page identity keeps hash routes, a signed-in
-// goto names a scouted page only by an address scout was given, and the refusals around a password field. Pure, no browser.
+// goto and link find a scouted page by its address as a signed-out one does, and the refusals around a password field. Pure, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planRows } from '../scripts/lib/plan-rows.mjs';
@@ -75,13 +75,13 @@ test('signed out, goto of a hash route not scouted is not the scouted page, and 
   assert.equal(only(planRows(specOf([{ id: 'g', do: 'goto', value: '/#top' }]), hashRoutes()))[1].pageId, 'p1');
 });
 
-test('signed in, goto names a scouted page only by the start address or a named one, never by a masked path', () => {
+test('signed in, goto names a scouted page by its address, as signed out', () => {
   const rows = only(planRows(loginSpec(), loginScout()));
   assert.equal(rows[0].pageId, 'p1');
   const at = (value) => only(planRows({ ...loginSpec(), useCases: [{ id: 'uc', title: 'T', steps: [{ id: 'open', do: 'goto', value }] }] }, loginScout()))[0];
   assert.equal(at('/login/summary').pageId, 'p2', 'a named page');
   assert.equal(at('/login/home?tab=admin').pageId, null, 'another query is another address');
-  assert.equal(at('/login/card/222222').pageId, null, 'never by what the masked path of a scouted page looks like');
+  assert.equal(at('/login/card/222222').pageId, null, 'an address no page has');
 });
 
 test('signed in, a start page that redirected still answers for goto of the start address', () => {
@@ -92,15 +92,9 @@ test('signed in, a start page that redirected still answers for goto of the star
   assert.equal(rows[1].pageId, 'p1');
 });
 
-test('signed in, a click on a link makes the next screen known only for one match and an address that lost nothing to masking', () => {
+test('signed in, a click on a link makes the next screen known only for one match', () => {
   const next = (scout) => planRows({ ...loginSpec(), useCases: [{ id: 'uc', title: 'T', steps: [{ id: 'open', do: 'goto', value: '/login/home' }, { id: 'c', do: 'click', target: { css: 's4' } }, { id: 'h', do: 'hover', target: { role: 'link', name: 'Back' } }] }] }, scout);
-  assert.deepEqual(next(loginScout()).errors, [], 'control: an exact, uncut link to one scouted page moves there');
-  const cut = loginScout();
-  cut.pages[0].controls[3].hrefCut = true;
-  assert.match(messages(next(cut)), /not seen yet/, 'the stored address lost an id, a query or a hash');
-  const unknown = loginScout();
-  delete unknown.pages[0].controls[3].hrefCut;
-  assert.match(messages(next(unknown)), /not seen yet/, 'when it cannot be known it is unknown');
+  assert.deepEqual(next(loginScout()).errors, [], 'control: a link to one scouted page moves there');
   const twice = loginScout();
   twice.pages.push({ ...twice.pages[1], id: 'p3', fromEntry: undefined });
   assert.match(messages(next(twice)), /not seen yet/, 'two pages match');

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // node scripts/scout.mjs <demo.json> [--json]
-// Opens the demo site read-only and writes scout/scout.json (and, signed out, one picture per page) beside demo.json. It never
+// Opens the demo site read-only and writes scout/scout.json (and one picture per page) beside demo.json. It never
 // clicks, types or submits, and follows only links it classes as `look`. It prints the digest of each page, then the path of
-// scout.json. With a `session` in demo.json nothing a page holds is printed or kept: names are masked, there is no picture.
+// scout.json. With a `session` in demo.json it reads, prints and keeps exactly as without one.
 // --json prints one line { ok, out, pages, stepped, errors } and no digest; `stepped` is the frame-by-frame verdict line.
 // exit 0 ok, 1 the spec or the start page is not usable (nothing written), 2 usage, no saved session, or another headless browser is live
 //

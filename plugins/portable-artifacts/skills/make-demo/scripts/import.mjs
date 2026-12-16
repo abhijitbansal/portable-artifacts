@@ -9,7 +9,6 @@
 // It never overwrites a file and writes only inside that folder. A failure partway leaves the folder it made, says so, and the next run takes import-<n+1>/. --scenes prints times where the picture changes, to
 // help name ranges, and writes nothing. --compare writes compare.json beside film.json (a make-explainer spec: a timing sheet, the film, each range as
 // recorded) and prints the command that builds the page; it reads the import folder's own cuts.json (the list the import used) and takes the shot times from make-motion's --outline.
-// Nothing in a recording is masked, and every import says so.
 // exit 0 written, 1 refused (cut list, recording, subtitle, film or video errors, an ffmpeg failure, a folder git would track), 2 usage or a missing
 // make-motion or make-explainer
 //
@@ -27,7 +26,6 @@ import { exitInternal } from './lib/internal-error.mjs';
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = 'node scripts/import.mjs <cuts.json> [--json] | --scenes <recording> [--json] | <import-<n>/film.json> --compare <film.mp4> [--json]';
 const OPTIONS = { scenes: { type: 'boolean' }, compare: { type: 'string' }, json: { type: 'boolean' } };
-const MASK_LINE = 'nothing in a recording is masked: blur or cut private parts before import';
 const IMPORT_FOLDER = /^import-(\d+)$/;
 const OUTLINE_MAX_BYTES = 8 * 1024 * 1024;
 const OUTLINE_TIMEOUT_MS = 60_000;
@@ -132,7 +130,6 @@ function printImport(body, json) {
   say(`shots: ${body.shots}`);
   for (const note of body.notes) say(`note: ${note}`);
   say(`next: ${body.next}`);
-  say(body.warning);
   return undefined;
 }
 
@@ -156,7 +153,7 @@ async function importCuts(file, { json, makeScript, tools }) {
   writeNew(target, drafted.film);
   refuseUnlessValid(target, makeScript, Refused);
   const next = `node ${quoteArg(makeScript)} ${quoteArg(target)} --json`;
-  printImport({ file: target, folder: out, clips: made.clips.map(({ src, bytes }) => ({ src, bytes })), shots: drafted.film.shots.length, notes: [...wordNotes, ...drafted.notes], next, warning: MASK_LINE }, json);
+  printImport({ file: target, folder: out, clips: made.clips.map(({ src, bytes }) => ({ src, bytes })), shots: drafted.film.shots.length, notes: [...wordNotes, ...drafted.notes], next }, json);
 }
 
 // ---- scenes ---------------------------------------------------------------------------------------------------------------------------------------

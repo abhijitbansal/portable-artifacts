@@ -20,7 +20,6 @@ const motion = (rel) => import(pathToFileURL(path.join(siblingDir('make-motion')
 const { probeClip } = await motion('scripts/v2/clips.mjs');
 const { findFfmpeg, findFfprobe } = await motion('scripts/v2/render.mjs');
 const ffprobe = findFfprobe({ ffmpeg: await findFfmpeg() });
-const MASK_LINE = 'nothing in a recording is masked: blur or cut private parts before import';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-import-'));
 let seq = 0;
@@ -69,7 +68,7 @@ const listing = (dir) => fs.readdirSync(dir, { recursive: true }).sort();
 const importFolders = (dir) => fs.readdirSync(dir).filter((n) => /^import-\d+$/.test(n));
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 
-test('an import exits 0, writes import-1/ with clips, a still and a film make-motion accepts, and prints the notes and the masking line', T, async () => {
+test('an import exits 0, writes import-1/ with clips, a still and a film make-motion accepts, and prints the notes and no masking line', T, async () => {
   const { dir, file } = setup();
   const r = await run([file]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -79,7 +78,7 @@ test('an import exits 0, writes import-1/ with clips, a still and a film make-mo
   const film = JSON.parse(fs.readFileSync(path.join(out, 'film.json'), 'utf8'));
   assert.deepEqual(film.shots.map((s) => s.id), ['title', 'range-1-1', 'zoom-1', 'range-1-2', 'range-2-1', 'close']);
   assert.equal(film.shots[1].src, 'clip-1.mp4', 'a clip src is relative to the import folder');
-  assert.ok(r.stdout.includes(MASK_LINE), r.stdout);
+  assert.ok(!/masked/.test(r.stdout), r.stdout);
   assert.match(r.stdout, /clip-1\.mp4/);
   assert.match(r.stdout, /shots: 6/);
   assert.match(r.stdout, /note: .*sound breaks at 2\.5 s for the still/);
@@ -89,7 +88,7 @@ test('an import exits 0, writes import-1/ with clips, a still and a film make-mo
   assert.equal(JSON.parse(made.stdout.trim().split('\n').at(-1)).ok, true);
 });
 
-test('--json prints one JSON line with the folder, the film and the masking line', T, async () => {
+test('--json prints one JSON line with the folder and the film, and no warning', T, async () => {
   const { dir, file } = setup();
   const r = await run([file, '--json']);
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -99,7 +98,7 @@ test('--json prints one JSON line with the folder, the film and the masking line
   assert.equal(body.ok, true);
   assert.equal(body.file, path.join(fs.realpathSync(dir), 'import-1', 'film.json'));
   assert.equal(body.shots, 6);
-  assert.equal(body.warning, MASK_LINE);
+  assert.equal('warning' in body, false);
 });
 
 test('a second run writes import-2/ and leaves import-1/ byte for byte', T, async () => {

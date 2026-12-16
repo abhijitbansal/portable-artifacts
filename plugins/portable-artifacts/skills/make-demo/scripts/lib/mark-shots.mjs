@@ -1,6 +1,6 @@
-// The pictures of a signed-out click plan: scout's picture of each page with a numbered box on every control a row uses, written to
+// The pictures of a click plan: scout's picture of each page with a numbered box on every control a row uses, written to
 // click-plan/<page id>.jpg beside demo.json (under 1.4 MB; make-explainer takes 1.5). The drawing page has every request aborted and loads
-// the picture as a data URL, so nothing leaves the machine. A signed-in plan has no picture, and then no browser is started.
+// the picture as a data URL, so nothing leaves the machine. With nothing to draw, no browser is started.
 // A control below the 4,000 px cut of the picture has no box; its row says so (plan-page.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,7 +69,7 @@ function removeOld(folder) {
 
 /**
  * Write click-plan/<id>.jpg beside demo.json (`dir`) for every scouted page that has a picture and a row with a box. Returns a Map of
- * page id to the path of its picture relative to `dir`. Old click-plan/p*.jpg go first. Signed in, or nothing to draw: no browser.
+ * page id to the path of its picture relative to `dir`. Old click-plan/p*.jpg go first. Nothing to draw: no browser.
  * Another headless browser live is a UsageError (the machine wedges on many).
  */
 export async function markShots(scout, rows, dir, { launch = launchBrowser, live = liveBrowsers } = {}) {
@@ -77,7 +77,6 @@ export async function markShots(scout, rows, dir, { launch = launchBrowser, live
   checkOwnFolder(folder); // before anything is deleted in it
   removeOld(folder);
   const shown = new Map();
-  if (scout.session !== null) return shown;
   const todo = scout.pages.filter((p) => SCOUT_PICTURE.test(p.shot ?? '') && fs.existsSync(path.join(dir, p.shot)) && boxesOf(rows, p.id).length > 0);
   if (todo.length === 0) return shown;
   if (live().length > 0) throw new UsageError('another headless browser is running (pgrep -fl chrome-headless-shell); wait for it to end, then build again');

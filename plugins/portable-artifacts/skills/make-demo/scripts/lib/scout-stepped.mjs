@@ -4,14 +4,13 @@
 import { installStepper, StepTimeout } from './stepper.mjs';
 import { causeOfSettle } from './stepped-cause.mjs';
 import { openVisit, listRequests } from './visit.mjs';
-import { maskText } from './mask.mjs';
 
 const FPS = 30;
 const GOTO_MS = 30000;
 const COUNTERS = ['dialogs', 'popups', 'downloads', 'sockets', 'errors'];
 
-/** Why the stepped load failed. Signed in, only the kind of error: its message may hold what the page said. */
-export const failureReason = (error, signedIn) => (signedIn ? `stopped: ${error?.name ?? 'Error'}` : maskText(String(error?.message ?? error).split('\n')[0]));
+/** Why the stepped load failed: the first line of the error, as it was. */
+export const failureReason = (error) => String(error?.message ?? error).split('\n')[0];
 
 /**
  * The first page's entry with what the stepped load saw added: its requests (by method, origin and path, counts added), its refused
@@ -34,7 +33,7 @@ export function mergeSteppedSeen(entry, seen) {
  * stepped-cause.mjs; `ok` is true for `still` only), realTime is what the page still runs in real time (counts and flags), `quiet` is
  * what the settle was still waiting for ({ pendingRequests, timersDue }); both are null when the load failed. `seen` is what the page did in this load (see visit.mjs), or null when no visit was opened.
  */
-export async function steppedLoad(browser, { url, origins, viewport, state, signedIn }) {
+export async function steppedLoad(browser, { url, origins, viewport, state }) {
   let visit = null;
   try {
     visit = await openVisit(browser, { viewport, origins, state });
@@ -50,7 +49,7 @@ export async function steppedLoad(browser, { url, origins, viewport, state, sign
     return { stepped: { ok: cause === 'still', cause, reason, realTime, quiet }, seen: visit.seen };
   } catch (error) {
     const cause = error instanceof StepTimeout ? 'stuck' : 'error';
-    return { stepped: { ok: false, cause, reason: failureReason(error, signedIn), realTime: null, quiet: null }, seen: visit?.seen ?? null };
+    return { stepped: { ok: false, cause, reason: failureReason(error), realTime: null, quiet: null }, seen: visit?.seen ?? null };
   } finally {
     await visit?.context.close().catch(() => {});
   }

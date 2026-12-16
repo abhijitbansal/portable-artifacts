@@ -57,7 +57,7 @@ const randomPage = (load) => {
 const wallPage = '<!doctype html><meta charset="utf-8"><title>Just a moment...</title><h1>Verify you are human</h1><p>Checking your browser before access is granted.</p>';
 
 // A signed-in page. The seeds sit in the places a scout could leak them from: a button name, a heading, a link address, a field value,
-// a table cell and a JSON copy in a script. Only the button, the heading and the link are names or addresses a digest may list (masked).
+// a table cell and a JSON copy in a script. A signed-in scout reads and keeps the page as it is: names and addresses are listed whole.
 const loginHome = () => `<!doctype html><meta charset="utf-8"><title>Account</title><h1>Account</h1>
 <h2>Signed in as ${PRIVATE_SEEDS[0]}</h2>
 <dl><dt>Name</dt><dd>${PRIVATE_SEEDS[3]}</dd><dt>Email</dt><dd>${PRIVATE_SEEDS[0]}</dd><dt>Phone</dt><dd>${PRIVATE_SEEDS[1]}</dd>

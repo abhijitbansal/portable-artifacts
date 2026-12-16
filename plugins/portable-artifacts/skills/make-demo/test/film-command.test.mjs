@@ -76,7 +76,7 @@ test('a take of the approved plan: exit 0, film.json beside demo.json, the shots
   assert.match(r.stdout, /shots: 5/);
   assert.match(r.stdout, /walk uc-walk: 5 steps/);
   assert.ok(r.stdout.includes(`next: node ${MAKE} ${file} --json`), r.stdout);
-  assert.doesNotMatch(r.stdout, /notice:/, 'signed out: no notice');
+  assert.doesNotMatch(r.stdout, /notice:/, 'no notice');
   assert.match(r.stdout, /note: look "studio" is experimental/);
   const film = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'ch-walk', 'uc-walk', 'close']);
@@ -169,15 +169,15 @@ test('a demo.json whose brand changed after the take exits 1 and names the comma
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'film.json'), 'utf8')).shots[0].say, 'A new hook');
 });
 
-test('a signed-in take prints the notice; a missing take, a missing --take and a bad name are refused', T, async () => {
+test('a signed-in take prints no notice; a missing take, a missing --take and a bad name are refused', T, async () => {
   const dir = copyOf('signed');
   const takeFile = path.join(dir, 'take-1', 'take.json');
   fs.writeFileSync(takeFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(takeFile, 'utf8')), signedIn: true }));
   const signed = await run(FILM, [path.join(dir, 'demo.json'), '--take', 'take-1']);
   assert.equal(signed.code, 0, signed.stdout + signed.stderr);
-  assert.match(signed.stdout, /notice: this film plays a signed-in take: its sheets and MP4 are the user's to look at; do not open them or send them to an agent\./);
+  assert.doesNotMatch(signed.stdout, /notice:|do not open/);
   const json = await run(FILM, [path.join(dir, 'demo.json'), '--take', 'take-1', '--json', '--out', path.join(dir, 'again.json')]);
-  assert.match(JSON.parse(json.stdout).notice, /signed-in take/);
+  assert.equal('notice' in JSON.parse(json.stdout), false);
   const none = await run(FILM, [demo.file]);
   assert.equal(none.code, 2);
   assert.match(none.stderr, /--take/);
@@ -230,7 +230,7 @@ test('--promo --format 16:9 --out: a wide promo under a new name, accepted by ma
   assert.equal(walk.steps.length, 2);
   assert.ok(Array.isArray(body.notes));
   assert.equal(body.next, `node ${MAKE} ${out} --json`);
-  assert.equal(body.notice, null);
+  assert.equal('notice' in body, false);
   const ok = await outline(out);
   assert.equal(ok.code, 0, ok.stdout + ok.stderr);
 });
@@ -273,15 +273,15 @@ test('--uses naming an unknown use case or three use cases exits 1 with the ids 
   assert.ok(fs.existsSync(path.join(dir, 'promo.json')));
 });
 
-test('--promo on a signed-in take prints the notice, in the text and in --json', T, async () => {
+test('--promo on a signed-in take prints no notice, in the text or in --json', T, async () => {
   const dir = copyOf('promo-signed');
   const takeFile = path.join(dir, 'take-1', 'take.json');
   fs.writeFileSync(takeFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(takeFile, 'utf8')), signedIn: true }));
   const signed = await run(FILM, [path.join(dir, 'demo.json'), '--take', 'take-1', '--promo']);
   assert.equal(signed.code, 0, signed.stdout + signed.stderr);
-  assert.match(signed.stdout, /notice: this promo plays a signed-in take: its sheets and MP4 are the user's to look at; do not open them or send them to an agent\./);
+  assert.doesNotMatch(signed.stdout, /notice:|do not open/);
   const json = await run(FILM, [path.join(dir, 'demo.json'), '--take', 'take-1', '--promo', '--json', '--out', path.join(dir, 'again.json')]);
-  assert.match(JSON.parse(json.stdout).notice, /signed-in take/);
+  assert.equal('notice' in JSON.parse(json.stdout), false);
 });
 
 test('--promo: a frame that is a link out of the demo folder is written, and make-motion refuses that shot\'s src', T, async () => {
