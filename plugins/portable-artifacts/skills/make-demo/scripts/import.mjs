@@ -6,7 +6,7 @@
 // the recording (scripts/lib/recording-check.mjs) before anything is decoded, then writes a NEW import-<n>/ folder beside the cut list: each range re-encoded
 // as clip-<k>.mp4, a still per zoom in stills/, the checked cut list as cuts.json, and film.json (scripts/lib/recording-draft.mjs), which make-motion then
 // validates (make.mjs film.json --outline --json) so a film it would refuse is never handed on. --look names the film's look (one of the stills looks,
-// scripts/lib/schema.mjs) over the cut list's own `look`; cuts.json keeps the list as checked. A clip's `to` never passes the length the cut measured at.
+// scripts/lib/schema.mjs; a 9:16 recording takes the six TALL_LOOKS, not midnight or terminal) over the cut list's own `look`, which is then not checked; cuts.json keeps the list as checked. A clip's `to` never passes the length the cut measured at.
 // It never overwrites a file and writes only inside that folder. A failure partway leaves the folder it made, says so, and the next run takes import-<n+1>/. --scenes prints times where the picture changes, to
 // help name ranges, and writes nothing. --compare writes compare.json beside film.json (a make-explainer spec: a timing sheet, the film, each range as
 // recorded) and prints the command that builds the page; it reads the import folder's own cuts.json (the list the import used) and takes the shot times from make-motion's --outline.
@@ -139,7 +139,7 @@ function printImport(body, json) {
 async function importCuts(file, { json, makeScript, tools, look }) {
   const { Refused } = await import('./lib/demo-out.mjs');
   const { checkCuts } = await import('./lib/recording-check.mjs');
-  const checked = await checkCuts(file);
+  const checked = await checkCuts(file, { look });
   const { cues, notes: wordNotes } = await cuesOf(checked.wordsFile); // a bad subtitle file is refused before any folder is made
   const { n, out } = await makeImportFolder(checked.dir);
   writeNew(path.join(out, 'cuts.json'), checked.cuts); // --compare reads this copy, not a file beside the folder that anyone may have changed since
@@ -241,7 +241,7 @@ async function compare(filmArg, videoArg, { json, makeScript, buildScript }) {
   const film = readJson(filmFile, 'film', Refused);
   const cutsFile = path.join(dir, 'cuts.json');
   if (!fs.existsSync(cutsFile)) throw refuse('cuts', `${cutsFile} not found: the cut list is read from the import folder itself, where the import wrote it`);
-  const cuts = readCuts(cutsFile);
+  const cuts = readCuts(cutsFile, { checkLook: false }); // the import accepted this list, and --look may have won over its look
   const video = videoRef(dir, videoArg);
   const outline = outlineOf(makeScript, filmFile, Refused);
   const clips = cuts.ranges.map((range, i) => ({ src: `clip-${i + 1}.mp4`, from: range.from, to: range.to }));

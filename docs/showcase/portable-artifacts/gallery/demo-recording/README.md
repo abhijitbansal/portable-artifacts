@@ -12,7 +12,8 @@ they are.
 - `recording.mp4`: the recording. `recording.srt`: four cues, written for this fixture.
 - `cuts.json`: two ranges (0.5 to 4.5 s, and 5 to 9.5 s), one zoom on the Team plan, a closing card.
 - `film.json`, `video.mp4`, `poster.jpg`: the film `import.mjs` drafted, as rendered (19.6 s, 4.2 MiB, look `keynote`). Its clip
-  files (`clip-1.mp4`, `clip-2.mp4`) and stills are not committed; the clips are here under `compare.assets/`.
+  files (`clip-1.mp4`, `clip-2.mp4`) and stills are not committed; the page's own copies are here under `compare.assets/`: the two ranges
+  as recorded (`range-1-as-recorded-0-00-5-to-0-04-5.mp4`, `range-2-as-recorded-0-05-0-to-0-09-5.mp4`) and the film (`the-film.mp4`).
 - `compare.json`, `compare.html`, `compare.assets/`: the compare page, with the film and the two ranges as recorded.
 
 ## Commands

@@ -1,7 +1,7 @@
 // draft-supers.mjs: which look takes supers on which kind, the hold rule, the hook and the chapter chip. Pure: no file, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { takesSupers, holdSeconds, hookSuper, chapterChip, noSupersNote, keptCards, fitsSuper, walkSupers, SUPER_MAX } from '../scripts/lib/draft-supers.mjs';
+import { takesSupers, holdSeconds, hookSuper, chapterChip, noSupersNote, keptCards, fitsSuper, walkSupers, overLengthNote, writtenSupersNotes, SUPER_MAX } from '../scripts/lib/draft-supers.mjs';
 
 test('the walk takes supers in studio, midnight, terminal and spark; screen and media in the stills looks and those three; pop, marker and unknown looks in none', () => {
   for (const look of ['studio', 'midnight', 'terminal', 'spark']) assert.equal(takesSupers(look, 'walk'), true, `walk ${look}`);
@@ -43,9 +43,23 @@ test('the 42-character cap is make-motion\'s text.length: an astral character co
   assert.equal(hookSuper(smile.repeat(22)), undefined);
   const chip = chapterChip(1, 2, { id: 'a', title: `Find ${smile.repeat(30)}` });
   assert.ok(chip.length <= SUPER_MAX, `${chip.length} units: ${chip}`);
-  const { wants, notes } = walkSupers({ steps: [{ id: 's' }], drawn: new Set(['s']), lines: { s: { super: smile.repeat(22) } } });
+  const { wants, notes, tooLong } = walkSupers({ steps: [{ id: 's' }], drawn: new Set(['s']), lines: { s: { super: smile.repeat(22) } } });
   assert.deepEqual(wants, []);
-  assert.ok(notes.some((n) => /step s super left out: over 42 characters/.test(n)), notes.join('|'));
+  assert.equal(tooLong, 1, 'counted, for the one note a draft prints');
+  assert.deepEqual(notes, [], 'no note of its own');
+});
+
+test('overLengthNote counts the written supers a draft leaves out for their length, in one line', () => {
+  assert.equal(overLengthNote(1), '1 written super is over 42 characters and is left out: shorten it');
+  assert.equal(overLengthNote(3), '3 written supers are over 42 characters and are left out: shorten them');
+});
+
+test('writtenSupersNotes: one note a draft, for the look when it takes none, else for the length; none when everything shows', () => {
+  const smile = String.fromCodePoint(0x1f600);
+  assert.deepEqual(writtenSupersNotes([], { look: 'x', takes: false }), []);
+  assert.deepEqual(writtenSupersNotes(['A', 'B'], { look: 'pop', takes: false }), ['look "pop" takes no supers: 2 written supers are left out; use --look studio to show them']);
+  assert.deepEqual(writtenSupersNotes(['A', 'x'.repeat(43), smile.repeat(22)], { look: 'keynote', takes: true }), ['2 written supers are over 42 characters and are left out: shorten them']);
+  assert.deepEqual(writtenSupersNotes(['A', smile.repeat(21)], { look: 'keynote', takes: true }), []);
 });
 
 test('keptCards: a hook that fits as a super, or a fact with a step on screen that fits; no card of any other kind', () => {

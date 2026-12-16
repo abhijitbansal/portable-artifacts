@@ -115,7 +115,7 @@ It refuses, with the path and the cause:
 - A take step the plan does not have, a fact whose `from` is an address scout did not read, a `take.json` that is a link out of
   the demo folder or over 8 MiB, and an `--out` that exists, is not `.json` or sits outside the demo folder.
 
-Notes are not refusals: a use case left out (no finished step), a use case skipped (the row it was skipped from and why), a take that stopped (the row it stopped at), no ending, a super left out (the cap of 8, a taken place), and `<n>% of the film has no product on screen; aim for a tenth` when
+Notes are not refusals: a use case left out (no finished step), a use case skipped (the row it was skipped from and why), a take that stopped (the row it stopped at), no ending, a super left out (the cap of 8, a taken place, or `<n> written supers are over 42 characters and are left out: shorten them`, one note a draft with the count), and `<n>% of the film has no product on screen; aim for a tenth` when
 more than a tenth of the estimated seconds sit in shots that are not a walk, a screen or a clip (cards and numbers; the closing card is not counted, it stays whatever you do): move
 the words onto steps as supers. A film from a take that stopped plays the steps that finished.
 

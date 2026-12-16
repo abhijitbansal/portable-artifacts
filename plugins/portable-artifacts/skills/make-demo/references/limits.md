@@ -79,7 +79,10 @@ read it before you rely on a `look` label.
 - Nothing is masked. If a site writes a session id into its own links or text (`;jsessionid=`, `?token=`), it appears in
   `scout.json`, the digest and the plan page. Do not share those for such a site.
 - A scout made by a release before 2.8.0, signed in or out, is refused for a new plan or take ("this scout was made by an older
-  release"): run scout again. A film, guide or promo of an existing take still works.
+  release"): run scout again. A film, guide or promo of an existing take still works only when its demo had no `mask` (an empty one counts as none) and was not
+  signed in. A demo that had a non-empty `mask` must scout, plan and take again (removing `mask` changes the plan, so the old take is refused as
+  another plan). So should a signed-in demo: its older scout held covered names and addresses that the plan now reads as they are, so
+  the old take may be refused as another plan.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
 - `from-chrome` that finds no cookie and no localStorage of the origins, or a `login` window closed with no cookie, storage
   or IndexedDB of them, saves nothing and exits 1, leaving a session of that name as it was. A signed-out browser with only a
@@ -281,7 +284,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   or a 16:9 one with a named `keynote` or `desk`, is stills. At 9:16 a `studio` look falls back to keynote, with a note.
 - **The studio promo plays at most 2 steps of each use case,** from one use case (two with `--uses`), with a spot on the last `hover`, `show`, `type`
   or `select` step of its 2-step excerpt (none when the excerpt has none). The hook is a `lower` super on the first walk's first step (a
-  statement card only when over 42 characters) and, with two use cases, each walk has a chapter chip. What it leaves out is
+  statement card only when over 42 characters) and, with two use cases, each walk has a chapter chip; the written supers of the steps it
+  keeps are placed as the film places them (one over 42 characters is left out, with one counted note). What it leaves out is
   named in the notes. With one use case it is the `teaser` tier, 20 to 30 s (two use cases: the brief's length, else no tier): the command prints the target and an estimate, and checks nothing. It speaks page text (control names, typed values), and captions show it.
 - **A studio promo has no recap board, no part and no 26 px note.** It plays the real page, and the camera chooses the closeness.
 - **Stills, not live action.** In the stills form, one `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded

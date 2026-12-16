@@ -477,6 +477,14 @@ test('brief.lines: keys are step ids of any use case; say up to 200 and super up
   failsAt(withBrief({ lines: { 'open-home': { say: '' } } }), 'brief.lines.open-home.say');
 });
 
+test('brief.lines: a super is counted as make-motion counts it, in UTF-16 units: an astral character is two', () => {
+  const smile = String.fromCodePoint(0x1f600);
+  const super_ = (text) => problemsAt(withBrief({ lines: { 'open-home': { super: text } } }), 'brief.lines.open-home.super');
+  assert.deepEqual(super_(smile.repeat(21)), [], '42 units');
+  assert.equal(super_(smile.repeat(22)).length, 1, '22 characters but 44 units: make-motion would refuse it');
+  assert.match(super_(smile.repeat(22))[0], /44 characters.*at most 42/);
+});
+
 test('brief.lines: a say holds one sentence by make-motion\'s rule; none is fine (the drafter adds the full stop)', () => {
   const at = 'brief.lines.open-home.say';
   const say = (text) => problemsAt(withBrief({ lines: { 'open-home': { say: text } } }), at);

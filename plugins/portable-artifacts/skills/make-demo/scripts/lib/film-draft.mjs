@@ -10,7 +10,7 @@ import { FILM_LOOK, FILM_LOOKS, isStudioFamily, lookNote, recommendedLook } from
 import { Refused } from './demo-out.mjs';
 import { planProblems, skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
-import { HOOK_NOTE, chapterChip, hookSuper, keptCards, leftOutSupersNote, limitSupers, noSupersNote, placeFacts, takesSupers, walkSupers } from './draft-supers.mjs';
+import { HOOK_NOTE, chapterChip, hookSuper, keptCards, leftOutSupersNote, limitSupers, noSupersNote, overLengthNote, placeFacts, takesSupers, walkSupers } from './draft-supers.mjs';
 
 const TITLE_MAX = 40;
 const LABEL_MAX = 40;
@@ -54,7 +54,7 @@ function openingShots(opening, { hookCard, keep }) {
 
 // make-motion's drawn-box rule (engine/kinds/walk-time.mjs hasDrawnBox): it refuses a lift or a spot on a step whose box has no area or lies wholly off the
 // viewport. take-act records the box before any scroll, so a step below the fold has one outside the viewport.
-const isDrawn = (box, viewport) => box !== null && box.width > 0 && box.height > 0
+export const isDrawn = (box, viewport) => box !== null && box.width > 0 && box.height > 0
   && box.x + box.width > 0 && box.x < viewport.width && box.y + box.height > 0 && box.y < viewport.height;
 
 // The last finished step of the use case that has a drawn box and shows a card, a field or a panel; else none.
@@ -133,6 +133,7 @@ function walkShots({ spec, rows, take }, { hasOpening, isStudio, onProduct, hook
   const shots = [];
   const held = [];
   const placeholders = []; // { shot: index in `shots`, sentence }: draftFilm moves the index past the opening
+  let tooLong = 0; // written supers over 42 characters, left out: the draft prints one note for them
   for (const useCase of spec.useCases) {
     const steps = stepsOf(useCase);
     if (steps.length === 0) left.push(`use case ${useCase.id} left out: the take finished none of its steps`);
@@ -146,15 +147,16 @@ function walkShots({ spec, rows, take }, { hasOpening, isStudio, onProduct, hook
       placeholders.push(...placeholderSentences(chunk.lines, chunk.written).map((sentence) => ({ shot: shots.length, sentence })));
       if (onProduct) {
         const chip = first && played.length > 1 ? chapterChip(played.indexOf(useCase) + 1, played.length, useCase) : undefined;
-        const { wants, notes: dropped } = walkSupers({ steps: chunk.steps, drawn, lines: spec.brief?.lines, chip, hook: shots.length === 0 ? hook : undefined });
+        const { wants, notes: dropped, tooLong: long } = walkSupers({ steps: chunk.steps, drawn, lines: spec.brief?.lines, chip, hook: shots.length === 0 ? hook : undefined });
         held.push({ id, steps: chunk.steps.map((s) => s.id), wants });
         notes.push(...dropped);
+        tooLong += long;
       }
       shots.push(make({ id, useCase, steps: chunk.steps, lines: chunk.lines, src, viewport: take.viewport }));
     }
   }
   if (!isStudio && shots.length > 0 && hasOpening) shots[0] = { ...shots[0], cut: HARD };
-  return { shots, left, placeholders, held, notes };
+  return { shots, left, placeholders, held, notes, tooLong };
 }
 
 // The studio walk's words: the facts that ride on a step join `held`, then each shot gets its supers, in step order and at most 8.
@@ -202,6 +204,7 @@ export function draftFilm({ spec, rows, scout, take }, { look: asked } = {}) {
   if (!onProduct && keptCards(spec, drawn)) notes.push(noSupersNote(look));
   const leftOut = onProduct ? 0 : take.steps.filter((s) => superOf(s, { lines: spec.brief?.lines }) !== undefined).length;
   if (leftOut > 0) notes.push(leftOutSupersNote(look, leftOut));
+  if (walked.tooLong > 0) notes.push(overLengthNote(walked.tooLong));
   if (look !== wanted) notes.push(`look "${wanted}" draws no walk: the film uses ${FILM_LOOK}`);
   const note = lookNote(look);
   if (note !== null) notes.push(note);

@@ -151,8 +151,8 @@ wants: a 9:16 stills promo, or a 16:9 cut, which is the `teaser` film.
 
 ## Looks
 
-Film looks (they draw the walk): `studio`, `keynote`, `desk`, `midnight`, `terminal`, `spark`. A recording takes `keynote`,
-`desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` and `spark`; a 16:9 promo takes all nine looks and a 9:16 stills promo six (`keynote`, `desk`, `cosmos`, `ledger`, `poster`, `spark`).
+Film looks (they draw the walk): `studio`, `keynote`, `desk`, `midnight`, `terminal`, `spark`. A 16:9 recording takes `keynote`,
+`desk`, `cosmos`, `ledger`, `poster`, `midnight`, `terminal` and `spark`; a 16:9 promo takes all nine looks; a 9:16 stills promo and a 9:16 recording take six (`keynote`, `desk`, `cosmos`, `ledger`, `poster`, `spark`).
 Recommend by audience: `end-user` and `buyer` `studio`, `executive` `midnight`, `developer`
 `terminal`, `social` `spark` (a 9:16 promo: only `social` `spark`). `midnight`, `terminal` and `spark` are experimental; the user may name any look with `--look <name>` on `film.mjs` (or `import.mjs` for a recording), which wins over `demo.json`'s `look`, which wins over the audience's. `studio` is the default.
 

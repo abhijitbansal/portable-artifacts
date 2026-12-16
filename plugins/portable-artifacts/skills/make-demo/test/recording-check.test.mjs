@@ -8,7 +8,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { siblingDir } from '../scripts/lib/siblings.mjs';
 import { checkCuts, readCuts, RECORDING_MAX_BYTES, RECORDING_MAX_SECONDS, RANGES_MAX_SECONDS } from '../scripts/lib/recording-check.mjs';
-import { STILLS_LOOKS } from '../scripts/lib/schema.mjs';
+import { STILLS_LOOKS, TALL_LOOKS } from '../scripts/lib/schema.mjs';
 import { Refused } from '../scripts/lib/demo-out.mjs';
 import { makeClip } from './helpers/make-clip.mjs';
 
@@ -202,6 +202,31 @@ test('a cut list look outside the recording looks is refused when the list is re
     assert.ok(errors[0].message.length < 300, 'a hostile name is not echoed whole');
   }
   for (const look of STILLS_LOOKS) assert.equal(readCuts(cutsFor({ look }, { clip: null })).look, look, look);
+});
+
+test('--look wins over the cut list: a bad cuts.look is no refusal when a valid look is given, and is one when none is', async () => {
+  const bad = cutsFor({ look: 'studio' });
+  assert.deepEqual(paths(await refusal(bad)), ['look']);
+  assert.deepEqual(paths(await refusal(bad, {})), ['look']);
+  const got = await checkCuts(bad, { look: 'keynote' });
+  assert.equal(got.cuts.look, 'studio', 'cuts.json keeps the list as checked');
+  assert.equal(readCuts(bad, { checkLook: false }).look, 'studio');
+});
+
+test('a 9:16 recording takes the six tall looks: midnight and terminal are refused naming them, from the cut list or --look, and --look wins', async () => {
+  const six = TALL_LOOKS.join(', ');
+  for (const look of ['midnight', 'terminal']) {
+    for (const [overrides, opts] of [[{ look }, undefined], [{ look, format: '9:16' }, undefined], [{}, { look }], [{ look: 'keynote' }, { look }]]) {
+      const errors = await refusal(cutsFor(overrides, { clip: clips.turned }), opts);
+      assert.deepEqual(paths(errors), ['look'], `${look} ${JSON.stringify(overrides)} ${JSON.stringify(opts)}`);
+      assert.ok(errors[0].message.includes(six), errors[0].message);
+      assert.ok(errors[0].message.includes('9:16'), errors[0].message);
+      assert.ok(!errors[0].message.includes('midnight, terminal'), 'the list does not offer the two looks it refuses');
+    }
+    await checkCuts(cutsFor({ look }), {}); // a wide recording keeps them
+    await checkCuts(cutsFor({ look }, { clip: clips.turned }), { look: 'keynote' }); // --look wins over a cut list look this format refuses
+  }
+  for (const look of TALL_LOOKS) await checkCuts(cutsFor({ look }, { clip: clips.turned }));
 });
 
 test('a words file must be a .srt or .vtt and at most 1 MiB', async () => {

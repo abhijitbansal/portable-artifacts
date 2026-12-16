@@ -202,7 +202,14 @@ function checkBrief(errors, spec, stepIds) {
     const at = `brief.lines.${agentText(key, { max: ECHO_MAX })}`;
     if (!stepIds.has(key)) errors.push({ path: at, message: `no step ${echo(key)}` });
     if (line.say !== undefined) checkSay(errors, line.say, `${at}.say`);
+    if (line.super !== undefined) checkSuper(errors, line.super, `${at}.super`);
   }
+}
+
+// make-motion counts a super's text as `text.length` (UTF-16 units: engine/kinds/supers.mjs TEXT_MAX) and ajv's maxLength counts characters, so an
+// astral character (an emoji) is one to the schema and two to make-motion: the same cap is checked again here in make-motion's unit.
+function checkSuper(errors, text, at) {
+  if (text.trim().length > LIMITS.briefSuper) errors.push({ path: at, message: `is ${text.trim().length} characters as make-motion counts them (an emoji is two); at most ${LIMITS.briefSuper}: shorten it` });
 }
 
 // A written `say` is make-motion narration markup, and a walk shot speaks one sentence per step: it holds one sentence as make-motion counts them (none

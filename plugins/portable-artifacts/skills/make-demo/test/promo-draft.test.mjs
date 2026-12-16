@@ -520,6 +520,55 @@ test('a studio promo of written lines has no placeholders; a trailing ellipsis g
   assert.equal(sentences(a.say), a.steps.length);
 });
 
+// ---- a written super is never dropped silently in a promo ----
+
+const OVER = 'x'.repeat(43);
+const overNotes = ({ notes }) => notes.filter((n) => /over 42 characters and (is|are) left out/.test(n));
+
+test('a studio promo places the written supers of the steps it keeps as the film does: beside a boxed step, after the hook and the chip', () => {
+  const { film, notes } = promo(withLines({ card: { super: 'Pick one' }, buy: { super: 'One click' }, field: { super: 'Type a name' } }), {}, WIDE_TWO);
+  const [a, b] = walksOf(film);
+  assert.deepEqual(a.supers, [
+    { text: 'Buying is quick.', step: 'card', place: 'lower' },
+    { text: '1 of 2 · Buy a thing', step: 'card', place: 'chip' },
+    { text: 'Pick one', step: 'card', place: 'beside' },
+    { text: 'One click', step: 'buy', place: 'beside' },
+  ]);
+  assert.deepEqual(b.supers, [{ text: '2 of 2 · Check the cart', step: 'field', place: 'chip' }, { text: 'Type a name', step: 'field', place: 'beside' }]);
+  assert.deepEqual(overNotes({ notes }), []);
+});
+
+test('a studio promo leaves out a written super over 42 characters (counted in UTF-16 units) with one counted note', () => {
+  const smile = String.fromCodePoint(0x1f600);
+  const { film, notes } = promo(withLines({ card: { super: OVER }, buy: { super: smile.repeat(22) }, field: { super: 'Fits' } }), {}, WIDE_TWO);
+  assert.deepEqual(overNotes({ notes }), ['2 written supers are over 42 characters and are left out: shorten them']);
+  assert.equal(JSON.stringify(film).includes('xxxx'), false);
+  assert.equal(walksOf(film)[1].supers.some((s) => s.text === 'Fits'), true);
+});
+
+test('a studio promo does not count a written super of a step its excerpt leaves out', () => {
+  const { spec, rows, steps } = many(8);
+  const wrote = { ...spec, brief: { lines: { s5: { super: OVER }, s6: { super: 'Never shown' } } } };
+  const { film, notes } = promo(wrote, { steps }, WIDE, rows);
+  assert.deepEqual(walksOf(film)[0].steps.map((s) => s.id), ['s0', 's1']);
+  assert.deepEqual(overNotes({ notes }), []);
+  assert.equal(JSON.stringify(film).includes('Never shown'), false);
+});
+
+test('a stills promo counts the written supers over 42 characters of the steps it shows: one note, the screen keeps the rest; a step the cap leaves out is not counted', () => {
+  const { film, notes } = promo(withLines({ card: { super: OVER }, buy: { super: 'One click' } }));
+  assert.deepEqual(overNotes({ notes }), ['1 written super is over 42 characters and is left out: shorten it']);
+  const [first, second] = screens(film);
+  assert.deepEqual(first.supers, [{ text: 'Buying is quick.', place: 'lower' }]);
+  assert.deepEqual(second.supers, [{ text: 'One click', place: 'lower' }]);
+  const { spec, rows, steps } = many(8);
+  const capped = promo({ ...spec, brief: { lines: { s6: { super: OVER } } } }, { steps }, {}, rows);
+  assert.deepEqual(overNotes(capped), [], 's6 is past the 4-step cap');
+  const smile = String.fromCodePoint(0x1f600);
+  assert.deepEqual(overNotes(promo(withLines({ card: { super: smile.repeat(22) } }))), ['1 written super is over 42 characters and is left out: shorten it']);
+  assert.deepEqual(overNotes(promo(withLines({ card: { super: smile.repeat(21) } }))), [], '42 units fit');
+});
+
 test('every screen of a stills promo speaks its step: the written say, else the placeholder; the recap has none', () => {
   const { film } = promo(withLines({ card: { say: 'Find any order in a second.' } }));
   assert.deepEqual(screens(film).map((s) => s.say), ['Find any order in a second.', 'Click Name buy.']);

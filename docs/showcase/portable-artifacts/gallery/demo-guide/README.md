@@ -13,10 +13,11 @@ in the `studio` look, which is experimental.
 
 ## Commands
 
-Run after `demo-walkthrough` is rendered (same `<demo>`), with `SOURCE_DATE_EPOCH=1795996800` set:
+Run after `demo-walkthrough` is rendered (same `<demo>`), with its video in `<demo>` as `film.mp4` (the name `guide.json` records), and
+`SOURCE_DATE_EPOCH=1795996800` set:
 
 ```
-node <skill>/scripts/guide.mjs <demo>/demo.json --take take-1 --video <demo>/walk.mp4
+node <skill>/scripts/guide.mjs <demo>/demo.json --take take-1 --video <demo>/film.mp4
 node <me>/scripts/build.mjs <demo>/guide.json --out <demo>/guide-site/index.html
 node <skill>/scripts/check.mjs <demo>/guide-site/index.html --shots <demo>/shots
 ```

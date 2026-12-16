@@ -34,7 +34,8 @@ export function clipFit(probe, format) {
   return Math.abs(probe.width / probe.height / FILM_ASPECT[format] - 1) <= FIT_ASPECT_TOLERANCE ? 'bleed' : 'cutout';
 }
 
-const formatOf = (cuts, probe) => cuts.format ?? (probe.width > probe.height ? '16:9' : '9:16');
+/** The film's format: the cut list's, else the recording's shape. */
+export const formatOf = (cuts, probe) => cuts.format ?? (probe.width > probe.height ? '16:9' : '9:16');
 
 function regionOf(box, probe, format) {
   const k = ZOOM_VIEW_WIDTH / probe.width;

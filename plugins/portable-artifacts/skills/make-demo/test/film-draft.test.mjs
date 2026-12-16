@@ -573,6 +573,17 @@ test('a written super in a look with no supers on a walk is never silent: one no
   assert.deepEqual(unfinished, [], 'a step the take did not finish plays nowhere');
 });
 
+test('a written super over 42 characters on a walk is never silent: one note a draft with the count, not one a step; an unfinished step is not counted', () => {
+  const long = 'x'.repeat(43);
+  const overNotes = (lines, over = {}) => draft(withLines(lines, STUDIO_FULL), over).notes.filter((n) => /over 42 characters and (is|are) left out/.test(n));
+  assert.deepEqual(overNotes({ card: { super: long } }), ['1 written super is over 42 characters and is left out: shorten it']);
+  assert.deepEqual(overNotes({ card: { super: long }, buy: { super: long }, field: { super: 'Fits' } }), ['2 written supers are over 42 characters and are left out: shorten them']);
+  assert.deepEqual(overNotes({ card: { super: 'Fits' } }), [], 'none too long: no note');
+  assert.deepEqual(overNotes({ card: { super: long } }, { steps: STEPS.filter((s) => s.id !== 'card') }), [], 'a step the take did not finish plays nowhere');
+  const { notes } = draft(withLines({ card: { super: long } }, STUDIO_FULL));
+  assert.equal(notes.some((n) => /step card super left out/.test(n)), false, 'the count replaces the per-step line');
+});
+
 test('the no-supers note is printed only for a card the draft kept that a look with supers would have placed: a hook that fits, or a fact on a step on screen', () => {
   const twoUseCases = { ending: { ask: 'Try it today' } }; // two use cases, no opening: no card was kept
   const longHook = 'This hook is far too long to ride a walk as a super';

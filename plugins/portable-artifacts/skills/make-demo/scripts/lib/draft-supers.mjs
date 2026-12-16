@@ -25,6 +25,20 @@ export const HOOK_NOTE = `hook is over ${SUPER_MAX} characters: it stays a card`
 /** The note for written supers a look with no supers cannot show (they have no card to fall back to); `n` is how many. */
 export const leftOutSupersNote = (look, n) => `look "${look}" takes no supers: ${n === 1 ? '1 written super is' : `${n} written supers are`} left out; use --look studio to show them`;
 
+/** The note for written supers over the length make-motion takes (they have no card to fall back to); `n` is how many. */
+export const overLengthNote = (n) => `${n === 1 ? '1 written super is' : `${n} written supers are`} over ${SUPER_MAX} characters and ${n === 1 ? 'is' : 'are'} left out: shorten ${n === 1 ? 'it' : 'them'}`;
+
+/**
+ * The one note a draft prints for the written supers it shows nowhere: `texts` are those of the steps the draft shows. A look that takes none leaves them
+ * all out (`takes` false); else the ones over 42 characters are. [] when nothing is left out.
+ */
+export function writtenSupersNotes(texts, { look, takes }) {
+  if (texts.length === 0) return [];
+  if (!takes) return [leftOutSupersNote(look, texts.length)];
+  const tooLong = texts.filter((text) => !fitsSuper(text)).length;
+  return tooLong === 0 ? [] : [overLengthNote(tooLong)];
+}
+
 /** How long make-motion shows a super of this text, in seconds. */
 export const holdSeconds = (text) => Math.max(HOLD_MIN, text.length / CHARS_PER_SECOND + HOLD_PAD);
 
@@ -78,11 +92,13 @@ export function titleOnMedia(shot, { text, place }) {
 /**
  * The supers wanted on one walk shot, before the cap: the hook (lower) and the chapter chip on its first step, then each step's written super,
  * beside its box, or lower when the step has none (`drawn` is the set of step ids with a box on screen). One super a step and place: a later
- * one that would share them is left out, with a note. -> { wants: [{ text, step, place }], notes }.
+ * one that would share them is left out, with a note. A written super over 42 characters is left out and counted in `tooLong` (the draft prints one note
+ * for them all, `overLengthNote`). -> { wants: [{ text, step, place }], notes, tooLong }.
  */
 export function walkSupers({ steps, drawn, lines, chip, hook }) {
   const wants = [];
   const notes = [];
+  let tooLong = 0;
   const add = (text, step, place) => {
     if (wants.some((w) => w.step === step && w.place === place)) return false;
     wants.push({ text, step, place });
@@ -94,10 +110,10 @@ export function walkSupers({ steps, drawn, lines, chip, hook }) {
     const text = superOf(step, { lines });
     const place = drawn.has(step.id) ? 'beside' : 'lower';
     if (text === undefined) continue;
-    if (!fitsSuper(text)) notes.push(`step ${step.id} super left out: over ${SUPER_MAX} characters`);
+    if (!fitsSuper(text)) tooLong += 1;
     else if (!add(text, step.id, place)) notes.push(`step ${step.id} super left out: its ${place} place is taken`);
   }
-  return { wants, notes };
+  return { wants, notes, tooLong };
 }
 
 /**

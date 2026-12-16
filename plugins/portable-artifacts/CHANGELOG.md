@@ -21,7 +21,10 @@ experimental looks, `midnight`, `terminal` and `spark`.
   the whole demo folder; the session file is never opened; no step types into a password field; and a wall still stops a run. A site that
   writes a session id into its own links or text will show it in `scout.json`, the digest and the plan page, so do not share those.
 - **make-demo: migration.** Remove `mask` from a `demo.json`. A `scout.json` made by an older release is refused for a new plan or take
-  with `this scout was made by an older release: run scout again`. Films, guides and promos of a take you already have still work.
+  with `this scout was made by an older release: run scout again`. Films, guides and promos of a take you already have still work only
+  when its demo had no `mask` (an empty one counts as none) and was not signed in. A demo that had a non-empty `mask` must scout, plan and take again, because removing `mask`
+  changes the plan and the old take is then refused as another plan. A signed-in demo should do the same: its older scout was built from
+  covered names and addresses, which the plan now reads as they are, so the old take may be refused as another plan too.
 - **make-demo: the intake always settles the audience and proposes a length.** It asks in two rounds: who watches, where it plays and the
   action after, before scout; then the stories, a length and a look, after scout. The length is `teaser`, `standard`, `tour` or a number
   of seconds. The answers go in `brief` in `demo.json`.
@@ -43,15 +46,19 @@ experimental looks, `midnight`, `terminal` and `spark`.
 - **make-demo: the drafts put the words over the product.** In studio the hook, the chapter chip, the opening's facts that have a step
   and a step's written `super` are supers on the walk; a card stays only where a super cannot fit. A film whose cards fill over a tenth of
   its time, the closing card not counted, gets the note `<n>% of the film has no product on screen; aim for a tenth`. A hook or a fact
-  placed as a super is shown, not spoken.
+  placed as a super is shown, not spoken. A written `super` is never dropped without a word, in a film or a promo: the 16:9 studio promo
+  places those of its steps as the film does, and a draft that leaves some out (a look that takes none, or `<n> written supers are over
+  42 characters and are left out: shorten them`) prints one note with the count. A super's length is counted as make-motion counts it,
+  in UTF-16 units, so an emoji is two; `validate.mjs` refuses one that is over.
 - **make-demo: `--look` and three new looks.** `film.mjs --look <name>` and `import.mjs --look <name>` pick the look. A film takes
-  `studio`, `keynote`, `desk`, `midnight`, `terminal` or `spark`; a recording takes `keynote`, `desk`, `cosmos`, `ledger`, `poster`,
-  `midnight`, `terminal` or `spark`; a 16:9 promo takes any of the nine; a 9:16 stills promo takes six (`keynote`, `desk`, `cosmos`,
-  `ledger`, `poster`, `spark`), because `midnight` and `terminal` have not been drawn tall. With no `--look`, the brief's audience picks
+  `studio`, `keynote`, `desk`, `midnight`, `terminal` or `spark`; a 16:9 recording takes `keynote`, `desk`, `cosmos`, `ledger`, `poster`,
+  `midnight`, `terminal` or `spark`; a 16:9 promo takes any of the nine; a 9:16 stills promo and a 9:16 recording take six (`keynote`,
+  `desk`, `cosmos`, `ledger`, `poster`, `spark`), because `midnight` and `terminal` have not been drawn tall (a recording is 9:16 when
+  it is a portrait one or the cut list says so; `import.mjs` refuses either look there, naming the six). With no `--look`, the brief's audience picks
   one: `executive` `midnight`, `developer` `terminal`, `social` `spark`, and `end-user` or `buyer` the default (a 9:16 promo takes only
   the `social` suggestion, and `executive` and `developer` keep `keynote`). `midnight`, `terminal` and `spark` are experimental and the
   draft says so in a note, `look "<name>" is experimental: pass --look keynote for a listed look`. `studio` stays experimental. A cut
-  list's `look` is checked against the recording's looks when the list is read.
+  list's `look` is checked against the recording's looks when the list is read, unless `--look` is given: that wins over it.
 
 ### Docs
 

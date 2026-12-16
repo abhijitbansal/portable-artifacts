@@ -320,6 +320,38 @@ test('--look draws the film in that look, over the cut list\'s own, and make-mot
   assert.equal(JSON.parse(fs.readFileSync(path.join(plain.dir, 'import-1', 'film.json'), 'utf8')).look, 'keynote', 'no flag, no cut-list look: keynote as before');
 });
 
+test('--look wins over a bad cuts.look: the import is written and --compare of it still reads the list', T, async () => {
+  const { dir, file } = setup({ look: 'studio' });
+  assert.equal((await run([file])).code, 1, 'no --look: the bad look is refused');
+  assert.deepEqual(importFolders(dir), []);
+  const r = await run([file, '--look', 'keynote']);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const out = path.join(dir, 'import-1');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'film.json'), 'utf8')).look, 'keynote');
+  fs.copyFileSync(plain, path.join(out, 'film.mp4'));
+  const c = await run([path.join(out, 'film.json'), '--compare', path.join(out, 'film.mp4')]);
+  assert.equal(c.code, 0, c.stdout + c.stderr);
+});
+
+test('a 9:16 recording takes the six tall looks: midnight and terminal exit 1 naming the six, before any clip is encoded; --look wins over the cut list', T, async () => {
+  const tall = await makeClip(path.join(root, 'made'), { name: 'tall.mp4', seconds: 12, rotate: 90 });
+  const tallLooks = 'keynote, desk, cosmos, ledger, poster, spark';
+  for (const look of ['midnight', 'terminal']) {
+    const fromList = setup({ look }, { clip: tall });
+    const a = await run([fromList.file]);
+    assert.equal(a.code, 1, a.stdout + a.stderr);
+    assert.ok(a.stdout.includes(`use ${tallLooks}`), a.stdout);
+    assert.deepEqual(importFolders(fromList.dir), [], 'nothing was encoded');
+    const fromFlag = setup({}, { clip: tall });
+    const b = await run([fromFlag.file, '--look', look]);
+    assert.equal(b.code, 1, b.stdout + b.stderr);
+    assert.ok(b.stdout.includes(`use ${tallLooks}`), b.stdout);
+    assert.deepEqual(importFolders(fromFlag.dir), []);
+    const wins = setup({ look }, { clip: tall });
+    assert.equal((await run([wins.file, '--look', 'spark'])).code, 0, '--look spark wins');
+  }
+});
+
 test('--look with a name outside the stills looks exits 2 before any folder is made', T, async () => {
   const { dir, file } = setup();
   const r = await run([file, '--look', 'studio']);
