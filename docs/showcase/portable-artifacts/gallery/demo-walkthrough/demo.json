@@ -1,10 +1,10 @@
 {
   "version": 1,
   "source": {
-    "url": "http://127.0.0.1:64990/showcase/"
+    "url": "http://127.0.0.1:53692/showcase/"
   },
   "origins": [
-    "http://127.0.0.1:64990"
+    "http://127.0.0.1:53692"
   ],
   "rights": "own",
   "pages": [
@@ -12,6 +12,52 @@
     "/showcase/features",
     "/showcase/docs"
   ],
+  "brief": {
+    "product": "Fernlane is a shared planning board: a team plans its work on one board.",
+    "audience": {
+      "who": "buyer",
+      "knows": "the category, not this product",
+      "where": "website",
+      "action": "Start free trial"
+    },
+    "length": 25,
+    "stories": [
+      {
+        "useCase": "find-pricing",
+        "why": "A buyer wants the price of a team plan before anything else",
+        "evidence": "http://127.0.0.1:53692/showcase/pricing"
+      },
+      {
+        "useCase": "search-docs",
+        "why": "A new team has to invite its people on day one",
+        "evidence": "http://127.0.0.1:53692/showcase/docs"
+      }
+    ],
+    "lines": {
+      "open-home": {
+        "say": "Fernlane keeps a small team on *one board*."
+      },
+      "open-pricing": {
+        "say": "The price is one click from the home page."
+      },
+      "see-team-plan": {
+        "say": "The Team plan is *twelve dollars* a month.",
+        "super": "Team: $12 a month"
+      },
+      "open-home-again": {
+        "say": "The guides are just as close."
+      },
+      "type-query": {
+        "say": "Search for the word invite."
+      },
+      "submit-query": {
+        "say": "The guide on inviting your team comes *first*."
+      },
+      "let-results-load": {
+        "say": "Share a link, pick a role, and the team sees the board."
+      }
+    }
+  },
   "useCases": [
     {
       "id": "find-pricing",
@@ -91,16 +137,14 @@
       {
         "text": "boards planned this spring",
         "value": 12000,
-        "from": "http://127.0.0.1:64990/showcase/"
+        "from": "http://127.0.0.1:53692/showcase/",
+        "step": "type-query"
       },
       {
         "text": "minutes to a first shared plan",
         "value": 4,
-        "from": "http://127.0.0.1:64990/showcase/"
-      },
-      {
-        "text": "No contract and no setup call",
-        "from": "http://127.0.0.1:64990/showcase/"
+        "from": "http://127.0.0.1:53692/showcase/",
+        "step": "submit-query"
       }
     ]
   },

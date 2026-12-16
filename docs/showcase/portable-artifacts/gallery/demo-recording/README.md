@@ -2,12 +2,17 @@
 
 A film made from a screen recording, with a page that compares the two. The recording is not a real screen capture: it was made with
 ffmpeg from the frames of the take of the Fernlane fixture site (1280 by 720, 10 s), with a quiet 220 Hz tone so that it has sound.
-There is no walk shot here. make-motion reported one creative finding (the title card leaves 36% of its height empty), left as it is.
+There is no walk shot here. The recording, `recording.srt` and `cuts.json` are the same files as before; the film was drafted again.
+In the new draft, the title of range 2 ("Search the docs") rides on its clip as a `lower` super at 0.4 s. The title of range 1 stays a
+card (its first clip plays 1 s, too short for a super), and so does the film title. The film now has a music bed (`pulse`) that
+plays under the clip's own sound, ducked (make-demo's note: "a range keeps its own sound: the bed plays under it, ducked").
+make-motion reported two creative findings (the title card leaves 36% of its height empty, and three media shots in a row), left as
+they are.
 
 - `recording.mp4`: the recording. `recording.srt`: four cues, written for this fixture.
 - `cuts.json`: two ranges (0.5 to 4.5 s, and 5 to 9.5 s), one zoom on the Team plan, a closing card.
-- `film.json`, `video.mp4`, `poster.jpg`: the film `import.mjs` drafted, as rendered (about 22 s, 4.7 MiB). Its clip files
-  (`clip-1.mp4`, `clip-2.mp4`) and stills are not committed; the clips are here under `compare.assets/`.
+- `film.json`, `video.mp4`, `poster.jpg`: the film `import.mjs` drafted, as rendered (19.6 s, 4.2 MiB, look `keynote`). Its clip
+  files (`clip-1.mp4`, `clip-2.mp4`) and stills are not committed; the clips are here under `compare.assets/`.
 - `compare.json`, `compare.html`, `compare.assets/`: the compare page, with the film and the two ranges as recorded.
 
 ## Commands
@@ -25,9 +30,9 @@ node <me>/scripts/build.mjs <rec>/import-1/compare.json --out <rec>/site/compare
 node <skill>/scripts/check.mjs <rec>/site/compare.html --shots <rec>/shots
 ```
 
-The build writes `compare.assets/` next to `compare.html`: copy both together. The check ran on the copy in this folder. The
-recording is made from the take's own frames, so nothing in it is private; a real recording is not masked (see make-demo's
-`references/recording.md`).
+The build writes `compare.assets/` next to `compare.html`: copy both together. The check ran on the copy in this folder and printed
+`check: ok (3 viewports)`. The recording is made from the take's own frames, so nothing in it is private; nothing in a real
+recording is hidden (see make-demo's `references/recording.md`).
 
 ## Notes common to every make-demo output
 

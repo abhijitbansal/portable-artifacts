@@ -14,40 +14,11 @@
   },
   "shots": [
     {
-      "id": "hook",
-      "show": "statement",
-      "say": "Keep the whole team on one board."
-    },
-    {
-      "id": "fact-1",
-      "show": "number",
-      "value": 12000,
-      "label": "boards planned this spring",
-      "say": "Twelve thousand boards planned this spring."
-    },
-    {
-      "id": "fact-2",
-      "show": "number",
-      "value": 4,
-      "label": "minutes to a first shared plan",
-      "say": "Four minutes to a first shared plan."
-    },
-    {
-      "id": "fact-3",
-      "show": "statement",
-      "say": "No contract, and no setup call."
-    },
-    {
-      "id": "ch-find-pricing",
-      "show": "statement",
-      "say": "Find the pricing."
-    },
-    {
       "id": "uc-find-pricing",
       "show": "walk",
       "src": "take-1",
       "frame": "bleed",
-      "say": "Start on the home page. Open the pricing page. Point at the Team plan.",
+      "say": "Fernlane keeps a small team on *one board*. The price is one click from the home page. The Team plan is *twelve dollars* a month.",
       "steps": [
         {
           "id": "open-home"
@@ -63,19 +34,31 @@
         {
           "step": "see-team-plan"
         }
+      ],
+      "supers": [
+        {
+          "text": "Keep the whole team on one board.",
+          "step": "open-home",
+          "place": "lower"
+        },
+        {
+          "text": "1 of 2 · Find the pricing",
+          "step": "open-home",
+          "place": "chip"
+        },
+        {
+          "text": "Team: $12 a month",
+          "step": "see-team-plan",
+          "place": "beside"
+        }
       ]
-    },
-    {
-      "id": "ch-search-docs",
-      "show": "statement",
-      "say": "Search the docs."
     },
     {
       "id": "uc-search-docs",
       "show": "walk",
       "src": "take-1",
       "frame": "bleed",
-      "say": "Back on the home page. Type invite into the search box. Press enter. One guide matches.",
+      "say": "The guides are just as close. Search for the word invite. The guide on inviting your team comes *first*. Share a link, pick a role, and the team sees the board.",
       "steps": [
         {
           "id": "open-home-again"
@@ -94,12 +77,29 @@
         {
           "step": "type-query"
         }
+      ],
+      "supers": [
+        {
+          "text": "2 of 2 · Search the docs",
+          "step": "open-home-again",
+          "place": "chip"
+        },
+        {
+          "text": "12000 boards planned this spring",
+          "step": "type-query",
+          "place": "beside"
+        },
+        {
+          "text": "4 minutes to a first shared plan",
+          "step": "submit-query",
+          "place": "beside"
+        }
       ]
     },
     {
       "id": "close",
       "show": "end",
-      "say": "Fourteen days free. No card needed.",
+      "say": "14 days free. No card needed.",
       "ask": "Start free trial",
       "mark": "Fernlane"
     }
