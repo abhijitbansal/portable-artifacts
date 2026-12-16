@@ -231,7 +231,7 @@ async function live(row, extra = {}) {
   const session = await open();
   try {
     if (extra.change) await session.page.evaluate(extra.change);
-    return await liveControl(session.page, row, { scoutPage });
+    return await liveControl(session.page, row, { scoutPage: 'scoutPage' in extra ? extra.scoutPage : scoutPage });
   } finally {
     await session.context.close();
   }
@@ -283,7 +283,8 @@ test('a name that holds an email is compared as it is: the same text matches, ot
   const row = REVEAL();
   const stored = { ...row, target: { ...row.target, name: 'Mail ada@example.test' } };
   const change = () => { document.getElementById('go').textContent = 'Mail ada@example.test'; };
-  assert.equal((await live(stored, { change })).ok, true);
-  const other = await live({ ...stored, target: { ...stored.target, name: 'Mail someone' } }, { change });
+  // The scouted page never held this name, so the twin count (live against scout) is left out: this is the name check alone.
+  assert.equal((await live(stored, { change, scoutPage: null })).ok, true);
+  const other = await live({ ...stored, target: { ...stored.target, name: 'Mail someone' } }, { change, scoutPage: null });
   assert.deepEqual(other, { ok: false, reason: 'the control changed: name' });
 });
