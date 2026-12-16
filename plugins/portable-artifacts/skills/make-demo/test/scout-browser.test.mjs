@@ -198,7 +198,7 @@ test('a still page steps: stepped.ok with the real-time counts', async () => {
 test('control facts: kind, address, form, and one css path per element that finds exactly that element', async () => {
   const { scout } = await scoutOf(specFor('/scout/'));
   const index = scout.pages[0];
-  assert.equal(scout.version, 1);
+  assert.equal(scout.version, 2);
   assert.equal(index.lang, 'en');
   assert.deepEqual(index.headings.map((h) => h.name), ['Scout start', 'Search']);
   const docs = control(index, 'Docs');
@@ -337,7 +337,7 @@ const signedIn = async () => {
 };
 
 // The fixture server only answers a signed-in request while its own signed-in flag is up, and reset() lowers it: sign in after reset().
-test('signed in: the digest, scout.json and the print hold the page as it is, with a picture, and links are followed as signed out', async () => {
+test('signed in: the digest, scout.json and the print hold the page as it is, with a picture, and no link is followed', async () => {
   sites.reset();
   const state = await signedIn();
   const live = await (await fetch(`${sites.origin}/login/home`, { headers: { cookie: 'sid=fixture-session' } })).text();
@@ -355,19 +355,35 @@ test('signed in: the digest, scout.json and the print hold the page as it is, wi
   assert.ok(card?.name.startsWith(PRIVATE_SEEDS[3]), 'the link that wraps a paragraph is listed under its whole name');
   assert.equal(page.url, `${sites.origin}/login/home`);
   assert.ok(printDigest(page).includes(PRIVATE_SEEDS[0]), 'the print shows the page as it is');
-  assert.ok(result.scout.pages.length > 1, 'a link to a look page is followed, as signed out');
+  assert.equal(result.scout.pages.length, 1, 'signed in, no link is followed');
   assert.ok(!JSON.stringify(result.scout).includes('fixture-session'), 'the session cookie is never in scout.json');
   assert.equal(sites.requests().some((r) => r.path === '/login/signout'), false);
 });
 
-test('signed in: the stepped load says nothing of the page', async () => {
+// A GET link on a live account can change it or end the session, so a signed-in scout opens only the start URL and the named pages.
+test('signed in: a plain look link is not followed (signed out it would be), and the same page named in pages is opened', async () => {
+  sites.reset();
+  const state = await signedIn();
+  const start = await runScout({ browser, spec: specFor('/members/links', [], { session: 'fixture' }), state });
+  assert.equal(start.ok, true, start.reason);
+  assert.equal(control(start.scout.pages[0], 'Docs').effect, 'look', 'control: the classifier calls the link a look, which signed out is followed');
+  assert.deepEqual(start.scout.pages.map((p) => p.url.replace(sites.origin, '')), ['/members/links']);
+  assert.equal(sites.requests().some((r) => r.path === '/members/docs'), false, 'the look link was never requested');
+  sites.reset();
+  const named = await runScout({ browser, spec: specFor('/members/links', ['/members/docs'], { session: 'fixture' }), state: await signedIn() });
+  assert.equal(named.ok, true, named.reason);
+  assert.deepEqual(named.scout.pages.map((p) => p.url.replace(sites.origin, '')), ['/members/links', '/members/docs']);
+});
+
+test('signed in: the stepped load is recorded like any other: a verdict, a cause and a one-line reason of at most 200 characters', async () => {
   sites.reset();
   const state = await signedIn();
   const result = await runScout({ browser, spec: specFor('/login/home', [], { session: 'fixture' }), state });
   assert.equal(result.ok, true, result.reason);
-  const { scout } = result;
-  assert.equal(typeof scout.stepped.ok, 'boolean');
-  for (const seed of PRIVATE_SEEDS) assert.ok(!JSON.stringify(scout.stepped).includes(seed));
+  const { stepped } = result.scout;
+  assert.equal(typeof stepped.ok, 'boolean');
+  assert.equal(typeof stepped.cause, 'string');
+  assert.ok(typeof stepped.reason === 'string' && stepped.reason.length > 0 && stepped.reason.length <= 200 && !stepped.reason.includes('\n'), stepped.reason);
 });
 
 test('an expired session: not signed in, nothing returned to write', async () => {

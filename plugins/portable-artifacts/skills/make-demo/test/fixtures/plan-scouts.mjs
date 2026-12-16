@@ -78,7 +78,6 @@ export const dangerSpec = () => specOf([], {
 /** Signed in: names and addresses as the page has them, like any scout. */
 export const loginScout = () => scoutOf([page({
   url: `${ORIGIN}/login/home`,
-  fromEntry: 0,
   title: 'Account',
   headings: [{ level: 2, name: 'Signed in as maria.ostrowski@example.test', box: { x: 32, y: 48, width: 500, height: 40 } }],
   controls: [
@@ -87,7 +86,7 @@ export const loginScout = () => scoutOf([page({
     control({ id: 'c3', name: 'Remove card', css: 's3', kind: 'button', submits: true, formAction: `${ORIGIN}/login/remove`, formMethod: 'post', effect: 'danger', reason: 'the name holds the danger word "remove"' }),
     control({ id: 'c4', name: 'Next', css: 's4', role: 'link', kind: 'link', href: `${ORIGIN}/login/summary`, effect: 'look', reason: 'a plain link to a page on the allowed origins' }),
   ],
-}), page({ id: 'p2', url: `${ORIGIN}/login/summary`, fromEntry: 1, title: 'Summary', headings: [{ level: 1, name: 'Summary', box: { x: 32, y: 48, width: 300, height: 40 } }], controls: [control({ id: 'c1', name: 'Back', css: 'k1', role: 'link', kind: 'link', href: `${ORIGIN}/login/home`, effect: 'look', reason: 'a plain link to a page on the allowed origins' })] })], { url: `${ORIGIN}/login/home`, session: 'fixture', named: [`${ORIGIN}/login/summary`] });
+}), page({ id: 'p2', url: `${ORIGIN}/login/summary`, title: 'Summary', headings: [{ level: 1, name: 'Summary', box: { x: 32, y: 48, width: 300, height: 40 } }], controls: [control({ id: 'c1', name: 'Back', css: 'k1', role: 'link', kind: 'link', href: `${ORIGIN}/login/home`, effect: 'look', reason: 'a plain link to a page on the allowed origins' })] })], { url: `${ORIGIN}/login/home`, session: 'fixture', named: [`${ORIGIN}/login/summary`] });
 
 export const loginSpec = () => specOf([], {
   source: { url: `${ORIGIN}/login/home` },

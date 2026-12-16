@@ -4,7 +4,7 @@ Read this when step 3 of SKILL.md found no saved session for the demo's origins,
 
 ## 1. Tell the user, then ask
 
-Scout reads control names and headings on their pages, which can hold private text (a person's name, an account number). It reads no field values or body text, and it saves a picture of each page. Nothing is hidden: a take, a film and a guide show the page as it is, and the agent looks at them. Blur or cut anything private in your own editor. Say that in one message, then offer the two ways below and let them pick. Without their yes, nothing runs.
+Scout reads control names and headings on their pages, which can hold private text (a person's name, an account number). It reads no field values or body text, and it saves a picture of each page. Nothing is hidden: a take, a film and a guide show the page as it is, and the agent looks at them. Blur or cut anything private in your own editor. Signed in, scout opens only the start URL and the pages named in `pages`: it follows no links, because a GET link on a live account can change it or end the session. Name every page you want read. Scout and build also refuse when git would track `scout/` or `click-plan/` (their pictures and text are the account's own): add both to a `.gitignore`. Say that in one message, then offer the two ways below and let them pick. Without their yes, nothing runs.
 
 ## 2. First choice: borrow the sign-in from the Chrome they already use
 

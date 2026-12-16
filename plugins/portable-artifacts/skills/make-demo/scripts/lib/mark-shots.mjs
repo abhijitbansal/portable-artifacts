@@ -8,6 +8,7 @@ import { launchBrowser, liveBrowsers } from './browser.mjs';
 import { UsageError } from './spec.mjs';
 import { writeFileReplacing } from '../../shared/write-file.mjs';
 import { checkOwnFolder, ensureOwnFolder } from './own-folder.mjs';
+import { refuseTracked } from './take-folder.mjs';
 import { MAX_HEIGHT, MAX_BYTES, QUALITIES } from './shot.mjs';
 
 const OLD_PICTURE = /^p\d+\.jpg$/;
@@ -75,6 +76,7 @@ function removeOld(folder) {
 export async function markShots(scout, rows, dir, { launch = launchBrowser, live = liveBrowsers } = {}) {
   const folder = path.join(dir, 'click-plan');
   checkOwnFolder(folder); // before anything is deleted in it
+  if (typeof scout.session === 'string') refuseTracked(dir, ['click-plan/p1.jpg'], 'click-plan/'); // a signed-in site's pictures must not reach git
   removeOld(folder);
   const shown = new Map();
   const todo = scout.pages.filter((p) => SCOUT_PICTURE.test(p.shot ?? '') && fs.existsSync(path.join(dir, p.shot)) && boxesOf(rows, p.id).length > 0);

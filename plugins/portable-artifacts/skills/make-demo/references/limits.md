@@ -49,7 +49,7 @@ read it before you rely on a `look` label.
   cap, so a page that retries in a loop makes a long `scout.json`.
 - **The start address.** `source.url` is not checked for a danger word and is opened twice: you typed it.
 - **A click plan needs no ffmpeg.** `make.mjs` builds it with node, the browser and make-explainer only. `doctor.mjs --for film` adds make-motion; `--for import` adds ffmpeg too, for `import.mjs`.
-- **Site pictures skip the git check.** Scout and build write their pictures without the git-track check that take and import run. They do stop at a folder that is a link or leads out of the repository.
+- **Site pictures skip the git check, signed out.** Scout and build write their pictures without the git-track check that take and import run, unless the demo has a `session`: then both refuse when git would track `scout/` or `click-plan/`. They stop at a folder that is a link or leads out of the repository either way.
 
 ## Signed-in sites
 
@@ -72,6 +72,12 @@ read it before you rely on a `look` label.
   acted on. Paths it does not know as sign-in pages (`/users/sign_in`) are checked, not skipped. A site that binds its cookies
   to the device or to Chrome (Google's device-bound sessions, for one) may not accept the copied cookies in the bundled
   Chromium: from-chrome then refuses with "not signed in … in Chrome?" although the user is signed in there; use `login`.
+- Signed in, scout follows no links. It opens the start URL and the pages named in `pages`, because a GET link on a live
+  account can change it or end the session. Name the pages you want read in `pages`.
+- Nothing is masked. If a site writes a session id into its own links or text (`;jsessionid=`, `?token=`), it appears in
+  `scout.json`, the digest and the plan page. Do not share those for such a site.
+- A signed-in scout made by a release before 2.8.0 is refused ("this scout was made by an older release"): run scout again.
+  A signed-out scout of that time is read as it is.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
 - `from-chrome` that finds no cookie and no localStorage of the origins, or a `login` window closed with no cookie, storage
   or IndexedDB of them, saves nothing and exits 1, leaving a session of that name as it was. A signed-out browser with only a

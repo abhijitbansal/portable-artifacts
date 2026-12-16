@@ -203,10 +203,10 @@ test('no scout.json, an unreadable one, or one with no whole-number version: "ru
   }
 });
 
-test('a scout made by an older release (version 1) is refused: run scout again', async () => {
+test('a signed-in scout made by an older release (version 1) is refused: run scout again', async () => {
   const old = copyOfScouted('old-release');
   const scout = JSON.parse(fs.readFileSync(path.join(old, 'scout', 'scout.json'), 'utf8'));
-  fs.writeFileSync(path.join(old, 'scout', 'scout.json'), JSON.stringify({ ...scout, version: 1 }));
+  fs.writeFileSync(path.join(old, 'scout', 'scout.json'), JSON.stringify({ ...scout, version: 1, session: 'work' }));
   const r = await run(script('build'), [path.join(old, 'demo.json')]);
   assert.equal(r.code, 1);
   assert.ok(r.stdout.includes('this scout was made by an older release: run scout again'), r.stdout);

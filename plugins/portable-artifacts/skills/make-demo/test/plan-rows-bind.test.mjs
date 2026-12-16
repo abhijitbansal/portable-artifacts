@@ -96,7 +96,7 @@ test('signed in, a click on a link makes the next screen known only for one matc
   const next = (scout) => planRows({ ...loginSpec(), useCases: [{ id: 'uc', title: 'T', steps: [{ id: 'open', do: 'goto', value: '/login/home' }, { id: 'c', do: 'click', target: { css: 's4' } }, { id: 'h', do: 'hover', target: { role: 'link', name: 'Back' } }] }] }, scout);
   assert.deepEqual(next(loginScout()).errors, [], 'control: a link to one scouted page moves there');
   const twice = loginScout();
-  twice.pages.push({ ...twice.pages[1], id: 'p3', fromEntry: undefined });
+  twice.pages.push({ ...twice.pages[1], id: 'p3' });
   assert.match(messages(next(twice)), /not seen yet/, 'two pages match');
 });
 

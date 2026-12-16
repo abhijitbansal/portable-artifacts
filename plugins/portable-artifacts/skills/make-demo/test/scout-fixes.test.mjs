@@ -82,6 +82,11 @@ test('failureReason is the first line of the error as it was, signed in or out',
   assert.equal(failureReason(null), 'null');
 });
 
+test('failureReason cuts the first line at 200 characters, where it is stored', () => {
+  assert.equal(failureReason(new Error(`${'x'.repeat(250)}\nmore`)), 'x'.repeat(200));
+  assert.equal(failureReason(new Error('y'.repeat(200))), 'y'.repeat(200), 'a line of exactly 200 is whole');
+});
+
 // ---- a page that moves while its picture is taken ----
 
 const read = () => ({ digest: { url: 'http://h.test/a', lang: 'en', title: 'A', video: false, frames: [], headings: [], controls: [], left: 0 }, wall: null, loginForm: false });

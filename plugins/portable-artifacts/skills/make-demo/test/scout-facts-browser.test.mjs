@@ -86,7 +86,7 @@ test('what only the stepped load sends is listed on the first page, and a method
 
 test('a hash route is a page of its own: the named route is opened and recorded, a link to a route is not followed', async () => {
   const scout = await scoutOf(specFor('/facts/hash', ['/facts/hash#/settings']));
-  assert.deepEqual(scout.pages.map((p) => [p.url.replace(sites.origin, ''), p.fromEntry]), [['/facts/hash', 0], ['/facts/hash#/settings', 1]]);
+  assert.deepEqual(scout.pages.map((p) => p.url.replace(sites.origin, '')), ['/facts/hash', '/facts/hash#/settings']);
   assert.equal(scout.pages.length, 2, 'the Settings link is the same document: not followed');
 });
 

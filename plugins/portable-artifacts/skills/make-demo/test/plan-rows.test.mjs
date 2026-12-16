@@ -182,16 +182,35 @@ test('a scout made for another url, origins, session, named pages or version is 
   assert.deepEqual(planRows(specOf([]), good).errors, []);
 });
 
-test('a scout.json of version 1 is refused with the older-release message and nothing else', () => {
-  const result = planRows(specOf([]), { ...scoutOf([page()]), version: 1 });
+test('a signed-in scout.json of version 1 (it held masked names) is refused with the older-release message and nothing else', () => {
+  const result = planRows(specOf([], { session: 'work' }), { ...scoutOf([page()], { session: 'work' }), version: 1 });
   assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
   assert.deepEqual(result.rows, []);
   assert.equal(result.hash, null);
 });
 
+test('a signed-in scout.json of version 1 is refused whatever else is stale', () => {
+  const result = planRows(specOf([]), { ...scoutOf([page()], { session: 'work' }), version: 1 });
+  assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
+});
+
+test('a signed-out scout.json of version 1 is the same format as version 2: accepted, with the same rows and hash', () => {
+  const steps = [{ id: 'more', do: 'click', target: { role: 'button', name: 'Save' } }];
+  const old = planRows(specOf(steps), { ...scoutOf([page({ controls: [control()] })]), version: 1 });
+  const current = planRows(specOf(steps), scoutOf([page({ controls: [control()] })]));
+  assert.deepEqual(old.errors, []);
+  assert.deepEqual(old.rows, current.rows);
+  assert.equal(old.hash, current.hash);
+});
+
+test('a version other than 1 or 2 is still no version 2 file, signed out or in', () => {
+  const result = planRows(specOf([]), { ...scoutOf([page()]), version: 0 });
+  assert.match(result.errors[0].message, /run scout again/);
+});
+
 test('signed in, the rows are those of a signed-out plan: stored effects, goto and link rules are not special', () => {
   const pages = () => [
-    page({ fromEntry: 0, controls: [control({ name: 'Delete', css: 'd', effect: 'look', reason: 'stored' }), link('Extra', '/extra', { css: 'extra', hrefCut: true })] }),
+    page({ controls: [control({ name: 'Delete', css: 'd', effect: 'look', reason: 'stored' }), link('Extra', '/extra', { css: 'extra' })] }),
     page({ id: 'p2', url: `${ORIGIN}/extra`, controls: [control({ name: 'Back', css: 'back' })] }),
   ];
   const steps = [

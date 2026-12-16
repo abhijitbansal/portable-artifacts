@@ -351,8 +351,6 @@ async function settleLoop({ stillFrames, maxFrames, maxRealMs }, { page, watch, 
       used += 1;
       const mutated = (await guarded(() => inEveryFrame(page, readMutated), 'reading changes')).some(Boolean);
       const kept = onStep ? await onStep() : undefined;
-      // Whatever onStep did to the page itself (it stores the frame) is not the page changing.
-      if (onStep) await guarded(() => inEveryFrame(page, readMutated), 'reading changes');
       const shot = Buffer.isBuffer(kept) ? kept : await guarded(() => page.screenshot(SETTLE_SHOT), 'a settle screenshot');
       lastTimersDue = await guarded(countTimersDue, 'reading timers');
       const idle = startedRequests === 0 && watch.counted().length === 0 && watch.ended === lastEnded && lastTimersDue === 0;

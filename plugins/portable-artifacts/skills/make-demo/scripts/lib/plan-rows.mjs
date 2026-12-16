@@ -67,13 +67,17 @@ const sizeOf = (viewport) => JSON.stringify([viewport.width, viewport.height]);
 
 /** The version scout.json is written at: 2 since scout stopped masking. */
 export const SCOUT_VERSION = 2;
+const MASKED_VERSION = 1; // a signed-in version 1 scout held masked names; a signed-out one is the same format as version 2
 const OLDER_SCOUT = { path: 'scout', message: 'this scout was made by an older release: run scout again' };
 
+const hasSession = (scout) => typeof scout?.session === 'string';
+const isOldSignedOut = (scout) => scout?.version === MASKED_VERSION && scout.session === null;
+
 function staleErrors(spec, scout, { checkViewport }) {
-  if (Number.isInteger(scout?.version) && scout.version < SCOUT_VERSION) return [OLDER_SCOUT];
+  if (Number.isInteger(scout?.version) && scout.version < SCOUT_VERSION && hasSession(scout)) return [OLDER_SCOUT];
   const want = { url: spec.source.url, origins: originsOf(spec), session: spec.session ?? null, named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href) };
   const problems = [];
-  if (scout?.version !== SCOUT_VERSION) problems.push(`is not a version ${SCOUT_VERSION} file`);
+  if (scout?.version !== SCOUT_VERSION && !isOldSignedOut(scout)) problems.push(`is not a version ${SCOUT_VERSION} file`);
   for (const [key, label] of [['url', 'url'], ['origins', 'origins'], ['session', 'session'], ['named', 'pages']]) {
     if (JSON.stringify(scout?.[key]) !== JSON.stringify(want[key])) problems.push(`was made for other ${label}`);
   }

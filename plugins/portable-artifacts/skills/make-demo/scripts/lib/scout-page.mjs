@@ -62,7 +62,7 @@ function verdict(read, { hasSession }) {
  * navigation during the read, a read that times out) is a wall, `could not be read (<error name>)`, with no message: it can hold
  * what the page said.
  */
-export async function visitPage(browser, { url, origins, viewport, state, id }) {
+export async function visitPage(browser, { url, origins, viewport, state, id, picture = true }) {
   const { context, page, seen } = await openVisit(browser, { viewport, origins, state });
   try {
     const stopped = (wall, at = url) => ({ ok: false, wall, entry: emptyEntry(id, at, wall, seen) });
@@ -80,7 +80,7 @@ export async function visitPage(browser, { url, origins, viewport, state, id }) 
     if (lateAway) return stopped(lateAway);
     const stop = verdict(read, { hasSession: state !== null });
     if (stop) return stopped(stop, read.digest.url);
-    return await finishPage({ id, read, page, seen, viewport, origins });
+    return await finishPage({ id, read, page, seen, viewport, origins, ...(picture ? {} : { shoot: async () => null }) });
   } finally {
     await context.close().catch(() => {});
   }

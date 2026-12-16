@@ -55,6 +55,15 @@ test('mask is refused with one message: it is no longer used', () => {
   }
 });
 
+test('a spec with mask and another fault reports both: the schema fault, and a fault found after the schema', () => {
+  const schema = errorsOf({ ...example(), mask: 'all', version: 2 });
+  assert.ok(schema.some((e) => e.path === 'mask' && e.message === 'mask is no longer used: remove it'), JSON.stringify(schema));
+  assert.ok(schema.some((e) => e.path === 'version'), JSON.stringify(schema));
+  const later = errorsOf({ ...example(), mask: [], origins: ['https://other.example.test'] });
+  assert.ok(later.some((e) => e.path === 'mask'), JSON.stringify(later));
+  assert.ok(later.some((e) => e.path === 'origins'), JSON.stringify(later));
+});
+
 test('source.url is http or https', () => {
   for (const url of ['ftp://shop.example.test/', 'javascript:alert(1)', 'not a url', 'constructor']) {
     failsAt({ ...example(), source: { url } }, 'source.url');

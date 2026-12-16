@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { takeDir, TakeFolderRefused } from '../scripts/lib/take-folder.mjs';
+import { takeDir, refuseTracked, TakeFolderRefused } from '../scripts/lib/take-folder.mjs';
 
 const made = [];
 function tempDir() {
@@ -54,6 +54,14 @@ test('in a git work tree a take folder that git would track is refused, and noth
   const demo = repo();
   assert.throws(() => takeDir(demo, options()), (error) => error instanceof TakeFolderRefused && /git/.test(error.message) && /ignore/.test(error.message));
   assert.deepEqual(fs.readdirSync(demo).filter((name) => name.startsWith('take-')), []);
+});
+
+test('refuseTracked: in a git work tree it refuses files git would track, naming the folder to ignore; an ignored folder and a plain folder pass', () => {
+  const files = ['scout/scout.json', 'scout/p1.jpg'];
+  assert.throws(() => refuseTracked(repo(), files, 'scout/'), (error) => error instanceof TakeFolderRefused && /git would track what scout\/ holds/.test(error.message) && /\.gitignore/.test(error.message));
+  assert.doesNotThrow(() => refuseTracked(repo('scout/\n'), files, 'scout/'));
+  assert.doesNotThrow(() => refuseTracked(tempDir(), files, 'scout/'));
+  assert.throws(() => refuseTracked(repo('*.json\n'), files, 'scout/'), TakeFolderRefused, 'a pattern that ignores only the json file is not enough');
 });
 
 test('an ignored take folder is take-1, then take-2', () => {

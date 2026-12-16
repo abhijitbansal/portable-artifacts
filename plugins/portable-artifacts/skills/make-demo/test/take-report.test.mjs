@@ -139,14 +139,14 @@ test('a long download name is cut by agentText', () => {
 test('controls that moved and rows run again are counted and named, and nothing is said of covers', () => {
   const steps = [step('g'), step('t'), step('f', { boxMoved: true }), step('h', { boxMoved: true })];
   const text = takeReport(takeOf({ steps, again: ['t', 'f'] }), { dir: DIR, total: 4 });
-  assert.doesNotMatch(text, /covered/);
+  assert.doesNotMatch(text, /boxes covered/);
   assert.match(text, /boxes that moved: 2 steps \(f, h\)/);
   assert.match(text, /rows run again: t, f/);
 });
 
 test('a take with no row run again and no moved box says none, and prints no covered line', () => {
   const text = takeReport(takeOf(), { dir: DIR, total: 3 });
-  assert.doesNotMatch(text, /covered/);
+  assert.doesNotMatch(text, /boxes covered/);
   assert.match(text, /boxes that moved: none/);
   assert.match(text, /rows run again: none/);
 });

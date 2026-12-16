@@ -1,6 +1,7 @@
 // The folder of one take: `take-<n>/` beside demo.json, n one past the highest there is.
 //   takeDir(demoDir, { planKey, again, rows })  -> { dir, n, again: [row ids] }   makes the folder; throws TakeFolderRefused when it must not
 //   gitWouldTrack(baseDir, paths) -> boolean: the git check, exported for import.mjs (a folder it writes holds a recording's frames)
+//   refuseTracked(demoDir, files, folder): the same check for scout/ and click-plan/ of a demo with a session; throws TakeFolderRefused
 // `rows` are the plan rows about to run (take-gate.mjs). Refused when:
 //   - the demo folder is inside a git work tree and git would track anything a take writes (take-<n>/take.json, contact.jpg, frames/x.jpg,
 //     downloads/x: each one is checked, because a pattern such as `*.json` ignores one kind only): ignore it first, with a line such as
@@ -39,6 +40,12 @@ export function gitWouldTrack(baseDir, paths) {
   if (inside.error || inside.status !== 0 || inside.stdout.trim() !== 'true') return false;
   // 0 means ignored; 1 not ignored; 128 git could not say. One call per path: with several, `-q` exits 0 when any one is ignored.
   return paths.some((file) => git(baseDir, ['check-ignore', '--no-index', '-q', '--', file]).status !== 0);
+}
+
+/** Throws TakeFolderRefused when git would track any of `files` (paths beside demo.json); `folder` is what to ignore, such as `scout/`. Used for the folders of a demo with a session. */
+export function refuseTracked(demoDir, files, folder) {
+  if (!gitWouldTrack(demoDir, files.map((file) => path.join(demoDir, file)))) return;
+  throw new TakeFolderRefused(`git would track what ${folder} holds (pictures and text of a signed-in site); ignore it first, for example add the line ${folder} to a .gitignore`);
 }
 
 const takeNumbers = (demoDir) => fs.readdirSync(demoDir, { withFileTypes: true })

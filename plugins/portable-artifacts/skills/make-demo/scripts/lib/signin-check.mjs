@@ -20,15 +20,15 @@ export function signInOutcome(result) {
   if (result.ok) return { action: 'save' };
   if (result.wall === 'not signed in') return { action: 'refuse', reason: 'not signed in' };
   if (typeof result.wall === 'string' && result.wall.startsWith(LEFT_TO)) return { action: 'refuse', reason: 'left', to: result.wall.slice(LEFT_TO.length) };
-  return { action: 'warn', kind: agentText(String(result.wall), { max: WALL_MAX }) };
+  return { action: 'warn', reason: agentText(String(result.wall), { max: WALL_MAX }) };
 }
 
-/** One signed-in visit of `url` in `browser` with the copied `state`. */
+/** One signed-in visit of `url` in `browser` with the copied `state`. It uses no picture, so it takes none. */
 export async function checkSignIn({ browser, url, origins, state, viewport = DEFAULT_VIEWPORT, visit = visitPage }) {
-  return signInOutcome(await visit(browser, { url, origins, viewport, state, id: 'start' }));
+  return signInOutcome(await visit(browser, { url, origins, viewport, state, id: 'start', picture: false }));
 }
 
-export const unconfirmedLine = (kind) => `saved, but could not confirm the sign-in: ${kind}`;
+export const unconfirmedLine = (reason) => `saved, but could not confirm the sign-in: ${reason}`;
 
 /** The refusal text of `from-chrome` for a refuse outcome (the person fixes it in Chrome). */
 export const fromChromeRefusal = (origins) => (outcome) => outcome.reason === 'left'
@@ -70,5 +70,5 @@ export async function verifyBeforeSave({ url, origins, state, refuse, launch = l
     return couldNotRun;
   }
   if (outcome.action === 'refuse') throw new NothingSaved(refuse(outcome));
-  return outcome.action === 'warn' ? unconfirmedLine(outcome.kind) : null;
+  return outcome.action === 'warn' ? unconfirmedLine(outcome.reason) : null;
 }

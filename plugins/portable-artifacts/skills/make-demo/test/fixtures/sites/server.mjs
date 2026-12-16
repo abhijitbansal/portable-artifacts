@@ -79,6 +79,15 @@ const loginHome = () => `<!doctype html><meta charset="utf-8"><title>Account</ti
   }), 400);
 </script>`;
 
+// /members/links is a signed-in English page with one plain look link, to /members/docs: what a signed-out scout would follow and a signed-in
+// one must not. The paths hold no danger word (`account` is one), and the page says lang="en" (another language makes every link a change).
+const SIGNED_IN_PAGES = {
+  '/login/home': loginHome,
+  '/account/home': loginHome,
+  '/members/links': () => '<!doctype html><html lang="en"><meta charset="utf-8"><title>Links</title><h1>Links</h1><a href="/members/docs">Docs</a>',
+  '/members/docs': () => '<!doctype html><html lang="en"><meta charset="utf-8"><title>Docs</title><h1>Docs</h1>',
+};
+
 const DONE_PAGE = '<!doctype html><title>Done</title><h1>Done</h1>';
 const NOT_FOUND_PAGE = '<!doctype html><title>Not found</title><h1>Not found</h1>';
 const sessionCookie = (value, extra) => `${SESSION_COOKIE}=${value}; Path=/; ${extra}`;
@@ -104,9 +113,10 @@ function loginRoute(world, req, res, pathname) {
   }
   if (pathname === '/login/late') return send(res, 200, JSON.stringify({ line: `Billing contact: ${PRIVATE_SEEDS[0]}` }), TYPES['.json']);
   // /account/home is /login/home outside the sign-in paths: the sign-in check skips an address under /login/, so it needs a start page that is not one.
-  if (pathname !== '/login/home' && pathname !== '/account/home') return false;
+  const page = SIGNED_IN_PAGES[pathname];
+  if (page === undefined) return false;
   if (!world.signedIn || !hasSession(req)) return send(res, 302, '', HTML, { location: '/login/' });
-  return send(res, 200, loginHome());
+  return send(res, 200, page());
 }
 
 /** The danger pages: a GET delete link and POST buttons, each recorded so a test can tell whether anything reached them. */

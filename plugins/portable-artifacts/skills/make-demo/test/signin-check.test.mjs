@@ -9,8 +9,8 @@ test('signInOutcome maps each visitPage result', () => {
   assert.deepEqual(signInOutcome({ ok: true }), { action: 'save' });
   assert.deepEqual(signInOutcome({ ok: false, wall: 'not signed in' }), { action: 'refuse', reason: 'not signed in' });
   assert.deepEqual(signInOutcome({ ok: false, wall: 'left to https://idp.test:9' }), { action: 'refuse', reason: 'left', to: 'https://idp.test:9' });
-  assert.deepEqual(signInOutcome({ ok: false, wall: 'did not load (net::ERR_NAME_NOT_RESOLVED)' }), { action: 'warn', kind: 'did not load (net::ERR_NAME_NOT_RESOLVED)' });
-  assert.deepEqual(signInOutcome({ ok: false, wall: 'status 503' }), { action: 'warn', kind: 'status 503' });
+  assert.deepEqual(signInOutcome({ ok: false, wall: 'did not load (net::ERR_NAME_NOT_RESOLVED)' }), { action: 'warn', reason: 'did not load (net::ERR_NAME_NOT_RESOLVED)' });
+  assert.deepEqual(signInOutcome({ ok: false, wall: 'status 503' }), { action: 'warn', reason: 'status 503' });
 });
 
 test('checkSignIn visits once, signed in, with the copied state', async () => {
@@ -29,6 +29,7 @@ test('checkSignIn visits once, signed in, with the copied state', async () => {
   assert.deepEqual(calls[0].options.viewport, { width: 1280, height: 720 });
   assert.equal(calls[0].options.url, 'https://app.example.test/home');
   assert.deepEqual(calls[0].options.origins, ['https://app.example.test']);
+  assert.equal(calls[0].options.picture, false, 'the check uses no picture, so it takes none');
 });
 
 test('checkSignIn turns a refusing visit into a refuse outcome', async () => {
@@ -41,7 +42,7 @@ test('shouldCheck is false for a sign-in address', () => {
   assert.equal(shouldCheck('https://a.test/app/'), true);
 });
 
-test('unconfirmedLine is fixed text and the kind', () => {
+test('unconfirmedLine is fixed text and the reason', () => {
   assert.equal(unconfirmedLine('status 503'), 'saved, but could not confirm the sign-in: status 503');
 });
 
@@ -86,7 +87,7 @@ test('verifyBeforeSave: a refuse outcome throws NothingSaved with the caller\'s 
 });
 
 test('verifyBeforeSave: a warn outcome returns the unconfirmed line', async () => {
-  assert.equal(await verify(seams({ outcome: { action: 'warn', kind: 'did not load' } })), 'saved, but could not confirm the sign-in: did not load');
+  assert.equal(await verify(seams({ outcome: { action: 'warn', reason: 'did not load' } })), 'saved, but could not confirm the sign-in: did not load');
 });
 
 test('verifyBeforeSave: a check that throws saves with a warning that holds none of the error, and still closes the browser', async () => {

@@ -80,6 +80,16 @@ test('/login/home with the cookie shows every private seed', async () => {
   for (const seed of PRIVATE_SEEDS) assert.ok(body.includes(seed), `seed missing: ${seed}`);
 });
 
+test('/members/links is a signed-in English page with a plain link to /members/docs, which is signed in too', async () => {
+  const unsigned = await get('/members/links', { redirect: 'manual' });
+  assert.equal(unsigned.status, 302);
+  const cookie = await signIn();
+  const links = await (await get('/members/links', { headers: { cookie } })).text();
+  assert.match(links, /<html lang="en">/);
+  assert.match(links, /<a href="\/members\/docs">Docs<\/a>/);
+  assert.match(await (await get('/members/docs', { headers: { cookie } })).text(), /<h1>Docs<\/h1>/);
+});
+
 test('GET /danger/item/1/delete is recorded in state().deleted', async () => {
   await get('/danger/item/1/delete');
   assert.deepEqual(sites.state().deleted, ['1']);

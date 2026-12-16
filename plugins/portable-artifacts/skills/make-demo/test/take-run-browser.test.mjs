@@ -417,5 +417,8 @@ test('signed in: a stop that comes from an error carries the first line of the b
   const select = (rows) => rows.map((row) => (row.id === 'b' ? { ...row, do: 'select', value: 'x' } : row)); // selecting in a button: the browser's error text is not ours
   const { take: result } = await take(SIGNED_STEPS, { plan, state: SIGNED_IN, mutate: select });
   assert.equal(result.stopped.row, 'b');
-  assert.ok(result.stopped.reason.length > 0 && !result.stopped.reason.includes('\n'), result.stopped.reason);
+  const { reason } = result.stopped;
+  assert.ok(reason.length > 0 && reason.length <= 200 && !reason.includes('\n'), reason);
+  assert.doesNotMatch(reason, /^stopped/, 'not the old name-only text, "stopped: Error"');
+  assert.match(reason, /select/i, 'the browser\'s own line, which names what failed');
 });

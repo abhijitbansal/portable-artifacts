@@ -9,8 +9,10 @@ const FPS = 30;
 const GOTO_MS = 30000;
 const COUNTERS = ['dialogs', 'popups', 'downloads', 'sockets', 'errors'];
 
-/** Why the stepped load failed: the first line of the error, as it was. */
-export const failureReason = (error) => String(error?.message ?? error).split('\n')[0];
+const REASON_MAX = 200;
+
+/** Why the stepped load failed: the first line of the error, as it was, cut at 200 characters (it is stored in scout.json and take.json). */
+export const failureReason = (error) => String(error?.message ?? error).split('\n')[0].slice(0, REASON_MAX);
 
 /**
  * The first page's entry with what the stepped load saw added: its requests (by method, origin and path, counts added), its refused

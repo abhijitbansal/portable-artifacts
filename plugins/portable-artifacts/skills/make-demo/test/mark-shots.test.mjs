@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { markShots, boxesOf } from '../scripts/lib/mark-shots.mjs';
+import { TakeFolderRefused } from '../scripts/lib/take-folder.mjs';
 import { UsageError } from '../scripts/lib/spec.mjs';
 import { dangerScout, loginScout } from './fixtures/plan-scouts.mjs';
 
@@ -58,6 +60,39 @@ test('a page whose scout picture is missing is not drawn and starts no browser',
 test('another headless browser live: a usage error, nothing launched', async () => {
   const dir = folder();
   await assert.rejects(markShots(dangerScout(), [row(1)], dir, { launch: never, live: () => ['123 chrome-headless-shell'] }), (e) => e instanceof UsageError && /another headless browser/.test(e.message));
+});
+
+test('a plan for a demo with a session draws its pictures like any other: the browser is started for a page with a picture and a box', async () => {
+  const dir = folder();
+  let launched = 0;
+  const browser = { newContext: async () => { throw new Error('boom'); }, close: async () => {} };
+  const signedIn = { ...dangerScout(), session: 'work' };
+  await assert.rejects(markShots(signedIn, [row(1)], dir, { launch: async () => { launched += 1; return browser; }, live: () => [] }), /boom/);
+  assert.equal(launched, 1);
+});
+
+const gitRepo = (ignore) => {
+  const dir = folder();
+  assert.equal(spawnSync('git', ['init', '-q'], { cwd: dir, encoding: 'utf8' }).status, 0);
+  if (ignore !== undefined) fs.writeFileSync(path.join(dir, '.gitignore'), ignore);
+  return dir;
+};
+
+test('a demo with a session in a git work tree that would track click-plan/ is refused before anything is drawn or deleted', async () => {
+  const dir = gitRepo();
+  fs.mkdirSync(path.join(dir, 'click-plan'));
+  fs.writeFileSync(path.join(dir, 'click-plan', 'p3.jpg'), 'old');
+  const signedIn = { ...dangerScout(), session: 'work' };
+  await assert.rejects(markShots(signedIn, [row(1)], dir, { launch: never, live: () => [] }), (e) => e instanceof TakeFolderRefused && /git would track what click-plan\/ holds/.test(e.message));
+  assert.equal(fs.existsSync(path.join(dir, 'click-plan', 'p3.jpg')), true);
+});
+
+test('git is only asked for a demo with a session: signed out in the same work tree draws as before, and an ignored click-plan/ passes signed in', async () => {
+  const dir = gitRepo();
+  assert.equal((await markShots(dangerScout(), [row(1, { box: null })], dir, { launch: never, live: () => [] })).size, 0);
+  const ignored = gitRepo('click-plan/\n');
+  const signedIn = { ...dangerScout(), session: 'work' };
+  assert.equal((await markShots(signedIn, [row(1, { box: null })], ignored, { launch: never, live: () => [] })).size, 0);
 });
 
 test('the browser is closed when drawing fails', async () => {
