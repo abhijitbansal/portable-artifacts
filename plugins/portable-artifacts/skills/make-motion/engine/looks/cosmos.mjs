@@ -18,6 +18,9 @@ function tracking(sizeUnits, role = 'display') {
   throw new Error(`tracking role must be one of ${ROLES.join(', ')}, got ${JSON.stringify(role)}`);
 }
 
+// supers on screen and media (kinds/supers.mjs): the display face on the caption pill's own indigo (devices.card.fill), solid; the look's scale steps
+const SUPERS = Object.freeze({ type: 'display', steps: Object.freeze({ lower: 2, chip: 1, beside: 1 }), weight: 800, ink: 'ink', paper: '#2e2770', scrim: 1, radius: 14, pad: 16, leader: 'accent', chipCorner: 'top-left' });
+
 export const cosmos = {
   name: 'cosmos',
   summary: 'Flat vector science explainer: deep navy to violet, saturated shapes, one glowing accent and a rounded sans. Serves pro and viral.',
@@ -220,11 +223,11 @@ export const cosmos = {
     // shapes for data marks.
     // media: the picture as shot (no treatment), its caption set whole from frame 0 on the rounded card (`setOnOpen`: no
     // card holding one word)
-    media: { setOnOpen: true, treatment: 'none', push: 1.04, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 40, toWide: 6, toTall: 12, besideFrom: 8, gap: 48 },
+    media: { setOnOpen: true, treatment: 'none', push: 1.04, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 40, toWide: 6, toTall: 12, besideFrom: 8, gap: 48, supers: SUPERS },
     // screen: the screen in a rounded frame on the card's violet with the lavender window dots and the deep navy address
     // pill; what recedes under a deep-navy mask at 0.9 (`pushDim`) as the camera pushes in. No `ring`: cosmos's circle is an
     // ellipse, which ran across the lifted card and its heading on the 16:9 sheet
-    screen: { pushDim: 0.9, fill: '#2e2770', line: 'rule', lineWidth: 2, dots: 'ink2', pill: 'deep', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56 },
+    screen: { pushDim: 0.9, fill: '#2e2770', line: 'rule', lineWidth: 2, dots: 'ink2', pill: 'deep', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56, supers: SUPERS },
     // map: the land a step lighter than its rounded card, the borders in the card's violet, the highlighted region and the
     // pins lit in the accent, place names in the label face, the places keyed on a tall frame in lavender discs
     map: { wholeTall: true, card: true, land: '#4d4296', borders: '#2e2770', borderWidth: 1.2, highlight: 'accent', multiply: false, pin: 'accent', labelFace: 'label', titleAbove: true, titleFit: true, titleHeight: 0.3, titleStepsWide: [5], titleTo: 5, titleSteps: [5], listGap: 10, gap: 40, keyFill: 'ink2', keyText: 'deep' },

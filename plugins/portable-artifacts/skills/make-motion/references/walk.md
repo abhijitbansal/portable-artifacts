@@ -39,7 +39,7 @@ is clamped or repaired. The error is at `shots[<i>].src` and names the take fiel
 | `stops` | 0 to 12 of `{ to, at? }` | Camera stops. `to` is `whole` or `step:<id>`; a step stop is refused in `keynote` and `desk` (Stops). `studio` allows step stops, times its own moves and refuses `at` on a stop |
 | `lift` | 0 to 4 of `{ step, at? }` | Lift the step's box out of the picture |
 | `spot` | 0 to 6 of `{ step, box?, at? }` | Hold the step's box sharp while the rest of the picture is blurred and washed (`studio` only; Spot). `box` is `self` (default) or `row` |
-| `supers` | 0 to 8 of `{ text, step, place? }` | Short text laid over the moving picture, so the product stays on screen (`studio` only; Supers). `text` is 1 to 42 characters, `step` a step of the shot, `place` `lower` (default), `chip` or `beside` |
+| `supers` | 0 to 8 of `{ text, step, place? }` | Short text laid over the moving picture, so the product stays on screen (`studio` only; Supers; `screen` and `media` shots take them too, without `step`). `text` is 1 to 42 characters, `step` a step of the shot, `place` `lower` (default), `chip` or `beside` |
 | `title` | string, 1 to 40 characters | The browser frame's title. A `bleed` or `none` frame (`bleed` is the studio default) draws no title; the review says so |
 | `on` | as every shot | Marks. Targets are `screen` and `step:<id>`; the default is `screen` |
 
@@ -202,11 +202,11 @@ last super is gone. One super shows at a time in each place; a later one waits f
 
 | `place` | Where it stands |
 |---|---|
-| `lower` (default) | A lower-third line at the left margin, above the caption band. The caption zone steps round it |
-| `chip` | A small pill in the top left corner (`kinds.walk.supers.chipCorner`, opposite the logo's corner) |
+| `lower` (default) | A lower-third line at the left margin, in the safe area and above the caption band, so a caption and a lower super never share a band. The caption zone steps round it |
+| `chip` | A pill in the top left corner of the safe area, 60 units in (`kinds.walk.supers.chipCorner`, opposite the logo's corner) |
 | `beside` | Next to the step's box on the side with more room, kept inside the safe area, with a leader line to the box's edge. It follows the box through the camera |
 
-Every place is the look's display face at weight 700 and 32 units (`studio`), ink on a card-coloured plate, so the text reads on any picture. A super is drawn
+Every place is the look's display face at weight 700 (`studio`) on a solid plate in the colour opposite the page's (an ink plate, card-coloured text), so the text reads on any picture. The size is the look's own type scale step times the unit (the short side over 1080): a `lower` is step 2 (48 units in `studio`), a `chip` and a `beside` step 1 (34), so a super is bigger than the caption's label. A lower and a chip are pinned to the frame, not the picture, so the walk's push and pan never move them; a text longer than the safe width wraps. A super is drawn
 over the spot and under the cursor.
 
 ```json
@@ -219,6 +219,25 @@ one place; a `beside` super on a step the take has no box for (`beside super on 
 
 The review's `super-covers` (creative: it never fails a build) says a `beside` super's plate lies over its step's box, or that a
 spoken caption could find no place clear of a super. Shorten the text, put it on another step, or give it another place.
+
+### Supers on `screen` and `media`
+
+The `screen` kind (a screenshot) and the `media` kind (a photo or a video clip) take `supers` too, in `desk`, `cosmos`, `ledger`,
+`poster` and `keynote` (`kinds.screen.supers`, `kinds.media.supers`; `pop`, `marker` and `studio` refuse them: `look "pop" draws no
+supers on media: leave supers out`). The plate, the type scale and the safe area are the walk's. The shape is `{ text, at?, place? }`, up to 8, `text` 1 to 42
+characters, `place` `lower` (default) or `chip`; there are no steps, so `beside` is refused (`beside needs a walk step`) and so is `step`.
+`at` is the second of the shot the super starts on (a number, 0 or more). A super without `at` plays in its place's order from 0.4 s in,
+each for the hold above, a later one waiting 0.2 s for the earlier. Two supers of one place may not overlap in time (the later one's `at`
+is refused, naming the seconds).
+
+```json
+{ "show": "screen", "src": "assets/report.png", "say": "The total sits at the bottom.", "supers": [{ "text": "Every order, one search" }, { "text": "New", "at": 3, "place": "chip" }] }
+```
+
+A screenshot or a photo stretches to its last super, as a walk does (a `hold` or the narration may make it longer). A clip is never
+stretched: a super that would end after the clip's `out` (or after the shot, or the decoded clip) is refused, naming the seconds. A
+film narrated by one recording refuses supers (a shot cannot stretch to them). On a `media` shot with a caption, a `lower` super stands
+above the caption card. The review's `super-covers` also says a super lies over a mark of its shot (a highlight or circle from `on`).
 
 ## Marks
 

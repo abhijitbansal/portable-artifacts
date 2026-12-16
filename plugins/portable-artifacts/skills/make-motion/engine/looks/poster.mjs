@@ -24,6 +24,9 @@ function tracking(sizeUnits, role = 'display') {
   throw new Error(`tracking role must be one of ${ROLES.join(', ')}, got ${JSON.stringify(role)}`);
 }
 
+// supers on screen and media (kinds/supers.mjs): the display face (caps) on the blue card plate of its screen pill; the look's scale steps
+const SUPERS = Object.freeze({ type: 'display', steps: Object.freeze({ lower: 2, chip: 1, beside: 1 }), weight: 900, ink: 'cardPlateText', paper: 'cardPlate', scrim: 1, radius: 0, pad: 14, leader: 'accent', chipCorner: 'top-left' });
+
 export const poster = {
   name: 'poster',
   summary: 'Kinetic type and cut paper: one flat ground a shot (paper, red, blue or black), heavy condensed capitals that fill the frame, cut-paper bars and circles. Modes viral and pro.',
@@ -225,7 +228,7 @@ export const poster = {
     chart: { labelFace: 'display', beatAt: 0.9, heroThird: true, heroLabel: true, heroTop: true, grounds: ['paper', 'ink'], heroColumn: 0.38, heroGap: 64, titleStep: 3, numeralShareTall: 0.12, sourceLines: 2, growFrom: 0.06, tight: true, together: true, startFinal: true, settle: 1.2, pointLabels: true, pointFace: 'text', tagSteps: [2, 3], tagGap: 32, numeralMax: 360, numeralShare: 0.3, numeralWidth: 0.6, holeShare: 0.5, numeralGap: 24, labelStep: 1, gap: 18, line: 10, ref: 2, axis: 4, dim: 0.3, dimTo: 'ink', refs: false, minPlot: 0.4, point: 14 },
     // at 9:16 the route to the region panel draws once the panel is in (linkAfter), and a panel crop of 80 percent of the
     // picture's width or more takes all of it (wholeWidth): words were cut at its edge
-    screen: { linkAfter: true, wholeWidth: 0.8, fill: 'ink', line: 'ink', lineWidth: 10, dots: 'rule', pill: 'cardPlate', text: 'inkText', urlText: 'cardPlateText', wideShare: 0.8, gap: 44 },
+    screen: { linkAfter: true, wholeWidth: 0.8, fill: 'ink', line: 'ink', lineWidth: 10, dots: 'rule', pill: 'cardPlate', text: 'inkText', urlText: 'cardPlateText', wideShare: 0.8, gap: 44, supers: SUPERS },
     // land on textPlate: the place labels (ink, text size) read on it on every ground (red land put ink on red)
     // wholeTall: at 9:16 the whole land fits the width (the tall crop cut the Americas off at the frame edge, ban 10)
     map: { wholeTall: true, card: false, land: 'textPlate', coast: 'coastLine', borders: 'landLine', borderWidth: 1.5, highlight: 'ink', multiply: false, pin: 'ink', titleTo: 4, titleSteps: [3], listGap: 12, gap: 36, keyFill: 'ink', keyText: 'inkText', keyLine: 'ink', keyLineWidth: 4 },
@@ -251,7 +254,7 @@ export const poster = {
     feed: { experimental: true, roomOnOpen: true, titleSlug: true, titleGap: 48, face: 'display', steps: [2, 3, 4], maxLines: 4, pad: 26, gap: 24, share: 0.82, radius: 0, bold: 900, me: { fill: 'ink', text: 'inkText' }, them: { fill: 'accent', text: 'accentText' }, card: { fill: 'ink', text: 'inkText' }, discs: ['ink'], discText: 'inkText', dots: 'ink', title: 'ink', line: 'ink', lineWidth: 6, shadow: false },
     // fitTall: at 9:16 the picture is a cut-out filling the band over its caption in the ground's ink (a bleed's caption
     // card in ink was lost on the ink ground and left the band's lower part to a dark picture)
-    media: { fitTall: 'cutout', treatment: 'halftone', push: 1.06, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 28, toWide: 7, toTall: 12, besideFrom: 8, gap: 40 },
+    media: { fitTall: 'cutout', treatment: 'halftone', push: 1.06, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 28, toWide: 7, toTall: 12, besideFrom: 8, gap: 40, supers: SUPERS },
   },
   // The cue each event makes (scripts/v2/sound/cues.mjs), or null for none: every registered cut and device is named.
   sounds: {

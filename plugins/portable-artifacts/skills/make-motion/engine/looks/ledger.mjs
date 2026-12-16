@@ -29,6 +29,9 @@ function tracking(sizeUnits, role = 'display') {
   throw new Error(`tracking role must be one of ${ROLES.join(', ')}, got ${JSON.stringify(role)}`);
 }
 
+// supers on screen and media (kinds/supers.mjs): the display face on a solid ink plate, in the paper's colour; the look's scale steps
+const SUPERS = Object.freeze({ type: 'display', steps: Object.freeze({ lower: 2, chip: 1, beside: 1 }), weight: 700, ink: 'paper', paper: 'ink', scrim: 1, radius: 4, pad: 16, leader: 'accent', chipCorner: 'top-left' });
+
 export const ledger = {
   name: 'ledger',
   summary: 'Newsroom data film: off-white paper on a hairline grid, near-black ink, one signal red and direct labels. The data look of mode pro.',
@@ -180,7 +183,7 @@ export const ledger = {
   // drew on ahead of the note); a column's note hangs on a vertical leader joined to the column, growing from it with
   // the note (`leader` joined: drawn from the note's end, it began as a stray dot over the column)
     chart: { settle: 1.2, pointLift: 0.6, pointNudge: 1, claimLast: true, startFinal: true, pointLabels: true, fillFollowsLine: true, rowDrop: 0.75, plotHeight: 0.2, titleToWide: 11, titleFromTall: 1, titleToTall: 12, titleMax: 180, titleLines: 3, titleGap: 56, labelStep: 2, labelScale: 1, sourceStep: 1, sourceFace: 'text', gap: 14, line: 5, ref: 1, axis: 2, dim: 0.3, refs: true, refsTypes: ['line', 'area'], direct: true, dimTo: 'dim', minPlot: 0.4, point: 10, annotation: { face: 'label', leader: 'joined', barLeader: 'none' } },
-    screen: { fill: '#ffffff', line: 'rule', lineWidth: 1, dots: 'rule', pill: 'paper', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56, pushDim: 1 },
+    screen: { fill: '#ffffff', line: 'rule', lineWidth: 1, dots: 'rule', pill: 'paper', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56, pushDim: 1, supers: SUPERS },
     // map: no card. At 16:9 the title across the top at step 4 (144: three times the 48-unit place names) or step 3,
     // over a map the full width (`titleAbove`, `titleStepsWide`); on a tall frame at step 5, 4 or 3 over it
     // land `#c9cdd4` (gate-ledger-1 ruling 2, over the plan's `#e9eaee` at 1.15:1, which barely read): 1.53:1 on
@@ -209,7 +212,7 @@ export const ledger = {
     // units in (the speakers told apart, no names invented); every row set from frame 0, the spoken one in ink and the
     // others in ink2 (`lit`)
     feed: { rows: true, titleSlug: true, titleGap: 48, indent: 96, lit: { spoken: 'ink', other: 'ink2' }, face: 'display', steps: [2, 3, 4, 5], maxLines: 5, pad: 24, gap: 20, share: 1, radius: 0, bold: 600, me: { fill: '#ffffff', text: 'ink' }, them: { fill: '#ffffff', text: 'ink' }, card: { fill: '#ffffff', text: 'ink' }, discs: ['accent2', 'cat2', 'cat3'], discText: 'paper', dots: 'ink2', title: 'ink', line: 'ink2', lineWidth: 2, shadow: false },
-    media: { treatment: 'duotone', push: 1, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 40, toWide: 6, toTall: 12, besideFrom: 8, gap: 48 },
+    media: { treatment: 'duotone', push: 1, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 40, toWide: 6, toTall: 12, besideFrom: 8, gap: 48, supers: SUPERS },
   },
   // The cue each event makes (scripts/v2/sound/cues.mjs), or null for none: every registered cut and device is named.
   sounds: {

@@ -31,6 +31,9 @@ function paperAt(group, t) {
   return box;
 }
 
+// The second a card is fully on, in the middle of its span (its opacity track: off, fade in, on, fade out, off).
+const midOf = (group) => { const k = group.tracks.opacity.points; return (k[1].t + k[3].t) / 2; };
+
 // A picture-space box as it stands on the canvas through camera `cam`.
 function screenBox([x, y, w, h], cam, canvas) {
   const corners = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map((p) => pointThroughCamera(p, cam, canvas));
@@ -187,8 +190,9 @@ test('a lower super is a pinned card: fixed, holding a text-card paper, so capti
   assert.equal(group.props.fixed, true);
   const paper = group.children.find((c) => c.props.textCard === true);
   assert.ok(paper, 'a text-card paper');
-  assert.equal(paper.props.fill, studio.palette.card);
-  assert.equal(group.children.find((c) => c.type === 'text').props.fill, studio.palette.ink);
+  assert.equal(paper.props.fill, studio.palette.ink, 'a solid plate in the colour opposite the page\'s');
+  assert.equal(paper.props.opacity, 1);
+  assert.equal(group.children.find((c) => c.type === 'text').props.fill, studio.palette.card);
   const [span] = superSpans(walkShot({ supers: [{ text: 'Every order, one search', step: 'search' }] }), setup.plan);
   const found = pinnedCards(out.nodes, out.timing.duration);
   assert.ok(found.length > 0, 'pinnedCards (what the caption styles avoid) finds the paper');
@@ -196,7 +200,29 @@ test('a lower super is a pinned card: fixed, holding a text-card paper, so capti
   assert.ok(found.some((b) => b.every((v, i) => Math.abs(v - box[i]) < 1e-6)), 'and it is the one the super draws');
   assert.ok(box[0] >= 60 - 1e-6 && box[0] + box[2] <= 1920 - 60 + 1e-6, 'inside the side margins');
   assert.ok(box[1] > 1080 / 2, 'in the lower half');
+  assert.ok(box[3] >= 70, `a plate ${Math.round(box[3])} px tall holds a 48 px line with padding`);
   assert.equal(paperAt(group, span.from - 1), null, 'not found while the super is off, so a caption may use the room');
+});
+
+test('a lower super stands in screen space above the caption band, in the lower-left safe area; the caption zone is clear of it', () => {
+  const shot = walkShot({ supers: [{ text: 'Every order, one search', step: 'search' }] });
+  const out = expandWalk(walkFilm(shot, { look: 'studio', captions: true }), { w: committed() });
+  assert.equal(out.ctx.captions, true);
+  const group = byId(out, 'w.super0');
+  const box = paperAt(group, midOf(group));
+  const style = registries.captions.get(out.ctx.look.captions);
+  const free = style.zone({ ...out.ctx, avoid: [], marks: [] });
+  assert.ok(box[0] >= 60 - 1e-6 && box[0] < 1920 / 4, `at the left: ${Math.round(box[0])}`);
+  assert.ok(box[1] + box[3] <= free[1] + 1e-6, `ends at ${Math.round(box[1] + box[3])}, the caption band starts at ${Math.round(free[1])}`);
+  const avoid = pinnedCards(out.nodes, out.timing.duration);
+  assert.ok(![style.zone({ ...out.ctx, avoid, marks: [] })].some((zone) => zone[0] < box[0] + box[2] && box[0] < zone[0] + zone[2] && zone[1] < box[1] + box[3] && box[1] < zone[1] + zone[3]), 'a caption and a lower super share no band');
+});
+
+test('a super is the film\'s on-screen copy: a lower is 48 units, a chip and a beside 34 (the look\'s scale), sized by the unit', () => {
+  const { out } = superShot([{ text: 'Every order, one search', step: 'search' }, { text: 'New', step: 'tab', place: 'chip' }, { text: 'One click', step: 'hover', place: 'beside' }]);
+  const size = (g) => (g.children.find((c) => c.type === 'text') ?? g.children.find((c) => c.id.endsWith('.label')).children.find((c) => c.type === 'text')).props.font.size;
+  assert.deepEqual([size(byId(out, 'w.super0')), size(byId(out, 'w.super1')), size(byId(out, 'w.super2'))], [48, 34, 34]);
+  assert.equal(out.ctx.unit, 1);
 });
 
 test('a super fades in and out over 0.3 s and is off before and after', () => {
@@ -210,14 +236,17 @@ test('a super fades in and out over 0.3 s and is off before and after', () => {
   near(sample(opacity, span.from - 0.5), 0, 'off before');
 });
 
-test('a chip is a small pill in the corner the look names (opposite the logo), a super of the same size as a lower', () => {
+test('a chip is a pill in the title-safe top left corner the look names (opposite the logo), on a solid plate, in screen space', () => {
   const { out } = superShot([{ text: 'New', step: 'tab', place: 'chip' }, { text: 'Every order, one search', step: 'search' }]);
-  const chip = byId(out, 'w.super0'), lower = byId(out, 'w.super1');
+  const chip = byId(out, 'w.super0');
   assert.equal(lookData.supers.chipCorner, 'top-left');
   assert.equal(chip.props.fixed, true);
-  assert.ok(chip.props.x < 1920 / 2 && chip.props.y < 1080 / 4, `the chip stands at ${chip.props.x}, ${chip.props.y}`);
-  assert.equal(chip.children.find((c) => c.type === 'text').props.font.size, lower.children.find((c) => c.type === 'text').props.font.size, 'one text size');
+  const [x, y, w, h] = paperAt(chip, midOf(chip));
+  near(x, 60, 'chip left: the 60 px title-safe margin');
+  near(y, 60, 'chip top');
+  assert.ok(w > h, 'a pill is wider than tall');
   assert.ok(chip.children.find((c) => c.type === 'text').props.font.size >= 28, 'at least the 28 unit floor');
+  assert.equal(chip.children.find((c) => c.props.textCard === true).props.opacity, 1, 'a solid plate');
 });
 
 test('a beside super stands off its step\'s box on the side with more room, inside the frame, with a leader to the box', () => {

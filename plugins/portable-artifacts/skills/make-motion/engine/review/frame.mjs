@@ -446,6 +446,29 @@ function superRules(sampled, ctx, unit) {
   });
 }
 
+// A screen or media shot's super (a group `<shot>.super<k>` with no props.target) whose paper lies over a mark of its own shot
+// (`<shot>.on<j>`: a highlight, circle, underline, bracket or focus ring) by more than OVERLAP_UNITS both ways: creative.
+function superMarkRules(sampled, ctx, unit) {
+  const limit = OVERLAP_UNITS * unit + EPSILON;
+  const supers = [], marks = [];
+  const walk = (n, opacity) => {
+    const o = opacity * (n.opacity ?? 1);
+    if (o <= 0) return;
+    if (n.type === 'group' && isSuperCard(n.id) && !n.props?.target) supers.push(n);
+    if (/\.on\d+$/.test(n.id)) marks.push(n.id);
+    (n.children ?? []).forEach((child) => walk(child, o));
+  };
+  (Array.isArray(sampled) ? sampled : []).forEach((n) => walk(n, 1));
+  return supers.flatMap((s) => {
+    const shot = s.id.replace(/\.super\d+$/, '');
+    const paper = (s.children ?? []).find((c) => c.props?.textCard === true && isBox(c.bbox));
+    if (!paper) return [];
+    const hit = markBoxes(sampled, marks.filter((id) => /^\.on\d+$/.test(id.slice(shot.length)) && id.startsWith(shot))).find((m) => overlapBy(paper.bbox, m.box) > limit);
+    if (!hit) return [];
+    return [finding(ctx, CREATIVE, 'super-covers', `${s.id}|${hit.id}`, `super "${s.id}" covers the mark "${hit.id}" of its shot; shorten its text, give it another place (lower or chip), or start it when the mark is gone`)];
+  });
+}
+
 // Where the pictures (image nodes: { id, order, box }) and texts (id -> order) on screen fall in the order they are
 // drawn (a node before its children).
 function drawOrder(sampled) {
@@ -816,5 +839,5 @@ export function auditFrame(sampled, ctx) {
   const contrast = contrastFindings(texts, sampled, ctx, make);
   const regions = regionFindings(sampled, texts, ctx, make);
   const composition = ctx.restsShot === true ? compositionFindings(sampled, ctx) : [];
-  return [...lost, ...opening, ...contrast, ...regions,...textRules(texts, ctx), ...overlapRules(texts, ctx, unit), ...wordOverlapRules(texts, ctx, unit), ...hierarchyRules(texts, ctx), ...wordRules(texts, ctx), ...highlightRules(texts, ctx), ...cardRules(texts, textCards(sampled), ctx, unit), ...superRules(sampled, ctx, unit), ...coverRules(texts, sampled, ctx, unit), ...captionRules(texts, sampled, ctx, unit), ...composition];
+  return [...lost, ...opening, ...contrast, ...regions,...textRules(texts, ctx), ...overlapRules(texts, ctx, unit), ...wordOverlapRules(texts, ctx, unit), ...hierarchyRules(texts, ctx), ...wordRules(texts, ctx), ...highlightRules(texts, ctx), ...cardRules(texts, textCards(sampled), ctx, unit), ...superRules(sampled, ctx, unit), ...superMarkRules(sampled, ctx, unit), ...coverRules(texts, sampled, ctx, unit), ...captionRules(texts, sampled, ctx, unit), ...composition];
 }

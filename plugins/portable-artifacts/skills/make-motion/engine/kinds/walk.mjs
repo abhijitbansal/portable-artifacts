@@ -22,7 +22,7 @@ import { walkReview } from './walk-review.mjs';
 import { spotNodes } from './walk-spot.mjs';
 import { walkStepEvents } from './walk-sound.mjs';
 import { WALK_AT_MAX, superSpans, walkMinSeconds } from './walk-time.mjs';
-import { superNodes, superProblems } from './supers.mjs';
+import { superArea, superNodes, superProblems } from './supers.mjs';
 
 const KIND = 'walk';
 const STEPS_MAX = 40;
@@ -190,7 +190,7 @@ function supersOf(shot, ctx, setup, cam) {
   const spans = superSpans(shot, setup.plan);
   if (spans.length === 0) return [];
   const { canvas, unit, measure, seed, fps, look } = ctx;
-  return superNodes(spans, { id: shot.id, style: setup.look.supers, look, unit, canvas, measure, seed, fps, boxOf: (s) => setup.geo.stepBoxes.get(s.step) ?? null, cam, picture: { id: `${shot.id}.screen.image`, rect: setup.geo.image } });
+  return superNodes(spans, { id: shot.id, style: setup.look.supers, look, unit, canvas, measure, seed, fps, area: superArea(ctx), boxOf: (s) => setup.geo.stepBoxes.get(s.step) ?? null, cam, picture: { id: `${shot.id}.screen.image`, rect: setup.geo.image } });
 }
 
 // The expansion: the framed take, the lifts, the camera stops and the `on` devices on `screen` or `step:<id>`, with the supers,

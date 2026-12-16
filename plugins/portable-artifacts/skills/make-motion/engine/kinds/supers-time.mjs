@@ -44,3 +44,34 @@ export function scheduleSupers(supers, startOf) {
   }
   return out;
 }
+
+/** Seconds into a still's shot (`screen`, `media`) that its first super without an `at` shows from. */
+export const STILL_START = 0.4;
+
+/**
+ * The seconds each of a screen or media shot's `supers` ({ text, at?, place? }) shows, as [{ ...super, place, from, to }] in the
+ * order given. A super with `at` starts on that second of the shot. One without starts STILL_START s into the shot, or, when an
+ * earlier super stands in its place, WAIT after that one's end: these kinds time their own supers, so nothing is delayed past a
+ * given `at` (supers that then share a place and a second are for stillOverlaps to name).
+ */
+export function stillSpans(supers) {
+  const free = new Map(); // place -> the earliest second the next super without an `at` may start there
+  return supers.map((s) => {
+    const place = placeOf(s);
+    const from = s.at ?? Math.max(STILL_START, free.get(place) ?? 0);
+    const to = from + holdSeconds(s.text);
+    free.set(place, to + WAIT);
+    return { ...s, place, from, to };
+  });
+}
+
+/** The second the last of a still's supers ends (0 for none): the least the shot may last. */
+export const stillEnd = (supers) => Math.max(0, ...stillSpans(supers).map((s) => s.to));
+
+/** [{ index, other }] for each super (by index in `spans`) that starts while an earlier one in its place is still up. */
+export function stillOverlaps(spans) {
+  return spans.flatMap((s, index) => {
+    const other = spans.findIndex((o, i) => i < index && o.place === s.place && s.from < o.to && o.from < s.to);
+    return other < 0 ? [] : [{ index, other }];
+  });
+}

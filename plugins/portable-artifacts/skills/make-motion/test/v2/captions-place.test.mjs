@@ -186,6 +186,20 @@ test('a beside super whose paper lies over the box it points at is the creative 
   assert.deepEqual(auditFrame([picture, besideSuper([500, 340, 300, 70], { ...target, picture: 'nowhere' })], reviewCtx()).filter((f) => f.rule === 'super-covers'), [], 'no picture, no finding');
 });
 
+test('a screen or media super whose paper lies over a mark of its own shot is the creative rule super-covers; one clear of it, or over another shot\'s mark, is not', () => {
+  const mark = (id, box) => group(id, box, [plain(`${id}.side0`, box, { stroke: '#d63a2f' })]);
+  const paper = [650, 800, 400, 90];
+  const superCard = (id) => group(id, paper, [plain(`${id}.paper`, paper, { textCard: true })]);
+  const covers = (nodes) => auditFrame(nodes, reviewCtx()).filter((f) => f.rule === 'super-covers');
+  const over = covers([mark('proof.on0', [700, 820, 200, 60]), superCard('proof.super0')]);
+  assert.equal(over.length, 1, JSON.stringify(over));
+  assert.equal(over[0].kind, 'creative');
+  assert.match(over[0].message, /super "proof\.super0" covers the mark "proof\.on0" of its shot/);
+  assert.deepEqual(covers([mark('proof.on0', [700, 300, 200, 60]), superCard('proof.super0')]), [], 'clear of the mark');
+  assert.deepEqual(covers([mark('other.on0', [700, 820, 200, 60]), superCard('proof.super0')]), [], 'another shot\'s mark');
+  assert.deepEqual(covers([mark('proof.on0', [700, 820, 200, 60]), { ...superCard('proof.super0'), opacity: 0 }]), [], 'a faded-out super');
+});
+
 test('a beside super: no finding when it overlaps its box across only, none while it is faded out', () => {
   const picture = pictureAt('proof.screen.image', {}, [200, 150, 1500, 1200]);
   const target = { picture: 'proof.screen.image', space: [0, 0, 1000, 800], box: [100, 100, 200, 100], step: 'hover' };
