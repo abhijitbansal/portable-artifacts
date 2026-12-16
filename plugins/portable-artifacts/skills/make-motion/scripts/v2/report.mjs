@@ -241,7 +241,6 @@ export function outlineText(outline, note, findings) {
 export function formatText(report, { sheetsDir }) {
   const lines = [verdict(report)];
   for (const f of report.findings) lines.push(findingLine(f));
-  for (const notice of report.notices ?? []) lines.push(`notice: ${notice}`); // before every early return: a comparison draws the take too
   if (report.timed === null || timelineFailed(report.stages)) return lines.join('\n');
   // a comparison writes one picture (or none, when no look can draw the shot): never sheets or a video, so no such lines
   if (report.stages.some((s) => s.name === 'compare')) return [...lines, ...(report.compare ? [compareLine(report.compare)] : [])].join('\n');

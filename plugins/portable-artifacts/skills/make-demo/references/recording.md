@@ -4,7 +4,7 @@ The user already has a screen recording and wants a short film of parts of it: a
 needed. `import.mjs` writes a draft film by fixed rules from a recording and a cut list, with no model call, and make-motion is not changed. Offer it
 when the user names a recording file. For a site with no recording, use the take and `references/walkthrough.md`.
 
-Nothing is hidden: a take, a film and a guide show the page as it is, and the agent looks at them. Blur or cut anything private in your own editor.
+Nothing in a recording is hidden: the clips, the stills and the sound show what was recorded, and the agent looks at them. Blur or cut anything private in your own editor.
 
 Names, faces, tokens and private pages in the picture or the sound stay in the clips. You may open the recording's frames, the sheets and the
 rendered film to check the result, but the user's recording stays out of every file you commit.

@@ -182,7 +182,7 @@ test('a scout made for another url, origins, session, named pages or version is 
   assert.deepEqual(planRows(specOf([]), good).errors, []);
 });
 
-test('a signed-in scout.json of version 1 (it held masked names) is refused with the older-release message and nothing else', () => {
+test('a scout.json of version 1 (a signed-in one held masked names, a signed-out one masked request paths) is refused with the older-release message and nothing else', () => {
   const result = planRows(specOf([], { session: 'work' }), { ...scoutOf([page()], { session: 'work' }), version: 1 });
   assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
   assert.deepEqual(result.rows, []);
@@ -194,18 +194,29 @@ test('a signed-in scout.json of version 1 is refused whatever else is stale', ()
   assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
 });
 
-test('a signed-out scout.json of version 1 is the same format as version 2: accepted, with the same rows and hash', () => {
+test('a signed-out scout.json of version 1 is refused with the older-release message too (its request paths were masked)', () => {
   const steps = [{ id: 'more', do: 'click', target: { role: 'button', name: 'Save' } }];
-  const old = planRows(specOf(steps), { ...scoutOf([page({ controls: [control()] })]), version: 1 });
+  const result = planRows(specOf(steps), { ...scoutOf([page({ controls: [control()] })]), version: 1 });
+  assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
+  assert.deepEqual(result.rows, []);
+  assert.equal(result.hash, null);
+});
+
+test('checkVersion: false (film, guide and promo read an existing take) reads a version 1 scout, signed out or in, with the same rows and hash', () => {
+  const steps = [{ id: 'more', do: 'click', target: { role: 'button', name: 'Save' } }];
+  const old = planRows(specOf(steps), { ...scoutOf([page({ controls: [control()] })]), version: 1 }, { checkVersion: false });
   const current = planRows(specOf(steps), scoutOf([page({ controls: [control()] })]));
   assert.deepEqual(old.errors, []);
   assert.deepEqual(old.rows, current.rows);
   assert.equal(old.hash, current.hash);
+  const signedIn = planRows(specOf([], { session: 'work' }), { ...scoutOf([page()], { session: 'work' }), version: 1 }, { checkVersion: false });
+  assert.deepEqual(signedIn.errors, []);
 });
 
-test('a version other than 1 or 2 is still no version 2 file, signed out or in', () => {
-  const result = planRows(specOf([]), { ...scoutOf([page()]), version: 0 });
-  assert.match(result.errors[0].message, /run scout again/);
+test('a version under 1, or over 2, is no scout this release reads: older-release message under 2, "not a version 2 file" over', () => {
+  assert.match(planRows(specOf([]), { ...scoutOf([page()]), version: 0 }).errors[0].message, /older release: run scout again/);
+  assert.match(planRows(specOf([]), { ...scoutOf([page()]), version: 0 }, { checkVersion: false }).errors[0].message, /not a version 2 file; run scout again/);
+  assert.match(planRows(specOf([]), { ...scoutOf([page()]), version: 3 }, { checkVersion: false }).errors[0].message, /not a version 2 file; run scout again/);
 });
 
 test('signed in, the rows are those of a signed-out plan: stored effects, goto and link rules are not special', () => {

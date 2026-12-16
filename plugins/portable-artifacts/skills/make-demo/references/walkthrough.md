@@ -33,7 +33,7 @@ approve and take again.
 
 ## Ask: the opening, the ending and the look
 
-Ask in round two of the intake (SKILL.md), or after the take: `look`, `opening` and `ending` are word fields, so changing them
+Ask after the take (round two of the intake already asks for the look): `look`, `opening` and `ending` are word fields, so changing them
 never makes a take stale. Skip any the user already answered. Each is optional.
 
 - **The hook.** One line that says why the film is worth watching. The schema allows 120 characters, but the film shows it as a

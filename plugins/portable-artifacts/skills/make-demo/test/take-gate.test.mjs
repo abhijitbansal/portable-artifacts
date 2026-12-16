@@ -104,10 +104,11 @@ test('a signed-in scout.json of version 1, made before text masking was removed,
   assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
 });
 
-test('a signed-out scout.json of version 1 still passes the gate', () => {
+test('a signed-out scout.json of version 1 is refused too: it held masked request paths, so a take of it could stop on a false "a look row sent"', () => {
   const made = calm();
   const result = gate({ spec: made.spec, scout: { ...made.scout, version: 1 }, clickPlan: made.clickPlan, answers: answersOf(made.clickPlan) });
-  assert.equal(result.ok, true, text(result));
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
 });
 
 test('a verdict other than approve is refused: approve-with-changes, not-yet and none', () => {

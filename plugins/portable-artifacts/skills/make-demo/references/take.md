@@ -122,7 +122,7 @@ reason below still ends the take.
 | `film time cap` | 180 s of film time passed. Split the demo into shorter use cases and take them one by one |
 | `size cap` | the frames passed 3 GB. Shorten the take or lower the viewport in `demo.json` |
 | a timeout (a call into the page past its deadline) | a click, key or move did not finish within its deadline. Scout again; if it keeps happening, the page cannot be filmed yet |
-| `stopped: <text>` | any other error is reported as the first line of the browser's own text. Read it, fix the cause or ask the user |
+| the browser's first line of text | any other error is reported as the first line of the browser's own text. Read it, fix the cause or ask the user |
 
 Not stops, but listed in the report: dialogs (dismissed), popups (closed), writes by the site to other origins, the site's own
 writes during a `change` row, and a settle that hit its frame cap while the page was still animating (`settle.capped` in `take.json`; a settle that ended on

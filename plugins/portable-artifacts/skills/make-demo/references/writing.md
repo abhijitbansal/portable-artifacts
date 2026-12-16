@@ -32,7 +32,7 @@ The viewer needs what they get, not which control moves.
 | Before | After |
 |---|---|
 | Click Orders. | See every order in one place. |
-| Click the Revenue tab, then click Last 30 days. | Compare the last 30 days with the 30 before. |
+| Click the Revenue tab, then click Last 30 days. | See your revenue for the last 30 days. |
 | Click the Date field, then click Next. | Pick a date and see the open slots. |
 
 ### 2. One idea a sentence, 20 words at most, for the ear
@@ -71,7 +71,7 @@ A super is a label on the product. It is not a caption: a caption is the spoken 
 
 - Sentence case, no full stop, a noun or a verb first.
 - Up to 7 words and 42 characters (Netflix's English timed-text guide uses 42 characters a line, a primary source for
-  subtitles). `film.mjs` notes a super over 7 words.
+  subtitles; the 7-word cap is this skill's choice). `film.mjs` notes a super over 7 words.
 - The hook is a super too. Write it as a label of up to 42 characters: a longer one stays an opening card, and a note says so.
 - Use one form across the film: all nouns (`Order search`) or all verbs (`Search orders`).
 - Never the narration's words. A viewer who reads and hears the same words gets no more from the second (Mayer's redundancy
@@ -94,7 +94,7 @@ fact is in all five.
 | Audience | `say` | What changed |
 |---|---|---|
 | `end-user` | When someone cancels, the next person on the waitlist gets the spot. | Plain, in order, for the person who books. |
-| `buyer` | A cancelled class refills from the waitlist, with no phone call. | The work saved. |
+| `buyer` | A cancelled class refills from the waitlist. | The outcome for the studio, with no mechanism added to the fact. |
 | `executive` | Cancelled classes refill on their own. | The result only, no mechanism. |
 | `developer` | Cancel a booking: the first waitlist entry takes the spot. | Literal, the cause then the effect. |
 | `social` | Someone cancels, and the next person gets the spot. | No term a stranger would not know, so no "waitlist". |
@@ -132,7 +132,7 @@ awards. A third party's film carries no logo, brand or copied text.
 
 | Before | After |
 |---|---|
-| Trusted by 10,000 teams. (the number is nowhere on the site) | Cut the line. Or keep it only as the site words it, with `from` naming the page: "Trusted by teams in 40 countries." |
+| Trusted by 10,000 teams. (the number is nowhere on the site) | Cut the line. Or, for an own or permitted product only, keep it as the site words it, with `from` naming the page: "Trusted by teams in 40 countries." For a third party, cut it: no copied text. |
 | Find any order in seconds. | Find any order. (a speed claim needs a source) |
 
 If the user gave no facts, write the hook only.

@@ -163,25 +163,9 @@ test('an interrupted row stops the batch: no later row renders, the exit is 130,
   assert.deepEqual(manifestOf('ab').rows.map((r) => [r.index, r.status]), [[1, 'ok']]);
 });
 
-const NOTICE = 'a notice a row reports';
-
-test('a row that reports a notice keeps its notices in the manifest and in the batch report; a row without keeps none', async () => {
-  const options = batchOf('notice', [{ name: 'A' }, { name: 'B' }], 'nt');
-  const io = {
-    log: () => {},
-    launch: async () => ({ close: async () => {} }),
-    runRow: async (o) => ({ report: { ok: true, output: null, findings: [], ...(o.values.name === 'A' ? { notices: [NOTICE] } : {}) }, exitCode: 0 }),
-  };
-  const { report } = await runBatch(options, io);
-  const manifest = manifestOf('nt');
-  assert.deepEqual(manifest.rows.map((r) => r.notices), [[NOTICE], undefined]);
-  assert.deepEqual(report.rows.map((r) => r.notices), [[NOTICE], undefined]);
-});
-
-test('the batch text says each notice once, as "notice: ..." after the row that has it, in make.mjs wording', () => {
-  const rows = [{ index: 1, status: 'ok', file: 'a.mp4', notices: [NOTICE] }, { index: 2, status: 'ok', file: 'b.mp4', notices: [NOTICE] }, { index: 3, status: 'ok', file: 'c.mp4' }];
-  assert.deepEqual(batchTextLines({ rows, manifest: 'm.json', errors: [] }),
-    ['row 1: ok a.mp4', `notice: ${NOTICE}`, 'row 2: ok b.mp4', 'row 3: ok c.mp4', 'manifest: m.json']);
+test('the batch text is a line per row, then the manifest path', () => {
+  const rows = [{ index: 1, status: 'ok', file: 'a.mp4' }, { index: 2, status: 'findings', file: 'b.mp4' }];
+  assert.deepEqual(batchTextLines({ rows, manifest: 'm.json', errors: [] }), ['row 1: ok a.mp4', 'row 2: findings b.mp4', 'manifest: m.json']);
 });
 
 test('an exit 130 row without an aborted signal still stops the batch', async () => {

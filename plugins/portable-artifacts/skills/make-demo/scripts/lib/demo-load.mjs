@@ -16,7 +16,7 @@ export function stop(errors, { json, demo, skillRoot }) {
 function readScout(dir) {
   try {
     const scout = JSON.parse(fs.readFileSync(path.join(dir, 'scout', 'scout.json'), 'utf8'));
-    return Number.isInteger(scout?.version) && Array.isArray(scout.pages) ? scout : null; // plan-rows.mjs refuses an old version of a signed-in scout
+    return Number.isInteger(scout?.version) && Array.isArray(scout.pages) ? scout : null; // plan-rows.mjs refuses an old version for a new plan or take
   } catch {
     return null;
   }
@@ -31,7 +31,7 @@ export async function loadDemo(file, { json, skillRoot }) {
   const scout = readScout(dir);
   if (scout === null) return stop([{ path: 'scout', message: `run scout first: node ${quoteArg(path.join(skillRoot, 'scripts', 'scout.mjs'))} ${quoteArg(file)}` }], { json, demo: file, skillRoot }) ?? null;
   const { planRows } = await import('./plan-rows.mjs');
-  const planned = planRows(spec, scout, { checkViewport: false }); // an existing take is filmed as it was taken; only plan and take refuse another size
+  const planned = planRows(spec, scout, { checkViewport: false, checkVersion: false }); // an existing take is filmed as it was taken; only plan and take refuse another size or an older scout
   if (planned.errors.length > 0) return stop(planned.errors, { json, demo: file, skillRoot }) ?? null;
   return { spec, dir, scout, rows: planned.rows };
 }

@@ -1,5 +1,6 @@
-// scout.mjs for a demo with a session, in a git work tree that would track scout/: refused before a browser starts or anything is written.
-// No browser runs here: the refusal comes first (and a signed-out demo is not asked, see scout-command.test.mjs).
+// scout.mjs for a demo with a session, in a git work tree that would track a file scout or build writes into the demo folder: refused before a
+// browser starts or anything is written. No browser runs here: the refusal comes first. That scout does not ask git for a signed-out demo is
+// not tested anywhere (scout would go on and start a browser); mark-shots.test.mjs covers it for build's side only.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,14 +31,21 @@ function demoIn(ignore, extra) {
 
 const run = (args) => spawnSync('node', [COMMAND, ...args], { encoding: 'utf8', cwd: os.tmpdir() });
 
-test('with a session, git would track scout/: exit 1, one line naming the .gitignore line, nothing written', () => {
+test('with a session, git would track the demo folder: exit 1, one line saying to keep the whole folder out of git, nothing written', () => {
   const file = demoIn(undefined, { session: 'work' });
   const r = run([file]);
   assert.equal(r.status, 1, r.stderr);
-  assert.match(r.stderr, /git would track what scout\/ holds/);
+  assert.match(r.stderr, /git would track what the demo folder holds/);
+  assert.match(r.stderr, /keep the whole demo folder out of git/);
   assert.match(r.stderr, /\.gitignore/);
   assert.equal(r.stderr.trimEnd().split('\n').length, 1);
   assert.equal(fs.existsSync(path.join(path.dirname(file), 'scout')), false);
+});
+
+test('ignoring only scout/ and click-plan/ is not enough: the plan files scout and build write beside demo.json are checked too', () => {
+  const r = run([demoIn('scout/\nclick-plan/\n', { session: 'work' })]);
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /git would track what the demo folder holds/);
 });
 
 test('the same refusal as one JSON line with --json', () => {
@@ -45,5 +53,5 @@ test('the same refusal as one JSON line with --json', () => {
   assert.equal(r.status, 1, r.stderr);
   const body = JSON.parse(r.stdout);
   assert.equal(body.ok, false);
-  assert.match(body.errors[0].message, /git would track what scout\/ holds/);
+  assert.match(body.errors[0].message, /git would track what the demo folder holds/);
 });

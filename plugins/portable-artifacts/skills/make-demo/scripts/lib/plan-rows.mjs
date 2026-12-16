@@ -67,17 +67,14 @@ const sizeOf = (viewport) => JSON.stringify([viewport.width, viewport.height]);
 
 /** The version scout.json is written at: 2 since scout stopped masking. */
 export const SCOUT_VERSION = 2;
-const MASKED_VERSION = 1; // a signed-in version 1 scout held masked names; a signed-out one is the same format as version 2
+const MASKED_VERSION = 1; // a version 1 scout held masked names and request paths, signed in or out
 const OLDER_SCOUT = { path: 'scout', message: 'this scout was made by an older release: run scout again' };
 
-const hasSession = (scout) => typeof scout?.session === 'string';
-const isOldSignedOut = (scout) => scout?.version === MASKED_VERSION && scout.session === null;
-
-function staleErrors(spec, scout, { checkViewport }) {
-  if (Number.isInteger(scout?.version) && scout.version < SCOUT_VERSION && hasSession(scout)) return [OLDER_SCOUT];
+function staleErrors(spec, scout, { checkViewport, checkVersion }) {
+  if (checkVersion && Number.isInteger(scout?.version) && scout.version < SCOUT_VERSION) return [OLDER_SCOUT];
   const want = { url: spec.source.url, origins: originsOf(spec), session: spec.session ?? null, named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href) };
   const problems = [];
-  if (scout?.version !== SCOUT_VERSION && !isOldSignedOut(scout)) problems.push(`is not a version ${SCOUT_VERSION} file`);
+  if (scout?.version !== SCOUT_VERSION && !(!checkVersion && scout?.version === MASKED_VERSION)) problems.push(`is not a version ${SCOUT_VERSION} file`);
   for (const [key, label] of [['url', 'url'], ['origins', 'origins'], ['session', 'session'], ['named', 'pages']]) {
     if (JSON.stringify(scout?.[key]) !== JSON.stringify(want[key])) problems.push(`was made for other ${label}`);
   }
@@ -228,10 +225,12 @@ function runUseCase(world, useCase, i, first, errors) {
 /**
  * The rows of a demo, the errors that stop a plan (each { path, message }), the warnings and the hash that binds the plan.
  * `spec` is a valid demo.json, `scout` the parsed scout.json. A stale or unusable scout gives errors, no rows and a null hash.
- * `checkViewport: false` (film and guide, which read an existing take) skips the one check that the scout was made at the viewport the demo films.
+ * A scout of version 1 (made before 2.8.0) is refused, signed in or out: it is about to be used for a new plan or take.
+ * `checkViewport: false` and `checkVersion: false` (film, guide and promo, which read an existing take) skip the check that the scout was made at the viewport the demo films
+ * and the refusal of a version 1 scout.
  */
-export function planRows(spec, scout, { checkViewport = true } = {}) {
-  const stale = staleErrors(spec, scout, { checkViewport });
+export function planRows(spec, scout, { checkViewport = true, checkVersion = true } = {}) {
+  const stale = staleErrors(spec, scout, { checkViewport, checkVersion });
   if (stale.length > 0) return { rows: [], errors: stale, warnings: [], hash: null };
   const first = scout.pages[0];
   if (!first || isWall(first)) return { rows: [], errors: [{ path: 'scout.pages[0]', message: first ? `the start ${wallText(first)}; run scout again once it opens` : 'scout.json has no page; run scout again' }], warnings: [], hash: null };

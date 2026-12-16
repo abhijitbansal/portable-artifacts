@@ -49,13 +49,15 @@ read it before you rely on a `look` label.
   cap, so a page that retries in a loop makes a long `scout.json`.
 - **The start address.** `source.url` is not checked for a danger word and is opened twice: you typed it.
 - **A click plan needs no ffmpeg.** `make.mjs` builds it with node, the browser and make-explainer only. `doctor.mjs --for film` adds make-motion; `--for import` adds ffmpeg too, for `import.mjs`.
-- **Site pictures skip the git check, signed out.** Scout and build write their pictures without the git-track check that take and import run, unless the demo has a `session`: then both refuse when git would track `scout/` or `click-plan/`. They stop at a folder that is a link or leads out of the repository either way.
+- **Site pictures skip the git check, signed out.** Scout and build write their pictures without the git-track check that take and import run, unless the demo has a `session`: then both refuse before writing when git would track any file they write into the demo folder (`scout/`, `click-plan.json`, `click-plan.html`, `click-plan/`). Keep the whole demo folder out of git. They stop at a folder that is a link or leads out of the repository either way.
 
 ## Signed-in sites
 
 - Control names and headings are shown as the page has them: a person's name, an email or an amount in a name shows.
-- Field values and body text are never kept or printed. Scout saves a picture of each page, as it does for any site. It does
-  bring up to 3,000 characters of page text into memory to spot a wall; a wall's reason may quote a title or heading.
+- Field values are never kept or printed. Scout keeps and prints what each page says about itself (`about:`: its description,
+  hero heading and lead, navigation names, section headings with a first sentence, calls to action, plans and prices), which can
+  hold an account's own words. It saves a picture of each page, as it does for any site. It also brings up to 3,000 characters of
+  page text into memory to spot a wall; a wall's reason may quote a title or heading.
 - Addresses and request paths are kept as the page wrote them, so a per-user subdomain or an id in a path shows, and `lang` is
   kept as the page wrote it.
 - Google and similar sign-ins usually refuse Playwright's Chromium. A login kept only in `sessionStorage` is not saved.
@@ -76,8 +78,8 @@ read it before you rely on a `look` label.
   account can change it or end the session. Name the pages you want read in `pages`.
 - Nothing is masked. If a site writes a session id into its own links or text (`;jsessionid=`, `?token=`), it appears in
   `scout.json`, the digest and the plan page. Do not share those for such a site.
-- A signed-in scout made by a release before 2.8.0 is refused ("this scout was made by an older release"): run scout again.
-  A signed-out scout of that time is read as it is.
+- A scout made by a release before 2.8.0, signed in or out, is refused for a new plan or take ("this scout was made by an older
+  release"): run scout again. A film, guide or promo of an existing take still works.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
 - `from-chrome` that finds no cookie and no localStorage of the origins, or a `login` window closed with no cookie, storage
   or IndexedDB of them, saves nothing and exits 1, leaving a session of that name as it was. A signed-out browser with only a

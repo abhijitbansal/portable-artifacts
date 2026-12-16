@@ -203,13 +203,15 @@ test('no scout.json, an unreadable one, or one with no whole-number version: "ru
   }
 });
 
-test('a signed-in scout made by an older release (version 1) is refused: run scout again', async () => {
-  const old = copyOfScouted('old-release');
-  const scout = JSON.parse(fs.readFileSync(path.join(old, 'scout', 'scout.json'), 'utf8'));
-  fs.writeFileSync(path.join(old, 'scout', 'scout.json'), JSON.stringify({ ...scout, version: 1, session: 'work' }));
-  const r = await run(script('build'), [path.join(old, 'demo.json')]);
-  assert.equal(r.code, 1);
-  assert.ok(r.stdout.includes('this scout was made by an older release: run scout again'), r.stdout);
+test('a scout made by an older release (version 1), signed in or out, is refused: run scout again', async () => {
+  for (const [name, extra] of [['old-release-signed-in', { session: 'work' }], ['old-release-signed-out', {}]]) {
+    const old = copyOfScouted(name);
+    const scout = JSON.parse(fs.readFileSync(path.join(old, 'scout', 'scout.json'), 'utf8'));
+    fs.writeFileSync(path.join(old, 'scout', 'scout.json'), JSON.stringify({ ...scout, version: 1, ...extra }));
+    const r = await run(script('build'), [path.join(old, 'demo.json')]);
+    assert.equal(r.code, 1, name);
+    assert.ok(r.stdout.includes('this scout was made by an older release: run scout again'), `${name}: ${r.stdout}`);
+  }
 });
 
 test('a scout made for other pages is stale: run scout again', async () => {

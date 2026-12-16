@@ -9,8 +9,8 @@ any agent that can run shell commands.
 - **One spec, `demo.json`**: the site, whose product it is (`own`, `permitted` or `third-party`), and up to 5 use cases of
   steps. Steps name a control as scout lists it, or say in words (`intent`) what happens on a screen scout did not see. Optional
   `look`, `opening`, `ending` and `brand` shape the film.
-- **Scout reads, never acts**: it follows only plain links it classes `look`, refuses a move to another site, and lists the
-  requests a page sends on its own. It also proposes a brand (a name and an accent), which the plan shows for your yes.
+- **Scout reads, never acts**: it follows only plain links it classes `look` (signed in, it opens only the URL and the pages
+  you name), refuses a move to another site, and lists the requests a page sends on its own. It also proposes a brand (a name and an accent), which the plan shows for your yes.
 - **Sign in**: a saved session that covers the demo's origins is reused. Otherwise `session.mjs from-chrome` borrows the sign-in
   from the Chrome you already use (Chrome 144 or later, remote debugging on, one click on Allow; turn it off again afterwards) or
   `session.mjs login` opens a window where you sign in and close it. The state is kept outside the project

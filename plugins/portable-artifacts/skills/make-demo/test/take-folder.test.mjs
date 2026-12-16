@@ -56,12 +56,12 @@ test('in a git work tree a take folder that git would track is refused, and noth
   assert.deepEqual(fs.readdirSync(demo).filter((name) => name.startsWith('take-')), []);
 });
 
-test('refuseTracked: in a git work tree it refuses files git would track, naming the folder to ignore; an ignored folder and a plain folder pass', () => {
-  const files = ['scout/scout.json', 'scout/p1.jpg'];
-  assert.throws(() => refuseTracked(repo(), files, 'scout/'), (error) => error instanceof TakeFolderRefused && /git would track what scout\/ holds/.test(error.message) && /\.gitignore/.test(error.message));
-  assert.doesNotThrow(() => refuseTracked(repo('scout/\n'), files, 'scout/'));
-  assert.doesNotThrow(() => refuseTracked(tempDir(), files, 'scout/'));
-  assert.throws(() => refuseTracked(repo('*.json\n'), files, 'scout/'), TakeFolderRefused, 'a pattern that ignores only the json file is not enough');
+test('refuseTracked: in a git work tree it refuses when git would track any file scout or build writes; a demo folder ignored whole and a plain folder pass', () => {
+  assert.throws(() => refuseTracked(repo()), (error) => error instanceof TakeFolderRefused && /git would track what the demo folder holds/.test(error.message) && /keep the whole demo folder out of git/.test(error.message) && /\.gitignore/.test(error.message));
+  assert.doesNotThrow(() => refuseTracked(repo('*\n')));
+  assert.doesNotThrow(() => refuseTracked(tempDir()));
+  assert.throws(() => refuseTracked(repo('*.json\n')), TakeFolderRefused, 'a pattern that ignores only the json files is not enough');
+  assert.throws(() => refuseTracked(repo('scout/\nclick-plan/\n')), TakeFolderRefused, 'click-plan.json and click-plan.html stay trackable');
 });
 
 test('an ignored take folder is take-1, then take-2', () => {

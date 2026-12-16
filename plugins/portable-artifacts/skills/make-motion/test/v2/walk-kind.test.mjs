@@ -400,9 +400,8 @@ test('findings carry the second they are about, inside the shot', () => {
 
 // ---- the notice ----
 
-test('a walk shot on a signed-in take says nothing: the report has no signed-in notice, and the prepared take still carries signedIn', () => {
+test('a walk shot on a signed-in take says nothing: the report has no signed-in notice', () => {
   assert.equal('signedInNotices' in report, false, 'report.mjs has no signed-in notice');
-  assert.equal(committed().signedIn, false);
 });
 
 // ---- the screen kind is untouched ----

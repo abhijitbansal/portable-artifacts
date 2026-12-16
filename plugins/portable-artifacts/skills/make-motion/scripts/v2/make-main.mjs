@@ -93,7 +93,7 @@ function reportCrash(options, fatal) {
   process.exitCode = EXIT_MACHINE;
 }
 
-// --batch: one line per row, with a notice line for a row that has one (or the refusals), or the batch report under --json. A crash while it ran is its error instead.
+// --batch: one line per row (or the refusals), or the batch report under --json. A crash while it ran is its error instead.
 async function executeBatch(options, controller, guarded) {
   const { report, exitCode } = await runBatch(options, { signal: controller.signal, log, runRow: runMake });
   if (guarded.fatal) return reportCrash(options, guarded.fatal);

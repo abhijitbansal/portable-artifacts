@@ -20,26 +20,31 @@ story you swap after the plan was approved needs steps the user has not approved
 
 ## Settle the audience
 
-Round one of the intake asks three things, with defaults. If the user gave only the URL, use the defaults and say so.
+Round one of the intake (SKILL.md has all seven questions) asks every question the user has not answered, each with its default
+offered. Never use a default for who watches or where it plays without asking, and never assume a length: it is proposed in round
+two. Three of the questions settle the audience:
 
-- **Who watches:** `end-user`, `buyer`, `executive`, `developer`, `social` (a cold viewer). Default `end-user`.
-- **Where it plays:** `website`, `social`, `sales`, `onboarding`. Default `website`.
+- **Who watches:** `end-user`, `buyer`, `executive`, `developer`, `social` (here `social` means a cold viewer). Default `end-user`.
+- **Where it plays:** `website`, `social` (a social feed), `sales`, `onboarding`. Default `website`.
 - **The one action after.** Default: the site's primary call to action, read from scout's `about:` block.
+
+A signed-in demo also needs a fourth answer before scout: **which pages scout should read**, up to 5, which go in `pages`. Signed
+in, scout follows no links, so it reads only the start URL and those pages, and a story can rest only on a page it read.
 
 `brief.audience.knows` is one line on what the viewer already knows: the category, the product, nothing. It decides what you
 explain. One film serves one viewer: if the user names a buyer and an end user, propose two films.
 
 What the audience changes. Cohan's rule runs through every row: show the outcome first, then the fewest steps to it.
 
-| Audience | Order | Vocabulary | Depth | Look | Bed | Closing line |
-|---|---|---|---|---|---|---|
-| `end-user` | The daily workflow, outcome of each task first | The product's own words | Every step of the task, none beyond it | `studio` | `drift` (film) | The next thing they do in the product |
-| `buyer` | The result they pay for, then two short walkthroughs | Outcomes and the work saved, little jargon | Two or three stories, each short | `studio` | `drift` (film) | Book a call, start a trial |
-| `executive` | Outcomes only, then one proof | The business result, no control names | Least: one story, no clicks explained | `midnight` | `drift` (film) | A decision, such as see a plan |
-| `developer` | The fast path, then the keyboard and the detail | Exact names, short and literal | Most: the command, the shortcut, the setting | `terminal` | `drift` (film) | Read the docs, install |
-| `social` | The payoff in the first seconds | Plain words a stranger knows | One idea | `spark` | `pulse` | Follow, try, open |
+| Audience | Order | Vocabulary | Depth | Look | Closing line |
+|---|---|---|---|---|---|
+| `end-user` | The daily workflow, outcome of each task first | The product's own words | Every step of the task, none beyond it | `studio` | The next thing they do in the product |
+| `buyer` | The result they pay for, then two short walkthroughs | Outcomes and the work saved, little jargon | Two or three stories, each short | `studio` | Book a call, start a trial |
+| `executive` | Outcomes only, then one proof | The business result, no control names | Least: one story, no clicks explained | `midnight` | A decision, such as see a plan |
+| `developer` | The fast path, then the keyboard and the detail | Exact names, short and literal | Most: the command, the shortcut, the setting | `terminal` | Read the docs, install |
+| `social` | The payoff in the first seconds | Plain words a stranger knows | One idea | `spark` | Follow, try, open |
 
-The bed column follows where the film plays, not who watches. The draft sets `pulse` when `where` is `social` and for every
+The music bed follows where the film plays, not who watches. The draft sets `pulse` when `where` is `social` and for every
 promo, and `drift` for `onboarding`, a `tour` and other films. A `social` viewer normally goes with `where: social`. The user
 may name `pulse`, `drift` or `tape` in `film.json`.
 
@@ -72,8 +77,9 @@ audience.
 - Wistia, 2026 State of Video (13 million videos, vendor data, read directly): videos under a minute hold 52% average
   engagement; engagement declines after 5 minutes.
 - Apple: an App Store preview is 15 to 30 s (primary).
-- Interactive-demo benchmarks (vendor data, for click-through demos, not films): completion falls past about 12 steps. The
-  `standard` step cap follows it.
+- Interactive-demo benchmarks (vendor data about click-through demos, not films): Arcade reports peak completion at 9 to 12
+  steps; HowdyGo reports completion falling as steps grow (62.8% at 6 to 8 steps, 50.0% at 9 to 12, 44.4% at 13 to 20). The
+  `standard` step cap of 12 is this skill's choice, in the same range.
 - Spoken pace: 2.5 words a second is this skill's working figure. Sources differ: Yum Yum Videos gives 140 to 160 words a
   minute (read directly); Vidyard's script timer assumes 3 words a second and other secondary sources give 125 to 150 words
   a minute. A sentence longer than its step is on screen stretches the film past its target.
@@ -84,13 +90,14 @@ What the length does:
 - `film.mjs` prints `target <tier> <a> to <b> s; drafted about <n> s (an estimate: make.mjs --outline gives the real length)`.
   The drafted figure is an estimate from the take's seconds and the word count, not a render. Trust the render's length, not
   the estimate. Outside the tier, the line says over or under: cut a story, or change the length with the user.
-- The promo is the `teaser` tier: one use case by default.
+- A promo aims at the `teaser` tier: one use case. The command does not apply a tier yet (`references/promo.md` says what it does).
 - When a draft is over, cut a story or a step. Do not shrink the words to fit.
 
 ## Rank the stories
 
-A story is one use case told for one viewer: `{ useCase, why, evidence }`. Propose 3 to 5, rank them for the chosen audience,
-and recommend the ones that fit the length: 1 for a `teaser`, 2 to 3 for a `standard`, up to 5 for a `tour`.
+A story is one use case told for one viewer: `{ useCase, why, evidence }`. Propose 3 to 5, or as many as the pages scout read
+support, rank them for the chosen audience, and recommend the ones that fit the length: 1 for a `teaser`, 2 to 3 for a
+`standard`, up to 5 for a `tour`. With fewer than 3, ask the user, or name more `pages` and scout again.
 
 Rank from what scout read (the `about:` blocks), in this order:
 
@@ -119,7 +126,7 @@ screen. When they pick, write `brief.product`, `brief.length` and `brief.stories
 
 ## Vertical and wide
 
-A walk film is 16:9 only. Vertical (9:16) means the stills promo, which has a voice and supers. For `social`, ask which the user
+A walk film is 16:9 only. Vertical (9:16) means the stills promo, which has no voice (`references/promo.md`). For `social`, ask which the user
 wants: a 9:16 stills promo, or a 16:9 cut, which is the `teaser` film.
 
 ## Looks

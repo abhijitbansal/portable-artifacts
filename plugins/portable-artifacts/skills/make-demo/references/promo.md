@@ -11,8 +11,9 @@ A promo is a short film made from a take by fixed rules. No model is called, and
 The director does this after the user's yes to the take (`references/take.md`), when the user wants a short clip, for Reels, TikTok
 or Shorts (9:16) or a teaser (16:9). For the full film, read `references/walkthrough.md`.
 
-A promo reads the same words as the film, from `brief.lines`: write them first, as `references/writing.md` says. A promo is the
-`teaser` tier (`references/brief.md`).
+A promo reads the same words as the film, from `brief.lines`: write them first, as `references/writing.md` says. The brief's
+`teaser` tier (`references/brief.md`) is the length to aim for, but the command does not apply a tier: what it does today is
+described below (the first two use cases that have a step; the stills have no voice).
 
 ## The command
 

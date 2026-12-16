@@ -105,10 +105,10 @@ function steppedPoint(stepped) {
   return kind === 'note' ? `Frame by frame: did not go still (${cause}); the take records it anyway.` : `Frame by frame: cannot be taken (${cause}).`;
 }
 
-// The brief opens the page, so the owner approves the story and the clicks together. Every word in it is the author's: it is code, cut at
+// The brief opens the page, so the owner reads the story before approving the clicks (the approval binds the rows, not the story). Every word in it is the author's: it is code, cut at
 // 200 characters (the schema lets a product and a why run to 160), never markup. The rows, as "- " items: the product, the audience
 // (and what it knows), the length, then one item per story, in order.
-const NO_BRIEF = 'No brief was written for this demo.';
+const NO_BRIEF = 'No story was written for this demo.';
 const BRIEF_MAX = 200;
 const briefCode = (text, max = BRIEF_MAX) => code(text, { max });
 

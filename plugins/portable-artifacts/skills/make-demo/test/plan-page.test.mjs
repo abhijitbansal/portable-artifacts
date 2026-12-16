@@ -327,11 +327,11 @@ test('stories keep their order and each names its use case by title', () => {
   assert.deepEqual(bulletsOf(opening(build(spec, scoutOf([page()])))), ['`Second flow` — `Second first`', '`First flow` — `Then the first` (from `user`)']);
 });
 
-test('with no brief, or an empty one, the section holds the one line and nothing else', () => {
-  for (const brief of [undefined, {}, { audience: {}, stories: [] }]) {
+test('with no story, or an empty one (a brief that holds only written lines too), the section holds the one line and nothing else', () => {
+  for (const brief of [undefined, {}, { audience: {}, stories: [] }, { lines: { open: { say: 'Open it.' } } }]) {
     const first = opening(brief === undefined ? build(specOf([]), scoutOf([page()])) : withBrief(brief));
     assert.equal(first.title, 'What this demo shows');
-    assert.equal(first.text, 'No brief was written for this demo.');
+    assert.equal(first.text, 'No story was written for this demo.');
   }
 });
 

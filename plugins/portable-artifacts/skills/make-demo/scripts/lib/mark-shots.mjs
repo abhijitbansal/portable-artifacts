@@ -76,7 +76,7 @@ function removeOld(folder) {
 export async function markShots(scout, rows, dir, { launch = launchBrowser, live = liveBrowsers } = {}) {
   const folder = path.join(dir, 'click-plan');
   checkOwnFolder(folder); // before anything is deleted in it
-  if (typeof scout.session === 'string') refuseTracked(dir, ['click-plan/p1.jpg'], 'click-plan/'); // a signed-in site's pictures must not reach git
+  if (typeof scout.session === 'string') refuseTracked(dir); // a signed-in site's pictures and text must not reach git, in any file of the demo folder
   removeOld(folder);
   const shown = new Map();
   const todo = scout.pages.filter((p) => SCOUT_PICTURE.test(p.shot ?? '') && fs.existsSync(path.join(dir, p.shot)) && boxesOf(rows, p.id).length > 0);

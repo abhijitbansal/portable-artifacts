@@ -2,7 +2,7 @@
 // node scripts/build.mjs <demo.json> [--out <path>] [--theme <name>] [--model <m>] [--effort <e>] [--agent <a>] [--json]
 // Joins demo.json with scout/scout.json offline, refuses a step it cannot resolve, then writes click-plan.json (and
 // click-plan/<page>.jpg: scout's pictures with numbered boxes) beside demo.json and has make-explainer draw the plan page. With a
-// `session` it refuses first when git would track click-plan/ (exit 1). What
+// `session` it refuses first when git would track a file of the demo folder (exit 1). What
 // make-explainer prints, and its exit code, are passed through; --out, --theme, --model, --effort, --agent and --json go to it. Warnings
 // (the plan's, and the frame-by-frame verdict when the scout did not go still) go to stderr; with --json they join make-explainer's
 // `warnings` in the one object printed.
@@ -33,7 +33,7 @@ function stop(errors, { json, label }) {
 function loadScout(dir, file) {
   try {
     const scout = JSON.parse(fs.readFileSync(path.join(dir, 'scout', 'scout.json'), 'utf8'));
-    if (Number.isInteger(scout?.version) && Array.isArray(scout.pages)) return { scout }; // plan-rows.mjs refuses an old version of a signed-in scout
+    if (Number.isInteger(scout?.version) && Array.isArray(scout.pages)) return { scout }; // plan-rows.mjs refuses an old version
   } catch {
     // missing or unreadable: the same answer
   }

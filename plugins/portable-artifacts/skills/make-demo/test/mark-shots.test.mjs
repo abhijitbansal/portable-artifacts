@@ -78,21 +78,30 @@ const gitRepo = (ignore) => {
   return dir;
 };
 
-test('a demo with a session in a git work tree that would track click-plan/ is refused before anything is drawn or deleted', async () => {
+test('a demo with a session in a git work tree that would track the demo folder is refused before anything is drawn or deleted', async () => {
   const dir = gitRepo();
   fs.mkdirSync(path.join(dir, 'click-plan'));
   fs.writeFileSync(path.join(dir, 'click-plan', 'p3.jpg'), 'old');
   const signedIn = { ...dangerScout(), session: 'work' };
-  await assert.rejects(markShots(signedIn, [row(1)], dir, { launch: never, live: () => [] }), (e) => e instanceof TakeFolderRefused && /git would track what click-plan\/ holds/.test(e.message));
+  await assert.rejects(markShots(signedIn, [row(1)], dir, { launch: never, live: () => [] }), (e) => e instanceof TakeFolderRefused && /git would track what the demo folder holds/.test(e.message));
   assert.equal(fs.existsSync(path.join(dir, 'click-plan', 'p3.jpg')), true);
 });
 
-test('git is only asked for a demo with a session: signed out in the same work tree draws as before, and an ignored click-plan/ passes signed in', async () => {
+test('signed in, ignoring only scout/ and click-plan/ is not enough: click-plan.json and click-plan.html (account text, pictures inside) are checked too', async () => {
+  const dir = gitRepo('scout/\nclick-plan/\n');
+  const signedIn = { ...dangerScout(), session: 'work' };
+  await assert.rejects(markShots(signedIn, [row(1)], dir, { launch: never, live: () => [] }), (e) => e instanceof TakeFolderRefused && /keep the whole demo folder out of git/.test(e.message));
+});
+
+test('signed in, a demo folder that git ignores whole passes the check', async () => {
+  const dir = gitRepo('*\n');
+  const signedIn = { ...dangerScout(), session: 'work' };
+  assert.equal((await markShots(signedIn, [row(1, { box: null })], dir, { launch: never, live: () => [] })).size, 0);
+});
+
+test('git is only asked for a demo with a session: signed out in the same work tree draws as before', async () => {
   const dir = gitRepo();
   assert.equal((await markShots(dangerScout(), [row(1, { box: null })], dir, { launch: never, live: () => [] })).size, 0);
-  const ignored = gitRepo('click-plan/\n');
-  const signedIn = { ...dangerScout(), session: 'work' };
-  assert.equal((await markShots(signedIn, [row(1, { box: null })], ignored, { launch: never, live: () => [] })).size, 0);
 });
 
 test('the browser is closed when drawing fails', async () => {
