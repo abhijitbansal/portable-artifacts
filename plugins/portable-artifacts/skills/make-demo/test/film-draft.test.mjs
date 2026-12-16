@@ -47,6 +47,18 @@ const FULL = baseSpec({
   brand: { name: 'Shop', accent: '#1f6feb' },
 });
 
+test('the bed follows the place of play: social pulse; onboarding, a tour and every other film drift', () => {
+  const bedOf = (brief) => draft(baseSpec({ brief })).film.music.bed;
+  assert.equal(bedOf({ audience: { where: 'social' } }), 'pulse');
+  assert.equal(bedOf({ audience: { where: 'onboarding' } }), 'drift');
+  assert.equal(bedOf({ length: 'tour' }), 'drift');
+  assert.equal(bedOf({ audience: { where: 'social' }, length: 'tour' }), 'pulse', 'the place of play wins over the length');
+  for (const where of ['website', 'sales']) assert.equal(bedOf({ audience: { where } }), 'drift', where);
+  assert.equal(bedOf({ length: 'standard' }), 'drift');
+  assert.equal(draft(baseSpec()).film.music.bed, 'drift');
+  assert.equal(draft(baseSpec({ look: undefined, brief: { audience: { where: 'social' } } })).film.music.bed, 'pulse', 'studio too');
+});
+
 test('the shot order is hook, facts, walk shots, close; the root carries the look, the accent, a made voice and the drift bed, and no cues', () => {
   const { film, notes } = draft(FULL);
   assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'fact-2', 'uc-a', 'uc-b', 'close']);
@@ -458,7 +470,7 @@ test('wordNotes on a draft names the placeholder and the multi-sentence line by 
   const lines = { card: { say: 'One. Two.' } };
   const { film, placeholders } = draft(withLines(lines));
   const notes = wordNotes({ shots: film.shots, placeholders, lines });
-  assert.ok(notes.includes('shots[3].say: sentence 1 is a placeholder: write it for the viewer'), notes.join('|'));
+  assert.ok(notes.includes('shots[3].say: 2 placeholder sentences: write them for the viewer'), notes.join('|'));
   assert.ok(notes.includes('shots[3].say: the line for step "card" holds 2 sentences; a walk needs one per step'), notes.join('|'));
 });
 

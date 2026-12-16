@@ -166,13 +166,15 @@ test('fit is bleed when the recording\'s aspect is within 12% of the film\'s, el
   assert.ok(fits({ width: 1000, height: 1000 }, '9:16').every((f) => f === 'cutout'));
 });
 
-test('the pulse bed plays when no clip has sound; with sound there is no bed and no voice', () => {
+test('the pulse bed always plays, ducked under a range that keeps its own sound; a recording never gets a voice', () => {
   const silent = draft({ clips: CLIPS.map((c) => ({ ...c, audio: false })) });
   assert.deepEqual(silent.film.music, { bed: 'pulse' });
-  assert.ok(silent.notes.some((n) => /pulse bed/.test(n)), silent.notes.join('|'));
+  assert.ok(silent.notes.includes('no range has sound: the pulse bed plays'), silent.notes.join('|'));
   const sound = draft();
-  assert.equal(Object.hasOwn(sound.film, 'music'), false);
-  assert.ok(sound.notes.some((n) => /no music bed/.test(n)), sound.notes.join('|'));
+  assert.deepEqual(sound.film.music, { bed: 'pulse' });
+  assert.ok(sound.notes.includes('a range keeps its own sound: the bed plays under it, ducked'), sound.notes.join('|'));
+  assert.equal(sound.notes.some((n) => /no music bed/.test(n)), false);
+  for (const { film } of [silent, sound]) assert.equal(Object.hasOwn(film, 'voice'), false);
 });
 
 test('the notes name each zoom, the cues outside every range, and a missing end card', () => {

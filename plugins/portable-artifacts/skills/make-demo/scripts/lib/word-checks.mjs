@@ -1,5 +1,5 @@
 // Cheap checks on the words of a drafted film or promo, as notes the agent fixes in `brief.lines`. Pure: no file, no clock.
-// Four faults: a placeholder sentence left in (the drafter knows which: it passes them in, the film file is not marked), a written line that holds
+// Four faults: placeholder sentences left in (one note per shot; the drafter knows which: it passes them in, the film file is not marked), a written line that holds
 // more than one sentence in a walk (which speaks one per step), a super over SUPER_WORDS_MAX words, and a super that repeats the narration.
 // Each note starts with the shot's path, in the bracket form the rest of make-demo's problems use: `shots[<i>].say: ...`.
 import { sentenceCount } from './say-line.mjs';
@@ -21,8 +21,13 @@ function hasRun(hay, needle) {
 
 const sayText = (say) => (Array.isArray(say) ? say.join(' ') : say);
 
+// One note per shot, however many of its sentences are placeholders: a demo with no written lines would otherwise print one per sentence.
+const placeholderNote = (path, count) => (count === 1
+  ? `${path}.say: 1 placeholder sentence: write it for the viewer`
+  : `${path}.say: ${count} placeholder sentences: write them for the viewer`);
+
 function sayNotes(shot, path, { marks, lines }) {
-  const notes = marks.map((m) => `${path}.say: sentence ${m.sentence} is a placeholder: write it for the viewer`);
+  const notes = marks.length === 0 ? [] : [placeholderNote(path, marks.length)];
   if (lines === undefined || !Array.isArray(shot.steps)) return notes;
   for (const { id } of shot.steps) {
     const text = Object.hasOwn(lines, id) ? lines[id]?.say : undefined;
@@ -51,7 +56,7 @@ function superNotes(shot, path) {
  */
 export function wordNotes({ shots, placeholders = [], lines } = {}) {
   return shots.flatMap((shot, i) => {
-    const marks = placeholders.filter((m) => m.shot === i).sort((a, b) => a.sentence - b.sentence);
+    const marks = placeholders.filter((m) => m.shot === i);
     const path = `shots[${i}]`;
     return [...sayNotes(shot, path, { marks, lines }), ...superNotes(shot, path)];
   });

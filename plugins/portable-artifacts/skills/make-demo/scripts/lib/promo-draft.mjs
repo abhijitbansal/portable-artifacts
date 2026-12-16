@@ -2,11 +2,11 @@
 // At 16:9 with the studio look (the default there) it is the studio promo instead: the hook, a directed `walk` of the first 2 usable steps of each chosen use case
 // (a chapter card between two), the close, with the made voice and the pulse bed (see studioPromo). The studio form writes page text into its walk `say`, so
 // control names and typed values are spoken and, with captions on, burned on screen. Everything below is the stills form: every other format and look,
-// drawn in keynote or desk (studio draws no stills); the stills write no page text.
+// drawn in keynote or desk (studio draws no stills); the stills are narrated too, with captions off.
 // It writes a make-motion film (version 2) of: the hook (a statement), one `screen` still per chosen step (the frame where its box is: the start frame if the box moved, the act's frame for a click or press on a link or form control, else the settled frame; its box grown to a
-// readable part), the recap board (a `free` shot of the frames on one grid, from 2 steps up), and the closing `end` card, over the pulse bed with no voice. A step whose picture and part are the same as the step before it is left out. One use case is used (the teaser tier's budget): the first story's when it has a usable step, else the first
-// that has one, or the one or two --uses names. At most 4 steps for one use case, 6 for two (up to 3 each, then the free slots go to whichever has more). In the stills form page text reaches it only through the fields the draft film passes (hook, ending, brand); no control name or
-// typed value is written. Every number comes from readDemoTake, which has range-checked it.
+// readable part; narrated with the step's sentence, which sets its length), the recap board (a `free` shot of the frames on one grid, from 2 steps up, no sentence), and the closing `end` card, with the made voice over the pulse bed. A step whose picture and part are the same as the step before it is left out. One use case is used (the teaser tier's budget): the first story's when it has a usable step, else the first
+// that has one, or the one or two --uses names. At most 4 steps for one use case, 6 for two (up to 3 each, then the free slots go to whichever has more). In the stills form page text reaches the film through the fields the draft film passes (hook, ending, brand) and through each
+// screen's `say` (the step's sentence: written in brief.lines, else the placeholder with its control name and typed value, as `sayLine` makes it safe); captions are off, so it is heard and not shown. Every number comes from readDemoTake, which has range-checked it.
 import { agentJson } from '../../shared/agent-text.mjs';
 import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
 import { BUDGETS } from './length.mjs';
@@ -22,7 +22,6 @@ export const PROMO_STEPS_MAX = 6; // two named use cases
 export const PROMO_STEPS_DEFAULT = BUDGETS.teaser.steps; // one use case: the default, or one named
 export const PROMO_USES_MAX = 2;
 const ECHO_MAX = 40;
-const STEP_HOLD = 2.5;
 const MUSIC = { bed: 'pulse' }; // drift's open-fifth pad reads as ominous under a short promo; pulse is a light kick and tick
 const STUDIO_STEPS = 2; // the studio promo plays the first 2 usable steps of each use case
 const KEYNOTE_STILLS_NOTE = 'the 9:16 promo is drawn in keynote: studio draws no stills';
@@ -123,18 +122,24 @@ function pictureFrame(step, row) {
 /** The file name of the step's picture in the take's frames: frame k is frames[k - 1]; frame 0 is before the first picture. */
 const pictureOf = (step, row, take) => take.frames[Math.max(pictureFrame(step, row), 1) - 1];
 
-function screenShots(steps, { take, hasHook }) {
+// One `screen` still per step, narrated with the step's sentence (its length is the sentence's: a shot takes `say` or `hold`, never both).
+// -> { screens, placeholders }: the placeholder sentences by index into the film's shots (the hook, when there is one, comes first).
+function screenShots(steps, { take, hasHook, lines }) {
   const folder = take.dir.split(/[\\/]/).at(-1);
-  return steps.map(({ step, part, row }, k) => ({
+  const picks = steps.map(({ step, row }) => lineOf(step, row, { lines }));
+  const screens = steps.map(({ step, part, row }, k) => ({
     id: `step-${k + 1}`,
     show: 'screen',
     src: `${folder}/frames/${pictureOf(step, row, take)}`,
     frame: 'window',
     regions: { part },
     zoom: 'part',
-    hold: STEP_HOLD,
+    say: picks[k].say,
     ...(hasHook || k > 0 ? { cut: HARD } : {}),
   }));
+  const first = hasHook ? 1 : 0;
+  const placeholders = picks.flatMap((p, k) => (p.written ? [] : [{ shot: first + k, sentence: 1 }]));
+  return { screens, placeholders };
 }
 
 /** The hook, opening-facts, take-stopped and ending notes, the same in both forms. */
@@ -219,9 +224,9 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const look = stillsLook(spec);
   if (spec.look === 'studio') notes.push(KEYNOTE_STILLS_NOTE);
   notes.push(...closingNotes({ spec, take, hasHook, closes }));
-  const screens = screenShots(steps, { take, hasHook });
+  const { screens, placeholders } = screenShots(steps, { take, hasHook, lines: spec.brief?.lines });
   const recap = recapShot(screens, { format, viewport: take.viewport, look, accent });
   const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];
-  const film = { version: 2, mode: 'pro', look, format, ...(accent === undefined ? {} : { accent }), music: { ...MUSIC }, shots };
-  return { film, notes, uses: shared.map((u) => ({ id: u.id, steps: u.kept.length })), placeholders: [] }; // the stills speak no step
+  const film = { version: 2, mode: 'pro', look, format, ...(accent === undefined ? {} : { accent }), voice: { ...VOICE }, music: { ...MUSIC }, shots };
+  return { film, notes, uses: shared.map((u) => ({ id: u.id, steps: u.kept.length })), placeholders };
 }

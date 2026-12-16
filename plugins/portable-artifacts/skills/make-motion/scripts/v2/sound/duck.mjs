@@ -1,4 +1,4 @@
-// The duck: how far the music bed is lowered while the voice speaks, as breakpoints of a gain curve in film time
+// The duck: how far the music bed is lowered while the voice speaks or a clip's own sound plays, as breakpoints of a gain curve in film time
 // (voice/master.mjs turns them into volume filters in series, up to 32 terms each). Pure: numbers in, numbers out.
 //
 // Each word span (joined with the next when they are closer than the release) is a trapezoid in decibels: 0 until
@@ -63,6 +63,40 @@ function crossing(p, n, { attack, release }) {
  */
 export function heardWordSpans(timeline) {
   return timeline.shots.flatMap((s) => s.words.map((w) => ({ start: s.start + (w.soundStart ?? w.start), end: s.start + (w.soundEnd ?? w.end) })));
+}
+
+/**
+ * Where a clip's own sound plays, in film seconds: [{ from, to }], one per stretch of unmuted clip sound, sorted, touching
+ * or overlapping stretches merged. `shots` are the film's shots, `timeline` its timeline (`timeline.shots[i]` has `start`
+ * and `duration`), `clips` the prepared clips ({ src, audio, duration }): a clip's sound is that of a `media` shot whose
+ * `src` names a clip with an audio stream and that is not `muted`, from the shot's start for its length (cut short at the
+ * clip's out, as clips.mjs clipAudioTracks cuts it).
+ */
+export function clipSpans(shots, timeline, clips) {
+  const spans = [];
+  for (const [index, shot] of shots.entries()) {
+    const clip = shot.show === 'media' && !shot.muted ? clips.find((c) => c.src === shot.src) : undefined;
+    const placed = timeline.shots[index];
+    if (!clip?.audio || placed === undefined) continue;
+    const range = (shot.out ?? clip.duration ?? Infinity) - (shot.in ?? 0);
+    spans.push({ from: placed.start, to: placed.start + Math.min(placed.duration, range) });
+  }
+  const merged = [];
+  for (const span of spans.sort((a, b) => a.from - b.from)) {
+    const last = merged.at(-1);
+    if (last && span.from <= last.to) last.to = Math.max(last.to, span.to);
+    else merged.push({ ...span });
+  }
+  return merged;
+}
+
+/**
+ * What the music bed ducks under, as `duckEnvelope` takes it ([{ start, end }], film seconds): the words as they are heard
+ * when the film has a voice (`voiced`), then the spans of its clips' own sound (clipSpans).
+ */
+export function bedDuckSpans(timeline, { voiced, shots, clips }) {
+  const words = voiced ? heardWordSpans(timeline) : [];
+  return [...words, ...clipSpans(shots, timeline, clips).map(({ from, to }) => ({ start: from, end: to }))];
 }
 
 /**

@@ -113,13 +113,13 @@ export function draftRecordingFilm({ cuts, probe, clips, stills, cues }) {
   const outside = cues.filter((c) => !clips.some((clip) => c.end > clip.from && c.start < clip.to)).length;
   if (outside > 0) notes.push(`${outside} subtitle cue${outside === 1 ? '' : 's'} fall${outside === 1 ? 's' : ''} outside every range and show nowhere`);
   const silent = !clips.some((c) => c.audio);
-  notes.push(silent ? 'no range has sound: the pulse bed plays' : 'a range keeps its own sound: no music bed');
+  notes.push(silent ? 'no range has sound: the pulse bed plays' : 'a range keeps its own sound: the bed plays under it, ducked');
   if (cuts.end === undefined) notes.push('the cut list has no end: the film has no closing card');
   const all = [
     ...(cuts.title === undefined ? [] : [cutIn({ id: 'title', show: 'statement', say: cuts.title })]),
     ...shots,
     ...(cuts.end === undefined ? [] : [cutIn({ id: 'close', show: 'end', say: cuts.end.say, ...(cuts.end.ask === undefined ? {} : { ask: cuts.end.ask }), ...(cuts.end.mark === undefined ? {} : { mark: cuts.end.mark }) })]),
   ];
-  const film = { version: 2, mode: 'pro', look: cuts.look ?? DEFAULT_LOOK, format, ...(silent ? { music: { bed: 'pulse' } } : {}), shots: all };
+  const film = { version: 2, mode: 'pro', look: cuts.look ?? DEFAULT_LOOK, format, music: { bed: 'pulse' }, shots: all };
   return { film, notes };
 }

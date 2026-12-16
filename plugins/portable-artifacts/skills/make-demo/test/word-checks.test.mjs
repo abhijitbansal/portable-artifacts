@@ -13,9 +13,19 @@ test('a clean shot gives no note', () => {
   assert.deepEqual(wordNotes({ shots: [] }), []);
 });
 
-test('a placeholder sentence is named by its shot and its sentence number', () => {
+test('one placeholder sentence is named by its shot, in the singular', () => {
   const notes = wordNotes({ shots: [{ id: 'hook', show: 'statement', say: 'Hi.' }, walk()], placeholders: [{ shot: 1, sentence: 2 }] });
-  assert.deepEqual(notes, ['shots[1].say: sentence 2 is a placeholder: write it for the viewer']);
+  assert.deepEqual(notes, ['shots[1].say: 1 placeholder sentence: write it for the viewer']);
+});
+
+test('several placeholder sentences of one shot make one note with their count', () => {
+  const notes = wordNotes({ shots: [{ id: 'hook', show: 'statement', say: 'Hi.' }, walk()], placeholders: [{ shot: 1, sentence: 3 }, { shot: 1, sentence: 1 }, { shot: 1, sentence: 2 }] });
+  assert.deepEqual(notes, ['shots[1].say: 3 placeholder sentences: write them for the viewer']);
+});
+
+test('placeholders of two shots make one note each, in shot order', () => {
+  const notes = wordNotes({ shots: [walk(), walk()], placeholders: [{ shot: 1, sentence: 1 }, { shot: 0, sentence: 1 }, { shot: 0, sentence: 2 }] });
+  assert.deepEqual(notes, ['shots[0].say: 2 placeholder sentences: write them for the viewer', 'shots[1].say: 1 placeholder sentence: write it for the viewer']);
 });
 
 test('a super of more than 7 words is noted with its count; 7 words are fine', () => {
@@ -74,5 +84,5 @@ test('a mark inside a word, a decimal or a version is not a sentence end', () =>
 test('every fault of every shot is listed in shot order', () => {
   const shots = [walk({ supers: supersOf('a b c d e f g h') }), walk({ supers: supersOf('Find any order in') })];
   const notes = wordNotes({ shots, placeholders: [{ shot: 1, sentence: 1 }] });
-  assert.deepEqual(notes, ['shots[0].supers[0]: 8 words; keep a super to 7', 'shots[1].say: sentence 1 is a placeholder: write it for the viewer', 'shots[1].supers[0]: repeats the narration']);
+  assert.deepEqual(notes, ['shots[0].supers[0]: 8 words; keep a super to 7', 'shots[1].say: 1 placeholder sentence: write it for the viewer', 'shots[1].supers[0]: repeats the narration']);
 });

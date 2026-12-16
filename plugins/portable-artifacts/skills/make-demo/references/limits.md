@@ -286,8 +286,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **A bed, not cuts on the beat.** The `pulse` bed follows the cuts. Another bed (`drift`, `tape`) or a track of your own is set by hand in
   `promo.json`. `music.snap` is by hand
   only, with the user's own track and no `say` anywhere, as make-motion requires, so never in the studio promo, which has a voice.
-- **Voice and sound by form.** The studio promo has the made voice, captions and sound cues, and needs make-motion's voice install.
-  The stills have no voice and no sound cues: the hook is shown as words, and a voice is added by hand.
+- **Voice and sound by form.** Every promo has the made voice and the bed, and needs make-motion's voice install. The studio promo also has captions
+  and sound cues. The stills have no sound cues and no captions: each still's sentence is heard, not shown.
 - **At most 4 steps from one use case, or 6 from two named with `--uses` (stills).** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
 - **Facts are left out.** The hook is `opening.hook` only, and with no `opening` there is no hook.
 - **A step is skipped, not clamped.** A step with no box, or with less than half its box on screen, is left out with a note. A take with
@@ -296,7 +296,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   before it in the same use case. Two frames that differ by a hover glow both stay, and the recap can still show one page more than once.
 - **The part is the box, grown.** It grows to 320 CSS px wide at 9:16 (480 at 16:9), so a small link reads as a wide strip of the page.
   At 9:16 the enlarged panel is tall, so most of it is the page around the box.
-- **Stills have no captions.** A still carries no words; with no voice, the viewer reads only the page. The studio promo has captions on.
+- **Stills have no captions.** A still carries no words on screen: the viewer hears the sentence and reads the page. The studio promo has captions on.
 - **The 26 px note is an estimate.** It uses the take's `textPx` (the main frame only) and the box, with no frame opened. It names a
   step; it does not drop it.
 - **The recap needs 2 steps.** It is a `free` shot of up to 6 frames on a grid with a line through them in order. Dropping a shot by
@@ -370,7 +370,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **A zoom on a portrait recording** shows a small part under the whole picture at 9:16.
 - **A window capture a little off the film's shape** (a 1920 × 1242 window is 13% off 16:9) plays as a cut-out at about 70% of the width, where small UI
   text cannot be read. Zoom on what matters, or crop the recording to 16:9 before import so it bleeds.
-- **A silent audio track counts as sound.** The film then gets no bed, and make-motion leaves the silent sound out, so it plays with no sound at all.
+- **A silent audio track counts as sound.** make-motion lowers the bed under every unmuted range whose recording has an audio track, though it leaves
+  a silent track out of the mix, so the bed plays lowered there with nothing under it. Mute the range (`muted: true`) to keep the bed at full level.
 - **Subtitle cleaning is plain.** Text between `<` and `>` is removed as a tag even when it was not one, HTML entities are not decoded, and zero-width
   characters stay.
 - **Error text is not always shortened.** A schema message about an unknown key and ffprobe's own error line reach the report as they are.

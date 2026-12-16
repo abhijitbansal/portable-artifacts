@@ -88,9 +88,9 @@ test('a take of the approved plan: exit 0, film.json beside demo.json, the shots
   assert.equal(walk.lift, undefined);
 });
 
-// The word notes (scripts/lib/word-checks.mjs): the fixture demo has no brief.lines, so every sentence of its walk is a placeholder.
-test('the word notes come after the target line, one per line, and end `notes` in --json', T, async () => {
-  const placeholders = [1, 2, 3, 4, 5].map((n) => `note: shots[3].say: sentence ${n} is a placeholder: write it for the viewer`);
+// The word notes (scripts/lib/word-checks.mjs): the fixture demo has no brief.lines, so every sentence of its walk is a placeholder, and they make one note for the shot.
+test('the word notes come after the target line, one per shot, and end `notes` in --json', T, async () => {
+  const placeholders = ['note: shots[3].say: 5 placeholder sentences: write them for the viewer'];
   const dir = copyOf('words');
   const demoFile = path.join(dir, 'demo.json');
   const text = await run(FILM, [demoFile, '--take', 'take-1']);

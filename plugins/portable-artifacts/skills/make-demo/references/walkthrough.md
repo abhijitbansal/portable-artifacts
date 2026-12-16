@@ -108,8 +108,8 @@ It also prints the length, then the word notes. The length line is `target <tier
 make.mjs --outline gives the real length)` (`target <n> s (<a> to <b> s); ...` for a number of seconds, `no length chosen; ...` with
 none), and ends ` — over` or ` — under` when the draft is outside the target. The estimate comes
 from the take's seconds and the word count: read the real length from the render. The word notes, each as a `note:` line (in
-`--json`, at the end of `notes`), name the shot's path: `shots[<i>].say: sentence <n> is a placeholder: write it for the
-viewer`, `shots[<i>].say: the line for step "<id>" holds <n> sentences; a walk needs one per step`,
+`--json`, at the end of `notes`), name the shot's path: `shots[<i>].say: <n> placeholder sentences: write them for the
+viewer` (one note per shot; `1 placeholder sentence: write it for the viewer` for one), `shots[<i>].say: the line for step "<id>" holds <n> sentences; a walk needs one per step`,
 `shots[<i>].supers[<j>]: <n> words; keep a super to 7` and `shots[<i>].supers[<j>]: repeats the narration`. Fix them in
 `brief.lines` (next section), not in the film. A note is guidance, not a failure.
 
@@ -132,7 +132,8 @@ The drafted sentences are placeholders built from control names. Write the real 
 - A super adds what the voice does not say. It never repeats the sentence, and it is not the sentence cut short.
 - The voice reads every `say` aloud, so write for the ear. Read a word with two pronunciations with make-motion's `--phonemes` and
   respell it in `say`. A walk shot cannot play in a film narrated by one recording: keep the made voice, or remove `voice`. The
-  user may ask for no voice, another voice (`make.mjs --list voices`), another bed (`pulse`, `tape`) or none: change `film.json`.
+  user may ask for no voice, another voice (`make.mjs --list voices`), another bed (`pulse`, `tape`) or none: change `film.json`. The film's bed is `drift`, or `pulse` when
+  `brief.audience.where` is `social`; every promo's is `pulse`.
 - Run `film.mjs` again after any change to `brief.lines`, with `--out <new name>.json`. It never overwrites `film.json`. Keep
   `film.json` directly in the demo folder, beside the take folders: a shot's `src` is a path from the film's folder.
 - An edit made only in `film.json` is for one shot, such as the closing line. The promo and the guide do not see it.

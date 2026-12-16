@@ -4,7 +4,7 @@ A promo is a short film made from a take by fixed rules. No model is called, and
 
 - **16:9 with no `look` in `demo.json`, or `look: "studio"`: a studio promo.** Walk excerpts of the take: the real page, a camera that
   pushes to each step, a voice and captions. The studio look is experimental.
-- **9:16, or 16:9 with a named `keynote` or `desk`: stills.** One still per step: no cursor and no recorded motion, and no voice.
+- **9:16, or 16:9 with a named `keynote` or `desk`: stills.** One still per step: no cursor and no recorded motion, with the made voice reading a sentence for each still.
   9:16 is the default format of the command, and it stays stills in `keynote` (`desk` when named; a `studio` look falls back to
   `keynote` there, and a note says so).
 
@@ -15,7 +15,7 @@ A promo reads the same words as the film, from `brief.lines`: write them first, 
 `teaser` tier of `references/brief.md`, whatever `brief.length` the film chose: 20 to 30 s from one use case (the first story's
 when it has a step to show, else the first use case that has one), up to 4 steps. The command prints the target line against
 that tier and an estimate of the draft, and checks nothing else. `--uses` still names one or two use cases (6 steps in all for
-two). The stills have no voice.
+two). The stills speak: each still has its step's sentence, from `brief.lines` or the placeholder, and the command notes the placeholders as it does for the film.
 
 ## The command
 
@@ -55,12 +55,12 @@ The walk's words are control names and typed values, so the studio promo speaks 
 - The hook: `opening.hook` as a `statement` shot. The opening's facts are left out. With no `opening` there is no hook, and a
   note says so.
 - One `screen` shot per chosen step, with the step's box enlarged as the part. The picture is the frame where the box is: the frame the step began at when the box moved, else, for a click or key press on a link or a form control, the frame it happened at (the settled frame may show another page), else the settled frame. The box grows to at least
-  320 CSS px wide at 9:16 (480 at 16:9). Each shot holds 2.5 s.
+  320 CSS px wide at 9:16 (480 at 16:9). Each shot says the step's sentence (`brief.lines`, else the placeholder), and the sentence sets how long the still holds. The hook keeps its `say`; the recap has none. Captions stay off, so the sentence is heard and not shown.
 - A step with no box (a page load) is not shown. A step whose box is mostly off screen is left out, with a note. So is a step whose picture and part are the same as the step before it (a hover on a link, then the click on it).
 - One use case by default (the first story's when it has a step to show, else the first that has one), at most 4 steps. With two named by `--uses`, at most 6 steps in all: each takes up to 3, then free slots go to the other's remaining steps. What is left out is named.
 - A recap board from 2 steps up: every chosen frame on one grid (1 to 3 columns, whichever gives the largest frames), with a line through them in order.
 - The closing `end` card, when `demo.json` has `ending` (a third party's promo always closes on its source credit).
-- The look is `keynote`, or `desk` when `demo.json` names it, with its accent, no voice, no sound cues, and the `pulse` music bed (a soft kick and tick; the walkthrough's `drift` pad read as ominous under a promo).
+- The look is `keynote`, or `desk` when `demo.json` names it, with its accent, the made voice (`af_heart`), no sound cues, and the `pulse` music bed (a soft kick and tick; the walkthrough's `drift` pad read as ominous under a promo).
 - A note for a step whose page text would show under 26 px at 1080. It is worked out from the take's `textPx` and the box, with no
   frame opened. Pick another step, or leave that one out.
 
@@ -76,7 +76,7 @@ The walk's words are control names and typed values, so the studio promo speaks 
 Edit `promo.json` with your file-writing tool, only when the user asks.
 
 - Drop a shot: remove it from `shots`. In the stills form, if the recap is kept, it still shows every frame it was written with:
-  remove the recap too, or run the command again with `--uses`. In the studio form a walk shot's `say` holds one sentence per
+  remove the recap too, or run the command again with `--uses`; a dropped still takes its sentence with it. In the studio form a walk shot's `say` holds one sentence per
   `steps` entry: drop the steps and their sentences together. To drop a use case, remove its walk and the chapter card beside it.
 - Change the hook: edit the `say` of the `hook` shot. Keep it to one line, with no `*` or `_` that is not paired.
 - Other use cases: run the command again with `--uses <id>` and `--out <new name>.json`.
@@ -84,10 +84,9 @@ Edit `promo.json` with your file-writing tool, only when the user asks.
 
 ## Sound
 
-The studio promo has the made voice, captions, the `pulse` bed and the studio's sound cues. It needs make-motion's voice install
-(`<make-motion>/scripts/doctor.mjs --for voiceover`; ask once as `references/walkthrough.md` says); on no, remove `voice` from `promo.json`. The stills
-promo has no voice: for one, add `voice` and a `say` by hand as make-motion's `SKILL.md` says. For the user's own track, set `music`
-to it by hand. `music.snap` (cuts on the beat) needs no `say` anywhere in the film, so it is not compatible with the hook's words or a
+Every promo has the made voice and the `pulse` bed; the studio promo also has captions and the studio's sound cues. The voice needs
+make-motion's voice install (`<make-motion>/scripts/doctor.mjs --for voiceover`; ask once as `references/walkthrough.md` says); on no,
+remove `voice` from `promo.json` (a still's sentence then only sets its length). For the user's own track, set `music` to it by hand. `music.snap` (cuts on the beat) needs no `say` anywhere in the film, so it is not compatible with the hook's words or a
 studio promo's voice: use it only with the user's track and no `say`.
 
 ## Check and render

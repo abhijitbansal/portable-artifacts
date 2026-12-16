@@ -131,7 +131,7 @@ screen. When they pick, write `brief.product`, `brief.length` and `brief.stories
 
 ## Vertical and wide
 
-A walk film is 16:9 only. Vertical (9:16) means the stills promo, which has no voice (`references/promo.md`). For `social`, ask which the user
+A walk film is 16:9 only. Vertical (9:16) means the stills promo, which has a voice and a sentence per still (`references/promo.md`). For `social`, ask which the user
 wants: a 9:16 stills promo, or a 16:9 cut, which is the `teaser` film.
 
 ## Looks

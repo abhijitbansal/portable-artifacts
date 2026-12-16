@@ -53,21 +53,22 @@ function many(n) {
   return { spec, rows, steps: rows.map((r, i) => stepOf(r.id, 'click', { settledIndex: i })) };
 }
 
-test('the shot order is hook, step-1.., close; the root is 9:16 keynote with the pulse bed and no voice or cues', () => {
+test('the shot order is hook, step-1.., close; the root is 9:16 keynote with the pulse bed and the made voice, no cues', () => {
   const { film } = promo(FULL);
   assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'recap', 'close']);
   assert.deepEqual({ version: film.version, mode: film.mode, look: film.look, format: film.format, accent: film.accent }, { version: 2, mode: 'pro', look: 'keynote', format: '9:16', accent: '#1f6feb' });
   assert.deepEqual(film.music, { bed: 'pulse' });
-  assert.equal(Object.hasOwn(film, 'voice'), false);
+  assert.deepEqual(film.voice, { name: 'af_heart' });
   assert.equal(Object.hasOwn(film, 'sound'), false);
+  assert.equal(Object.hasOwn(film, 'captions'), false, 'captions stay off for stills');
   assert.deepEqual(film.shots[0], { id: 'hook', show: 'statement', say: 'Buying is *quick*.' });
   assert.deepEqual(film.shots.at(-1), { id: 'close', show: 'end', cut: 'cut', say: 'That is Shop.', ask: 'Try it today', mark: 'Shop' });
 });
 
-test('a screen shot is the settled frame of its step in the take folder, the window frame, the grown box as the part, a hard cut', () => {
+test('a screen shot is the settled frame of its step in the take folder, the window frame, the grown box as the part, its sentence, a hard cut', () => {
   const [first] = screens(promo(FULL).film);
-  assert.deepEqual(Object.keys(first).sort(), ['cut', 'frame', 'hold', 'id', 'regions', 'show', 'src', 'zoom']);
-  assert.deepEqual([first.show, first.src, first.frame, first.zoom, first.hold, first.cut], ['screen', `take-3/frames/${FRAMES[1]}`, 'window', 'part', 2.5, 'cut']);
+  assert.deepEqual(Object.keys(first).sort(), ['cut', 'frame', 'id', 'regions', 'say', 'show', 'src', 'zoom'], 'the sentence sets the length: a shot takes say or hold, never both');
+  assert.deepEqual([first.show, first.src, first.frame, first.zoom, first.say, first.cut], ['screen', `take-3/frames/${FRAMES[1]}`, 'window', 'part', 'Point at Name card.', 'cut']);
   assert.deepEqual(Object.keys(first.regions), ['part']);
   assert.equal(first.regions.part.length, 4);
   assert.ok(first.regions.part[2] * 960 >= 320 - 0.1, 'grown to the 9:16 minimum');
@@ -209,11 +210,14 @@ test('a changed brand, a step the plan lacks and an unread fact page are refused
   assert.throws(() => promo(bad), (e) => e.errors[0].path === 'opening.facts[0].from');
 });
 
-test('no page text reaches the promo except the hook, the ending and the brand: control names and typed values are absent', () => {
+test('page text reaches the stills promo only in the spoken `say` of its screens, never in another field, a caption or a note', () => {
   const rows = ROWS.map((r) => (r.id === 'field' ? { ...r, value: 'SECRET-TYPED-VALUE' } : r.target ? { ...r, target: { ...r.target, name: 'SECRET-CONTROL-NAME' } } : r));
   const spec = FULL;
   const { film, notes } = draftPromo({ spec, rows, scout: SCOUT, take: takeOf(spec, rows) });
-  assert.doesNotMatch(JSON.stringify(film) + notes.join(' '), /SECRET/);
+  assert.match(screens(film)[0].say, /SECRET-CONTROL-NAME/);
+  const stripped = { ...film, shots: film.shots.map(({ say, ...rest }) => (rest.show === 'screen' ? rest : { say, ...rest })) };
+  assert.doesNotMatch(JSON.stringify(stripped) + notes.join(' '), /SECRET/);
+  assert.equal(Object.hasOwn(film, 'captions'), false, 'the spoken names are not burned on screen');
 });
 
 test('a goto step is not a skipped step: it gets no note', () => {
@@ -416,7 +420,7 @@ test('a 16:9 promo with look keynote or desk keeps the stills form', () => {
     assert.equal(film.look, look);
     assert.ok(screens(film).length > 0, look);
     assert.equal(walksOf(film).length, 0, look);
-    assert.equal(Object.hasOwn(film, 'voice'), false, look);
+    assert.deepEqual(film.voice, { name: 'af_heart' }, look);
     assert.equal(Object.hasOwn(film, 'cut'), false, look);
   }
 });
@@ -474,14 +478,38 @@ test('a studio promo of written lines has no placeholders; a written line with t
   assert.equal(walksOf(film)[0].say, 'One. Two. Three.');
 });
 
-test('a stills promo has no walk, so no placeholders and no say from brief.lines', () => {
-  const { film, placeholders } = promo(withLines({ card: { say: 'Find any order in a second.' } }));
-  assert.deepEqual(placeholders, []);
-  assert.equal(JSON.stringify(film).includes('Find any order'), false);
+test('every screen of a stills promo speaks its step: the written say, else the placeholder; the hook keeps its say; the recap has none', () => {
+  const { film } = promo(withLines({ card: { say: 'Find any order in a second.' } }));
+  assert.deepEqual(screens(film).map((s) => s.say), ['Find any order in a second.', 'Click Name buy.']);
+  assert.equal(film.shots[0].say, 'Buying is *quick*.');
+  assert.equal(Object.hasOwn(film.shots.find((s) => s.id === 'recap'), 'say'), false);
+  assert.equal(screens(film).every((s) => !Object.hasOwn(s, 'hold')), true);
 });
 
-// Pinned from the promo before brief.lines existed: a demo with no lines drafts the same bytes, film, notes and uses.
-const PINNED = { stills: '6330fdefec69b91fe64fd4c4c01106d608f220696f4e9a951682931abaa1078d', studio: 'ec1e22e0ec0c3dddbd037056eb74e89fbe79a95a4a4bdc7f907d2680f6dfceb9' };
+test('a stills promo lists the placeholder sentence of each screen by shot index, beside the film', () => {
+  const { film, placeholders } = promo(withLines({ card: { say: 'Find any order in a second.' } }));
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'recap', 'close']);
+  assert.deepEqual(placeholders, [{ shot: 2, sentence: 1 }]);
+  assert.doesNotMatch(JSON.stringify(film), /placeholder/i);
+  assert.deepEqual(promo(withLines({ card: { say: 'One.' }, buy: { say: 'Two.' } })).placeholders, []);
+});
+
+test('a stills promo with no hook numbers its placeholder shots from the first screen', () => {
+  const { film, placeholders } = promo(baseSpec({ ...FULL, opening: undefined }));
+  assert.equal(film.shots[0].id, 'step-1');
+  assert.deepEqual(placeholders, [{ shot: 0, sentence: 1 }, { shot: 1, sentence: 1 }]);
+});
+
+test('every promo has the pulse bed, whatever the place of play or the length', () => {
+  for (const brief of [{ audience: { where: 'onboarding' } }, { length: 'tour' }, { audience: { where: 'social' } }]) {
+    assert.deepEqual(promo(baseSpec({ ...FULL, brief })).film.music, { bed: 'pulse' });
+    assert.deepEqual(promo(baseSpec({ ...FULL, brief }), {}, WIDE_TWO).film.music, { bed: 'pulse' });
+  }
+});
+
+// Pinned from the promo before brief.lines existed: a demo with no lines drafts the same bytes, film, notes and uses. The studio pin is
+// the original; the stills pin was taken again when the stills gained a voice and a sentence per screen (a placeholder sentence per step).
+const PINNED = { stills: '10a2c142681a287ca1a3495ca781b1567466ebb89ed3041de43bd5cc50b3e9b1', studio: 'ec1e22e0ec0c3dddbd037056eb74e89fbe79a95a4a4bdc7f907d2680f6dfceb9' };
 const digest = ({ film, notes, uses }) => crypto.createHash('sha256').update(JSON.stringify({ film, notes, uses })).digest('hex');
 
 test('with no brief.lines the promo is byte for byte what it was, stills and studio', () => {

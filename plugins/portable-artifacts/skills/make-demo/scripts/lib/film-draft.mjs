@@ -18,7 +18,11 @@ const LIFTABLE = new Set(['hover', 'show', 'type', 'select']); // a card, a fiel
 // The default sound (owner's phase 4 trial): a made voice reads each shot's say and a calm bed sits under it; no synthesised cues. A walk
 // shot plays with a made voice, never with one recording (make-motion references/walk.md).
 export const VOICE = { name: 'af_heart' };
-const MUSIC = { bed: 'drift' };
+// The bed by place of play: a film for social plays the promo's pulse; every other film, an onboarding one and a tour included, the calm drift.
+// (Every promo is pulse: promo-draft.mjs.) The place wins over the length when a brief names both.
+const CALM_BED = 'drift';
+const LIVELY_BED = 'pulse';
+const bedOf = (spec) => (spec.brief?.audience?.where === 'social' ? LIVELY_BED : CALM_BED);
 
 const cut = (text, max) => [...text].slice(0, max).join('').trim();
 const HAS_WORD = /[\p{L}\p{N}]/u;
@@ -167,7 +171,7 @@ export function draftFilm({ spec, rows, scout, take }) {
   const root = { version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }) };
   // Studio: every seam is a hard cut (the root `cut`, which also plays the open whoosh into each chapter card), captions on, sound on.
   const studioRoot = isStudio ? { cut: HARD, captions: true, sound: 'on' } : {};
-  const film = { ...root, ...studioRoot, voice: { ...VOICE }, music: { ...MUSIC }, shots };
+  const film = { ...root, ...studioRoot, voice: { ...VOICE }, music: { bed: bedOf(spec) }, shots };
   const notes = [...walked.left, ...skippedNotes(take)];
   if (isStudio) notes.push(STUDIO_NOTE);
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the film plays the steps it finished`);
