@@ -46,9 +46,16 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // make-demo (release 2.7.1) rewrites the wall rule in Rules: warn the user and ask whether to record in their own browser,
 // with the steps in references/recording.md. The file measured 16,887 bytes and 110 lines (`wc -c -l`) with it, 16,443
 // before; the budget is that plus about 2.5 percent.
+// make-demo (release 2.8.0: the brief) adds the two-round intake (questions before scout, the story after it), the audience
+// and the length, the story, the written lines (`brief.lines`, the Never invent a fact rule) and no masking (the masking
+// wording is gone from Rules, Known limits and Security). The file measured 20,369 bytes and 126 lines (`wc -c -l`) before
+// the detail moved out and 18,538 bytes and 113 lines after, against 16,887 bytes and 110 lines at 2.7.1; the budget is the
+// last figure plus about 3 percent. The detail lives in references/brief.md (the intake options, the audience table, the
+// length tiers, the story rules, the about: block) and references/writing.md (the word rules); SKILL.md keeps one line per step
+// with a pointer.
 const BUDGETS = {
   'make-dashboard': { bytes: 17300, lines: 145 },
-  'make-demo': { bytes: 17300, lines: 111 },
+  'make-demo': { bytes: 19100, lines: 116 },
   'make-diagram': { bytes: 17000, lines: 145 },
   'make-explainer': { bytes: 24150, lines: 150 },
   'make-motion': { bytes: 22400, lines: 129 },

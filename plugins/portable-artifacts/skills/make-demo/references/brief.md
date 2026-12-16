@@ -4,7 +4,11 @@ A film made without these answers is assembled, not directed. Settle them in the
 `demo.json`, and let them decide the order, the length, the words and the look. Field rules are in `references/schema.md`.
 
 `brief` is made of word fields. Editing it never changes the plan hash, so a take stays valid. The steps are still bound: a
-story you swap after the plan was approved needs steps the user has not approved, so plan again.
+story you swap after the plan was approved needs steps the user has not approved, so plan again. After an approval, edit only
+`brief.lines`: if you change `brief.product`, `audience`, `length` or `stories` and build the page again, the reviewer answers the
+new page. The plan page opens with "What this demo shows": the product, the audience, the length and each story. The user reads
+the story and approves the clicks: the approval binds the steps, not the story. Without shell access, write `demo.json` with
+step 1's `goto` only: the stories wait for the user's scout output.
 
 ```json
 "brief": {
@@ -103,6 +107,10 @@ What the length does:
 A story is one use case told for one viewer: `{ useCase, why, evidence }`. Propose 3 to 5, or as many as the pages scout read
 support, rank them for the chosen audience, and recommend the ones that fit the length: 1 for a `teaser`, 2 to 3 for a
 `standard`, up to 5 for a `tour`. With fewer than 3, ask the user, or name more `pages` and scout again.
+
+Scout prints an `about:` block per page with what the site says about itself: description, hero heading and lead, navigation
+names, section headings with a first sentence, calls to action, plans and prices, or `about: nothing found`. With a `session`
+scout follows no links, so name every page you want read.
 
 Rank from what scout read (the `about:` blocks), in this order:
 
