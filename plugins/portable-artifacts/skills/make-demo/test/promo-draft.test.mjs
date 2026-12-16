@@ -1,6 +1,7 @@
 // draftPromo on hand-made inputs: shot order, the screen stills and their parts, the options, the limits, and the refusals. No frame is opened.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { draftPromo, PROMO_STEPS_MAX, PROMO_STEPS_DEFAULT } from '../scripts/lib/promo-draft.mjs';
@@ -446,4 +447,45 @@ test('the same picture with another box, or the same box on another picture, is 
   const both = { uses: ['a', 'b'] };
   assert.equal(screens(promo(FULL, { steps: moved }, both, rows).film).length, 3);
   assert.equal(screens(promo(FULL, {}, both).film).length, 3, 'same BOX, frames 2 and 3');
+});
+
+// ---- brief.lines: the promo speaks the film's written words ----
+
+const withLines = (lines, base = FULL) => baseSpec({ ...base, brief: { lines } });
+
+test('a studio promo walk uses the written say of its steps; a step with no line keeps the placeholder', () => {
+  const { film } = promo(withLines({ card: { say: 'Find any order in a second.' } }), {}, WIDE_TWO);
+  const [a, b] = walksOf(film);
+  assert.equal(a.say, 'Find any order in a second. Click Name buy.');
+  assert.equal(b.say, 'Type Ada into Name field.');
+});
+
+test('a studio promo lists its placeholders by shot index and sentence number, beside the film', () => {
+  const { film, placeholders } = promo(withLines({ card: { say: 'Find any order in a second.' } }), {}, WIDE_TWO);
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-b', 'uc-b', 'close']);
+  assert.deepEqual(placeholders, [{ shot: 1, sentence: 2 }, { shot: 3, sentence: 1 }]);
+  assert.doesNotMatch(JSON.stringify(film), /placeholder/i);
+});
+
+test('a studio promo of written lines has no placeholders; a written line with two sentences is kept', () => {
+  const lines = { card: { say: 'One. Two.' }, buy: { say: 'Three.' }, field: { say: 'Four.' } };
+  const { film, placeholders } = promo(withLines(lines), {}, WIDE_TWO);
+  assert.deepEqual(placeholders, []);
+  assert.equal(walksOf(film)[0].say, 'One. Two. Three.');
+});
+
+test('a stills promo has no walk, so no placeholders and no say from brief.lines', () => {
+  const { film, placeholders } = promo(withLines({ card: { say: 'Find any order in a second.' } }));
+  assert.deepEqual(placeholders, []);
+  assert.equal(JSON.stringify(film).includes('Find any order'), false);
+});
+
+// Pinned from the promo before brief.lines existed: a demo with no lines drafts the same bytes, film, notes and uses.
+const PINNED = { stills: '6330fdefec69b91fe64fd4c4c01106d608f220696f4e9a951682931abaa1078d', studio: 'ec1e22e0ec0c3dddbd037056eb74e89fbe79a95a4a4bdc7f907d2680f6dfceb9' };
+const digest = ({ film, notes, uses }) => crypto.createHash('sha256').update(JSON.stringify({ film, notes, uses })).digest('hex');
+
+test('with no brief.lines the promo is byte for byte what it was, stills and studio', () => {
+  const brief = { product: 'A shop', length: 'short' };
+  assert.deepEqual([promo(FULL), promo(withLines({})), promo(baseSpec({ ...FULL, brief }))].map(digest), [PINNED.stills, PINNED.stills, PINNED.stills]);
+  assert.deepEqual([promo(FULL, {}, WIDE_TWO), promo(withLines({}), {}, WIDE_TWO), promo(baseSpec({ ...FULL, brief }), {}, WIDE_TWO)].map(digest), [PINNED.studio, PINNED.studio, PINNED.studio]);
 });

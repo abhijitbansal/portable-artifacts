@@ -50,3 +50,29 @@ export function sayLine(row) {
   const body = row.intent !== null && row.intent !== undefined ? sayable(row.intent) : (LINES[row.do] ?? (() => FALLBACK))(row);
   return `${body.charAt(0).toUpperCase()}${body.slice(1)}.`;
 }
+
+// A sentence ends at . ? or ! followed by a space or the end of the text (make-motion's reading); `...` ends once, `3.5` not at all.
+const SENTENCE_END = /[.?!](?=\s|$)/g;
+
+/** How many sentence ends `text` holds. */
+export const sentenceCount = (text) => (String(text).match(SENTENCE_END) ?? []).length;
+
+const lineFor = (step, lines) => (lines !== undefined && Object.hasOwn(lines, step.id) ? lines[step.id] : undefined);
+
+/**
+ * The words of one finished step: `brief.lines[step.id].say` as written (trimmed; a full stop added when it holds no sentence end), else the
+ * placeholder `sayLine(row)`. -> { say, written }; `written` is false for the placeholder. `lines` is `spec.brief?.lines`.
+ */
+export function lineOf(step, row, { lines } = {}) {
+  const text = lineFor(step, lines)?.say;
+  const say = typeof text === 'string' ? text.trim() : '';
+  if (say === '') return { say: sayLine(row), written: false };
+  return { say: sentenceCount(say) === 0 ? `${say}.` : say, written: true };
+}
+
+/** The step's written super (trimmed), or undefined when it has none. */
+export function superOf(step, { lines } = {}) {
+  const text = lineFor(step, lines)?.super;
+  const label = typeof text === 'string' ? text.trim() : '';
+  return label === '' ? undefined : label;
+}

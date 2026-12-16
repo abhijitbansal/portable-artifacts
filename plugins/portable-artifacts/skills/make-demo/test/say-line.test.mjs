@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { sayLine, sayable } from '../scripts/lib/say-line.mjs';
+import { sayLine, sayable, lineOf, superOf, sentenceCount as endsIn } from '../scripts/lib/say-line.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { parseSay } = await import(pathToFileURL(path.join(SKILL, '..', 'make-motion', 'engine', 'script', 'say.mjs')).href);
@@ -83,4 +83,47 @@ test('a 300-character typed value cuts to 60 characters', () => {
   assert.equal(line, `Type ${'a'.repeat(60)} into Search.`);
   const words = sayable('word '.repeat(40));
   assert.ok(words.length <= 60 && words.endsWith('word'), words);
+});
+
+// ---- lineOf and superOf: the written lines of brief.lines, else the placeholder ----
+
+const step = { id: 'search' };
+
+test('lineOf with no lines, or no line for the step, gives the placeholder and written false', () => {
+  const placeholder = { say: 'Click Save.', written: false };
+  assert.deepEqual(lineOf(step, row()), placeholder);
+  assert.deepEqual(lineOf(step, row(), {}), placeholder);
+  assert.deepEqual(lineOf(step, row(), { lines: {} }), placeholder);
+  assert.deepEqual(lineOf(step, row(), { lines: { other: { say: 'Hi.' } } }), placeholder);
+  assert.deepEqual(lineOf(step, row(), { lines: { search: { super: 'Order search' } } }), placeholder, 'a line with only a super has no say');
+});
+
+test('lineOf uses a written say as it is, trimmed, and says written true', () => {
+  const lines = { search: { say: '  Find any order in a second.  ' } };
+  assert.deepEqual(lineOf(step, row(), { lines }), { say: 'Find any order in a second.', written: true });
+});
+
+test('lineOf leaves markup and extra sentences in a written say alone', () => {
+  const lines = { search: { say: 'Find *any* order. (0.5) Then go?' } };
+  assert.equal(lineOf(step, row(), { lines }).say, 'Find *any* order. (0.5) Then go?');
+});
+
+test('lineOf adds a full stop to a written say with no sentence end', () => {
+  assert.equal(lineOf(step, row(), { lines: { search: { say: 'Find any order' } } }).say, 'Find any order.');
+  assert.equal(lineOf(step, row(), { lines: { search: { say: 'Find any order?' } } }).say, 'Find any order?');
+  assert.equal(lineOf(step, row(), { lines: { search: { say: 'Wow!' } } }).say, 'Wow!');
+});
+
+test('superOf gives the trimmed super, else undefined', () => {
+  assert.equal(superOf(step, { lines: { search: { super: '  Order search ' } } }), 'Order search');
+  assert.equal(superOf(step, { lines: { search: { say: 'Hi.' } } }), undefined);
+  assert.equal(superOf(step, { lines: {} }), undefined);
+  assert.equal(superOf(step), undefined);
+});
+
+test('sentenceCount counts . ? ! followed by a space or the end; a run of marks, a decimal and a bare word count as expected', () => {
+  assert.equal(endsIn('One. Two? Three!'), 3);
+  assert.equal(endsIn('Wait... then go.'), 2);
+  assert.equal(endsIn('Save 3.5 percent'), 0);
+  assert.equal(endsIn(''), 0);
 });

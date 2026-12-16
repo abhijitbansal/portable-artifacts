@@ -1,9 +1,9 @@
 // The draft film, by rule, from demo.json, its rows, scout.json and one take. Pure: no file, no clock, no model.
 // It writes a make-motion film (version 2) with a made voice and a music bed: an opening (a statement, then a statement or number per fact), one `walk` shot per use case with
-// one sentence per finished step, and a closing `end` card. The words from the page (control names, typed values) pass through `sayLine`, so
-// they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
+// one sentence per finished step, and a closing `end` card. A step's sentence is its written `say` from `brief.lines` (`lineOf`), else the
+// placeholder; the words from the page (control names, typed values) pass through `sayLine`, so they add no sentence and no markup. The take must be of this plan: its `planKey` is `demo-<hash>` of the rows, and a demo.json whose bound
 // fields (a step, origins, session, brand) changed after the take gives another hash and is refused.
-import { sayLine, sayable } from './say-line.mjs';
+import { lineOf, sayable, sentenceCount } from './say-line.mjs';
 import { FILM_LOOK, STUDIO_NOTE } from './schema.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, skippedNotes } from './take-plan.mjs';
@@ -91,18 +91,31 @@ function walkShot({ id, useCase, steps, lines, src, viewport }) {
 }
 
 // The steps in take order, grouped so each group's sentences joined by a space fit in make-motion's say cap; a sentence is never split.
-function chunksOf(steps, lines) {
+// `picks` is one lineOf result per step; a chunk keeps each line's `written` flag beside it.
+function chunksOf(steps, picks) {
   const chunks = [];
   let now = null;
   steps.forEach((step, i) => {
-    if (now === null || now.lines.join(' ').length + 1 + lines[i].length > SAY_MAX) {
-      now = { steps: [], lines: [] };
+    if (now === null || now.lines.join(' ').length + 1 + picks[i].say.length > SAY_MAX) {
+      now = { steps: [], lines: [], written: [] };
       chunks.push(now);
     }
     now.steps.push(step);
-    now.lines.push(lines[i]);
+    now.lines.push(picks[i].say);
+    now.written.push(picks[i].written);
   });
   return chunks;
+}
+
+/** The numbers (from 1) of the placeholder sentences in a shot's lines, which a written line may hold several of before the next. */
+export function placeholderSentences(lines, written) {
+  let seen = 0;
+  const marks = [];
+  lines.forEach((line, i) => {
+    if (!written[i]) marks.push(seen + 1);
+    seen += written[i] ? sentenceCount(line) : 1;
+  });
+  return marks;
 }
 
 // The cut into the first walk shot, when a shot comes before it (a film's first shot takes no cut). A use case too long for one say is several
@@ -115,25 +128,29 @@ function walkShots({ spec, rows, take }, hasOpening, isStudio) {
   const reserved = new Set(spec.useCases.map((u) => `uc-${u.id}`));
   const left = [];
   const shots = [];
+  const placeholders = []; // { shot: index in `shots`, sentence }: draftFilm moves the index past the opening
   for (const useCase of spec.useCases) {
     const steps = take.steps.filter((s) => rowUseCase.get(s.id) === useCase.id);
     if (steps.length === 0) left.push(`use case ${useCase.id} left out: the take finished none of its steps`);
     let number = 1;
     if (isStudio && steps.length > 0) shots.push(chapterCard(useCase));
-    for (const chunk of chunksOf(steps, steps.map((s) => sayLine(byId.get(s.id))))) {
+    for (const chunk of chunksOf(steps, steps.map((s) => lineOf(s, byId.get(s.id), { lines: spec.brief?.lines })))) {
       let id = number === 1 ? `uc-${useCase.id}` : `uc-${useCase.id}-${number}`;
       while (number > 1 && reserved.has(id)) id = `uc-${useCase.id}-${(number += 1)}`;
       number += 1;
       const make = isStudio ? studioWalkShot : walkShot;
+      placeholders.push(...placeholderSentences(chunk.lines, chunk.written).map((sentence) => ({ shot: shots.length, sentence })));
       shots.push(make({ id, useCase, steps: chunk.steps, lines: chunk.lines, src, viewport: take.viewport }));
     }
   }
   if (!isStudio && shots.length > 0 && hasOpening) shots[0] = { ...shots[0], cut: HARD };
-  return { shots, left };
+  return { shots, left, placeholders };
 }
 
 /**
- * -> { film, notes }. `spec` is a valid demo.json, `rows` its planRows rows, `scout` the parsed scout.json, `take` a readDemoTake result.
+ * -> { film, notes, placeholders }. `spec` is a valid demo.json, `rows` its planRows rows, `scout` the parsed scout.json, `take` a readDemoTake result.
+ * `placeholders` is [{ shot, sentence }]: the sentences that came from the placeholder, not from `brief.lines`, by index into `film.shots` and
+ * number from 1 in the shot's say (the film file is not marked; `wordNotes` reads this list).
  * Throws a Refused (with { path, message } errors) for a take of another plan, a take step the plan lacks, or a fact from a page scout did not read.
  */
 export function draftFilm({ spec, rows, scout, take }) {
@@ -144,7 +161,8 @@ export function draftFilm({ spec, rows, scout, take }) {
   const walked = walkShots({ spec, rows, take }, spec.opening !== undefined, isStudio);
   const closes = spec.ending !== undefined || spec.rights === 'third-party';
   const end = closes ? [isStudio ? withoutCut(endShot(spec)) : endShot(spec)] : [];
-  const shots = [...openingShots(spec.opening), ...walked.shots, ...end];
+  const opening = openingShots(spec.opening);
+  const shots = [...opening, ...walked.shots, ...end];
   const accent = spec.rights === 'third-party' ? undefined : spec.brand?.accent;
   const root = { version: 2, mode: 'pro', look, format: '16:9', ...(accent === undefined ? {} : { accent }) };
   // Studio: every seam is a hard cut (the root `cut`, which also plays the open whoosh into each chapter card), captions on, sound on.
@@ -154,5 +172,6 @@ export function draftFilm({ spec, rows, scout, take }) {
   if (isStudio) notes.push(STUDIO_NOTE);
   if (take.stoppedAt !== null) notes.push(`the take stopped at row ${take.stoppedAt}: the film plays the steps it finished`);
   if (spec.ending === undefined) notes.push(closes ? 'demo.json has no ending: the closing card carries only the source credit' : 'demo.json has no ending: the film has no closing card');
-  return { film, notes };
+  const placeholders = walked.placeholders.map((p) => ({ ...p, shot: p.shot + opening.length }));
+  return { film, notes, placeholders };
 }

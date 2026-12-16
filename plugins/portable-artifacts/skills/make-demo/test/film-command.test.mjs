@@ -88,6 +88,22 @@ test('a take of the approved plan: exit 0, film.json beside demo.json, the shots
   assert.equal(walk.lift, undefined);
 });
 
+// The word notes (scripts/lib/word-checks.mjs): the fixture demo has no brief.lines, so every sentence of its walk is a placeholder.
+test('the word notes come after the target line, one per line, and end `notes` in --json', T, async () => {
+  const placeholders = [1, 2, 3, 4, 5].map((n) => `note: shots[3].say: sentence ${n} is a placeholder: write it for the viewer`);
+  const dir = copyOf('words');
+  const demoFile = path.join(dir, 'demo.json');
+  const text = await run(FILM, [demoFile, '--take', 'take-1']);
+  assert.equal(text.code, 0, text.stdout + text.stderr);
+  const lines = text.stdout.trimEnd().split('\n');
+  assert.deepEqual(lines.slice(-placeholders.length), placeholders, text.stdout);
+  assert.match(lines.at(-placeholders.length - 1), /^no length chosen; /, 'the target line comes just before the word notes');
+  const json = await run(FILM, [demoFile, '--take', 'take-1', '--out', path.join(dir, 'film-again.json'), '--json']);
+  assert.equal(json.code, 0, json.stdout + json.stderr);
+  const { notes } = JSON.parse(json.stdout);
+  assert.deepEqual(notes.slice(-placeholders.length), placeholders.map((n) => n.slice('note: '.length)));
+});
+
 // make-motion's own validation of the written film: `--outline` validates the spec (the take folder and its frames included) and builds the
 // timeline in Node alone. (`--no-render` would still open a browser session for the review sheets.)
 test('make-motion accepts the written film, and refuses the same film with a sentence missing', T, async () => {

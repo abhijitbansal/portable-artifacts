@@ -11,8 +11,8 @@ import { agentJson } from '../../shared/agent-text.mjs';
 import { FILM_LOOK, STUDIO_NOTE, stillsLook } from './schema.mjs';
 import { BUDGETS } from './length.mjs';
 import { Refused } from './demo-out.mjs';
-import { sayLine } from './say-line.mjs';
-import { VOICE, chapterCard, liftOf, problems, withoutCut } from './film-draft.mjs';
+import { lineOf } from './say-line.mjs';
+import { VOICE, chapterCard, liftOf, placeholderSentences, problems, withoutCut } from './film-draft.mjs';
 import { skippedNotes } from './take-plan.mjs';
 import { HARD, endShot } from './film-end.mjs';
 import { PART_MIN_CSS, partOf, textNote } from './promo-part.mjs';
@@ -149,25 +149,32 @@ function closingNotes({ spec, take, hasHook, closes }) {
 
 // The studio form: per chosen use case, a walk of its first STUDIO_STEPS usable steps (a chapter card, the film's own, before every one but the first).
 // The spot goes on the excerpt's last hover, show, type or select step (the film's lift rule), else none. The seams come from the film's `cut`, so no shot has one.
+// -> { shots, placeholders }: the placeholder sentences by index into `shots` and number from 1 (the same list draftFilm returns).
 function studioShots(excerpts, { rows, take, hasHook, closes, spec }) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const src = take.dir.split(/[\\/]/).at(-1);
+  const head = hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : [];
+  const placeholders = [];
   const walks = excerpts.flatMap(({ useCase, excerpt }, k) => {
     const spot = liftOf(excerpt.map(({ step }) => step), take.viewport);
+    const picks = excerpt.map(({ step }) => lineOf(step, byId.get(step.id), { lines: spec.brief?.lines }));
+    const cards = k > 0 ? [chapterCard(useCase)] : [];
+    const at = head.length + 2 * k; // the hook, then each earlier walk and the chapter card before this one (the first has none)
+    placeholders.push(...placeholderSentences(picks.map((p) => p.say), picks.map((p) => p.written)).map((sentence) => ({ shot: at, sentence })));
     return [
-      ...(k > 0 ? [chapterCard(useCase)] : []),
+      ...cards,
       {
         id: `uc-${useCase.id}`,
         show: 'walk',
         src,
         frame: 'bleed',
-        say: excerpt.map(({ step }) => sayLine(byId.get(step.id))).join(' '),
+        say: picks.map((p) => p.say).join(' '),
         steps: excerpt.map(({ step }) => ({ id: step.id })),
         ...(spot ? { spot: [{ step: spot.id }] } : {}),
       },
     ];
   });
-  return [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...walks, ...(closes ? [withoutCut(endShot(spec))] : [])];
+  return { shots: [...head, ...walks, ...(closes ? [withoutCut(endShot(spec))] : [])], placeholders };
 }
 
 function studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, accent }) {
@@ -177,15 +184,16 @@ function studioPromo({ spec, rows, take, chosen, choiceNotes, hasHook, closes, a
     if (usable.length > STUDIO_STEPS) notes.push(`use case ${useCase.id}: the studio promo plays its first ${STUDIO_STEPS} steps`);
   }
   notes.push(...closingNotes({ spec, take, hasHook, closes }));
-  const shots = studioShots(excerpts, { rows, take, hasHook, closes, spec });
+  const { shots, placeholders } = studioShots(excerpts, { rows, take, hasHook, closes, spec });
   const film = {
     version: 2, mode: 'pro', look: 'studio', format: '16:9', ...(accent === undefined ? {} : { accent }), cut: HARD, captions: true, sound: 'on', voice: { ...VOICE }, music: { ...MUSIC }, shots,
   };
-  return { film, notes, uses: excerpts.map(({ useCase, excerpt }) => ({ id: useCase.id, steps: excerpt.length })) };
+  return { film, notes, uses: excerpts.map(({ useCase, excerpt }) => ({ id: useCase.id, steps: excerpt.length })), placeholders };
 }
 
 /**
- * -> { film, notes, uses }; `uses` is [{ id, steps }], the steps the promo holds of each chosen use case. `spec` is a valid demo.json, `rows` its planRows rows, `scout` the parsed scout.json, `take` a readDemoTake result;
+ * -> { film, notes, uses, placeholders }; `uses` is [{ id, steps }], the steps the promo holds of each chosen use case; `placeholders` is the
+ * film's own list ([{ shot, sentence }], film-draft.mjs), empty for the stills form. `spec` is a valid demo.json, `rows` its planRows rows, `scout` the parsed scout.json, `take` a readDemoTake result;
  * `options.format` is '9:16' (default) or '16:9', `options.uses` 1 or 2 use case ids. Throws a Refused (with { path, message } errors) for a take of
  * another plan, a fact from a page scout did not read, a bad option, or when no chosen use case has a step with a box on screen.
  */
@@ -215,5 +223,5 @@ export function draftPromo({ spec, rows, scout, take }, { format = '9:16', uses 
   const recap = recapShot(screens, { format, viewport: take.viewport, look, accent });
   const shots = [...(hasHook ? [{ id: 'hook', show: 'statement', say: spec.opening.hook }] : []), ...screens, ...(recap === null ? [] : [recap]), ...(closes ? [endShot(spec)] : [])];
   const film = { version: 2, mode: 'pro', look, format, ...(accent === undefined ? {} : { accent }), music: { ...MUSIC }, shots };
-  return { film, notes, uses: shared.map((u) => ({ id: u.id, steps: u.kept.length })) };
+  return { film, notes, uses: shared.map((u) => ({ id: u.id, steps: u.kept.length })), placeholders: [] }; // the stills speak no step
 }

@@ -2,7 +2,7 @@
 // `steps` list of its sentences and one `image` per finished step, the step's own settled frame). Pure: no file, no clock, no model.
 // Every path is relative to the folder that holds the guide, which is the demo folder: `video` as given, frames as `take-<n>/frames/<name>`.
 // The take must be of this plan (take-plan.mjs), the same check film.mjs makes.
-import { sayLine } from './say-line.mjs';
+import { lineOf } from './say-line.mjs';
 import { Refused } from './demo-out.mjs';
 import { planProblems, hostOf, skippedNotes } from './take-plan.mjs';
 
@@ -18,8 +18,8 @@ function titleName(text, fallback) {
   return /[\p{L}\p{N}]/u.test(plain) ? plain : fallback;
 }
 
-function useCaseSection({ useCase, steps, byId, take }) {
-  const lines = steps.map((s) => sayLine(byId.get(s.id)));
+function useCaseSection({ useCase, steps, byId, take, written }) {
+  const lines = steps.map((s) => lineOf(s, byId.get(s.id), { lines: written }).say);
   const src = take.dir.split(/[\\/]/).at(-1);
   const images = steps.map((s, i) => ({ type: 'image', src: `${src}/frames/${take.frames[s.settledIndex]}`, alt: lines[i], caption: lines[i] }));
   const list = { type: 'steps', id: `uc-${useCase.id}`, title: cut(useCase.title, TITLE_MAX), items: lines.map((title) => ({ title })) };
@@ -34,7 +34,7 @@ function useCaseSections({ spec, rows, take }) {
   for (const useCase of spec.useCases) {
     const steps = take.steps.filter((s) => rowUseCase.get(s.id) === useCase.id);
     if (steps.length === 0) left.push(`use case ${useCase.id} left out: the take finished none of its steps`);
-    else found.push(useCaseSection({ useCase, steps, byId, take }));
+    else found.push(useCaseSection({ useCase, steps, byId, take, written: spec.brief?.lines }));
   }
   return { found, left };
 }

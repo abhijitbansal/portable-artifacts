@@ -5,7 +5,8 @@
 // case (the first story's, else the first that has a step with a box on screen) or from the one or two --uses names. --format and --uses without --promo, and a format of another name, are usage. It
 // refuses a take of another plan (the plan's hash is recomputed from demo.json and scout.json), never overwrites a file (the agent may
 // have edited it) and never writes outside the demo folder. It prints the path, the shots, every note, the make-motion command to run and the target line (scripts/lib/length.mjs:
-// the brief's length, or the teaser tier for a promo, beside an estimate of the draft; also `target` in --json).
+// the brief's length, or the teaser tier for a promo, beside an estimate of the draft; also `target` in --json) and then the word notes
+// (scripts/lib/word-checks.mjs: a placeholder sentence left in, a super over 7 words, a super that repeats the narration; in --json they end `notes`).
 // exit 0 written, 1 refused (spec, scout, take or plan errors, an --out that is taken or outside the folder), 2 usage or a missing make-motion
 //
 // Imports only built-ins and shared/ up here: ajv loads after preflight has found node_modules.
@@ -25,37 +26,45 @@ const FORMATS = ['9:16', '16:9'];
 const PROMO_LENGTH = 'teaser'; // a promo aims at the teaser tier, whatever length the brief chose for the film
 const say = (line) => process.stdout.write(`${line}\n`);
 
-function report({ file, film, notes, makeScript, target }) {
+// `words` are the word notes (scripts/lib/word-checks.mjs). In --json they join `notes`; as text they print after the target line.
+function report({ file, film, notes, words, makeScript, target }) {
   const walks = film.shots.filter((s) => s.show === 'walk').map((s) => ({ id: s.id, steps: s.steps.length }));
   const next = `node ${quoteArg(makeScript)} ${quoteArg(file)} --json`;
-  return { file, shots: film.shots.length, walks, notes, next, target };
+  return { file, shots: film.shots.length, walks, notes, next, target, words };
 }
 
-function promoReport({ file, film, uses, notes, makeScript, target }) {
+function promoReport({ file, film, uses, notes, words, makeScript, target }) {
   const next = `node ${quoteArg(makeScript)} ${quoteArg(file)} --json`;
-  return { file, format: film.format, shots: film.shots.length, uses, notes, next, target };
+  return { file, format: film.format, shots: film.shots.length, uses, notes, next, target, words };
+}
+
+function printJson({ words, ...body }) {
+  say(escapeJsonInvisible(JSON.stringify({ ok: true, ...body, notes: [...body.notes, ...words] })));
+}
+
+function printTail(body) {
+  for (const note of body.notes) say(`note: ${note}`);
+  say(`next: ${body.next}`);
+  say(body.target);
+  for (const note of body.words) say(`note: ${note}`);
 }
 
 function printPromoReport(body, json) {
-  if (json) return say(escapeJsonInvisible(JSON.stringify({ ok: true, ...body })));
+  if (json) return printJson(body);
   say(`wrote ${body.file}`);
   say(`format: ${body.format}`);
   say(`shots: ${body.shots}`);
   for (const u of body.uses) say(`use ${u.id}: ${u.steps} steps`);
-  for (const note of body.notes) say(`note: ${note}`);
-  say(`next: ${body.next}`);
-  say(body.target);
+  printTail(body);
   return undefined;
 }
 
 function printReport(body, json) {
-  if (json) return say(escapeJsonInvisible(JSON.stringify({ ok: true, ...body })));
+  if (json) return printJson(body);
   say(`wrote ${body.file}`);
   say(`shots: ${body.shots}`);
   for (const w of body.walks) say(`walk ${w.id}: ${w.steps} steps`);
-  for (const note of body.notes) say(`note: ${note}`);
-  say(`next: ${body.next}`);
-  say(body.target);
+  printTail(body);
   return undefined;
 }
 
@@ -84,7 +93,9 @@ async function film(file, values) {
     const target = outPath(dir, values.out, path.join(dir, promo ? 'promo.json' : 'film.json'));
     besideDemo(dir, target); // a shot's `src` is the take folder's name, relative to the folder that holds the file
     fs.writeFileSync(target, `${escapeJsonInvisible(JSON.stringify(drafted.film, null, 2))}\n`, { flag: 'wx' });
-    const base = { file: target, film: drafted.film, notes: drafted.notes, makeScript, target: await targetOf({ film: drafted.film, take, spec, promo }) };
+    const { wordNotes } = await import('./lib/word-checks.mjs');
+    const words = wordNotes({ shots: drafted.film.shots, placeholders: drafted.placeholders, lines: spec.brief?.lines });
+    const base = { file: target, film: drafted.film, notes: drafted.notes, words, makeScript, target: await targetOf({ film: drafted.film, take, spec, promo }) };
     if (promo) printPromoReport(promoReport({ ...base, uses: drafted.uses }), json);
     else printReport(report(base), json);
   } catch (error) {

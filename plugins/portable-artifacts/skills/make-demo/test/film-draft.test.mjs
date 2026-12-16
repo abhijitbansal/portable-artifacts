@@ -1,6 +1,7 @@
 // draftFilm on hand-made inputs: shot order, the cut, one sentence per step, the lift rule, the third-party mark, and the refusals.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -8,6 +9,7 @@ import { draftFilm } from '../scripts/lib/film-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
 import { Refused } from '../scripts/lib/demo-out.mjs';
 import { STUDIO_NOTE } from '../scripts/lib/schema.mjs';
+import { wordNotes } from '../scripts/lib/word-checks.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { parseSay } = await import(pathToFileURL(path.join(SKILL, '..', 'make-motion', 'engine', 'script', 'say.mjs')).href);
@@ -409,4 +411,68 @@ test('a session or signed-in demo drafts the select line with the chosen value, 
 test('a demo with no session keeps the typed value in its type line', () => {
   assert.equal(walks(draft(STUDIO_FULL).film)[1].say, 'Open cart. Type Ada into Name field.');
   assert.equal(walks(draft(FULL).film)[1].say, 'Open cart. Type Ada into Name field.');
+});
+
+// ---- brief.lines: the written words are the film's words ----
+
+const withLines = (lines, base = FULL) => baseSpec({ ...base, brief: { lines } });
+
+test('a written say is the step\'s sentence in the film; the other steps keep the placeholder', () => {
+  const { film } = draft(withLines({ card: { say: 'Find any order in a second.' } }));
+  const [a, b] = walks(film);
+  assert.equal(a.say, 'Open the start page. Find any order in a second. Click Name buy.');
+  assert.equal(b.say, 'Open cart. Type Ada into Name field.');
+  assert.equal(sentences(a.say), a.steps.length);
+});
+
+test('the placeholders are listed beside the film by shot index and sentence number, and the film file is not marked', () => {
+  const { film, placeholders } = draft(withLines({ card: { say: 'Find any order in a second.' } }));
+  const at = (id) => film.shots.findIndex((s) => s.id === id);
+  assert.deepEqual(placeholders, [{ shot: at('uc-a'), sentence: 1 }, { shot: at('uc-a'), sentence: 3 }, { shot: at('uc-b'), sentence: 1 }, { shot: at('uc-b'), sentence: 2 }]);
+  assert.deepEqual(placeholders.map((p) => p.shot), [3, 3, 4, 4]);
+  assert.doesNotMatch(JSON.stringify(film), /placeholder/i);
+  assert.deepEqual(draft(FULL).placeholders.map((p) => p.shot), [3, 3, 3, 4, 4], 'with no lines every sentence is a placeholder');
+});
+
+test('studio: the placeholders\' shot index counts the chapter cards', () => {
+  const { film, placeholders } = draft(withLines({ open: { say: 'Start here.' }, card: { say: 'See the card.' }, buy: { say: 'Buy it.' } }, STUDIO_FULL));
+  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'fact-1', 'fact-2', 'ch-a', 'uc-a', 'ch-b', 'uc-b', 'close']);
+  assert.equal(walks(film)[0].say, 'Start here. See the card. Buy it.');
+  assert.deepEqual(placeholders, [{ shot: 6, sentence: 1 }, { shot: 6, sentence: 2 }]);
+});
+
+test('with every step written there are no placeholders and no word note', () => {
+  const lines = Object.fromEntries(ROWS.map((r) => [r.id, { say: `Do ${r.id}.` }]));
+  const { film, placeholders } = draft(withLines(lines));
+  assert.deepEqual(placeholders, []);
+  assert.deepEqual(wordNotes({ shots: film.shots, placeholders, lines }), []);
+});
+
+test('a written say with no sentence end gets a full stop; one with two sentences is kept and numbers the later placeholders on', () => {
+  const { film, placeholders } = draft(withLines({ open: { say: 'Start here' }, card: { say: 'One. Two.' } }));
+  assert.equal(walks(film)[0].say, 'Start here. One. Two. Click Name buy.');
+  assert.deepEqual(placeholders.filter((p) => p.shot === 3), [{ shot: 3, sentence: 4 }]);
+});
+
+test('wordNotes on a draft names the placeholder and the multi-sentence line by their shot', () => {
+  const lines = { card: { say: 'One. Two.' } };
+  const { film, placeholders } = draft(withLines(lines));
+  const notes = wordNotes({ shots: film.shots, placeholders, lines });
+  assert.ok(notes.includes('shots[3].say: sentence 1 is a placeholder: write it for the viewer'), notes.join('|'));
+  assert.ok(notes.includes('shots[3].say: the line for step "card" holds 2 sentences; a walk needs one per step'), notes.join('|'));
+});
+
+test('the film carries no supers: a super in brief.lines is not written yet', () => {
+  const { film } = draft(withLines({ card: { say: 'Find any order in a second.', super: 'Order search' } }, STUDIO_FULL));
+  assert.equal(JSON.stringify(film).includes('supers'), false);
+  assert.equal(JSON.stringify(film).includes('Order search'), false);
+});
+
+// Pinned from the draft before brief.lines existed: a demo with no lines drafts the same bytes, film and notes.
+const PINNED = { keynote: '353865cdf23a70ba45b171d931d57e64380119bb3e10e864b3e06de6aaa421fd', studio: '84d20c73213c2c20d4ab571039a774145c00d72e83f9178b8a2e08991ed9ce51' };
+const digest = ({ film, notes }) => crypto.createHash('sha256').update(JSON.stringify({ film, notes })).digest('hex');
+
+test('with no brief.lines the film and its notes are byte for byte what they were', () => {
+  const noLines = [draft(FULL), draft(STUDIO_FULL), draft(withLines({}, FULL)), draft(baseSpec({ ...FULL, brief: { product: 'A shop', length: 'short' } }))].map(digest);
+  assert.deepEqual(noLines, [PINNED.keynote, PINNED.studio, PINNED.keynote, PINNED.keynote]);
 });

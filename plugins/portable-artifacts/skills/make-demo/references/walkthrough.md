@@ -107,9 +107,11 @@ a take that stopped plays the steps that finished.
 It also prints the length, then the word notes. The length line is `target <tier> <a> to <b> s; drafted about <n> s (an estimate:
 make.mjs --outline gives the real length)` (`target <n> s (<a> to <b> s); ...` for a number of seconds, `no length chosen; ...` with
 none), and ends ` — over` or ` — under` when the draft is outside the target. The estimate comes
-from the take's seconds and the word count: read the real length from the render. The word notes are a placeholder sentence
-left in, a super over 7 words and a super that repeats the narration. Each names the shot's path. Fix them in `brief.lines`
-(next section), not in the film. A note is guidance, not a failure.
+from the take's seconds and the word count: read the real length from the render. The word notes, each as a `note:` line (in
+`--json`, at the end of `notes`), name the shot's path: `shots[<i>].say: sentence <n> is a placeholder: write it for the
+viewer`, `shots[<i>].say: the line for step "<id>" holds <n> sentences; a walk needs one per step`,
+`shots[<i>].supers[<j>]: <n> words; keep a super to 7` and `shots[<i>].supers[<j>]: repeats the narration`. Fix them in
+`brief.lines` (next section), not in the film. A note is guidance, not a failure.
 
 A short promo from the same take is another command, `film.mjs ... --promo` (9:16 stills by default, a studio promo at 16:9): read
 `references/promo.md`.
