@@ -37,6 +37,11 @@
           "text": "Keep the whole team on one board.",
           "step": "open-pricing",
           "place": "lower"
+        },
+        {
+          "text": "Team: $12 a month",
+          "step": "see-team-plan",
+          "place": "beside"
         }
       ]
     },

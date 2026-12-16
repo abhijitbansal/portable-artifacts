@@ -3,7 +3,7 @@
 A 16:9 studio promo (1920 by 1080, 11.0 s, 1.8 MiB) of the Fernlane fixture site, drafted by fixed rules from the same take
 and `brief` as `demo-walkthrough`. It is live action from the take, not stills: one walk excerpt of the use case `find-pricing`
 (a promo holds one use case by default) with a spot on the last step, then the closing card, over the `pulse` bed with a made voice
-(`af_heart`), captions and sound cues. The hook rides as a `lower` super on the first step, and each sentence is the one in
+(`af_heart`), captions and sound cues. The hook rides as a `lower` super on the first step, the written super "Team: $12 a month" stands beside Choose Team, and each sentence is the one in
 `brief.lines`. Look `studio`, experimental: make-motion and make-demo say so when they run, and it may change. The render ended
 `ok: true` with no findings.
 
