@@ -1,23 +1,27 @@
 # demo-promo
 
-A 9:16 promo (1080 by 1920, about 17 s, 4.1 MiB) of the Fernlane fixture site, drafted by fixed rules from the earlier
-1280x720 keynote take of `demo-walkthrough` (before 2.7.0). It shows stills of the take, not live action: the hook, three zoomed steps, a recap board and the closing card, over
-the `pulse` bed with no voice. There is no walk shot in it. make-motion reported one creative finding (three screen shots in a row),
-left as drafted. `film.json` is the draft, unedited; its `src` is `take-1`, a take folder that is not committed.
+A 9:16 promo (1080 by 1920, 12.1 s, 3.1 MiB) of the Fernlane fixture site, drafted by fixed rules from the take of
+`demo-walkthrough` and its `brief` in `demo.json`. Look `keynote`. It shows stills of the take, not live action: two zoomed
+screen shots, a recap board and the closing card, over the `pulse` bed. Each screen shot speaks its sentence from `brief.lines`
+(a made voice, `af_heart`) and carries a `lower` super: the hook on the first, "Team: $12 a month" on the second. A promo holds one
+use case by default, so this one holds `find-pricing`. There is no walk shot in it. The render ended `ok: true` with no findings.
+`film.json` is the draft, unedited; its `src` is `take-1`, a take folder that is not committed.
 
-- `film.json`, `video.mp4`, `poster.jpg`.
+make-demo printed a note on the length: `target teaser 20 to 30 s; drafted about 15 s … — under`. The render measured 12.1 s.
+
+- `film.json`, `video.mp4`, `poster.jpg` (the recap board, the home page above the pricing page).
 
 ## Commands
 
 Run after the take of `demo-walkthrough` (same `<demo>`, same `demo.json`), with `SOURCE_DATE_EPOCH=1795996800` set:
 
 ```
-node <skill>/scripts/film.mjs <demo>/demo.json --take take-1 --promo --format 9:16
-node <mm>/scripts/make.mjs <demo>/promo.json --outline --json
-node <mm>/scripts/make.mjs <demo>/promo.json --out <demo>/promo.mp4 --json
+node <skill>/scripts/film.mjs <demo>/demo.json --take take-1 --promo --format 9:16 --out promo-vert.json
+node <mm>/scripts/make.mjs <demo>/promo-vert.json --outline --json
+node <mm>/scripts/make.mjs <demo>/promo-vert.json --out <demo>/promo-vert.mp4 --json
 ```
 
-The draft is written to `promo.json`; it is copied here as `film.json`, and the render as `video.mp4`.
+The draft is written to `promo-vert.json`; it is copied here as `film.json`, and the render as `video.mp4`.
 
 ## Notes common to every make-demo output
 

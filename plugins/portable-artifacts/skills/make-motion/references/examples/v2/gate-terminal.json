@@ -1,0 +1,66 @@
+{
+  "version": 2,
+  "mode": "pro",
+  "look": "terminal",
+  "format": "16:9",
+  "voice": {
+    "name": "af_heart"
+  },
+  "sound": "on",
+  "music": {
+    "bed": "drift",
+    "bpm": 90
+  },
+  "seed": 43,
+  "shots": [
+    {
+      "id": "open",
+      "show": "statement",
+      "say": "Every project, on one *board*. (0.8)"
+    },
+    {
+      "id": "tour",
+      "show": "walk",
+      "cut": "cut",
+      "src": "walk-take",
+      "say": "Here is the board. The Activity tab is one click away. Search for 42 marks Mobile onboarding. Pointing at it brings the cursor in close. And one click adds a new project.",
+      "steps": [{ "id": "open" }, { "id": "tab" }, { "id": "search" }, { "id": "hover" }, { "id": "add" }],
+      "spot": [{ "step": "hover" }],
+      "supers": [
+        { "text": "new: the Activity tab█", "step": "tab", "place": "chip" },
+        { "text": "search: every project", "step": "search", "place": "lower" },
+        { "text": "hover: preview", "step": "hover", "place": "beside" }
+      ]
+    },
+    {
+      "id": "count",
+      "show": "number",
+      "cut": "cut",
+      "kicker": "On the board",
+      "say": "Forty two projects, in one place.",
+      "value": 42,
+      "label": "projects",
+      "delta": "one board, one team"
+    },
+    {
+      "id": "dash",
+      "show": "screen",
+      "cut": "cut",
+      "src": "dashboard.png",
+      "title": "Orders dashboard",
+      "url": "harbor.example/board",
+      "regions": { "region": [0.497, 0.226, 0.485, 0.476] },
+      "zoom": "region",
+      "say": "The dashboard counts every paid order, region by region.",
+      "supers": [{ "text": "paid orders, by region", "place": "lower" }]
+    },
+    {
+      "id": "close",
+      "show": "end",
+      "cut": "cut",
+      "say": "Try the board with your team. (1.5)",
+      "ask": "harbor.example/board",
+      "mark": "Harbor"
+    }
+  ]
+}

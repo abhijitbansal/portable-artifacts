@@ -14,6 +14,7 @@ const SHEEN = 0.5; // the board's sheen strength (fields/board.mjs)
 const STROKE = 'linear'; // every move is a stroke at a constant speed: nothing eases, nothing overshoots
 const MARK_WIDTH = 7; // units: the marker's line
 const PARKED_FROM_DESK = Object.freeze(['feed']);
+const { supers, ...deskMedia } = desk.kinds.media; // desk's supers are not marker's: the board draws no plate over its print
 // units kept clear under the last stroke of the end card (under the band's bottom margin): the hand's reach below its tip is about
 // 290 units at its writing angle, so the stamp, drawn last, is kept above the frame's height - 8 - 290 and the hand is whole while
 // it draws it: 200 keeps the wide board's last stroke above 784 (of 1080), 230 the tall one's above 1624 (of 1920)
@@ -177,7 +178,7 @@ export const marker = {
     // or under it) at both formats, never full bleed: the board and its frame stay visible round it
     // m6 (gate-marker-3): minTallAspect 1: the tall print is never cropped narrower than a square, so a landscape photo keeps its
     // subject whole (the example's sun was halved by the edge of a 0.7 crop), and the print and its caption are centred
-    media: { ...desk.kinds.media, fitWide: 'cutout', fitTall: 'cutout', minTallAspect: 1, tail: 1.3 },
+    media: { ...deskMedia, fitWide: 'cutout', fitTall: 'cutout', minTallAspect: 1, tail: 1.3 },
     // the hand writes each step's figure before its item (m3), so it ends an item at its right end, not hanging over it
     // numbered (m4, ruling 7): the list is written with its numbers, a hand-drawn structure, not three plain lines
     // m5: a tail so the phone tile (85 percent of the shot) shows the finished list with the hand away from it

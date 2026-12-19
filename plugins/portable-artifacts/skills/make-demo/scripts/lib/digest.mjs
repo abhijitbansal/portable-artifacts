@@ -2,9 +2,9 @@
 // Read-only: one accessibility snapshot, then per control a look at its element (page-facts.mjs). Only `role`, `name`, `ref`, `level`,
 // `box` and `children` of a snapshot node are read; `text` is what a field holds (a password too) and is never read.
 import { classify } from './effects.mjs';
-import { maskText, maskPath } from './mask.mjs';
 import { wallProbe, wallReason } from './wall.mjs';
 import { readFacts, readDocument, hasVisiblePassword } from './page-facts.mjs';
+import { readAbout, trimAbout } from './page-about.mjs';
 
 export const CONTROL_CAP = 400;
 const FACT_BATCH = 40;
@@ -100,7 +100,6 @@ export function controlOf(node, f) {
     formAction: f.formAction,
     formMethod: f.formMethod,
     scripted: f.scripted,
-    ...(f.holdsField ? { holdsField: true } : {}), // its name may carry what a field holds: maskDigest keeps only the length
   };
 }
 
@@ -149,8 +148,8 @@ export const frameOrigins = (page) => [...new Set(page.frames().filter((f) => f 
 
 /**
  * Read the page as it is: { digest, wall, brandFacts, loginForm }. `digest` has no id, no shot and no counts of what the page did (the walk adds
- * them). `wall` is wallReason's text, which may quote the page: the caller prints it only as a kind when signed in. `loginForm` is
- * true when a password field can be seen. Controls carry their effect, computed from the real names and addresses; masking comes after.
+ * them). `wall` is wallReason's text. `loginForm` is true when a password field can be seen. Controls carry their effect, computed
+ * from the real names and addresses.
  */
 export async function digestPage(page, { origins, statuses = [], requestedUrl }) {
   const roots = await page.ariaSnapshotJSON({ mode: 'ai', boxes: true, timeout: SNAPSHOT_TIMEOUT_MS });
@@ -162,63 +161,12 @@ export async function digestPage(page, { origins, statuses = [], requestedUrl })
   const probe = await page.evaluate(wallProbe);
   const frames = frameOrigins(page);
   const wall = wallReason({ statuses, title, headings: headings.map((h) => h.name), probe, frameUrls: page.frames().map((f) => f.url()), finalUrl: pageUrl, requestedUrl });
+  const about = trimAbout(await page.evaluate(readAbout)); // what the site says about itself, as the page has it
   const listed = controls.map((control, i) => ({ id: `c${i + 1}`, ...control, ...classify({ do: 'click', control, pageUrl, origins, lang: doc.lang }) }));
   return {
-    digest: { url: pageUrl, lang: doc.lang, title, video: doc.video, frames, headings, controls: listed, left },
+    digest: { url: pageUrl, lang: doc.lang, title, video: doc.video, frames, about, headings, controls: listed, left },
     wall,
     brandFacts: { title, siteName: doc.siteName, themeColor: doc.themeColor }, // raw, in memory only: brand.mjs cleans them, scout.json keeps the proposal
     loginForm: await page.evaluate(hasVisiblePassword),
-  };
-}
-
-// ---- signed in -------------------------------------------------------------------------------------------------------------
-
-/** An address as origin and masked path: no query, no hash. A non-http address keeps only its scheme. */
-export function maskedAddress(address) {
-  if (address === null || address === undefined) return null;
-  try {
-    const url = new URL(address);
-    return url.origin === 'null' ? url.protocol : `${url.origin}${maskPath(url.pathname)}`;
-  } catch {
-    return null;
-  }
-}
-
-const NAME_MAX = 60;
-
-/** A name or heading, masked. Over NAME_MAX characters it is body text (a card that is one link), so only its length is kept: `<text N>`. */
-export function maskName(text) {
-  const masked = [...maskText(text)];
-  return masked.length > NAME_MAX ? `<text ${masked.length}>` : masked.join('');
-}
-
-/** True when masking the address dropped something: a query, a hash, or an id in the path. Then the stored address is not the real one. */
-function addressWasCut(address) {
-  try {
-    const url = new URL(address);
-    return url.search !== '' || url.hash !== '' || maskPath(url.pathname) !== url.pathname;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * A signed-in control. Its name is only its length when the element held a field (its accessible name may carry what the field holds)
- * and for every option (a list's options are values). `hrefCut` says the stored address lost a query, a hash or an id.
- */
-export function maskControl(control) {
-  const { holdsField, ...c } = control;
-  const name = (holdsField || c.role === 'option') && c.name !== '' ? `<text ${[...String(c.name)].length}>` : maskName(c.name);
-  return { ...c, name, href: maskedAddress(c.href), ...(c.href ? { hrefCut: addressWasCut(c.href) } : {}), formAction: maskedAddress(c.formAction) };
-}
-
-/** A signed-in page digest: names and headings masked (long ones reduced to their length), title masked, addresses cut to origin and masked path. A new object. */
-export function maskDigest(page) {
-  return {
-    ...page,
-    url: maskedAddress(page.url),
-    title: maskName(page.title),
-    headings: page.headings.map((h) => ({ ...h, name: maskName(h.name) })),
-    controls: page.controls.map(maskControl),
   };
 }

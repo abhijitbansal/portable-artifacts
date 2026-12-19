@@ -360,11 +360,10 @@ test('an intent row skips its use case: exit 0, take.json and the report list it
   assert.deepEqual(sites.saves(), []);
 });
 
-const NAMES = [{ css: 'dd:nth-child(2)' }, { css: 'td:first-child' }, { css: 'a[href="/login/summary"]' }];
-const SIGNED_STEPS = [goto('g', '/login/home'), { id: 'h', do: 'show', target: by('heading', 'Account') }, { id: 'b', do: 'hover', target: by('button', 'Switch to <email>') }];
+const SIGNED_STEPS = [goto('g', '/login/home'), { id: 'h', do: 'show', target: by('heading', 'Account') }, { id: 'b', do: 'hover', target: by('button', `Switch to ${PRIVATE_SEEDS[0]}`) }];
 
-test('signed in: stdout, stderr and every text file hold no private value or cookie value; the contact sheet is written; the report says the model must not open it', T, async () => {
-  const spec = demoSpec(SIGNED_STEPS, { source: { url: `${sites.origin}/login/home` }, session: 'fixture', mask: NAMES, viewport: TALL_VIEWPORT });
+test('signed in: no cookie value in stdout, stderr or any text file; the contact sheet is written; the report is the same as signed out', T, async () => {
+  const spec = demoSpec(SIGNED_STEPS, { source: { url: `${sites.origin}/login/home` }, session: 'fixture', viewport: TALL_VIEWPORT });
   const signed = await approved('signed', spec, { signedIn: true });
   const r = await run(script('take'), [signed.file, '--answers', signed.answers]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -372,14 +371,14 @@ test('signed in: stdout, stderr and every text file hold no private value or coo
   const dir = path.join(signed.dir, 'take-1');
   assert.ok(isJpeg(fs.readFileSync(path.join(dir, 'contact.jpg'))), 'the sheet is written, for the user');
   assert.equal(read(dir, 'take.json').signedIn, true);
-  assert.match(r.stdout, /do not open/i);
+  assert.doesNotMatch(r.stdout, /do not open/i);
   assert.match(r.stdout, /rows run: 3 of 3/);
   const everything = [r.stdout, r.stderr, ...everyText(signed.dir)].join('\n');
-  for (const seed of [...PRIVATE_SEEDS, 'fixture-session']) assert.ok(!everything.includes(seed), `leaked: ${seed}`);
+  assert.ok(!everything.includes('fixture-session'), 'the session cookie value is never written or printed');
   const json = await run(script('take'), [signed.file, '--answers', signed.answers, '--json', '--again']);
   await quiet();
   assert.equal(json.code, 0, json.stdout + json.stderr);
-  for (const seed of [...PRIVATE_SEEDS, 'fixture-session']) assert.ok(!(json.stdout + json.stderr).includes(seed), `leaked in --json: ${seed}`);
+  assert.ok(!(json.stdout + json.stderr).includes('fixture-session'), 'the session cookie value is not in --json');
   const lost = await run(script('take'), [signed.file, '--answers', signed.answers], { CLAUDE_PLUGIN_DATA: fs.mkdtempSync(path.join(work, 'empty-data-')) });
   assert.equal(lost.code, 2, 'a session nobody saved: exit 2');
   assert.match(lost.stderr, /session\.mjs login/);

@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { recapShot } from '../scripts/lib/promo-recap.mjs';
 import { draftPromo } from '../scripts/lib/promo-draft.mjs';
 import { planHash } from '../scripts/lib/plan-rows.mjs';
+import { STILLS_LOOKS, TALL_LOOKS, isStudioFamily } from '../scripts/lib/schema.mjs';
 import { siblingDir } from '../scripts/lib/siblings.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -134,13 +135,13 @@ function promoOf(count, specOver = {}, options = {}) {
 const WITH_ENDING = { opening: { hook: 'Hello there' }, ending: { ask: 'Try it' } };
 
 test('draftPromo with 3 usable steps puts the recap just before the close; with 1 it has none', () => {
-  assert.deepEqual(promoOf(3, WITH_ENDING).film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'step-3', 'recap', 'close']);
-  assert.deepEqual(promoOf(1, WITH_ENDING).film.shots.map((s) => s.id), ['hook', 'step-1', 'close']);
+  assert.deepEqual(promoOf(3, WITH_ENDING).film.shots.map((s) => s.id), ['step-1', 'step-2', 'step-3', 'recap', 'close']);
+  assert.deepEqual(promoOf(1, WITH_ENDING).film.shots.map((s) => s.id), ['step-1', 'close']);
 });
 
 test('with no closing card the recap is the last shot; its srcs are the screen shots\' srcs', () => {
   const { film } = promoOf(2, { opening: { hook: 'Hello there' } });
-  assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'step-1', 'step-2', 'recap']);
+  assert.deepEqual(film.shots.map((s) => s.id), ['step-1', 'step-2', 'recap']);
   const screens = film.shots.filter((s) => s.show === 'screen');
   assert.deepEqual(film.shots.at(-1).srcs, screens.map((s) => s.src));
 });
@@ -181,6 +182,29 @@ test('make-motion validates a promo with the recap at both formats in keynote an
     const broken = path.join(work, 'broken.json');
     fs.writeFileSync(broken, JSON.stringify(film));
     assert.notEqual((await run(MAKE, [broken, '--outline', '--json'])).code, 0, 'the check is real: a missing recap frame is refused');
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('make-motion validates a stills promo with the recap in each of the six looks at 9:16, and in each stills look that is not the studio family at 16:9, with the hook and a written super riding as supers (outline only, no render)', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-looks-'));
+  fs.cpSync(FIXTURE_TAKE, path.join(work, 'take-3'), { recursive: true });
+  try {
+    for (const format of ['9:16', '16:9']) {
+      for (const look of format === '9:16' ? TALL_LOOKS : STILLS_LOOKS) {
+        if (format === '16:9' && isStudioFamily(look)) continue; // at 16:9 the studio family draws the walk promo (film-studio-outline.test.mjs)
+        const { film } = promoOf(3, { ...WITH_ENDING, look, brief: { lines: { s1: { say: 'Open it.', super: 'Open it up' } } } }, { format });
+        assert.equal(film.look, look);
+        assert.ok(film.shots.some((s) => s.id === 'recap'), `${look} ${format}: the recap is in the film`);
+        assert.ok(film.shots.some((s) => s.supers !== undefined), `${look} ${format}: supers ride on a screen`);
+        const file = path.join(work, `promo-${look}-${format.replace(':', 'x')}.json`);
+        fs.writeFileSync(file, JSON.stringify(film));
+        const r = await run(MAKE, [file, '--outline', '--json']);
+        assert.equal(r.code, 0, `${look} ${format}: ${r.stdout}${r.stderr}`);
+        assert.equal(JSON.parse(r.stdout).ok, true, r.stdout);
+      }
+    }
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

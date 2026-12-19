@@ -6,7 +6,7 @@ take, drawn as stored. It is never redrawn and never enlarged past the take's ow
 
 **Parked.** `walk` is parked in `keynote` and `desk` until its look gate passes. A film that names it renders, with a note, and
 the report's `kinds` lists it. `--list kinds` does not show it; `--list kinds --all` does. The experimental `studio` look draws
-it without parking it. Every other look refuses it. While it is parked the refusal ends "the looks that support it: none".
+it without parking it, and so do `midnight`, `terminal` and `spark` (Looks built on the studio walk). Every other look refuses it. While it is parked the refusal ends "the looks that support it: none".
 
 ## The take folder
 
@@ -38,7 +38,8 @@ is clamped or repaired. The error is at `shots[<i>].src` and names the take fiel
 | `frame` | `browser` (default), `window`, `none`, `bleed` | The frame the picture is drawn in. `bleed` fills the canvas with no window, chrome or shadow; it is the default in the experimental `studio` look (Limits) |
 | `stops` | 0 to 12 of `{ to, at? }` | Camera stops. `to` is `whole` or `step:<id>`; a step stop is refused in `keynote` and `desk` (Stops). `studio` allows step stops, times its own moves and refuses `at` on a stop |
 | `lift` | 0 to 4 of `{ step, at? }` | Lift the step's box out of the picture |
-| `spot` | 0 to 6 of `{ step, box?, at? }` | Hold the step's box sharp while the rest of the picture is blurred and washed (`studio` only; Spot). `box` is `self` (default) or `row` |
+| `spot` | 0 to 6 of `{ step, box?, at? }` | Hold the step's box sharp while the rest of the picture is blurred and washed (`studio` and the looks built on it; Spot). `box` is `self` (default) or `row` |
+| `supers` | 0 to 8 of `{ text, step, place? }` | Short text laid over the moving picture, so the product stays on screen (`studio` and the looks built on it; Supers; `screen` and `media` shots take them too, without `step`). `text` is 1 to 42 characters, `step` a step of the shot, `place` `lower` (default), `chip` or `beside` |
 | `title` | string, 1 to 40 characters | The browser frame's title. A `bleed` or `none` frame (`bleed` is the studio default) draws no title; the review says so |
 | `on` | as every shot | Marks. Targets are `screen` and `step:<id>`; the default is `screen` |
 
@@ -192,6 +193,68 @@ Refused: a spot in a look that draws none (`look "keynote" draws no spot: leave 
 "hover" has a lift and a spot; keep one`); a step not in the shot (with a did-you-mean, as for stops and lifts); a spot on a step the
 take has no box for (`spot on step open: the take has no box for it`); more than 6 spots.
 
+## Supers
+
+A super is a few words on the picture itself (`kinds.walk.supers`, `studio` and the looks built on it), in place of a text card between shots. It starts
+when its step acts and shows for `max(1.5, characters / 20 + 0.5)` seconds, fading in and out
+over 0.3 s. A super longer than its step's hold stretches the hold, as a lift does: the next step waits, and the shot lasts until the
+last super is gone. One super shows at a time in each place; a later one waits for the earlier one's end plus 0.2 s.
+
+| `place` | Where it stands |
+|---|---|
+| `lower` (default) | A lower-third line at the left margin, in the safe area and above the caption band, so a caption and a lower super never share a band. The caption zone steps round it |
+| `chip` | A pill in the top left corner of the safe area, 60 units in (`kinds.walk.supers.chipCorner`, opposite the logo's corner) |
+| `beside` | Next to the step's box on the side with more room, kept inside the safe area, with a leader line to the box's edge. It follows the box through the camera |
+
+Every place is the look's display face at weight 700 (`studio`) on a solid plate in the colour opposite the page's (an ink plate, card-coloured text), so the text reads on any picture. The size is the look's own type scale step times the unit (the short side over 1080): a `lower` is step 2 (48 units in `studio`), a `chip` and a `beside` step 1 (34), so a super is bigger than the caption's label. A lower and a chip are pinned to the frame, not the picture, so the walk's push and pan never move them; a text longer than the safe width wraps. A super is drawn
+over the spot and under the cursor.
+
+```json
+"supers": [{ "text": "Every order, one search", "step": "search" }, { "text": "New", "step": "tab", "place": "chip" }, { "text": "One click to add", "step": "hover", "place": "beside" }]
+```
+
+Refused: a look that draws no supers (`look "keynote" draws no supers on walk: leave supers out`); more than 8 supers; a text over 42
+characters; a step not in the shot (with a did-you-mean); a `place` that is not `beside`, `lower` or `chip`; two supers on one step in
+one place; a `beside` super on a step the take has no box for (`beside super on step open: the take has no box for it`).
+
+The review's `super-covers` (creative: it never fails a build) says a `beside` super's plate lies over its step's box, or that a
+spoken caption could find no place clear of a super. Shorten the text, put it on another step, or give it another place.
+
+### Supers on `screen` and `media`
+
+The `screen` kind (a screenshot) and the `media` kind (a photo or a video clip) take `supers` too, in `desk`, `cosmos`, `ledger`,
+`poster`, `keynote`, `midnight`, `terminal` and `spark` (`kinds.screen.supers`, `kinds.media.supers`; `pop`, `marker` and `studio` refuse them: `look "pop" draws no
+supers on media: leave supers out`). The plate, the type scale and the safe area are the walk's. The shape is `{ text, at?, place? }`, up to 8, `text` 1 to 42
+characters, `place` `lower` (default) or `chip`; there are no steps, so `beside` is refused (`beside needs a walk step`) and so is `step`.
+`at` is the second of the shot the super starts on (a number, 0 or more). A super without `at` plays in its place's order from 0.4 s in,
+each for the hold above, a later one waiting 0.2 s for the earlier. Two supers of one place may not overlap in time (the later one's `at`
+is refused, naming the seconds).
+
+```json
+{ "show": "screen", "src": "assets/report.png", "say": "The total sits at the bottom.", "supers": [{ "text": "Every order, one search" }, { "text": "New", "at": 3, "place": "chip" }] }
+```
+
+A screenshot or a photo stretches to its last super, as a walk does (a `hold` or the narration may make it longer). A clip is never
+stretched: a super that would end after the clip's `out` (or after the shot, or the decoded clip) is refused, naming the seconds. A
+film narrated by one recording refuses supers (a shot cannot stretch to them). On a `media` shot with a caption, a `lower` super stands
+above the caption card. The review's `super-covers` also says a super lies over a mark of its shot (a highlight or circle from `on`).
+
+## Looks built on the studio walk
+
+Three experimental looks take `studio`'s walk (the full-bleed take, the camera that pushes to each step with motion blur, the spot and the
+supers) and dress it for one audience. Each is hidden like `studio` (`--list looks --all` shows them) and draws `statement`, `number`,
+`end`, `walk`, `screen`, `media` and `free`; each has a gate film in `references/examples/v2/` that reuses the `walk-take` fixture.
+
+| Look | Modes | For | Ground and type | Accent | Gate film |
+|---|---|---|---|---|---|
+| `midnight` | `pro` | An executive or launch film | Near-black cool ground (`#0b0f1a`), off-white text, Geist Variable as in `keynote`; the spot's glow is the accent at low alpha | One cool blue | `gate-midnight.json` |
+| `terminal` | `pro` | A developer audience | Dark slate ground (`#14181d`), JetBrains Mono at 400 for every role, a faint grid, square corners | One amber | `gate-terminal.json` |
+| `spark` | `pro`, `viral` | A social film | One flat yellow ground (`#ffd60a`), near-black type in `pop`'s heavy extra-condensed caps, large supers, `pop`'s springy entrances; draws `screen` at 9:16 | One blue | `gate-spark.json`, `gate-spark-tall.json` (9:16) |
+
+Limits: no look has a block caret after a super's text (write the character in the film's text, as `gate-terminal.json` does with `█`); a
+`chip` is always a full pill, and a screen frame's corners come from the engine, so `terminal` is square in its plates, spot and cards
+but not in those two.
+
 ## Marks
 
 `on` works as on any shot, with the target `step:<id>`: the device aims at that step's whole box. A step with no box of its own is
@@ -217,6 +280,7 @@ The review reports these. They are advice, never errors. Each says what to chang
 | `step "<id>": page text of <n> px shows at <m> px at its stop; the take's own resolution stops the push at <z>x; lift it instead` | The push cannot go further. Add a `lift` of that step (in `studio`, the message ends `spot it instead`: add a `spot`) |
 | `step "<id>"'s action leaves the frame` | The step's box, or the pointer at its click, is outside the camera's view while it runs. Move or drop the stop before it |
 | `a <frame> frame has no title row, so the title is not drawn; use frame "browser" or "window", or remove it` | The shot sets `title` on a `bleed` or `none` frame (`<frame>` is that name; the studio default is `bleed`). Set `frame` to `browser` or `window`, or drop the title |
+| `super-covers` (creative; the review's rule id, with the shot named) | A `beside` super's plate lies over its step's box, or a spoken caption found no place clear of a super. Shorten the text, put the super on another step or another place, or turn captions off |
 | `take step "<id>" is not in this shot's steps: the film jumps across it` | Add that step, or accept the jump |
 | `stop <n> has no room to move` | The stop leaves the camera where it was. Remove it, or aim it at another step |
 | `stop <n> cannot land before stop <n+1> starts moving, so it is dropped: give the stops more time apart, or remove one` | Give the stops an `at` further apart, or remove one |
@@ -231,23 +295,12 @@ the push is capped where the text already shows at three times its page size, so
 - A film narrated by one recording: `walk cannot play in a film narrated by one recording: its shots cannot stretch to their steps; use a made voice, or no voice`.
 - A look that has no `walk` data: `kind "walk" is not supported by look "pop"; the looks that support it: none`.
 
-## Signed-in takes
-
-A take recorded signed in (`signedIn` true in `take.json`) holds the user's own pages. The report says so for every walk shot that
-plays one: `shot "<id>" plays a signed-in take: its frames, sheets and film are the user's to look at; do not open them.` It is
-a line in the text report (`notice: ...`) and in `notices` with `--json`. Then:
-
-- Do not open the take's frames, any sheet or still made from the film, or the film.
-- Do not send any of them to a reviewer agent.
-- Work from the report and the findings. Hand the user the path to the MP4.
-
 ## Limits
 
 16:9 only. Not in a film narrated by one recording. A stop onto a step is refused in `keynote` and `desk` (Stops): the whole
 picture and lifts only; `studio` pushes to every step by itself.
 No captured parts: a lift is a crop and no sharper than the frame. Idle
-means identical frame files, so a blinking caret or a spinner plays at real speed. A covered value in the take shows as its
-grey cover at any zoom. Keynote and desk walk shots make no sound; in `studio` with `sound: "on"` a walk sounds its clicks, hovers
+means identical frame files, so a blinking caret or a spinner plays at real speed. Keynote and desk walk shots make no sound; in `studio` with `sound: "on"` a walk sounds its clicks, hovers
 and camera moves. The longer list: make-demo's `limits.md`, "The walk shot".
 
 The window is as large as fits the room at the look's `wideShare` (0.88 of the room's width): for a 16:9 take on the gate films the room's

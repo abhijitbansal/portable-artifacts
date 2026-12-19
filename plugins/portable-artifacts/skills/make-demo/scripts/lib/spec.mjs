@@ -5,13 +5,15 @@ import path from 'node:path';
 import Ajv from 'ajv';
 import { formatAjvErrors, makeResult } from '../../shared/errors.mjs';
 import { UsageError } from '../../shared/cli.mjs';
-import { agentJson } from '../../shared/agent-text.mjs';
+import { agentJson, agentText } from '../../shared/agent-text.mjs';
 import { SCHEMA, LIMITS } from './schema.mjs';
+import { sentenceCount, unpairedMark } from './say-markup.mjs';
 
 export { UsageError };
 
 const ajv = new Ajv({ allErrors: true, strict: true, verbose: true, allowUnionTypes: true });
 const validateSchema = ajv.compile(SCHEMA);
+const MASK_REMOVED = 'mask is no longer used: remove it';
 const ECHO_MAX = 80; // the longest user text an error message echoes (see agent-text.mjs)
 const echo = (value) => agentJson(value, { max: ECHO_MAX });
 
@@ -165,16 +167,57 @@ function checkUseCases(errors, spec) {
 
 // ---- brand and opening facts ---------------------------------------------------------------------------------------------
 
-// A fact's `from` is "user" or an address on an allowed origin; signed in, only "user" (text read from a signed-in page does not go into a film).
+// A fact's `from` is "user" or an address on an allowed origin, signed in or out.
 // Whether the address is a page scout read is checked where scout.json is read.
-function checkFacts(errors, spec) {
+function checkFacts(errors, spec, stepIds) {
   (spec.opening?.facts ?? []).forEach((fact, i) => {
+    if (fact.step !== undefined && !stepIds.has(fact.step)) errors.push({ path: `opening.facts[${i}].step`, message: `no step ${echo(fact.step)}` });
     const at = `opening.facts[${i}].from`;
     if (fact.from === 'user') return;
-    if (spec.session !== undefined) errors.push({ path: at, message: "signed in, a fact comes from the user's own words" });
-    else if (hasUserinfo(fact.from, spec.source.url)) errors.push({ path: at, message: USERINFO_MESSAGE });
+    if (hasUserinfo(fact.from, spec.source.url)) errors.push({ path: at, message: USERINFO_MESSAGE });
     else if (!insideOrigins(fact.from, spec)) errors.push({ path: at, message: `${echo(fact.from)} is not on an allowed origin; allowed: ${originsOf(spec).join(', ')}` });
   });
+}
+
+// ---- brief ---------------------------------------------------------------------------------------------------------------
+
+// A story's evidence is "user", a path on the start URL's origin, or a full http(s) address whose origin is one of the allowed origins (the
+// scheme is part of the origin, so a demo on http://localhost:4000 cites http://localhost:4000/pricing); anything else is not on the origins.
+function checkEvidence(errors, spec, evidence, at) {
+  if (evidence === 'user') return;
+  const isAddress = evidence.startsWith('/') || /^https?:\/\//.test(evidence);
+  if (isAddress && hasUserinfo(evidence, spec.source.url)) errors.push({ path: at, message: USERINFO_MESSAGE });
+  else if (!isAddress || !insideOrigins(evidence, spec)) errors.push({ path: at, message: "not on this demo's origins" });
+}
+
+function checkBrief(errors, spec, stepIds) {
+  const useCaseIds = new Set(spec.useCases.map((u) => u.id));
+  (spec.brief?.stories ?? []).forEach((story, i) => {
+    if (story.useCase === undefined) errors.push({ path: `brief.stories[${i}].useCase`, message: 'a story needs a use case: the id of a use case in this file' });
+    else if (!useCaseIds.has(story.useCase)) errors.push({ path: `brief.stories[${i}].useCase`, message: `no use case ${echo(story.useCase)}` });
+    if (story.why === undefined) errors.push({ path: `brief.stories[${i}].why`, message: 'a story needs a why: one line on why this viewer cares' });
+    if (story.evidence !== undefined) checkEvidence(errors, spec, story.evidence, `brief.stories[${i}].evidence`);
+  });
+  for (const [key, line] of Object.entries(spec.brief?.lines ?? {})) {
+    const at = `brief.lines.${agentText(key, { max: ECHO_MAX })}`;
+    if (!stepIds.has(key)) errors.push({ path: at, message: `no step ${echo(key)}` });
+    if (line.say !== undefined) checkSay(errors, line.say, `${at}.say`);
+    if (line.super !== undefined) checkSuper(errors, line.super, `${at}.super`);
+  }
+}
+
+// make-motion counts a super's text as `text.length` (UTF-16 units: engine/kinds/supers.mjs TEXT_MAX) and ajv's maxLength counts characters, so an
+// astral character (an emoji) is one to the schema and two to make-motion: the same cap is checked again here in make-motion's unit.
+function checkSuper(errors, text, at) {
+  if (text.trim().length > LIMITS.briefSuper) errors.push({ path: at, message: `is ${text.trim().length} characters as make-motion counts them (an emoji is two); at most ${LIMITS.briefSuper}: shorten it` });
+}
+
+// A written `say` is make-motion narration markup, and a walk shot speaks one sentence per step: it holds one sentence as make-motion counts them (none
+// is fine: the drafter adds the full stop), and its * and _ pair. Otherwise make-motion refuses the drafted film.
+function checkSay(errors, say, at) {
+  const count = sentenceCount(say.trim());
+  if (count > 1) errors.push({ path: at, message: `${count} sentences; write one sentence a step` });
+  if (unpairedMark(say)) errors.push({ path: at, message: 'an unpaired * or _' });
 }
 
 function checkBrand(errors, spec) {
@@ -185,13 +228,21 @@ function checkBrand(errors, spec) {
  * Validate a parsed demo.json. Returns { ok, errors: [{ path, message }] }, plus `warnings` when there are any.
  * Never throws on bad input: a spec that is not an object is a list of errors.
  */
-export function validateSpec(spec) {
-  if (!validateSchema(spec)) return makeResult(formatAjvErrors(validateSchema.errors));
+export function validateSpec(input) {
   const errors = [];
+  let spec = input;
+  if (input !== null && typeof input === 'object' && Object.hasOwn(input, 'mask')) {
+    const { mask: _removed, ...rest } = input; // the one message stands for the key: the schema no longer knows it
+    errors.push({ path: 'mask', message: MASK_REMOVED });
+    spec = rest;
+  }
+  if (!validateSchema(spec)) return makeResult([...errors, ...formatAjvErrors(validateSchema.errors)]);
   checkOrigins(errors, spec);
   checkPages(errors, spec);
   checkUseCases(errors, spec);
-  checkFacts(errors, spec);
+  const stepIds = new Set(spec.useCases.flatMap((u) => u.steps.map((s) => s.id)));
+  checkFacts(errors, spec, stepIds);
+  checkBrief(errors, spec, stepIds);
   checkBrand(errors, spec);
   return makeResult(errors);
 }

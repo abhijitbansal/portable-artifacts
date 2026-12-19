@@ -46,13 +46,13 @@ test('a parked look is registered and resolvable, but out of names(), --list loo
   assert.equal(registries.looks.has(PARKED), true);
   assert.deepEqual(registries.looks.names(), ['desk', 'pop', 'cosmos', 'ledger', 'poster', 'keynote', 'marker']);
   assert.throws(() => registries.looks.get('parked-tst'), { message: 'unknown look "parked-tst" (have: desk, pop, cosmos, ledger, poster, keynote, marker)' });
-  assert.deepEqual(allLookNames(), ['desk', 'pop', 'cosmos', 'ledger', 'poster', 'keynote', 'marker', 'studio', PARKED], 'every registered look, the parked ones included');
+  assert.deepEqual(allLookNames(), ['desk', 'pop', 'cosmos', 'ledger', 'poster', 'keynote', 'marker', 'studio', 'midnight', 'terminal', 'spark', PARKED], 'every registered look, the parked ones included');
 });
 
 test('--list looks --all shows the parked look, marked experimental; without --all it is not there', () => {
   const entries = listEntries('looks', { all: true });
-  assert.deepEqual(entries.map((e) => e.name), ['desk', 'pop', 'cosmos', 'ledger', 'poster', 'keynote', 'marker', 'studio', PARKED]);
-  assert.deepEqual(entries.map((e) => e.experimental ?? false), [false, false, false, false, false, false, false, true, true]);
+  assert.deepEqual(entries.map((e) => e.name), ['desk', 'pop', 'cosmos', 'ledger', 'poster', 'keynote', 'marker', 'studio', 'midnight', 'terminal', 'spark', PARKED]);
+  assert.deepEqual(entries.map((e) => e.experimental ?? false), [false, false, false, false, false, false, false, true, true, true, true, true]);
   assert.match(formatList('looks', entries), /^parked-test {2}\(experimental\) /m);
   assert.equal(listEntries('looks').some((e) => e.name === PARKED), false);
 });

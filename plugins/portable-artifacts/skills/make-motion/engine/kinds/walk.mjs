@@ -21,7 +21,8 @@ import { studioCamera } from './walk-push.mjs';
 import { walkReview } from './walk-review.mjs';
 import { spotNodes } from './walk-spot.mjs';
 import { walkStepEvents } from './walk-sound.mjs';
-import { WALK_AT_MAX, walkMinSeconds } from './walk-time.mjs';
+import { WALK_AT_MAX, superSpans, walkMinSeconds } from './walk-time.mjs';
+import { superArea, superNodes, superProblems } from './supers.mjs';
 
 const KIND = 'walk';
 const STEPS_MAX = 40;
@@ -162,8 +163,13 @@ function spotProblems(shot, look) {
   return (shot.spot ?? []).flatMap((sp, i) => (lifted.has(sp.step) ? [{ path: `spot.${i}.step`, message: `step "${sp.step}" has a lift and a spot; keep one` }] : []));
 }
 
+// Supers: the look that draws them (its walk data has `supers`), the count, texts, places and steps. A look with no walk data is
+// refused by kindSupportProblems, so it gets no second finding here.
+const supersProblems = (shot, look) => (!look || !supportsKind(look, KIND) ? []
+  : superProblems(shot, { stepIds: shot.steps.map((s) => s.id), lookData: kindData(look, KIND), lookName: look.name, kind: KIND }));
+
 function shotProblems(shot, { look, at, format, recording } = {}) {
-  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...bleedProblems(shot, look), ...endProblems(shot), ...pushProblems(shot, look), ...studioProblems(shot, look), ...liftProblems(shot, look), ...spotProblems(shot, look), ...nameProblems(shot), ...farProblems(shot), ...anchorProblems(shot, at)];
+  return [...kindSupportProblems(KIND, look), ...filmProblems({ format, recording }), ...bleedProblems(shot, look), ...endProblems(shot), ...pushProblems(shot, look), ...studioProblems(shot, look), ...liftProblems(shot, look), ...spotProblems(shot, look), ...nameProblems(shot), ...supersProblems(shot, look), ...farProblems(shot), ...anchorProblems(shot, at)];
 }
 
 // `walkMinSeconds` with the look's lifts and its studio camera; a shot whose anchors do not parse has no minimum (the validator says so).
@@ -179,8 +185,16 @@ function minSeconds(shot, context) {
   }
 }
 
-// The expansion: the framed take, the lifts, the camera stops and the `on` devices on `screen` or `step:<id>`, with the cursor
-// and its ripples over all of it. The cursor follows the shot's whole camera, devices' layers included, so the camera is
+// The supers' nodes: each shows from its step's act for its hold (superSpans), a `beside` one riding the shot's whole camera.
+function supersOf(shot, ctx, setup, cam) {
+  const spans = superSpans(shot, setup.plan);
+  if (spans.length === 0) return [];
+  const { canvas, unit, measure, seed, fps, look } = ctx;
+  return superNodes(spans, { id: shot.id, style: setup.look.supers, look, unit, canvas, measure, seed, fps, area: superArea(ctx), boxOf: (s) => setup.geo.stepBoxes.get(s.step) ?? null, cam, picture: { id: `${shot.id}.screen.image`, rect: setup.geo.image } });
+}
+
+// The expansion: the framed take, the lifts, the camera stops and the `on` devices on `screen` or `step:<id>`, with the supers,
+// and the cursor and its ripples over all of it. The cursor follows the shot's whole camera, devices' layers included, so the camera is
 // made once here.
 function expandWalk(shot, ctx) {
   assertNoBlanks(shot, KIND);
@@ -192,7 +206,8 @@ function expandWalk(shot, ctx) {
   const cam = layeredCamera(camera, `shot "${shot.id}" overlays`);
   const overlay = cursorNodes(shot, ctx, setup, cam);
   return {
-    nodes: [...placeDevices([fieldNode(shot, ctx), ...laid.nodes, ...spotNodes(shot, ctx, setup), ...liftNodes(shot, ctx, setup, cam)], devices), ...overlay],
+    // the supers go over the spot and the lifts, under the cursor
+    nodes: [...placeDevices([fieldNode(shot, ctx), ...laid.nodes, ...spotNodes(shot, ctx, setup), ...liftNodes(shot, ctx, setup, cam)], devices), ...supersOf(shot, ctx, setup, cam), ...overlay],
     camera,
     boxes: laid.boxes,
     hero: `${shot.id}.screen`,
@@ -200,16 +215,19 @@ function expandWalk(shot, ctx) {
   };
 }
 
+const SUPER_TEXT = /\.super(\d+)(?:\.label)?\.text$/;
+
 function walkField(shot, id) {
   if (id === `${shot.id}.title`) return 'title';
   if (id === `${shot.id}.screen.image`) return 'src';
-  return undefined;
+  const sup = id.startsWith(`${shot.id}.`) ? SUPER_TEXT.exec(id.slice(shot.id.length)) : null;
+  return sup === null ? undefined : `supers[${sup[1]}].text`;
 }
 
 const ANCHOR = {}; // a number or an anchor string: the validator says which forms exist
 
 registries.kinds.add(KIND, {
-  summary: 'A take folder from make-demo (the real frames of a scripted walk through a product) played in a browser frame: step n plays on sentence n at real speed, idle stretches cut, the last frame held; the whole page stays in view and a lift raises a step\'s box. Experimental.',
+  summary: 'A take folder from make-demo (the real frames of a scripted walk through a product) played in a browser frame: step n plays on sentence n at real speed, idle stretches cut, the last frame held; the whole page stays in view and a lift raises a step\'s box; in studio, supers lay short text over the picture. Experimental.',
   example: {
     // the committed fixture take (references/examples/v2/walk-take): five steps, one sentence each
     id: 'tour', show: KIND, src: 'walk-take', say: 'Open the page. Pick the tab. Type a word. Hover a card. Add it.',
@@ -224,6 +242,8 @@ registries.kinds.add(KIND, {
       stops: { type: 'array', maxItems: STOPS_MAX, items: { type: 'object', additionalProperties: false, required: ['to'], properties: { to: { type: 'string', pattern: STOP_PATTERN }, at: ANCHOR } } },
       lift: { type: 'array', maxItems: LIFTS_MAX, items: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', pattern: ID_PATTERN }, at: ANCHOR } } },
       spot: { type: 'array', maxItems: SPOTS_MAX, items: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', pattern: ID_PATTERN }, box: { enum: ['row', 'self'] }, at: ANCHOR } } },
+      // the count, the text length and the place are the kind's own refusals (supers.mjs superProblems), so their messages reach the author
+      supers: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'step'], properties: { text: { type: 'string', minLength: 1, pattern: NOT_BLANK }, step: { type: 'string', pattern: ID_PATTERN }, place: { type: 'string', pattern: NOT_BLANK } } } },
       title: { type: 'string', minLength: 1, pattern: NOT_BLANK, maxLength: TITLE_MAX },
     },
   },

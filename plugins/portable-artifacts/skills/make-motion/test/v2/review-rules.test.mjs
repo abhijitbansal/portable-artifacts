@@ -20,7 +20,7 @@ const MOTION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 // here: a file not listed is never scanned, so its ids would be neither checked against the registry nor required to be
 // emitted. Never add engine/kinds: a kind's own `finding('creative', 'top', ...)` is advice that review.mjs wraps as the
 // rule `kind`, and its first argument is not a rule id.
-const SCANNED = ['engine/review/frame.mjs', 'engine/review/contrast.mjs', 'engine/review/regions.mjs', 'engine/review/outline.mjs',
+const SCANNED = ['engine/review/frame.mjs', 'engine/review/contrast.mjs', 'engine/review/regions.mjs', 'engine/review/supers.mjs', 'engine/review/outline.mjs',
   'engine/review/poster.mjs', 'engine/review/overlay.mjs', 'engine/hand/index.mjs', 'scripts/v2/review.mjs', 'scripts/v2/loop.mjs'];
 // The forms a rule must be written in to be seen: a literal `rule: 'x'` field, and the two helpers' `finding(ctx?, KIND, 'x', ...)`,
 // single-quoted, on one line, with the id in lowercase letters, digits and hyphens. A rule built any other way is invisible here.
@@ -70,12 +70,12 @@ test('every rule the code emits is registered, and every registered rule is emit
   assert.deepEqual(RULE_IDS.filter((id) => !emittedIds(SCANNED).has(id) && !EXPECTED_LATER.includes(id)), []);
 });
 
-// The scan finds all 40 registered ids (the plan's 38 counts W2's dead-space and scale-contrast and the two outline rules;
+// The scan finds all 41 registered ids (the plan's 38 counts W2's dead-space and scale-contrast and the two outline rules;
 // W1's render-check problems are errors, not findings, so they add none; W4's poster-read is the 39th and its
-// overlay-covers the 40th).
-test('the registry holds 40 rules, each id once, each with a summary', () => {
-  assert.equal(RULE_IDS.length, 40);
-  assert.equal(new Set(RULE_IDS).size, 40);
+// overlay-covers the 40th; the walk's super-covers is the 41st).
+test('the registry holds 41 rules, each id once, each with a summary', () => {
+  assert.equal(RULE_IDS.length, 41);
+  assert.equal(new Set(RULE_IDS).size, 41);
   for (const rule of RULES) assert.ok(rule.summary.length > 0, rule.id);
 });
 

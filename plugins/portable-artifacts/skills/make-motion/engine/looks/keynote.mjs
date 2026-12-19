@@ -24,6 +24,9 @@ function tracking(sizeUnits, role = 'display') {
   throw new Error(`tracking role must be one of ${ROLES.join(', ')}, got ${JSON.stringify(role)}`);
 }
 
+// supers on screen and media (kinds/supers.mjs): the display face on a solid ink plate, in the card's colour; the look's scale steps
+const SUPERS = Object.freeze({ type: 'display', steps: Object.freeze({ lower: 2, chip: 1, beside: 1 }), weight: 700, ink: 'card', paper: 'ink', scrim: 1, radius: 10, pad: 16, leader: 'accent', chipCorner: 'top-left' });
+
 export const keynote = {
   name: 'keynote',
   summary: 'Product launch film: a near-white ground with a soft mesh, one variable sans swept from light to heavy, product screens on elevated cards and a band of light. The launch look of mode pro.',
@@ -205,7 +208,7 @@ export const keynote = {
     // picture's width inside the film's region rect on every side (the rect reaches 14 px of dashboard.png past its panel:
     // the page's grey above and beside it and the panel's border, the strip and the double edge of the sheet); `tallSweep`
     // false: no band of light on a tall region card (grown past the card it showed as two pale rectangles outside the ring)
-    screen: { lift: { share: 0.8, pad: 24, alt: { share: 0.62, headShare: 0.8 } }, trim: 0.005, tallSweep: false, pushPad: 60, sweep: true, pushFrame: 'card', tallHero: true, heroMax: 264, heroLines: 3, heroShare: 0.4, cropRegion: true, linkAfter: true, wholeWidth: 0.8, elevated: true, ring: true, fill: 'card', line: 'rule', lineWidth: 1, dots: 'rule', pill: 'paper', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56 },
+    screen: { lift: { share: 0.8, pad: 24, alt: { share: 0.62, headShare: 0.8 } }, trim: 0.005, tallSweep: false, pushPad: 60, sweep: true, pushFrame: 'card', tallHero: true, heroMax: 264, heroLines: 3, heroShare: 0.4, cropRegion: true, linkAfter: true, wholeWidth: 0.8, elevated: true, ring: true, fill: 'card', line: 'rule', lineWidth: 1, dots: 'rule', pill: 'paper', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56, supers: SUPERS },
     // walk (engine/kinds/walk.mjs, parked until its look gate): the frame keys are screen's own (the take is drawn in
     // the same browser frame), `wideShare` the framed picture's share of the room's width, `lift` the settled crop's
     // scale and the seconds it holds (starting values, to be set by the gate). Gate round 1: `pushPad` the title-safe pad of
@@ -263,7 +266,7 @@ export const keynote = {
     feed: { lit: { spoken: 'ink', other: 'ink2' }, titleSlug: true, titleGap: 48, face: 'display', steps: [2, 3, 4], maxLines: 4, pad: 28, gap: 20, share: 0.82, radius: 24, bold: 700, me: { fill: 'wash', text: 'ink' }, them: { fill: 'card', text: 'ink' }, card: { fill: 'card', text: 'ink' }, discs: ['accent', 'ink2', 'ink'], discText: 'card', dots: 'ink2', title: 'ink2', lineWidth: 0, shadow: false },
     // media: the picture in colour (no treatment), its caption whole from frame 0 (`setOnOpen`: the first sheets showed
     // a caption card holding one word for two seconds)
-    media: { setOnOpen: true, treatment: 'none', push: 1.04, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 40, toWide: 6, toTall: 12, besideFrom: 8, gap: 48 },
+    media: { setOnOpen: true, treatment: 'none', push: 1.04, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 40, toWide: 6, toTall: 12, besideFrom: 8, gap: 48, supers: SUPERS },
   },
   // The cue each event makes (scripts/v2/sound/cues.mjs), or null for none: every registered cut and device is named.
   sounds: {

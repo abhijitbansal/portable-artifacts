@@ -59,12 +59,6 @@ function redirectedToSignIn(requested, final) {
   return null;
 }
 
-/** A reason without what the page said: the quoted title and the trailing host or path are cut. For a signed-in scout, which prints no page text. */
-export function wallKind(reason) {
-  if (reason === null || reason === undefined) return null;
-  return String(reason).replace(/: ".*"$/s, '').replace(/ \([^)]*\)$/, '');
-}
-
 /** True for the consent notice over half the view: scout may not click it away, so it is a note and not a stop. */
 export const isConsentNote = (reason) => reason === CONSENT_COVER_REASON;
 

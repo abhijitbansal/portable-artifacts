@@ -14,6 +14,8 @@ import { agentText } from '../../shared/agent-text.mjs';
 import { Refused } from './demo-out.mjs';
 import { gitWouldTrack } from './take-folder.mjs';
 import { siblingDir } from './siblings.mjs';
+import { STILLS_LOOKS, TALL_LOOKS } from './schema.mjs'; // plain data: it loads no ajv
+import { formatOf } from './recording-draft.mjs'; // pure: no file, no ffmpeg
 
 const motion = (rel) => import(pathToFileURL(path.join(siblingDir('make-motion'), rel)).href);
 const { probeClip, clipProblem, isClipSrc, MAX_CLIP_SECONDS, MAX_CLIPS } = await motion('scripts/v2/clips.mjs');
@@ -64,8 +66,11 @@ const echo = (value) => agentText(String(value), { max: ECHO_MAX });
 const problem = (field, message) => ({ path: field, message });
 const refuseAll = (errors) => { if (errors.length > 0) throw new Refused(errors); };
 
-/** The cut list read and checked against the closed schema; throws Refused. */
-export function readCuts(file) {
+/**
+ * The cut list read and checked against the closed schema; throws Refused. `checkLook: false` skips the check of the list's own `look`: `--look` wins over it
+ * (import.mjs), and --compare reads a list an import already accepted.
+ */
+export function readCuts(file, { checkLook = true } = {}) {
   let cuts;
   try {
     cuts = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -73,6 +78,9 @@ export function readCuts(file) {
     throw new Refused(problem(path.basename(file), `cannot be read as JSON (${error.code ?? error.message})`));
   }
   if (!validateSchema(cuts)) throw new Refused(formatAjvErrors(validateSchema.errors));
+  if (checkLook && cuts.look !== undefined && !STILLS_LOOKS.includes(cuts.look)) {
+    throw new Refused(problem('look', `${echo(cuts.look)} is not a look for a recording; use ${STILLS_LOOKS.join(', ')}`));
+  }
   return cuts;
 }
 
@@ -146,19 +154,25 @@ function zoomProblems(zooms, ranges, { width, height }) {
   return errors;
 }
 
+// A 9:16 recording takes the six looks a 9:16 promo takes: midnight and terminal have not been drawn tall. The look in force is `--look`, else the list's.
+function tallLookProblem(look, format) {
+  if (format !== '9:16' || look === undefined || TALL_LOOKS.includes(look)) return null;
+  return problem('look', `${echo(look)} is not a look for a 9:16 recording; use ${TALL_LOOKS.join(', ')}`);
+}
+
 /** The real path of a recording: a regular file with a clip extension, under `maxBytes`; nothing is decoded. */
 export const recordingFile = (dir, name, maxBytes = RECORDING_MAX_BYTES) => namedFile(dir, name, 'recording', { extensionOk: isClipSrc, extensionLabel: CLIP_LABEL, maxBytes });
 
-/** Reads and checks the cut list and the recording it names; see the header. */
-export async function checkCuts(cutsFile, { maxBytes = RECORDING_MAX_BYTES, probe = probeClip } = {}) {
+/** Reads and checks the cut list and the recording it names; see the header. `look` is `--look`: it wins over the list's own, which is then not checked. */
+export async function checkCuts(cutsFile, { maxBytes = RECORDING_MAX_BYTES, probe = probeClip, look } = {}) {
   const file = path.resolve(cutsFile);
-  const cuts = readCuts(file);
+  const cuts = readCuts(file, { checkLook: look === undefined });
   const dir = fs.realpathSync(path.dirname(file));
   const recording = recordingFile(dir, cuts.recording, maxBytes);
   const wordsFile = cuts.words === undefined ? null
     : namedFile(dir, cuts.words, 'words', { extensionOk: (f) => WORDS_EXTENSIONS.includes(path.extname(f).toLowerCase()), extensionLabel: 'a .srt or .vtt file', maxBytes: WORDS_MAX_BYTES });
   const probed = await readRecording(recording, cuts.recording, probe);
-  refuseAll([formatProblem(cuts.format, probed)].filter(Boolean));
+  refuseAll([formatProblem(cuts.format, probed), tallLookProblem(look ?? cuts.look, formatOf(cuts, probed))].filter(Boolean));
   refuseAll(rangeProblems(cuts.ranges, probed.duration));
   refuseAll(zoomProblems(cuts.zooms ?? [], cuts.ranges, probed));
   if (gitWouldTrack(dir, ['import-1/clip-1.mp4', 'import-1/film.json'])) throw new Refused(problem('out', GIT_MESSAGE));

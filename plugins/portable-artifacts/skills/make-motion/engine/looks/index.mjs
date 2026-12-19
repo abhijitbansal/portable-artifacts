@@ -1,4 +1,4 @@
-// Looks for the v2 engine. Importing this file registers `desk`, `pop`, `cosmos`, `ledger`, `poster`, `keynote` and `marker` (experimental) in registries.looks
+// Looks for the v2 engine. Importing this file registers `desk`, `pop`, `cosmos`, `ledger`, `poster`, `keynote` and `marker`, and the experimental `studio`, `midnight`, `terminal` and `spark`, in registries.looks
 // (once: a second evaluation of this file leaves the registry as it is). Looks are frozen plain data plus pure functions;
 // the grid helpers and applyAccent live here. Pure and DOM-free. The fields a look names (`paper`, `halftone`, `cosmos`)
 // are registered by engine/fields/index.mjs, which whoever draws the look imports.
@@ -27,6 +27,9 @@ import { poster } from './poster.mjs';
 import { keynote } from './keynote.mjs';
 import { marker } from './marker.mjs';
 import { studio } from './studio.mjs';
+import { midnight } from './midnight.mjs';
+import { terminal } from './terminal.mjs';
+import { spark } from './spark.mjs';
 
 /**
  * A move in a look's motion grammar. `dur` is seconds; `dist` is a travel in units; `step` (fps) makes a hand
@@ -548,6 +551,6 @@ if (!looks.names.hidesExperimental) {
 /** Every registered look's name, the experimental ones included (--list looks --all). */
 export const allLookNames = () => registries.looks.names.all();
 
-for (const definition of [desk, pop, cosmos, ledger, poster, keynote, marker, studio]) {
+for (const definition of [desk, pop, cosmos, ledger, poster, keynote, marker, studio, midnight, terminal, spark]) {
   if (!registries.looks.has(definition.name)) registries.looks.add(definition.name, deepFreeze(definition));
 }

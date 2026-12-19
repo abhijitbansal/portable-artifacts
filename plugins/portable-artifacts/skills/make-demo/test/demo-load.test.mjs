@@ -1,5 +1,5 @@
-// loadDemo (film.mjs and guide.mjs read an existing take): a scout.json made at another viewport size does not stop them, while the plan and
-// take path (planRows with its defaults) still refuses it. Pure: a hand-built demo folder, no browser.
+// loadDemo (film.mjs and guide.mjs read an existing take): a scout.json made at another viewport size, or by a release before 2.8.0 (version 1),
+// does not stop them, while the plan and take path (planRows with its defaults) still refuses it. Pure: a hand-built demo folder, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,4 +28,13 @@ test('an existing take of a demo scouted at another size still loads for film an
   assert.ok(loaded, 'loadDemo returned null (it refused)');
   assert.equal(loaded.rows.length, 2);
   assert.match(planRows(spec, old).errors[0]?.message ?? '', /other viewport; run scout again/);
+});
+
+test('a version 1 scout beside an existing take still loads for film, guide and promo; the plan and take path refuses it', async () => {
+  const spec = specOf(STEPS);
+  const old = { ...scoutOf([page({ controls: [control({ name: 'Go' })] })]), version: 1 };
+  const loaded = await loadDemo(folder(spec, old), { json: true, skillRoot: SKILL_ROOT });
+  assert.ok(loaded, 'loadDemo returned null (it refused)');
+  assert.equal(loaded.rows.length, 2);
+  assert.equal(planRows(spec, old).errors[0]?.message, 'this scout was made by an older release: run scout again');
 });

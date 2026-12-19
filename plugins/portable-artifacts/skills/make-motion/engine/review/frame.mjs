@@ -50,9 +50,11 @@
 // the same text lands on another sampled frame.
 import { unitOf } from '../units.mjs';
 import { CAP_HEIGHT, WORD_DESCENT, unionBox as union } from '../kinds/shared.mjs';
+import { isSuperCard } from '../kinds/supers-time.mjs';
 import { contrastFindings } from './contrast.mjs';
 import { minSizeSuggest } from './suggest.mjs';
-import { markBoxes, showsItself } from './marks.mjs';
+import { markBoxes, overlapBy, showsItself } from './marks.mjs';
+import { superFindings } from './supers.mjs';
 import { WORD_IDENTITY, hasVisibleWord, seenWords, wordSeen } from './seen.mjs';
 import { regionFindings } from './regions.mjs';
 import { droppedMessage } from './dropped.mjs';
@@ -414,6 +416,7 @@ function cardRules(texts, cards, ctx, unit) {
     const across = Math.min(t.ink[0] + t.ink[2], box[0] + box[2]) - Math.max(t.ink[0], box[0]);
     const down = Math.min(t.ink[1] + t.ink[3], box[1] + box[3]) - Math.max(t.ink[1], box[1]);
     if (across <= limit || down <= limit) return [];
+    if (isSpokenCaption(t) && isSuperCard(card)) return [finding(ctx, CREATIVE, 'super-covers', `${t.node.id}|${card}`, `${inShot(t.node.id, ctx)} runs over the super "${card}", and its style found no place in its band clear of it; shorten the super's text, give the super another step, or ${CAPTION_REMEDY}`, t.role)];
     if (isSpokenCaption(t)) return [finding(ctx, CREATIVE, 'card-overlap', `${t.node.id}|${card}`, `${inShot(t.node.id, ctx)} runs over the card "${card}", and its style found no place in its band clear of it; ${CAPTION_REMEDY}`, t.role)];
     return [finding(ctx, MECHANICAL, 'card-overlap', `${t.node.id}|${card}`, `text "${t.node.id}" runs over the card "${card}"; move it off the card or cut words`, t.role)];
   }));
@@ -493,7 +496,6 @@ const GROUND_ZOOM = 1.2;
 
 const isSpokenCaption = (t) => t.node.props?.caption !== null && typeof t.node.props?.caption === 'object';
 const outsideBox = ([x, y, w, h], [zx, zy, zw, zh], slack) => x < zx - slack || y < zy - slack || x + w > zx + zw + slack || y + h > zy + zh + slack;
-const overlapBy = (a, b) => Math.min(Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]), Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
 
 // The share of the canvas a box covers.
 function canvasShare([x, y, w, h], canvas) {
@@ -789,5 +791,5 @@ export function auditFrame(sampled, ctx) {
   const contrast = contrastFindings(texts, sampled, ctx, make);
   const regions = regionFindings(sampled, texts, ctx, make);
   const composition = ctx.restsShot === true ? compositionFindings(sampled, ctx) : [];
-  return [...lost, ...opening, ...contrast, ...regions,...textRules(texts, ctx), ...overlapRules(texts, ctx, unit), ...wordOverlapRules(texts, ctx, unit), ...hierarchyRules(texts, ctx), ...wordRules(texts, ctx), ...highlightRules(texts, ctx), ...cardRules(texts, textCards(sampled), ctx, unit), ...coverRules(texts, sampled, ctx, unit), ...captionRules(texts, sampled, ctx, unit), ...composition];
+  return [...lost, ...opening, ...contrast, ...regions,...textRules(texts, ctx), ...overlapRules(texts, ctx, unit), ...wordOverlapRules(texts, ctx, unit), ...hierarchyRules(texts, ctx), ...wordRules(texts, ctx), ...highlightRules(texts, ctx), ...cardRules(texts, textCards(sampled), ctx, unit), ...superFindings(sampled, make, OVERLAP_UNITS * unit + EPSILON),...coverRules(texts, sampled, ctx, unit), ...captionRules(texts, sampled, ctx, unit), ...composition];
 }

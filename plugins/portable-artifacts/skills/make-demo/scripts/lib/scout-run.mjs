@@ -1,38 +1,39 @@
 // The scout walk: the start URL, then the named `pages`, then plain links, breadth first, 6 pages in all (a page that cannot be used
 // counts). Nothing is clicked, typed or submitted; a link is followed only when `isFollowable` says it is a look without a query
-// (effects.mjs). With a session (`state`) only the start URL and the named pages are opened, and links are not listed one by one.
+// (effects.mjs). A scout with a session (`state`) reads exactly as one without, but follows no links: it opens the start URL and the
+// named pages only.
 //
 // A page that cannot be used is a page of scout.json with an empty `controls` and its reason in `wall`: `left to <origin>` (a redirect
 // or a script moved it to another origin: no digest of that site, and the request to it was refused before it was sent unless the
 // server redirected, see the tests), `did not load (<code>)`, `could not be read (<error name>)`, a wall reason, or `not signed in`.
 // The first page unusable stops the scout (`{ ok: false, reason }`, nothing written); a later one is listed and the walk goes on.
-// `skipped` lists links not followed, by reason. Each page opened for the start URL or a named page records `fromEntry`, its index in
-// [start URL, ...named pages]: a number, never an address, so a signed-in plan can say which page a `goto` opened (plan-rows.mjs).
+// `skipped` lists links not followed, by reason.
 // A hash that starts `#/` or `#!` is a route of its own page; a link to one is the same document and is not followed (page-identity.mjs).
 import { classify, isFollowable } from './effects.mjs';
 import { originsOf } from './spec.mjs';
 import { visitPage } from './scout-page.mjs';
 import { steppedLoad, mergeSteppedSeen } from './scout-stepped.mjs';
 import { documentOf, pageIdentity } from './page-identity.mjs';
-import { maskName } from './digest.mjs';
 import { proposeBrand } from './brand.mjs';
 import { viewportOf } from './viewport.mjs';
+import { SCOUT_VERSION } from './plan-rows.mjs';
+import { capAbouts } from './page-about.mjs';
 
 export { writeScout } from './scout-write.mjs';
 
 const MAX_PAGES = 6;
 const SKIPPED_MAX = 100;
 
-/** The start URL and the named pages as { url, entry } (entry: the index in [start, ...named]); a named page with a danger word is left out and listed as skipped. */
+/** The start URL and the named pages as { url }; a named page with a danger word is left out and listed as skipped. */
 function startQueue(spec, origins) {
   const start = spec.source.url;
-  const queue = [{ url: start, entry: 0 }];
+  const queue = [{ url: start }];
   const skipped = [];
-  (spec.pages ?? []).forEach((named, i) => {
+  (spec.pages ?? []).forEach((named) => {
     const url = new URL(named, start).href;
     const effect = classify({ do: 'goto', value: url, pageUrl: start, origins });
     if (effect.effect === 'danger') skipped.push({ name: 'named page', url, reason: `danger: ${effect.reason}` });
-    else if (!queue.some((q) => pageIdentity(q.url) === pageIdentity(url))) queue.push({ url, entry: i + 1 });
+    else if (!queue.some((q) => pageIdentity(q.url) === pageIdentity(url))) queue.push({ url });
   });
   return { queue, skipped };
 }
@@ -57,7 +58,7 @@ function addSkipped(list, more) {
 }
 
 async function walk(options, queue, skipped) {
-  const { origins, signedIn } = options;
+  const { origins } = options;
   const pages = [];
   const shots = new Map();
   const queued = new Set(queue.map((q) => pageIdentity(q.url)));
@@ -66,17 +67,17 @@ async function walk(options, queue, skipped) {
     const id = `p${pages.length + 1}`;
     const result = await visitPage(options.browser, { ...options, url: queue[i].url, id });
     if (!result.ok && pages.length === 0) return { stop: `the start page: ${result.wall}` };
-    pages.push({ ...result.entry, ...(queue[i].entry === null ? {} : { fromEntry: queue[i].entry }) });
+    pages.push(result.entry);
     if (!result.ok) continue;
     if (pages.length === 1) brandFacts = result.brandFacts;
     if (result.shot) shots.set(id, result.shot);
-    if (signedIn) continue;
     const sorted = sortLinks(result, origins);
     addSkipped(skipped, sorted.skipped);
+    if (options.state !== null) continue; // signed in: a GET link on a live account can change it or end the session, so only the named pages are opened
     for (const href of sorted.follow) {
       if (!queued.has(pageIdentity(href))) {
         queued.add(pageIdentity(href));
-        queue.push({ url: href, entry: null });
+        queue.push({ url: href });
       }
     }
   }
@@ -89,26 +90,23 @@ async function walk(options, queue, skipped) {
  */
 export async function runScout({ browser, spec, state = null, now = () => new Date() }) {
   const origins = originsOf(spec);
-  const mask = spec.mask ?? [];
-  const options = { browser, origins, viewport: viewportOf(spec), state, signedIn: state !== null, mask };
+  const options = { browser, origins, viewport: viewportOf(spec), state };
   const { queue, skipped } = startQueue(spec, origins);
   const walked = await walk(options, queue, skipped);
   if (walked.stop) return { ok: false, reason: walked.stop };
   const { stepped, seen } = await steppedLoad(browser, { ...options, url: spec.source.url });
-  // Signed in, the name passes through the same masking as the headings; the address is the masked one the page entry holds.
-  const brand = proposeBrand({ ...walked.brandFacts, url: walked.pages[0].url }, { rights: spec.rights, mask: options.signedIn ? maskName : undefined });
+  const brand = proposeBrand({ ...walked.brandFacts, url: walked.pages[0].url }, { rights: spec.rights });
   const scout = {
-    version: 1,
+    version: SCOUT_VERSION,
     url: spec.source.url,
     origins,
     session: spec.session ?? null,
     named: (spec.pages ?? []).map((p) => new URL(p, spec.source.url).href),
-    mask, // a plan made for another mask is stale (plan-rows.mjs)
-    viewport: options.viewport, // so is one made at another size
+    viewport: options.viewport, // a plan made for another size is stale (plan-rows.mjs)
     scoutedAt: now().toISOString(),
     stepped,
     brand, // null for third-party (a third party's brand is not taken); else { name, accent }, each with where it came from
-    pages: [mergeSteppedSeen(walked.pages[0], seen), ...walked.pages.slice(1)],
+    pages: capAbouts([mergeSteppedSeen(walked.pages[0], seen), ...walked.pages.slice(1)]), // the lines of `about` over all pages are capped, later pages first
     skipped,
   };
   return { ok: true, scout, shots: walked.shots };

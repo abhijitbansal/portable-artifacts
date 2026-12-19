@@ -21,15 +21,13 @@
 // Not stops, listed in `seen`: dialogs (dismissed), popups (closed), writes to other origins, writes of a `change` row, a settle that hit
 // its frame cap (the page is still animating; `steps[].settle.capped`).
 //
-// Frames: after every step (pointer, typing and settle steps alike) the page is covered (take-mask.mjs), shot at scale 3 as a JPEG,
-// uncovered and stored. Film frame f is `frames[f - 1]`; `steps[].settledIndex` is the index of the step's last frame, which is the
+// Frames: after every step (pointer, typing and settle steps alike) the page is shot at scale 3 as a JPEG, as the page shows it, and
+// stored. Film frame f is `frames[f - 1]`; `steps[].settledIndex` is the index of the step's last frame, which is the
 // settled picture of that step (the two agree unless a step was lost to a navigation, so use settledIndex).
 // `steps[].textPx` is the smallest visible text size in the step's box after its settle, in CSS px, or null (no box, no text, no page
 // left to ask): take-text.mjs.
 // Downloads are saved as `downloads/<row id>-<k><ext>` (ext: the last `.xxx` of the suggested name when it is 1 to 8 letters or digits),
 // a file over 100 MB is deleted and listed `skipped: 'too large'`. A name the site suggested is never a path.
-// Signed in, take.json holds no text from the page that scout.json does not: stop reasons from an error are the error's name only,
-// and a download's name is masked first.
 import fs from 'node:fs';
 import path from 'node:path';
 import { agentText } from '../../shared/agent-text.mjs';
@@ -37,10 +35,8 @@ import { ensureOutputFolder } from '../../shared/write-file.mjs';
 import { openVisit, listRequests } from './visit.mjs';
 import { installStepper, StepTimeout } from './stepper.mjs';
 import { act, ActRefused } from './take-act.mjs';
-import { coverPage, uncoverPage } from './take-mask.mjs';
 import { frameStore } from './frames.mjs';
 import { originsOf } from './spec.mjs';
-import { maskText } from './mask.mjs';
 import { failureReason } from './scout-stepped.mjs';
 import { smallestText } from './take-text.mjs';
 import { viewportOf } from './viewport.mjs';
@@ -68,31 +64,23 @@ const isMissing = (value) => value === null || value === undefined;
 
 // ---- the frames --------------------------------------------------------------------------------------------------------------------
 
-/** `onFrame` for act(): cover, shoot, uncover, store, then the caps. Nothing is covered signed out with no `mask`, so the page is left untouched. */
-function frameTaker({ page, stepper, store, signedIn, mask, limits, tally }) {
-  const covers = signedIn || mask.length > 0;
+/** `onFrame` for act(): shoot, store, then the caps. The page is left untouched, so settle compares the picture instead of taking a shot of its own. */
+function frameTaker({ page, stepper, store, limits }) {
   return async function onFrame() {
-    tally.covered = covers ? (await coverPage(page, { mask, signedIn })).covered : 0;
-    let picture;
-    try {
-      picture = await page.screenshot({ type: 'jpeg', quality: JPEG_QUALITY });
-    } finally {
-      if (covers) await uncoverPage(page);
-    }
+    const picture = await page.screenshot({ type: 'jpeg', quality: JPEG_QUALITY });
     store.add(picture);
     if (stepper.now() > limits.filmSeconds * MS_PER_SECOND) throw new TakeLimit('film time cap');
     if (store.bytes() > limits.bytes) throw new TakeLimit('size cap');
-    // Nothing was covered, so the picture is the unmasked page: settle compares it instead of taking a shot of its own.
-    return covers ? undefined : picture;
+    return picture;
   };
 }
 
 // ---- downloads ---------------------------------------------------------------------------------------------------------------------
 
-/** Save one Playwright Download under a name of our own; the entry for `seen.downloads`. `owner` is { dir, signedIn }. Exported for its test. */
-export async function saveDownload({ dir, signedIn }, row, download, k) {
+/** Save one Playwright Download under a name of our own; the entry for `seen.downloads`. `owner` is { dir }. Exported for its test. */
+export async function saveDownload({ dir }, row, download, k) {
   const suggested = download.suggestedFilename();
-  const name = agentText(signedIn ? maskText(suggested) : suggested);
+  const name = agentText(suggested);
   const file = `downloads/${row.id}-${k}${EXTENSION.exec(suggested)?.[0] ?? ''}`;
   const target = path.join(dir, file);
   try {
@@ -155,10 +143,10 @@ function sentWrite(ctx, row, before) {
   return null;
 }
 
-/** Why a row stopped, from what it threw. Ours say it in words; anything else is the browser's text (signed in: its name only). */
-function reasonOf(error, signedIn) {
+/** Why a row stopped, from what it threw. Ours say it in words; anything else is the browser's text. */
+function reasonOf(error) {
   if (error instanceof TakeLimit || error instanceof ActRefused || error instanceof StepTimeout) return error.message;
-  return failureReason(error, signedIn);
+  return failureReason(error);
 }
 
 // ---- the rows ----------------------------------------------------------------------------------------------------------------------
@@ -173,7 +161,6 @@ const stepEntry = (row, result, ctx, textPx) => ({
   pointer: result.pointer,
   box: result.box,
   boxMoved: result.boxMoved,
-  covered: ctx.tally.covered,
   settle: result.settle,
   settledIndex: ctx.store.index().length - 1,
   textPx,
@@ -196,11 +183,11 @@ async function runRow(ctx, row) {
   let result;
   try {
     const onActStart = () => ctx.ran.push({ id: row.id, effect: row.effect });
-    result = await act(ctx.page, ctx.stepper, row, { signedIn: ctx.signedIn, pointer: ctx.pointer, onFrame: ctx.onFrame, onActStart, scoutPage });
+    result = await act(ctx.page, ctx.stepper, row, { pointer: ctx.pointer, onFrame: ctx.onFrame, onActStart, scoutPage });
   } catch (error) {
     await keepDownloads(ctx, row);
     if (error instanceof ActRefused && error.pointer !== null) ctx.pointer = error.pointer;
-    return { row: row.id, reason: reasonOf(error, ctx.signedIn), skippable: error instanceof ActRefused };
+    return { row: row.id, reason: reasonOf(error), skippable: error instanceof ActRefused };
   }
   ctx.pointer = result.pointer;
   ctx.steps.push(stepEntry(row, result, ctx, await textSizeOf(ctx.page, result.box)));
@@ -277,9 +264,8 @@ export async function runTake({ browser, spec, scout, rows, hash, state = null, 
   try {
     const stepper = await installStepper(visit.page, { fps: FPS, startTime: began.getTime() }); // before the first goto
     const store = frameStore(path.join(dir, 'frames'));
-    const tally = { covered: 0 };
-    const onFrame = frameTaker({ page: visit.page, stepper, store, signedIn, mask: spec.mask ?? [], limits: caps, tally });
-    const ctx = { page: visit.page, seen: visit.seen, stepper, store, tally, onFrame, signedIn, origins, scout, dir, pointer: null, steps: [], ran: [], skipped: [], downloads: [], contacted: watchOrigins(visit.context) };
+    const onFrame = frameTaker({ page: visit.page, stepper, store, limits: caps });
+    const ctx = { page: visit.page, seen: visit.seen, stepper, store, onFrame, signedIn, origins, scout, dir, pointer: null, steps: [], ran: [], skipped: [], downloads: [], contacted: watchOrigins(visit.context) };
     const stopped = await runRows(ctx, rows);
     return describe(ctx, { hash, startedAt: began.toISOString(), viewport, stopped, again });
   } finally {

@@ -18,13 +18,12 @@ import { exitInternal } from './lib/internal-error.mjs';
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = 'node scripts/guide.mjs <demo.json> --take take-<n> --video <file.mp4> [--out <file>] [--json]';
 const OPTIONS = { take: { type: 'string' }, video: { type: 'string' }, out: { type: 'string' }, json: { type: 'boolean' } };
-const SIGNED_IN_NOTICE = "this guide shows a signed-in take's frames: it is the user's to open; do not open it or its check pictures";
 const say = (line) => process.stdout.write(`${line}\n`);
 
-function report({ file, guide, notes, signedIn, buildScript }) {
+function report({ file, guide, notes, buildScript }) {
   const page = path.join(path.dirname(file), 'guide.html');
   const next = `node ${quoteArg(buildScript)} ${quoteArg(file)} --out ${quoteArg(page)}`;
-  return { file, sections: guide.sections.length, notes, next, notice: signedIn ? SIGNED_IN_NOTICE : null };
+  return { file, sections: guide.sections.length, notes, next };
 }
 
 function printReport(body, json) {
@@ -33,7 +32,6 @@ function printReport(body, json) {
   say(`sections: ${body.sections}`);
   for (const note of body.notes) say(`note: ${note}`);
   say(`next: ${body.next}`);
-  if (body.notice) say(`notice: ${body.notice}`);
   return undefined;
 }
 
@@ -50,13 +48,12 @@ async function guide(file, values) {
     const { readDemoTake } = await import('./lib/take-read.mjs');
     const { draftGuide } = await import('./lib/guide-draft.mjs');
     const { videoRef } = await import('./lib/guide-video.mjs');
-    const { isSignedIn } = await import('./lib/take-plan.mjs');
     const take = readDemoTake(dir, values.take);
     const drafted = draftGuide({ spec, rows, take, video: videoRef(dir, values.video) });
     const target = outPath(dir, values.out, path.join(dir, 'guide.json'));
     besideDemo(dir, target); // the guide's paths (the film, the frames) are relative to the folder that holds it
     fs.writeFileSync(target, `${escapeJsonInvisible(JSON.stringify(drafted.guide, null, 2))}\n`, { flag: 'wx' });
-    printReport(report({ file: target, guide: drafted.guide, notes: drafted.notes, signedIn: isSignedIn({ spec, take }), buildScript }), json);
+    printReport(report({ file: target, guide: drafted.guide, notes: drafted.notes, buildScript }), json);
   } catch (error) {
     if (error instanceof Refused) return stop(error.errors, { json, demo: file, skillRoot: SKILL_ROOT });
     throw error;

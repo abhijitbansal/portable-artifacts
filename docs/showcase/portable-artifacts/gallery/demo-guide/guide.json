@@ -1,10 +1,10 @@
 {
-  "title": "Fernlane: a short walkthrough",
+  "title": "Fernlane walkthrough",
   "sections": [
     {
       "type": "motion",
       "video": "film.mp4",
-      "caption": "The whole walkthrough as a short film, with a voice."
+      "caption": "The whole walkthrough, played as a short film."
     },
     {
       "type": "steps",
@@ -12,33 +12,33 @@
       "title": "Find the pricing",
       "items": [
         {
-          "title": "Start on the home page."
+          "title": "Fernlane keeps a small team on one board."
         },
         {
-          "title": "Open the pricing page from the menu."
+          "title": "The price is one click from the home page."
         },
         {
-          "title": "Point at the Team plan."
+          "title": "The Team plan is twelve dollars a month."
         }
       ]
     },
     {
       "type": "image",
       "src": "take-1/frames/d20c8e157208ee67.jpg",
-      "alt": "The Fernlane home page.",
-      "caption": "The home page: a headline, a free trial button and a small board."
+      "alt": "Fernlane keeps a small team on one board.",
+      "caption": "Fernlane keeps a small team on one board."
     },
     {
       "type": "image",
       "src": "take-1/frames/6cead7f9ca93165f.jpg",
-      "alt": "The pricing page.",
-      "caption": "The pricing page lists three plans, from the free Starter to Studio."
+      "alt": "The price is one click from the home page.",
+      "caption": "The price is one click from the home page."
     },
     {
       "type": "image",
       "src": "take-1/frames/6cead7f9ca93165f.jpg",
-      "alt": "The Team plan under the pointer.",
-      "caption": "Pointing at Choose Team changes nothing on the page."
+      "alt": "The Team plan is twelve dollars a month.",
+      "caption": "The Team plan is twelve dollars a month."
     },
     {
       "type": "steps",
@@ -46,42 +46,42 @@
       "title": "Search the docs",
       "items": [
         {
-          "title": "Start on the home page."
+          "title": "The guides are just as close."
         },
         {
-          "title": "Type invite into the search box."
+          "title": "Search for the word invite."
         },
         {
-          "title": "Press Enter."
+          "title": "The guide on inviting your team comes first."
         },
         {
-          "title": "Wait for the results."
+          "title": "Share a link, pick a role, and the team sees the board."
         }
       ]
     },
     {
       "type": "image",
       "src": "take-1/frames/d20c8e157208ee67.jpg",
-      "alt": "The home page again.",
-      "caption": "Back on the home page, with the search box at the top right."
+      "alt": "The guides are just as close.",
+      "caption": "The guides are just as close."
     },
     {
       "type": "image",
       "src": "take-1/frames/c60309cdbbc50394.jpg",
-      "alt": "The word invite typed in the search box.",
-      "caption": "The word invite typed into the search box."
+      "alt": "Search for the word invite.",
+      "caption": "Search for the word invite."
     },
     {
       "type": "image",
       "src": "take-1/frames/2bd7bb00442d1e08.jpg",
-      "alt": "One guide matches the search.",
-      "caption": "The docs page says one guide matches, and shows Invite your team."
+      "alt": "The guide on inviting your team comes first.",
+      "caption": "The guide on inviting your team comes first."
     },
     {
       "type": "image",
       "src": "take-1/frames/2bd7bb00442d1e08.jpg",
-      "alt": "The results stay on screen.",
-      "caption": "The result stays on screen once the page has loaded."
+      "alt": "Share a link, pick a role, and the team sees the board.",
+      "caption": "Share a link, pick a role, and the team sees the board."
     }
   ]
 }

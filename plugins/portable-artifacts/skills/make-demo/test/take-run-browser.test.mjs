@@ -129,10 +129,9 @@ test('take.json holds the plan key, the context and one entry per step, and surv
   assert.equal(result.startedAt, new Date(0).toISOString());
   assert.deepEqual({ viewport: result.viewport, scale: result.scale, fps: result.fps, mode: result.mode, signedIn: result.signedIn, again: result.again }, { viewport: VIEWPORT, scale: 3, fps: 30, mode: 'stepped', signedIn: false, again: [] });
   const typed = result.steps.find((s) => s.id === 't');
-  assert.deepEqual(Object.keys(typed).sort(), ['actFrame', 'box', 'boxMoved', 'covered', 'do', 'effect', 'id', 'pointer', 'settle', 'settleFrame', 'settledIndex', 'startFrame', 'textPx']);
+  assert.deepEqual(Object.keys(typed).sort(), ['actFrame', 'box', 'boxMoved', 'do', 'effect', 'id', 'pointer', 'settle', 'settleFrame', 'settledIndex', 'startFrame', 'textPx']);
   assert.equal(typed.do, 'type');
   assert.equal(typed.effect, 'change');
-  assert.equal(typed.covered, 0, 'signed out with no mask: nothing covered');
   assert.equal(result.steps.find((s) => s.id === 'g').box, null);
   assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
 });
@@ -368,11 +367,11 @@ function countingBrowser(counter) {
   };
 }
 
-/** One goto row of `address`, taken with `mask`: the screenshot calls, and the step. */
-async function loopTake(mask, address = '/loop/') {
+/** One goto row of `address`: the screenshot calls, and the step. */
+async function loopTake(address = '/loop/') {
   sites.reset();
   const steps = [goto('g', address)];
-  const spec = specOf(steps, { source: { url: `${sites.origin}${address}` }, pages: [], mask });
+  const spec = specOf(steps, { source: { url: `${sites.origin}${address}` }, pages: [] });
   const scouted = await runScout({ browser, spec });
   assert.equal(scouted.ok, true, scouted.reason);
   const plan = planOf(steps, { spec, scouted: scouted.scout });
@@ -381,99 +380,45 @@ async function loopTake(mask, address = '/loop/') {
   return { counter, step: result.steps[0] };
 }
 
-test('an unmasked take shoots once per settle frame: settle compares the take frame', T, async () => {
-  const { counter, step } = await loopTake([]);
+test('a take shoots once per settle frame: settle compares the take frame', T, async () => {
+  const { counter, step } = await loopTake();
   const glide = step.actFrame - step.startFrame;
   assert.equal(counter.calls, step.settle.frames + glide);
 });
 
-test('a masked take keeps its own compare shot', T, async () => {
-  const { counter, step } = await loopTake([{ css: 'h1' }]);
-  const glide = step.actFrame - step.startFrame;
-  assert.equal(counter.calls, 2 * step.settle.frames + glide);
-});
-
-test('a masked take of a canvas loop still goes quiet: the cover drawn for each frame is not a page change', T, async () => {
-  const { step } = await loopTake([{ css: 'h1' }], '/canvas/');
-  assert.equal(step.settle.reason, 'quiet');
-  assert.ok(step.settle.frames <= 40, `frames ${step.settle.frames}`);
-});
-
 test('a goto row to a page that opens a stream on load settles: the load requests are not the step\'s own', T, async () => {
-  const { step } = await loopTake([], '/slow/stream.html');
+  const { step } = await loopTake('/slow/stream.html');
   assert.equal(step.settle.capped, false, step.settle.reason);
 });
 
 // ---- signed in ----
 
-const NAMES = [{ css: 'dd:nth-child(2)' }, { css: 'td:first-child' }, { css: 'a[href="/login/summary"]' }]; // a name is not a pattern: the plan masks it
-
-/** Runs in a page: the boxes (CSS px) of every text range and field value holding `needle`. */
-function boxesWithText(needle) {
-  const out = [];
-  const walker = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const at = node.data.indexOf(needle);
-    if (at < 0 || ['SCRIPT', 'STYLE', 'TITLE'].includes(node.parentElement?.tagName)) continue;
-    const range = document.createRange();
-    range.setStart(node, at);
-    range.setEnd(node, at + needle.length);
-    for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) out.push([r.left, r.top, r.width, r.height]);
-  }
-  for (const field of document.querySelectorAll('input, textarea')) {
-    const r = field.getBoundingClientRect();
-    if (String(field.value).includes(needle) && r.width > 0) out.push([r.left, r.top, r.width, r.height]);
-  }
-  return out;
-}
-
-/** The boxes of every private seed on /login/home at the take's viewport, once the late value is there (a plain page, real time). */
-async function seedBoxes() {
-  const context = await browser.newContext({ viewport: TALL_VIEWPORT, storageState: SIGNED_IN });
-  try {
-    const page = await context.newPage();
-    await page.goto(`${sites.origin}/login/home`);
-    await page.locator('#late').waitFor();
-    const boxes = [];
-    for (const seed of PRIVATE_SEEDS) boxes.push(...(await page.evaluate(boxesWithText, seed)).map((box) => ({ seed, box })));
-    return boxes;
-  } finally {
-    await context.close();
-  }
-}
-
-const SIGNED_STEPS = [goto('g', '/login/home'), { id: 'h', do: 'show', target: by('heading', 'Account') }, { id: 'b', do: 'hover', target: by('button', 'Switch to <email>') }];
+const SIGNED_STEPS = [goto('g', '/login/home'), { id: 'h', do: 'show', target: by('heading', 'Account') }, { id: 'b', do: 'hover', target: by('button', `Switch to ${PRIVATE_SEEDS[0]}`) }];
 
 async function signedPlan() {
   sites.reset();
   await fetch(`${sites.origin}/login/signin`, { method: 'POST', redirect: 'manual' });
-  const spec = specOf(SIGNED_STEPS, { source: { url: `${sites.origin}/login/home` }, pages: [], session: 'fixture', mask: NAMES, viewport: TALL_VIEWPORT });
+  const spec = specOf(SIGNED_STEPS, { source: { url: `${sites.origin}/login/home` }, pages: [], session: 'fixture', viewport: TALL_VIEWPORT });
   const result = await runScout({ browser, spec, state: SIGNED_IN });
   assert.equal(result.ok, true, result.reason);
   return planOf(SIGNED_STEPS, { spec, scouted: result.scout });
 }
 
-test('signed in: no private value is in take.json, and on the settled frame of every step the box of each one is flat', T, async () => {
+test('signed in: the take runs as signed out, take.json says signedIn, and no cookie value is in it', T, async () => {
   const plan = await signedPlan();
-  const { take: result, dir } = await take(SIGNED_STEPS, { plan, state: SIGNED_IN });
+  const { take: result } = await take(SIGNED_STEPS, { plan, state: SIGNED_IN });
   assert.equal(result.stopped, null);
   assert.equal(result.signedIn, true);
-  const everything = JSON.stringify(result);
-  for (const seed of [...PRIVATE_SEEDS, 'fixture-session']) assert.ok(!everything.includes(seed), `leaked: ${seed}`);
-  const seeds = await seedBoxes();
-  assert.ok(seeds.length >= PRIVATE_SEEDS.length, `control: ${seeds.length} seed boxes on screen`);
-  for (const step of result.steps) {
-    assert.ok(step.covered >= PRIVATE_SEEDS.length, `${step.id} covered ${step.covered}`);
-    const jpeg = fs.readFileSync(framePath(dir, result.frames[step.settledIndex]));
-    const boxes = seeds.map(({ box: [x, y, w, h] }) => [x + INSET, y + INSET, w - 2 * INSET, h - 2 * INSET]);
-    const measured = await spreads(blank, jpeg, 'image/jpeg', boxes, SCALE);
-    measured.forEach((spread, i) => assert.ok(spread !== null && spread <= FLAT_SPREAD, `step ${step.id}: seed ${seeds[i].seed} at ${seeds[i].box.map(Math.round)} is flat (spread ${spread})`));
-  }
+  assert.ok(!JSON.stringify(result).includes('fixture-session'), 'the session cookie value is never written');
 });
 
-test('signed in: a stop that comes from an error carries the error name only', T, async () => {
+test('signed in: a stop that comes from an error carries the first line of the browser\'s text, as signed out', T, async () => {
   const plan = await signedPlan();
   const select = (rows) => rows.map((row) => (row.id === 'b' ? { ...row, do: 'select', value: 'x' } : row)); // selecting in a button: the browser's error text is not ours
   const { take: result } = await take(SIGNED_STEPS, { plan, state: SIGNED_IN, mutate: select });
-  assert.deepEqual(result.stopped, { row: 'b', reason: 'stopped: Error' });
+  assert.equal(result.stopped.row, 'b');
+  const { reason } = result.stopped;
+  assert.ok(reason.length > 0 && reason.length <= 200 && !reason.includes('\n'), reason);
+  assert.doesNotMatch(reason, /^stopped/, 'not the old name-only text, "stopped: Error"');
+  assert.match(reason, /select/i, 'the browser\'s own line, which names what failed');
 });

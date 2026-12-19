@@ -15,6 +15,9 @@ const HALF = 2;
 const HAS_NUMBER = /\d/;
 const isBox = (box) => box.every(Number.isFinite);
 
+/** How far boxes `a` and `b` ([x, y, w, h]) overlap: the smaller of the overlap across and the overlap down (negative apart). */
+export const overlapBy = (a, b) => Math.min(Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]), Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+
 const multiply = (p, q) => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
   p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
 

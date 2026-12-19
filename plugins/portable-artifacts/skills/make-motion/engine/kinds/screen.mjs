@@ -18,6 +18,7 @@ import { FRAMES } from './screen-frame.mjs';
 import { frameFor, isTwoPanel, twoPanelLayout, singleLayout, zoomReach, isTallHero, tallHeroLayout } from './screen-layout.mjs';
 import { unmarked } from './shared.mjs';
 import { unitOf } from '../units.mjs';
+import { STILL_SUPERS_SCHEMA, stillMinSeconds, stillSuperNodes, stillSuperProblems, superField } from './supers-stills.mjs';
 
 const KIND = 'screen';
 const TITLE_MAX = 40;
@@ -71,8 +72,8 @@ function zoomResolution(shot, { canvas, look, viralInsets }, picture) {
 }
 const supportsKindData = (look) => look.kinds?.[KIND] !== undefined;
 
-function screenProblems(shot, { look, at } = {}) {
-  return [...kindSupportProblems(KIND, look), ...regionProblems(shot), ...zoomProblems(shot), ...closeUpProblems(shot, look, at)];
+function screenProblems(shot, { look, at, recording } = {}) {
+  return [...kindSupportProblems(KIND, look), ...regionProblems(shot), ...zoomProblems(shot), ...closeUpProblems(shot, look, at), ...stillSuperProblems(shot, { look, kind: KIND, recording })];
 }
 
 // Creative advice: nothing to go to (a still), a wide screen on a tall frame with nothing to enlarge, chrome text the
@@ -105,7 +106,8 @@ function expandScreen(shot, ctx) {
   const laid = layout(shot, { ...ctx, data }, { picture, zoom });
   const devices = onDevices(shot, ctx, { boxes: laid.boxes, defaultTarget: 'screen', skip: cuts ? isRegionEvent : () => false });
   return {
-    nodes: placeDevices([fieldNode(shot, ctx), ...laid.nodes], devices),
+    // the supers are pinned over everything the screen draws
+    nodes: [...placeDevices([fieldNode(shot, ctx), ...laid.nodes], devices), ...stillSuperNodes(shot, ctx, { kind: KIND })],
     camera: [...defaultCamera(look, timing, unit), ...laid.camera, ...deviceCamera(devices)],
     boxes: laid.boxes,
     hero: `${shot.id}.screen`,
@@ -117,11 +119,11 @@ function screenField(shot, id) {
   if (id === `${shot.id}.title` || id === `${shot.id}.headline`) return 'title';
   if (id === `${shot.id}.url`) return 'url';
   if (id === `${shot.id}.screen.image` || id === `${shot.id}.panel.image` || id.startsWith(`${shot.id}.close`)) return 'src';
-  return undefined;
+  return superField(shot, id);
 }
 
 registries.kinds.add(KIND, {
-  summary: 'A screenshot upright in a device frame (browser, window, phone or none) with its title and url in the chrome; the camera goes to a named region (zoom, or the first region an on event marks): a push in desk, a cut to a close-up in pop, or on a tall frame the region enlarged under the screen.',
+  summary: 'A screenshot upright in a device frame (browser, window, phone or none) with its title and url in the chrome; the camera goes to a named region (zoom, or the first region an on event marks): a push in desk, a cut to a close-up in pop, or on a tall frame the region enlarged under the screen; supers lay short text over it (a lower line or a chip).',
   example: {
     id: 'report', show: KIND, src: 'assets/screenshot.png', say: 'This is the weekly report. The total sits at the bottom.',
     // a region the picture's own pixels carry at the full push (a narrower one is a resolution finding)
@@ -136,6 +138,7 @@ registries.kinds.add(KIND, {
       url: { type: 'string', minLength: 1, pattern: NOT_BLANK, maxLength: URL_MAX },
       regions: { type: 'object', maxProperties: REGIONS_MAX, propertyNames: { pattern: '^[a-z][a-z0-9-]*$' }, additionalProperties: { type: 'array', items: FRACTION, minItems: 4, maxItems: 4 } },
       zoom: { type: 'string', minLength: 1, pattern: NOT_BLANK },
+      supers: STILL_SUPERS_SCHEMA,
     },
   },
   srcFields: ['src'],
@@ -146,6 +149,7 @@ registries.kinds.add(KIND, {
   nodeField: screenField,
   validate: screenProblems,
   review: screenReview,
+  minSeconds: stillMinSeconds, // a screen lasts until its last super is gone
   expand: (shot, ctx) => expandScreen(unmarked(shot), ctx),
   // the zoom's arrival: a device event the looks name a sound for (sounds.device.zoom)
   eventDevices: Object.freeze(['zoom']),

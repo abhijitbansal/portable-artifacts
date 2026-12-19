@@ -9,13 +9,11 @@ test('signals.mjs re-exports the very functions of wall.mjs', () => {
   assert.equal(signals.wallReason, wall.wallReason);
 });
 
-test('wallKind drops what the page said: the quoted title, the host and the path', () => {
-  assert.equal(wall.wallKind('reads like a bot check or wall: "Maria Ostrowski Verify you are human"'), 'reads like a bot check or wall');
-  assert.equal(wall.wallKind('redirected to a sign-in or consent address (/login/83920114)'), 'redirected to a sign-in or consent address');
-  assert.equal(wall.wallKind('a challenge frame is on the page (hcaptcha.com)'), 'a challenge frame is on the page');
-  assert.equal(wall.wallKind('status 403'), 'status 403');
-  assert.equal(wall.wallKind('the page holds no text and no control'), 'the page holds no text and no control');
-  assert.equal(wall.wallKind(null), null);
+test('a wall reason keeps what the page said: the quoted title and the path', () => {
+  const named = wall.wallReason({ statuses: [200], title: 'Maria Ostrowski Verify you are human', headings: [], probe: { textLength: 5000, sample: '', controls: 9, consentCover: false } });
+  assert.equal(named, 'reads like a bot check or wall: "Maria Ostrowski Verify you are human"');
+  const redirected = wall.wallReason({ statuses: [200], title: 'Shop', headings: [], probe: { textLength: 5000, sample: '', controls: 9, consentCover: false }, requestedUrl: 'https://a.test/home', finalUrl: 'https://a.test/login/83920114' });
+  assert.equal(redirected, 'redirected to a sign-in or consent address (/login/83920114)');
 });
 
 test('isSignInPath is true for /login/, /sign-in, /sso/x and /auth?next=/, false for /plain/ and /login-help', () => {

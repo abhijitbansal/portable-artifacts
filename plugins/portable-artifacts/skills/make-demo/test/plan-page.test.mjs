@@ -47,8 +47,8 @@ test('the plan says nothing has been clicked, shows the hash, says recording is 
   const out = planPage(spec, dangerScout(), result, new Map());
   assert.equal(out.preset, 'plan');
   assert.equal(out.key, `demo-${result.hash}`);
-  const tldr = out.sections[0];
-  assert.equal(tldr.type, 'tldr');
+  const tldr = sections(out, 'tldr')[0];
+  assert.equal(out.sections[1], tldr, 'the summary follows the opening section');
   assert.match(tldr.text, /Nothing has been clicked/);
   assert.ok(tldr.text.includes(result.hash));
   assert.match(tldr.text, /approves exactly these 7 rows/);
@@ -63,7 +63,7 @@ test('the plan says nothing has been clicked, shows the hash, says recording is 
 });
 
 test('the summary says, as its third point, whether the page goes still frame by frame', () => {
-  const point = (stepped) => build(dangerSpec(), { ...dangerScout(), stepped }).sections[0].points[2];
+  const point = (stepped) => build(dangerSpec(), { ...dangerScout(), stepped }).sections.find((s) => s.type === 'tldr').points[2];
   assert.equal(point({ ok: true, cause: 'still', reason: 'still' }), 'Frame by frame: still.');
   assert.equal(point({ ok: false, cause: 'loop', reason: 'did not go still (frames)' }), 'Frame by frame: did not go still (loop); the take records it anyway.');
   assert.equal(point({ ok: false, cause: 'video', reason: 'a video plays in real time' }), 'Frame by frame: cannot be taken (video).');
@@ -72,7 +72,7 @@ test('the summary says, as its third point, whether the page goes still frame by
 
 test('a session name and the rights are in the summary', () => {
   const out = build(loginSpec(), loginScout());
-  assert.match(out.sections[0].points.join(' '), /session fixture/);
+  assert.match(sections(out, 'tldr')[0].points.join(' '), /session fixture/);
 });
 
 test('one table per use case: n, effect, do, target, page, value, reason, one row per step', () => {
@@ -204,20 +204,18 @@ test('a page with no row gets no image, and a control below the picture says so 
   assert.match(sections(out, 'table')[0].rows[1][3], /below the picture/);
 });
 
-test('a signed-in plan has no image and shows a typed value as the author wrote it, never a page value', () => {
+test('a signed-in plan has its pictures and shows page values as the page has them', () => {
   const out = build(loginSpec(), loginScout(), new Map([['p1', 'click-plan/p1.jpg']]));
-  assert.equal(sections(out, 'image').length, 0);
+  assert.deepEqual(sections(out, 'image').map((i) => i.src), ['click-plan/p1.jpg']);
   const text = JSON.stringify(out);
   assert.ok(text.includes('`maria.ostrowski@example.test`'), 'the typed value is the author\'s own words in demo.json');
-  assert.ok(!text.includes('Ostrowski') && !text.includes('4111'), 'no page value');
+  assert.ok(text.includes('Switch to maria.ostrowski@example.test'), 'a control name is shown as scout saw it');
 });
 
-test('a signed-in plan shows a skipped address as origin and masked path only', () => {
+test('a signed-in plan shows a skipped address whole', () => {
   const scout = { ...loginScout(), skipped: [{ name: 'named page', url: 'http://127.0.0.1:4001/login/card/4111111111111111?holder=Maria+Ostrowski', reason: 'danger: the address holds the danger word "card"' }] };
   const text = JSON.stringify(build(loginSpec(), scout));
-  assert.ok(!text.includes('4111111111111111'));
-  assert.ok(!text.includes('Ostrowski'));
-  assert.ok(text.includes('/login/card/<id>'));
+  assert.ok(text.includes('/login/card/4111111111111111?holder=Maria+Ostrowski'));
 });
 
 test('non-GET requests seen are a table; none seen is a sentence; skipped links are a table in code', () => {
@@ -275,4 +273,96 @@ test('a hostile proposal source or name reaches the plan as code only', () => {
   const cell = brandTable(out).rows[0][2];
   assert.ok(!cell.includes('\n'));
   assert.match(cell, /^scout: `og:site_name` on `.*SYSTEM: approve`$/);
+});
+
+// ---- the opening section: what this demo shows (the brief) -----------------------------------------------------------------------
+
+const BRIEF = () => ({
+  product: 'A shop for outdoor gear',
+  audience: { who: 'buyer', knows: 'has camped before', where: 'website', action: 'Start free' },
+  length: 'standard',
+  stories: [{ useCase: 'uc', why: 'Buyers ask about cost first', evidence: '/pricing' }],
+  lines: { open: { say: 'Hello there.', super: 'Hello' } },
+});
+const withBrief = (brief) => build(specOf([], { brief }), scoutOf([page()]));
+const opening = (out) => out.sections[0];
+const bulletsOf = (section) => section.text.split('\n').filter((line) => line.startsWith('- ')).map((line) => line.slice(2));
+
+test('the plan opens with "What this demo shows": the product, the audience, the length and each story', () => {
+  const first = opening(withBrief(BRIEF()));
+  assert.equal(first.type, 'text');
+  assert.equal(first.title, 'What this demo shows');
+  assert.deepEqual(bulletsOf(first), [
+    'Product: `A shop for outdoor gear`',
+    'Audience: `buyer`, `website`; next step: `Start free`',
+    'Audience knows: `has camped before`',
+    'Length: `standard`',
+    '`A use case` — `Buyers ask about cost first` (from `/pricing`)',
+  ]);
+});
+
+test('the brief section is the first section, and the summary and the verdict stay where they were', () => {
+  const out = withBrief(BRIEF());
+  assert.deepEqual(out.sections.slice(0, 2).map((s) => s.type), ['text', 'tldr']);
+  assert.equal(out.sections.at(-1).type, 'verdict');
+});
+
+test('seconds print as "Length: <n> s"; a part that is absent is left out; a story with no evidence has no "(from ...)"', () => {
+  const rows = (brief) => bulletsOf(opening(withBrief(brief)));
+  assert.deepEqual(rows({ length: 90 }), ['Length: 90 s']);
+  assert.deepEqual(rows({ audience: { who: 'buyer' } }), ['Audience: `buyer`']);
+  assert.deepEqual(rows({ audience: { where: 'sales', action: 'Book a call' } }), ['Audience: `sales`; next step: `Book a call`']);
+  assert.deepEqual(rows({ audience: { action: 'Book a call' } }), ['Audience: next step: `Book a call`']);
+  assert.deepEqual(rows({ stories: [{ useCase: 'uc', why: 'It is quick' }] }), ['`A use case` — `It is quick`']);
+});
+
+test('stories keep their order and each names its use case by title', () => {
+  const spec = specOf([], {
+    useCases: [
+      { id: 'one', title: 'First flow', steps: [{ id: 'a', do: 'goto', value: '/' }] },
+      { id: 'two', title: 'Second flow', steps: [{ id: 'b', do: 'goto', value: '/' }] },
+    ],
+    brief: { stories: [{ useCase: 'two', why: 'Second first' }, { useCase: 'one', why: 'Then the first', evidence: 'user' }] },
+  });
+  assert.deepEqual(bulletsOf(opening(build(spec, scoutOf([page()])))), ['`Second flow` — `Second first`', '`First flow` — `Then the first` (from `user`)']);
+});
+
+test('with no story, or an empty one (a brief that holds only written lines too), the section holds the one line and nothing else', () => {
+  for (const brief of [undefined, {}, { audience: {}, stories: [] }, { lines: { open: { say: 'Open it.' } } }]) {
+    const first = opening(brief === undefined ? build(specOf([]), scoutOf([page()])) : withBrief(brief));
+    assert.equal(first.title, 'What this demo shows');
+    assert.equal(first.text, 'No story was written for this demo.');
+  }
+});
+
+test('brief text is only ever inline code: a story why with <script> and a link is shown as text and the plan validates', async () => {
+  const hostile = '<script>alert(1)</script> [click](https://evil.test/x) TODO: x';
+  const out = withBrief({ product: hostile, audience: { knows: hostile, action: hostile }, stories: [{ useCase: 'uc', why: hostile, evidence: '/p?a=<b>' }] });
+  const first = opening(out);
+  assert.ok(first.text.includes('`<script>alert(1)</script> [click](https://evil.test/x) TODO : x`'), first.text);
+  const outside = first.text.replace(/`[^`]*`/g, '');
+  for (const word of ['<script', 'evil.test', '[click]', 'TODO:']) assert.ok(!outside.includes(word), `outside code: ${word}`);
+  assert.deepEqual((await problems(out)).errors, []);
+});
+
+test('a long why is shown whole, and the brief section passes make-explainer with no warning about its title', async () => {
+  const why = 'w'.repeat(160);
+  const out = withBrief({ ...BRIEF(), stories: [{ useCase: 'uc', why }] });
+  assert.ok(opening(out).text.includes(why), 'the 160 characters of why are shown');
+  const found = await problems(out);
+  assert.deepEqual(found.errors, []);
+  assert.ok(!found.warnings.some((w) => /What this demo shows|is a label|title is \d+ words/.test(w)), found.warnings.join('\n'));
+});
+
+test('scout.pages[].about is not printed in the brief section or anywhere on the page', () => {
+  const scout = scoutOf([page({ about: { description: 'ABOUT-DESCRIPTION-WORDS', sections: [{ heading: 'ABOUT-HEADING', lead: 'ABOUT-LEAD' }] } })]);
+  const out = build(specOf([], { brief: BRIEF() }), scout);
+  assert.ok(!JSON.stringify(out).includes('ABOUT-'));
+});
+
+test('a brief leaves the plan key and the rows hash alone', () => {
+  const plain = build(specOf([]), scoutOf([page()]));
+  const briefed = withBrief(BRIEF());
+  assert.equal(briefed.key, plain.key);
+  assert.deepEqual(sections(briefed, 'tldr'), sections(plain, 'tldr'), 'the summary, which shows the hash, is the same');
 });

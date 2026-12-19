@@ -1,5 +1,5 @@
-// --preview and the signed-in rule: a film that plays a signed-in take says so before the preview URL, in the same words as a
-// render's report (report.mjs signedInNotices). In process, no browser: the preview server runs on loopback and is stopped
+// --preview and a signed-in take: a film that plays a signed-in take is previewed like any other, with no notice before the
+// preview URL and none in the stages' data. In process, no browser: the preview server runs on loopback and is stopped
 // through its signal.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,6 @@ import { previewStages } from '../../scripts/v2/run.mjs';
 import { runPreview } from '../../scripts/v2/viewer-run.mjs';
 import { makeFilmDir, writeSyntheticTake } from './helpers/synthetic-take.mjs';
 
-const NOTICE = 'shot "w" plays a signed-in take: its frames, sheets and film are the user\'s to look at; do not open them.';
 const dirs = [];
 after(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
@@ -37,28 +36,26 @@ async function sayOf(options) {
   return said;
 }
 
-test('previewStages carries the signed-in notice of a film that plays a signed-in take, and none for a signed-out one', async () => {
+test('previewStages carries no notice for a film that plays a signed-in take, nor for a signed-out one', async () => {
   const signed = await previewStages(previewOf(true), { work: makeFilmDir('preview-work-') });
-  assert.deepEqual(signed.notices, [NOTICE]);
+  assert.ok(signed.loaded, JSON.stringify(signed.findings));
+  assert.deepEqual(signed.notices ?? [], []);
   const open = await previewStages(previewOf(false), { work: makeFilmDir('preview-work-') });
-  assert.deepEqual(open.notices, []);
+  assert.deepEqual(open.notices ?? [], []);
 });
 
-test('--preview prints the notice line before the URL line; a signed-out take prints only the URL', async () => {
-  const said = await sayOf(previewOf(true));
-  assert.equal(said.length, 2, said.join(' | '));
-  assert.equal(said[0], `notice: ${NOTICE}`);
-  assert.match(said[1], /^preview: http:\/\/127\.0\.0\.1:\d+\/preview$/);
-  const plain = await sayOf(previewOf(false));
-  assert.equal(plain.length, 1, plain.join(' | '));
+test('--preview prints only the URL line for a signed-in take, as for a signed-out one', async () => {
+  for (const signedIn of [true, false]) {
+    const said = await sayOf(previewOf(signedIn));
+    assert.equal(said.length, 1, said.join(' | '));
+    assert.match(said[0], /^preview: http:\/\/127\.0\.0\.1:\d+\/preview$/);
+  }
 });
 
-test('--preview --json carries the notices in the one object it prints', async () => {
+test('--preview --json prints no notices key for a signed-in take', async () => {
   const said = await sayOf(previewOf(true, ['--json']));
   assert.equal(said.length, 1, said.join(' | '));
   const printed = JSON.parse(said[0]);
-  assert.deepEqual(printed.notices, [NOTICE]);
+  assert.equal('notices' in printed, false);
   assert.match(printed.preview.url, /^http:\/\/127\.0\.0\.1:\d+\/preview$/);
-  const plain = JSON.parse((await sayOf(previewOf(false, ['--json'])))[0]);
-  assert.equal('notices' in plain, false);
 });

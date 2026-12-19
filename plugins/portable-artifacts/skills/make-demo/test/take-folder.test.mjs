@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { takeDir, TakeFolderRefused } from '../scripts/lib/take-folder.mjs';
+import { takeDir, refuseTracked, TakeFolderRefused } from '../scripts/lib/take-folder.mjs';
 
 const made = [];
 function tempDir() {
@@ -54,6 +54,26 @@ test('in a git work tree a take folder that git would track is refused, and noth
   const demo = repo();
   assert.throws(() => takeDir(demo, options()), (error) => error instanceof TakeFolderRefused && /git/.test(error.message) && /ignore/.test(error.message));
   assert.deepEqual(fs.readdirSync(demo).filter((name) => name.startsWith('take-')), []);
+});
+
+test('refuseTracked: in a git work tree it refuses when git would track any file scout or build writes; a demo folder ignored whole and a plain folder pass', () => {
+  assert.throws(() => refuseTracked(repo()), (error) => error instanceof TakeFolderRefused && /git would track what the demo folder holds/.test(error.message) && /keep the whole demo folder out of git/.test(error.message) && /\.gitignore/.test(error.message));
+  assert.doesNotThrow(() => refuseTracked(repo('*\n')));
+  assert.doesNotThrow(() => refuseTracked(tempDir()));
+  assert.throws(() => refuseTracked(repo('*.json\n')), TakeFolderRefused, 'a pattern that ignores only the json files is not enough');
+  assert.throws(() => refuseTracked(repo('scout/\nclick-plan/\n')), TakeFolderRefused, 'click-plan.json and click-plan.html stay trackable');
+});
+
+test('refuseTracked passes only when the whole demo folder is ignored: the named files ignored one by one, shots/ and a made-up file name are not enough', () => {
+  const named = 'scout/\nclick-plan/\nclick-plan.json\nclick-plan.html\n';
+  assert.throws(() => refuseTracked(repo(named)), TakeFolderRefused, 'the files scout and build write are ignored, shots/ and the take folders are not');
+  const root = repo('demo/\n');
+  const demo = path.join(root, 'demo');
+  fs.mkdirSync(demo);
+  assert.doesNotThrow(() => refuseTracked(demo), 'the demo folder is ignored whole');
+  const other = repo('demo/shots/\ndemo/scout/\n');
+  fs.mkdirSync(path.join(other, 'demo'));
+  assert.throws(() => refuseTracked(path.join(other, 'demo')), TakeFolderRefused, 'two sub-folders of the demo folder ignored');
 });
 
 test('an ignored take folder is take-1, then take-2', () => {

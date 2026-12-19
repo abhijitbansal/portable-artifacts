@@ -8,7 +8,7 @@ const ORIGIN = 'http://127.0.0.1:4100';
 const OTHER = 'http://127.0.0.1:4200';
 const bytes = (text) => Buffer.byteLength(text);
 
-const step = (id, extra = {}) => ({ id, do: 'click', effect: 'change', startFrame: 0, actFrame: 1, settleFrame: 2, pointer: { x: 1, y: 1 }, box: null, boxMoved: false, covered: 0, settle: { capped: false }, settledIndex: 1, ...extra });
+const step = (id, extra = {}) => ({ id, do: 'click', effect: 'change', startFrame: 0, actFrame: 1, settleFrame: 2, pointer: { x: 1, y: 1 }, box: null, boxMoved: false, settle: { capped: false }, settledIndex: 1, ...extra });
 
 const takeOf = (over = {}) => ({
   version: 1,
@@ -88,7 +88,7 @@ test('a skipped reason and ids are written out through agentText, in the report 
   assert.ok(skippedJson([{ useCase: 'a', row: 'r', reason: 'x'.repeat(1000) }])[0].reason.length < 260, 'a long reason is cut');
 });
 
-test('non-GET requests are listed as method, origin, masked path and count, never a body; so are refused moves, dialogs, popups, errors', () => {
+test('non-GET requests are listed as method, origin, path and count, never a body; so are refused moves, dialogs, popups, errors', () => {
   const seen = seenWith({
     requests: [{ method: 'POST', origin: ORIGIN, path: '/take/save', count: 1 }, { method: 'POST', origin: OTHER, path: '/foreign/', count: 3 }],
     refused: [{ method: 'GET', origin: OTHER, path: '/away' }, { method: 'POST', origin: ORIGIN, path: '/p', popup: true }],
@@ -136,26 +136,25 @@ test('a long download name is cut by agentText', () => {
   assert.match(text, /more characters\]/);
 });
 
-test('boxes covered, controls that moved and rows run again are counted and named', () => {
-  const steps = [step('g', { covered: 0 }), step('t', { covered: 3 }), step('f', { covered: 5, boxMoved: true }), step('h', { covered: 5, boxMoved: true })];
+test('controls that moved and rows run again are counted and named, and nothing is said of covers', () => {
+  const steps = [step('g'), step('t'), step('f', { boxMoved: true }), step('h', { boxMoved: true })];
   const text = takeReport(takeOf({ steps, again: ['t', 'f'] }), { dir: DIR, total: 4 });
-  assert.match(text, /boxes covered: 13 over 3 steps \(most on one step: 5\)/);
+  assert.doesNotMatch(text, /boxes covered/);
   assert.match(text, /boxes that moved: 2 steps \(f, h\)/);
   assert.match(text, /rows run again: t, f/);
 });
 
-test('a take with no row run again and no cover says none', () => {
+test('a take with no row run again and no moved box says none, and prints no covered line', () => {
   const text = takeReport(takeOf(), { dir: DIR, total: 3 });
-  assert.match(text, /boxes covered: none/);
+  assert.doesNotMatch(text, /boxes covered/);
   assert.match(text, /boxes that moved: none/);
   assert.match(text, /rows run again: none/);
 });
 
-test('signed in: the report says the frames and the contact sheet are for the user, and that the model must not open them', () => {
+test('signed in or out, the report is the same: no notice about opening the frames', () => {
   const text = takeReport(takeOf({ signedIn: true }), { dir: DIR, total: 3 });
-  assert.match(text, /signed in: .*do not open/i);
-  const out = takeReport(takeOf(), { dir: DIR, total: 3 });
-  assert.ok(!/do not open/i.test(out));
+  assert.ok(!/do not open|signed in/i.test(text));
+  assert.equal(text, takeReport(takeOf(), { dir: DIR, total: 3 }));
 });
 
 test('a take of 3,000 requests prints at most 6,144 bytes and says how many lines it left out', () => {

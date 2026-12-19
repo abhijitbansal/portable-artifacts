@@ -17,6 +17,9 @@ function tracking(sizeUnits, role = 'display') {
   throw new Error(`tracking role must be one of ${ROLES.join(', ')}, got ${JSON.stringify(role)}`);
 }
 
+// supers on screen and media (kinds/supers.mjs): the display face on a solid ink plate, in the paper's colour; the look's scale steps
+const SUPERS = Object.freeze({ type: 'display', steps: Object.freeze({ lower: 2, chip: 1, beside: 1 }), weight: 600, ink: 'paper', paper: 'ink', scrim: 1, radius: 10, pad: 16, leader: 'accent', chipCorner: 'top-left' });
+
 export const desk = {
   name: 'desk',
   summary: 'Editorial paper collage: warm paper, a display serif, a highlighter and hand marks that step at 12 fps. The look of mode pro.',
@@ -154,7 +157,7 @@ export const desk = {
     // contact shadow; window dots and the address pill in `dots` and `pill`, chrome text in `text` and `urlText`; on a
     // wide frame the framed screen is at most `wideShare` of the room's width; a tall frame's panel `gap` under it; a
     // push masks the rest with the paper at `pushDim` (1: the region alone at rest, no part-cut UI at the frame edge)
-    screen: { fill: '#ffffff', line: 'ink', lineWidth: 2, dots: 'rule', pill: 'paper', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56, pushDim: 1 },
+    screen: { fill: '#ffffff', line: 'ink', lineWidth: 2, dots: 'rule', pill: 'paper', text: 'ink', urlText: 'ink2', wideShare: 0.78, gap: 56, pushDim: 1, supers: SUPERS },
     // walk (engine/kinds/walk.mjs, parked until its look gate): screen's frame keys, the framed picture's `wideShare`, and
     // the lift's scale and hold seconds (starting values). Gate round 1: `pushPad` and `context` frame a step stop, the lift
     // rises `rise` of the canvas height on its own ink `layers` (desk's card device has none) over an ink scrim, and the
@@ -205,7 +208,7 @@ export const desk = {
     // speaker tag); notifications as white cards, the app's disc in `discs` (by app) with its
     // initial in `discText`; typing dots in `dots`; the contact shadow under each slip
     feed: { face: 'display', titleFace: 'label', steps: [2, 3, 4], maxLines: 4, pad: 24, gap: 20, share: 0.82, radius: 6, bold: 700, me: { fill: 'accent', text: 'ink' }, them: { fill: '#ffffff', text: 'ink' }, card: { fill: '#ffffff', text: 'ink' }, discs: ['accent2', 'ink', 'ink2'], discText: 'paper', dots: 'ink2', title: 'ink2', lineWidth: 0, shadow: true },
-    media: { treatment: 'duotone', push: 1.05, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 40, toWide: 6, toTall: 12, besideFrom: 8, gap: 48 },
+    media: { treatment: 'duotone', push: 1.05, captionSteps: [4, 3, 2], captionLines: 2, heroSteps: [5, 4, 3, 2], maxLines: 3, cardPad: 40, toWide: 6, toTall: 12, besideFrom: 8, gap: 48, supers: SUPERS },
   },
   // The cue each event makes (scripts/v2/sound/cues.mjs), or null for none: every registered cut and device is named.
   sounds: {

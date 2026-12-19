@@ -20,7 +20,6 @@ export function readFacts(el) {
     hrefAttr: isLink ? el.getAttribute('href') : null,
     href: isLink ? resolve(el.getAttribute('href')) : null,
     newTab: tag === 'a' && target !== '' && target !== '_self', // any named target opens or reuses another window
-    holdsField: holdsField(),
     download: has('download'),
     expandable: has('aria-expanded') || (has('aria-haspopup') && el.getAttribute('aria-haspopup') !== 'false'),
     submits,
@@ -29,17 +28,6 @@ export function readFacts(el) {
     scripted: has('onclick') || has('data-method') || has('data-turbo-method') || has('ping') || el.getAttributeNames().some((n) => /^(data-)?hx-(post|put|patch|delete)$/i.test(n)),
     css: cssPath(el),
   };
-
-  // True when the element, its <label> or an aria-labelledby or aria-describedby target holds a field other than itself: the accessible
-  // name then carries what the field holds. Only the shape is looked at, never a value.
-  function holdsField() {
-    const fields = 'input, select, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
-    const inside = (node) => node !== null && ((node !== el && node.matches(fields)) || [...node.querySelectorAll(fields)].some((f) => f !== el));
-    const ids = ['aria-labelledby', 'aria-describedby'].flatMap((name) => String(el.getAttribute(name) ?? '').split(/\s+/)).filter(Boolean);
-    const root = el.getRootNode();
-    const targets = ids.map((id) => root.getElementById?.(id) ?? null);
-    return [el, ...(el.labels ?? []), ...targets].some(inside);
-  }
 
   // An nth-of-type path from html, no ids and no classes: one element, one path. A path through an open shadow root joins with a
   // space, which Playwright's css engine pierces.

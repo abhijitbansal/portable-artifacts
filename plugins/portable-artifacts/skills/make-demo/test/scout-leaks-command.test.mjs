@@ -1,5 +1,5 @@
-// scripts/scout.mjs as a command, for what must not reach the agent: a field value that rides in a control's name (signed in), and a
-// wall reason that quotes the page. The command starts its own browser, so this file signs in once in its own, closes it, waits until
+// scripts/scout.mjs as a command: a signed-in scout keeps a control's name as the page gives it, and a wall reason that quotes the page
+// is escaped. The command starts its own browser, so this file signs in once in its own, closes it, waits until
 // none is left, and then runs commands (the same shape as scout-command.test.mjs).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -77,17 +77,16 @@ function demo(name, start, extra = {}, pages = []) {
   return file;
 }
 
-test('signed in: a value that sits in a label, a labelledby target, a select, a textarea, a range or an option is in no output, and a plain label keeps its name', { timeout: 180000 }, async () => {
+test('signed in: names are the page\'s own, as signed out: none is replaced by a length', { timeout: 180000 }, async () => {
   sites.reset();
   const file = demo('values', '/login/values', { session: 'fixture' });
   const r = await run([file]);
   assert.equal(r.code, 0, r.stderr);
   const json = fs.readFileSync(path.join(path.dirname(file), 'scout', 'scout.json'), 'utf8');
-  const everything = [r.stdout, r.stderr, json].join('\n');
   assert.match(r.stdout, /Agree to terms/, 'control: the page was read and a plain label keeps its name');
   const names = JSON.parse(json).pages[0].controls.map((c) => c.name);
-  assert.equal(names.filter((n) => /^<text \d+>$/.test(n)).length, 7, `seven names carried a value (label, labelledby, select, textarea, range, two options): ${JSON.stringify(names)}`);
-  assert.deepEqual(everything.match(/SECRET-[A-Z]+-[A-Z]/g) ?? [], [], 'a seed reached an output');
+  assert.deepEqual(names.filter((n) => /^<text \d+>$/.test(n)), [], `no name is only a length: ${JSON.stringify(names)}`);
+  assert.ok(names.some((n) => n.includes('SECRET-')), `a name that carries a field value is kept as the page gives it: ${JSON.stringify(names)}`);
 });
 
 test('a wall reason that quotes the page is escaped on stderr and in the JSON line, signed out', { timeout: 180000 }, async () => {

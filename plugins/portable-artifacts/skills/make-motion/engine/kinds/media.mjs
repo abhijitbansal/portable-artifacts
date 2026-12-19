@@ -12,6 +12,7 @@ import { defaultCamera } from './camera.mjs';
 import { bleedLayout, cutoutLayout, isBleed } from './media-layout.mjs';
 import { unmarked } from './shared.mjs';
 import { CLIP_EXTENSIONS, isClipSrc } from './media-clip.mjs';
+import { STILL_SUPERS_SCHEMA, stillMinSeconds, stillSuperNodes, stillSuperProblems, superField } from './supers-stills.mjs';
 
 const KIND = 'media';
 const CAPTION_MAX = 60;
@@ -43,8 +44,20 @@ function treatmentProblems(shot, look) {
   return has.includes(shot.treatment) ? [] : [{ path: 'treatment', message: `the ${look.name} look has no "${shot.treatment}"; it has: ${has.join(', ')}` }];
 }
 
-function mediaProblems(shot, { look } = {}) {
-  return [...kindSupportProblems(KIND, look), ...srcProblems(shot), ...focusProblems(shot), ...(isClipSrc(shot.src) ? [] : treatmentProblems(shot, look)), ...clipProblems(shot)];
+// A clip's seconds when the shot gives them (its out less its in): what its supers must end inside. Without an `out` the clip's own
+// length is read where it is decoded (expandMedia).
+const clipSeconds = (shot) => (isClipSrc(shot.src) && shot.out !== undefined ? shot.out - (shot.in ?? 0) : undefined);
+
+function mediaProblems(shot, { look, recording } = {}) {
+  return [...kindSupportProblems(KIND, look), ...srcProblems(shot), ...focusProblems(shot), ...(isClipSrc(shot.src) ? [] : treatmentProblems(shot, look)), ...clipProblems(shot), ...stillSuperProblems(shot, { look, kind: KIND, recording, clipSeconds: clipSeconds(shot) })];
+}
+
+// The second a clip shot's picture ends at, for its supers: the shot's own end, or the clip's last decoded frame, whichever is sooner.
+function clipLimit(shot, ctx) {
+  const video = (shot.supers ?? []).length === 0 ? undefined : ctx.asset(shot.src).clip;
+  if (!video) return undefined;
+  const decodedEnd = video.from + video.count / video.fps - (shot.in ?? 0);
+  return Math.min(ctx.timing.duration, decodedEnd, clipSeconds(shot) ?? Infinity);
 }
 
 function expandMedia(shot, ctx) {
@@ -53,8 +66,10 @@ function expandMedia(shot, ctx) {
   const data = kindData(look, KIND);
   const laid = isBleed(shot, { ...ctx, data }) ? bleedLayout(shot, { ...ctx, data }) : cutoutLayout(shot, { ...ctx, data });
   const devices = onDevices(shot, ctx, { boxes: laid.boxes, defaultTarget: 'picture' });
+  // a lower super stands above the caption card; the supers are pinned over the picture, the card and the credit
+  const supers = stillSuperNodes(shot, ctx, { kind: KIND, avoid: laid.boxes.caption ? [laid.boxes.caption] : [], limit: clipLimit(shot, ctx) });
   return {
-    nodes: placeDevices([fieldNode(shot, ctx), ...laid.nodes], devices),
+    nodes: [...placeDevices([fieldNode(shot, ctx), ...laid.nodes], devices), ...supers],
     camera: [...defaultCamera(look, timing, unit), ...deviceCamera(devices)],
     boxes: laid.boxes,
     hero: laid.hero,
@@ -67,11 +82,11 @@ function mediaField(shot, id) {
   if (id === `${shot.id}.caption`) return 'caption';
   if (id === `${shot.id}.credit`) return 'credit';
   if (id === `${shot.id}.picture` || id.startsWith(`${shot.id}.picture.`)) return 'src';
-  return undefined;
+  return superField(shot, id);
 }
 
 registries.kinds.add(KIND, {
-  summary: 'One still photo or video clip, full bleed or as a cut-out, a still in the look\'s duotone or halftone, with a caption that arrives with the narration and a small credit. A clip (mp4, mov, m4v, webm, mkv) plays from `in` to `out` with its sound under the voice unless `muted`.',
+  summary: 'One still photo or video clip, full bleed or as a cut-out, a still in the look\'s duotone or halftone, with a caption that arrives with the narration and a small credit. A clip (mp4, mov, m4v, webm, mkv) plays from `in` to `out` with its sound under the voice unless `muted`. Supers lay short text over it (a lower line or a chip).',
   example: { id: 'catch', show: KIND, src: 'assets/screenshot.png', say: 'Every morning the boats bring in the catch.', caption: 'The morning catch' },
   schema: {
     required: ['src'],
@@ -86,6 +101,7 @@ registries.kinds.add(KIND, {
       in: { type: 'number', minimum: 0 },
       out: { type: 'number', exclusiveMinimum: 0 },
       muted: { type: 'boolean' },
+      supers: STILL_SUPERS_SCHEMA,
     },
   },
   srcFields: ['src'],
@@ -96,6 +112,8 @@ registries.kinds.add(KIND, {
   ids: (shot) => [`${shot.id}.picture`],
   nodeField: mediaField,
   validate: mediaProblems,
+  // a still lasts until its last super is gone; a clip is never stretched (its supers must fit it: stillSuperProblems, clipLimit)
+  minSeconds: (shot) => (isClipSrc(shot.src) ? 0 : stillMinSeconds(shot)),
   expand: (shot, ctx) => expandMedia(unmarked(shot), ctx),
   lookData: true, // a look ships it only with a kinds.media entry (engine/looks/index.mjs listedKinds)
   numbered: false,

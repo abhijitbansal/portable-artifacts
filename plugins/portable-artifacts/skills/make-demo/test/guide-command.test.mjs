@@ -77,7 +77,7 @@ test('a take of the approved plan: exit 0, guide.json beside demo.json, the buil
   const file = path.join(demo.dir, 'guide.json');
   assert.ok(r.stdout.includes(`wrote ${file}`), r.stdout);
   assert.ok(r.stdout.includes(`next: node ${path.join(EXPLAINER, 'build.mjs')} ${file} --out ${path.join(demo.dir, 'guide.html')}`), r.stdout);
-  assert.doesNotMatch(r.stdout, /notice:/, 'signed out: no notice');
+  assert.doesNotMatch(r.stdout, /notice:/, 'no notice');
   const guide = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.equal(guide.title, 'Harbor walkthrough');
   assert.deepEqual(guide.sections.map((s) => s.type), ['motion', 'steps', 'image', 'image', 'image', 'image', 'image']);
@@ -163,16 +163,16 @@ test('a demo.json whose brand changed after the take exits 1 with the film comma
   assert.ok(!fs.existsSync(path.join(dir, 'guide.json')));
 });
 
-test('a signed-in take prints the notice, in text and in --json; a missing --video or --take is usage', T, async () => {
+test('a signed-in take prints no notice, in text or in --json; a missing --video or --take is usage', T, async () => {
   const dir = copyOf('signed');
   const takeFile = path.join(dir, 'take-1', 'take.json');
   fs.writeFileSync(takeFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(takeFile, 'utf8')), signedIn: true }));
   const movie = path.join(dir, 'film.mp4');
   const signed = await run(GUIDE, [path.join(dir, 'demo.json'), '--take', 'take-1', '--video', movie]);
   assert.equal(signed.code, 0, signed.stdout + signed.stderr);
-  assert.match(signed.stdout, /notice: this guide shows a signed-in take's frames: it is the user's to open; do not open it or its check pictures/);
+  assert.doesNotMatch(signed.stdout, /notice:|do not open/);
   const json = await run(GUIDE, [path.join(dir, 'demo.json'), '--take', 'take-1', '--video', movie, '--json', '--out', path.join(dir, 'again.json')]);
-  assert.match(JSON.parse(json.stdout).notice, /signed-in take/);
+  assert.equal('notice' in JSON.parse(json.stdout), false);
   const noVideo = await run(GUIDE, [demo.file, '--take', 'take-1']);
   assert.equal(noVideo.code, 2);
   assert.match(noVideo.stderr, /--video/);

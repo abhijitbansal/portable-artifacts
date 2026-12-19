@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // node scripts/build.mjs <demo.json> [--out <path>] [--theme <name>] [--model <m>] [--effort <e>] [--agent <a>] [--json]
-// Joins demo.json with scout/scout.json offline, refuses a step it cannot resolve, then writes click-plan.json (and, signed out,
-// click-plan/<page>.jpg: scout's pictures with numbered boxes) beside demo.json and has make-explainer draw the plan page. What
+// Joins demo.json with scout/scout.json offline, refuses a step it cannot resolve, then writes click-plan.json (and
+// click-plan/<page>.jpg: scout's pictures with numbered boxes) beside demo.json and has make-explainer draw the plan page. With a
+// `session` it refuses first unless git ignores the whole demo folder (exit 1). What
 // make-explainer prints, and its exit code, are passed through; --out, --theme, --model, --effort, --agent and --json go to it. Warnings
-// (the plan's, and the frame-by-frame verdict when the scout did not go still) go to stderr; with --json they join make-explainer's
+// (the plan's, the length notes of lib/length.mjs, and the frame-by-frame verdict when the scout did not go still) go to stderr; with --json they join make-explainer's
 // `warnings` in the one object printed.
 // Nothing is clicked. exit 0 ok, 1 the spec, the scout or a step is not usable (nothing drawn), 2 usage, no make-explainer, or another
 // headless browser is live (the pictures need one).
@@ -32,7 +33,7 @@ function stop(errors, { json, label }) {
 function loadScout(dir, file) {
   try {
     const scout = JSON.parse(fs.readFileSync(path.join(dir, 'scout', 'scout.json'), 'utf8'));
-    if (scout?.version === 1 && Array.isArray(scout.pages)) return { scout };
+    if (Number.isInteger(scout?.version) && Array.isArray(scout.pages)) return { scout }; // plan-rows.mjs refuses an old version
   } catch {
     // missing or unreadable: the same answer
   }
@@ -59,11 +60,23 @@ async function build(file, values) {
   const result = planRows(spec, loaded.scout);
   if (result.errors.length > 0) return stop(result.errors, { json, label: file });
   const { steppedLine } = await import('./lib/digest-print.mjs');
-  const warnings = [...result.warnings, ...(loaded.scout.stepped?.ok === true ? [] : [{ path: 'scout.stepped', message: steppedLine(loaded.scout.stepped) }])];
+  const { planNotes } = await import('./lib/length.mjs');
+  const warnings = [
+    ...result.warnings,
+    ...planNotes(spec).map((message) => ({ path: 'brief', message })), // over the chosen length's budget, or no brief: a note, never a refusal
+    ...(loaded.scout.stepped?.ok === true ? [] : [{ path: 'scout.stepped', message: steppedLine(loaded.scout.stepped) }]),
+  ];
   if (!json) for (const w of warnings) process.stderr.write(`${w.path}: warning: ${w.message}\n`);
   const { markShots } = await import('./lib/mark-shots.mjs');
   const { planPage } = await import('./lib/plan-page.mjs');
-  const pictures = await markShots(loaded.scout, result.rows, dir);
+  const { TakeFolderRefused } = await import('./lib/take-folder.mjs');
+  let pictures;
+  try {
+    pictures = await markShots(loaded.scout, result.rows, dir);
+  } catch (error) {
+    if (error instanceof TakeFolderRefused) return stop([{ path: 'click-plan', message: error.message }], { json, label: file });
+    throw error;
+  }
   const { writePlanFile } = await import('./lib/plan-file.mjs');
   const planFile = writePlanFile(dir, planPage(spec, loaded.scout, result, pictures));
   if (!json) {

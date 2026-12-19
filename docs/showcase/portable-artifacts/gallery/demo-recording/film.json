@@ -3,6 +3,9 @@
   "mode": "pro",
   "look": "keynote",
   "format": "16:9",
+  "music": {
+    "bed": "pulse"
+  },
   "shots": [
     {
       "id": "title",
@@ -79,12 +82,6 @@
       "cut": "cut"
     },
     {
-      "id": "range-2-title",
-      "show": "statement",
-      "say": "Search the docs",
-      "cut": "cut"
-    },
-    {
       "id": "range-2-1",
       "show": "media",
       "src": "clip-2.mp4",
@@ -97,6 +94,13 @@
         0.3
       ],
       "caption": "Type a word into the search box.",
+      "supers": [
+        {
+          "text": "Search the docs",
+          "at": 0.4,
+          "place": "lower"
+        }
+      ],
       "cut": "cut"
     },
     {

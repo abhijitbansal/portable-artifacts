@@ -76,12 +76,15 @@ test('mergeSteppedSeen with nothing seen returns the entry as it is', () => {
   assert.deepEqual(mergeSteppedSeen(entryOf(), newSeen()), entryOf());
 });
 
-test('failureReason: signed in it is the error name only; signed out the first line, masked', () => {
+test('failureReason is the first line of the error as it was, signed in or out', () => {
   const error = Object.assign(new TypeError('Cannot read maria.ostrowski@example.test\nstack'), {});
-  assert.equal(failureReason(error, true), 'stopped: TypeError');
-  assert.ok(!failureReason(error, true).includes('maria'));
-  assert.equal(failureReason(error, false), 'Cannot read <email>');
-  assert.equal(failureReason(null, true), 'stopped: Error');
+  assert.equal(failureReason(error), 'Cannot read maria.ostrowski@example.test');
+  assert.equal(failureReason(null), 'null');
+});
+
+test('failureReason cuts the first line at 200 characters, where it is stored', () => {
+  assert.equal(failureReason(new Error(`${'x'.repeat(250)}\nmore`)), 'x'.repeat(200));
+  assert.equal(failureReason(new Error('y'.repeat(200))), 'y'.repeat(200), 'a line of exactly 200 is whole');
 });
 
 // ---- a page that moves while its picture is taken ----
@@ -92,7 +95,7 @@ const stub = (url = 'http://h.test/a') => ({ url: () => url });
 test('a page that moved to another origin while its picture was taken is dropped, with where it went', async () => {
   const seen = newSeen();
   const shoot = async () => { seen.refused.push({ method: 'GET', origin: 'http://other.test', path: '/x' }); return Buffer.from('jpeg'); };
-  const result = await finishPage({ id: 'p2', read: read(), page: stub(), seen, viewport: { width: 1280, height: 720 }, signedIn: false, origins: ['http://h.test'], shoot });
+  const result = await finishPage({ id: 'p2', read: read(), page: stub(), seen, viewport: { width: 1280, height: 720 }, origins: ['http://h.test'], shoot });
   assert.equal(result.ok, false);
   assert.equal(result.wall, 'left to http://other.test');
   assert.deepEqual(result.entry.controls, []);
@@ -100,7 +103,7 @@ test('a page that moved to another origin while its picture was taken is dropped
 });
 
 test('a page that stayed keeps its picture', async () => {
-  const result = await finishPage({ id: 'p2', read: read(), page: stub(), seen: newSeen(), viewport: { width: 1280, height: 720 }, signedIn: false, origins: ['http://h.test'], shoot: async () => Buffer.from('jpeg') });
+  const result = await finishPage({ id: 'p2', read: read(), page: stub(), seen: newSeen(), viewport: { width: 1280, height: 720 }, origins: ['http://h.test'], shoot: async () => Buffer.from('jpeg') });
   assert.equal(result.ok, true);
   assert.equal(result.entry.shot, 'scout/p2.jpg');
 });

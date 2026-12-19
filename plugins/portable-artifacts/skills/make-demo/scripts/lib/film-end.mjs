@@ -14,7 +14,7 @@ const sayName = (text) => text.replace(/[^\p{L}\p{N} ,'-]+/gu, ' ').replace(/ +/
 const HALF_ESCAPE = /\\(?:u(?:\{[0-9a-f]*)?)?$/i; // the stub of a \u{202e} escape that a cut left at the end
 
 /** `text` cut to at most `max` characters at a word (a single long word is cut hard), with no trailing space and no half escape. */
-function cutAtWord(text, max) {
+export function cutAtWord(text, max) {
   const chars = [...text.replace(/\s+/g, ' ').trim()];
   if (chars.length <= max) return chars.join('');
   let head = chars.slice(0, max).join('');

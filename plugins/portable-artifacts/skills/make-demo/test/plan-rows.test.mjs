@@ -63,13 +63,6 @@ test('two controls with the same role and name: an error that lists each css', (
   assert.match(result.errors[0].message, /second-css/);
 });
 
-test('two masked names that match each other are as ambiguous as any other two', () => {
-  const scout = scoutOf([page({ fromEntry: 0, controls: [control({ name: '<email>', css: 'a-css' }), control({ id: 'c2', name: '<email>', css: 'b-css' })] })], { session: 'fixture' });
-  const result = planRows(specOf([{ id: 'x', do: 'click', target: { role: 'button', name: '<email>' } }], { session: 'fixture' }), scout);
-  assert.match(messages(result), /a-css/);
-  assert.match(messages(result), /b-css/);
-});
-
 test('a heading is a target by role "heading" and its name', () => {
   const scout = scoutOf([page({ headings: [{ level: 1, name: 'Settings', box: { x: 1, y: 2, width: 3, height: 4 } }] })]);
   const rows = only(planRows(specOf([{ id: 'h', do: 'show', target: { role: 'heading', name: 'Settings' } }]), scout));
@@ -177,7 +170,7 @@ test('a scout made for another url, origins, session, named pages or version is 
     [specOf([], { origins: [ORIGIN, 'http://127.0.0.1:4002'] }), good],
     [specOf([], { session: 'work' }), good],
     [specOf([], { pages: [`${ORIGIN}/more`] }), good],
-    [specOf([]), { ...good, version: 2 }],
+    [specOf([]), { ...good, version: 3 }],
     [specOf([]), { ...good, session: 'work' }],
   ];
   for (const [spec, scout] of stale) {
@@ -189,29 +182,74 @@ test('a scout made for another url, origins, session, named pages or version is 
   assert.deepEqual(planRows(specOf([]), good).errors, []);
 });
 
-test('signed in, a click takes the stored effect: a harmless masked name with a stored danger stays danger', () => {
-  const scout = scoutOf([page({ fromEntry: 0, controls: [control({ name: '<key>', css: 'k', effect: 'danger', reason: 'the name holds the danger word "delete"' }), control({ id: 'c2', name: 'Delete', css: 'd', effect: 'look', reason: 'stored' })] })], { session: 'fixture' });
-  const rows = only(planRows(specOf([{ id: 'a', do: 'click', target: { css: 'k' } }, { id: 'g', do: 'goto', value: '/' }, { id: 'b', do: 'click', target: { css: 'd' } }], { session: 'fixture' }), scout));
-  assert.equal(rows[1].effect, 'danger');
-  assert.equal(rows[3].effect, 'look', 'the stored click effect is used for click, signed in');
+test('a scout.json of version 1 (a signed-in one held masked names, a signed-out one masked request paths) is refused with the older-release message and nothing else', () => {
+  const result = planRows(specOf([], { session: 'work' }), { ...scoutOf([page()], { session: 'work' }), version: 1 });
+  assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
+  assert.deepEqual(result.rows, []);
+  assert.equal(result.hash, null);
 });
 
-test('signed in, press is the stricter of the stored and the recomputed effect; a stored danger click makes the press danger', () => {
-  const scout = scoutOf([page({ fromEntry: 0, controls: [control({ name: '<key>', css: 'k', effect: 'danger', reason: 'the name holds the danger word "delete"' }), control({ id: 'c2', name: 'Next', css: 'n', effect: 'look', reason: 'stored' })] })], { session: 'fixture' });
-  const rows = only(planRows(specOf([{ id: 'a', do: 'press', value: 'Enter', target: { css: 'k' } }, { id: 'g', do: 'goto', value: '/' }, { id: 'b', do: 'press', value: 'Enter', target: { css: 'n' } }], { session: 'fixture' }), scout));
-  assert.equal(rows[1].effect, 'danger');
-  assert.equal(rows[3].effect, 'change', 'recomputed change beats a stored look');
+test('a signed-in scout.json of version 1 is refused whatever else is stale', () => {
+  const result = planRows(specOf([]), { ...scoutOf([page()], { session: 'work' }), version: 1 });
+  assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
 });
 
-test('signed in, a look link click is matched to a scouted page by its masked address; no exact match leaves the screen unknown', () => {
+test('a signed-out scout.json of version 1 is refused with the older-release message too (its request paths were masked)', () => {
+  const steps = [{ id: 'more', do: 'click', target: { role: 'button', name: 'Save' } }];
+  const result = planRows(specOf(steps), { ...scoutOf([page({ controls: [control()] })]), version: 1 });
+  assert.deepEqual(result.errors, [{ path: 'scout', message: 'this scout was made by an older release: run scout again' }]);
+  assert.deepEqual(result.rows, []);
+  assert.equal(result.hash, null);
+});
+
+test('checkVersion: false (film, guide and promo read an existing take) reads a version 1 scout, signed out or in, with the same rows and hash', () => {
+  const steps = [{ id: 'more', do: 'click', target: { role: 'button', name: 'Save' } }];
+  const old = planRows(specOf(steps), { ...scoutOf([page({ controls: [control()] })]), version: 1 }, { checkVersion: false });
+  const current = planRows(specOf(steps), scoutOf([page({ controls: [control()] })]));
+  assert.deepEqual(old.errors, []);
+  assert.deepEqual(old.rows, current.rows);
+  assert.equal(old.hash, current.hash);
+  const signedIn = planRows(specOf([], { session: 'work' }), { ...scoutOf([page()], { session: 'work' }), version: 1 }, { checkVersion: false });
+  assert.deepEqual(signedIn.errors, []);
+});
+
+test('a version under 1, or over 2, is no scout this release reads: older-release message under 2, "not a version 2 file" over', () => {
+  assert.match(planRows(specOf([]), { ...scoutOf([page()]), version: 0 }).errors[0].message, /older release: run scout again/);
+  assert.match(planRows(specOf([]), { ...scoutOf([page()]), version: 0 }, { checkVersion: false }).errors[0].message, /not a version 2 file; run scout again/);
+  assert.match(planRows(specOf([]), { ...scoutOf([page()]), version: 3 }, { checkVersion: false }).errors[0].message, /not a version 2 file; run scout again/);
+});
+
+test('signed in, the rows are those of a signed-out plan: stored effects, goto and link rules are not special', () => {
+  const pages = () => [
+    page({ controls: [control({ name: 'Delete', css: 'd', effect: 'look', reason: 'stored' }), link('Extra', '/extra', { css: 'extra' })] }),
+    page({ id: 'p2', url: `${ORIGIN}/extra`, controls: [control({ name: 'Back', css: 'back' })] }),
+  ];
+  const steps = [
+    { id: 'extra', do: 'click', target: { role: 'link', name: 'Extra' } },
+    { id: 'back', do: 'hover', target: { role: 'button', name: 'Back' } },
+    { id: 'again', do: 'goto', value: '/' },
+    { id: 'delete', do: 'click', target: { role: 'button', name: 'Delete' } },
+    { id: 'direct', do: 'goto', value: '/extra' },
+    { id: 'press', do: 'press', value: 'Tab' },
+  ];
+  const signedOut = planRows(specOf(steps), scoutOf(pages()));
+  const signedIn = planRows(specOf(steps, { session: 'fixture' }), scoutOf(pages(), { session: 'fixture' }));
+  assert.deepEqual(signedOut.errors, [], messages(signedOut));
+  assert.deepEqual(signedIn.errors, [], messages(signedIn));
+  assert.deepEqual(signedIn.rows, signedOut.rows);
+  assert.equal(signedIn.rows[4].effect, 'danger', 'recomputed from the name, not the stored look');
+  assert.equal(signedIn.rows[5].pageId, 'p2', 'goto finds a scouted page by its address');
+});
+
+test('signed in, a look link click is matched to a scouted page by its address; no match leaves the screen unknown', () => {
   const rows = only(planRows(loginSpec(), loginScout()));
   assert.deepEqual(rows.map((r) => r.pageId), ['p1', 'p1', 'p1', 'p1', 'p2', 'p1'], 'a row sits on the page its step happens on; the goto row on the page it opens');
   assert.equal(rows[1].effect, 'danger');
   const noMatch = planRows(specOf([], { session: 'fixture', pages: ['/login/summary'], source: { url: `${ORIGIN}/login/home` }, useCases: [{ id: 'uc', title: 'T', steps: [{ id: 'open', do: 'goto', value: '/login/home' }, { id: 'c', do: 'click', target: { css: 's2' } }, { id: 'x', do: 'hover', target: { role: 'link', name: 'Back' } }] }] }), loginScout());
-  assert.match(messages(noMatch), /not seen yet: use intent/, 'the card link points at a masked address no page has');
+  assert.match(messages(noMatch), /not seen yet: use intent/, 'the card link points at an address no page has');
 });
 
-test('signed in, goto finds a scouted page by its masked address', () => {
+test('signed in, goto finds a scouted page by its address', () => {
   const rows = only(planRows(loginSpec(), loginScout()));
   assert.equal(rows[0].pageId, 'p1');
   assert.equal(rows[0].page, `${ORIGIN}/login/home`);
@@ -285,5 +323,19 @@ test('the hash changes when a row effect or a page address changes, and not for 
   shuffled.useCases = [Object.fromEntries(Object.entries(spec.useCases[0]).reverse())];
   shuffled.useCases[0].steps = spec.useCases[0].steps.map((s) => Object.fromEntries(Object.entries(s).reverse()));
   assert.equal(planHash(shuffled, rows), reference);
-  assert.deepEqual(WORD_FIELDS, ['generatedBy', 'useCases[].title', 'useCases[].goal', 'look', 'opening', 'ending']);
+  assert.deepEqual(WORD_FIELDS, ['generatedBy', 'useCases[].title', 'useCases[].goal', 'look', 'opening', 'ending', 'brief']);
+});
+
+test('brief is a word field: adding it, or changing its lines, stories or length, leaves the hash alone', () => {
+  const spec = base();
+  const rows = planRows(spec, scoutOf([page({ controls: [control({ name: 'Save', css: 'save' })] })], { viewport: BASE_VIEWPORT })).rows;
+  const reference = planHash(spec, rows);
+  const brief = { product: 'A shop', audience: { who: 'buyer', where: 'website' }, length: 'standard', stories: [{ useCase: spec.useCases[0].id, why: 'Cost', evidence: 'user' }], lines: { save: { say: 'Save it.', super: 'Save' } } };
+  assert.equal(planHash({ ...spec, brief }, rows), reference, 'adding a brief');
+  const edited = structuredClone(brief);
+  edited.lines.save = { say: 'A different line.' };
+  edited.length = 90;
+  edited.stories = [];
+  assert.equal(planHash({ ...spec, brief: edited }, rows), reference, 'editing a brief');
+  assert.equal(planHash({ ...spec, brief: {} }, rows), reference, 'an empty brief');
 });

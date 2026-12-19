@@ -182,7 +182,7 @@ test('stepped cause per fixture', { timeout: 180000 }, async () => {
 
 test('the stepped load of a first page whose content arrives by a 6 s fetch on load waits for it', { timeout: 60000 }, async () => {
   const began = Date.now();
-  const { stepped } = await steppedLoad(browser, { url: `${sites.origin}/slow/load-fetch.html?ms=6000`, origins: [sites.origin], viewport: { width: 1280, height: 720 }, state: null, signedIn: false });
+  const { stepped } = await steppedLoad(browser, { url: `${sites.origin}/slow/load-fetch.html?ms=6000`, origins: [sites.origin], viewport: { width: 1280, height: 720 }, state: null });
   assert.equal(stepped.ok, true, stepped.reason);
   assert.ok(Date.now() - began >= 5500, `settled after ${Date.now() - began} ms, before the reply`);
 });
@@ -198,7 +198,7 @@ test('a still page steps: stepped.ok with the real-time counts', async () => {
 test('control facts: kind, address, form, and one css path per element that finds exactly that element', async () => {
   const { scout } = await scoutOf(specFor('/scout/'));
   const index = scout.pages[0];
-  assert.equal(scout.version, 1);
+  assert.equal(scout.version, 2);
   assert.equal(index.lang, 'en');
   assert.deepEqual(index.headings.map((h) => h.name), ['Scout start', 'Search']);
   const docs = control(index, 'Docs');
@@ -220,6 +220,41 @@ test('control facts: kind, address, form, and one css path per element that find
   } finally {
     await page.close();
   }
+});
+
+test('about: the site\'s own description, hero, navigation, sections, actions and plans are read from visible text and printed under about:', async () => {
+  const { scout } = await scoutOf(specFor('/showcase/about'));
+  const page = scout.pages[0];
+  assert.deepEqual(page.about, {
+    description: 'Fernlane is a planning board for small teams: one board, one weekly plan, one place to talk about the work.',
+    hero: { heading: 'Planning that a small team can keep up.', lead: 'Fernlane turns a loose pile of tasks into one calm weekly plan that everyone can read at a glance.' },
+    nav: ['Features', 'Pricing', 'Docs', 'About'],
+    sections: [
+      { heading: 'One shared board', lead: 'Every task lives on one board that the whole team sees.' },
+      { heading: 'A weekly plan', lead: 'Pick what matters on Monday and the week stays honest by Friday.' },
+      { heading: 'Talk beside the work', lead: 'Comments live on the card, so the answer sits next to the question.' },
+    ],
+    actions: ['Start free trial'],
+    plans: [{ name: 'Starter', price: '$0 a month' }, { name: 'Team', price: '$12 a month' }],
+  });
+  assert.ok(!JSON.stringify(page.about).includes('Hidden section'), 'a display: none section is not read');
+  const text = printDigest(page);
+  assert.match(text, /^about:$/m);
+  assert.match(text, /^ {2}hero: "Planning that a small team can keep up\." — Fernlane turns/m);
+  assert.match(text, /^ {2}nav: Features \| Pricing \| Docs \| About$/m);
+  assert.match(text, /^ {2}plan "Team": \$12 a month$/m);
+  assert.ok(Buffer.byteLength(text) <= PRINT_BYTES);
+});
+
+test('about: the showcase home page gives its description, hero heading and navigation as the page has them', async () => {
+  const { scout } = await scoutOf(specFor('/showcase/'));
+  const { about } = scout.pages[0];
+  assert.equal(about.description, 'Fernlane keeps a small team on one board.');
+  assert.equal(about.hero.heading, 'Keep the whole team on one board.');
+  assert.match(about.hero.lead, /^Fernlane turns a loose pile of tasks/);
+  assert.deepEqual(about.nav, ['Features', 'Pricing', 'Docs']);
+  assert.ok(about.actions.includes('Start free trial'));
+  assert.ok(scout.pages.length > 1 && scout.pages.filter((p) => p.controls.length > 0).every((p) => typeof p.about === 'object'), 'every page that read has an about, an empty one when it says nothing');
 });
 
 test('scout does not look inside a frame: its origin is listed, its button and heading are not, and css stays unique', async () => {
@@ -337,39 +372,54 @@ const signedIn = async () => {
 };
 
 // The fixture server only answers a signed-in request while its own signed-in flag is up, and reset() lowers it: sign in after reset().
-test('signed in: none of the five private values is in the digest, scout.json or the print; names are masked; no picture', async () => {
+test('signed in: the digest, scout.json and the print hold the page as it is, with a picture, and no link is followed', async () => {
   sites.reset();
   const state = await signedIn();
   const live = await (await fetch(`${sites.origin}/login/home`, { headers: { cookie: 'sid=fixture-session' } })).text();
   assert.ok(PRIVATE_SEEDS.every((seed) => live.includes(seed)), 'control: the live page holds all five');
   const result = await runScout({ browser, spec: specFor('/login/home', [], { session: 'fixture' }), state });
   assert.equal(result.ok, true, result.reason);
-  const everything = JSON.stringify(result.scout) + result.scout.pages.map(printDigest).join('\n');
-  for (const seed of [...PRIVATE_SEEDS, 'fixture-session', 'holder=', '4111111111111111']) assert.ok(!everything.includes(seed), `leaked: ${seed}`);
   const page = result.scout.pages[0];
-  assert.equal(page.shot, null);
-  assert.equal(result.shots.size, 0);
-  assert.ok(page.headings.some((h) => h.name === 'Signed in as <email>'));
-  assert.ok(control(page, 'Switch to <email>'));
+  assert.equal(page.shot, 'scout/p1.jpg');
+  assert.ok(result.shots.has('p1'));
+  assert.ok(page.headings.some((h) => h.name === `Signed in as ${PRIVATE_SEEDS[0]}`));
+  assert.ok(control(page, `Switch to ${PRIVATE_SEEDS[0]}`));
+  assert.ok(control(page, `Card ${PRIVATE_SEEDS[2]}`));
+  assert.equal(control(page, `Card ${PRIVATE_SEEDS[2]}`).href, `${sites.origin}/login/card/4111111111111111?holder=Maria+Ostrowski`);
   const card = page.controls.find((c) => c.href === `${sites.origin}/login/summary`);
-  assert.ok(card, 'control: the link that wraps a paragraph was listed');
-  assert.match(card.name, /^<text \d+>$/, 'a name that is body text is only its length');
-  assert.ok(control(page, 'Card <number>'));
-  assert.equal(control(page, 'Card <number>').href, `${sites.origin}/login/card/<id>`);
+  assert.ok(card?.name.startsWith(PRIVATE_SEEDS[3]), 'the link that wraps a paragraph is listed under its whole name');
   assert.equal(page.url, `${sites.origin}/login/home`);
-  assert.equal(result.scout.pages.length, 1, 'with a session nothing is followed');
-  assert.deepEqual(result.scout.skipped, []);
+  assert.equal(typeof page.about, 'object', 'about is read signed in as it is signed out');
+  assert.ok(printDigest(page).includes(PRIVATE_SEEDS[0]), 'the print shows the page as it is');
+  assert.equal(result.scout.pages.length, 1, 'signed in, no link is followed');
+  assert.ok(!JSON.stringify(result.scout).includes('fixture-session'), 'the session cookie is never in scout.json');
   assert.equal(sites.requests().some((r) => r.path === '/login/signout'), false);
 });
 
-test('signed in: the stepped load says nothing of the page', async () => {
+// A GET link on a live account can change it or end the session, so a signed-in scout opens only the start URL and the named pages.
+test('signed in: a plain look link is not followed (signed out it would be), and the same page named in pages is opened', async () => {
+  sites.reset();
+  const state = await signedIn();
+  const start = await runScout({ browser, spec: specFor('/members/links', [], { session: 'fixture' }), state });
+  assert.equal(start.ok, true, start.reason);
+  assert.equal(control(start.scout.pages[0], 'Docs').effect, 'look', 'control: the classifier calls the link a look, which signed out is followed');
+  assert.deepEqual(start.scout.pages.map((p) => p.url.replace(sites.origin, '')), ['/members/links']);
+  assert.equal(sites.requests().some((r) => r.path === '/members/docs'), false, 'the look link was never requested');
+  sites.reset();
+  const named = await runScout({ browser, spec: specFor('/members/links', ['/members/docs'], { session: 'fixture' }), state: await signedIn() });
+  assert.equal(named.ok, true, named.reason);
+  assert.deepEqual(named.scout.pages.map((p) => p.url.replace(sites.origin, '')), ['/members/links', '/members/docs']);
+});
+
+test('signed in: the stepped load is recorded like any other: a verdict, a cause and a one-line reason of at most 200 characters', async () => {
   sites.reset();
   const state = await signedIn();
   const result = await runScout({ browser, spec: specFor('/login/home', [], { session: 'fixture' }), state });
   assert.equal(result.ok, true, result.reason);
-  const { scout } = result;
-  assert.equal(typeof scout.stepped.ok, 'boolean');
-  for (const seed of PRIVATE_SEEDS) assert.ok(!JSON.stringify(scout.stepped).includes(seed));
+  const { stepped } = result.scout;
+  assert.equal(typeof stepped.ok, 'boolean');
+  assert.equal(typeof stepped.cause, 'string');
+  assert.ok(typeof stepped.reason === 'string' && stepped.reason.length > 0 && stepped.reason.length <= 200 && !stepped.reason.includes('\n'), stepped.reason);
 });
 
 test('an expired session: not signed in, nothing returned to write', async () => {

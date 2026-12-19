@@ -159,19 +159,19 @@ test('a spec that names a session nobody saved: exit 2 with how to sign in', asy
   assert.match(r.stderr, /session\.mjs login/);
 });
 
-test('signed in: no private value, no cookie value and no picture in stdout, stderr or any file under the demo folder', { timeout: 180000 }, async () => {
+test('signed in: the page is printed and kept as it is, with its pictures, and no cookie value is in stdout, stderr or any file under the demo folder', { timeout: 180000 }, async () => {
   sites.reset();
   await fetch(`${sites.origin}/login/signin`, { method: 'POST', redirect: 'manual' }); // the fixture answers a cookie only while its signed-in flag is up
   saveSession('fixture', { origins: [sites.origin], state }, env);
   const file = demo('signed', '/login/home', { session: 'fixture' });
   const r = await run([file]);
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stdout, /Switch to <email>/, 'control: the page was read');
+  assert.match(r.stdout, new RegExp(`Switch to ${PRIVATE_SEEDS[0].replaceAll('.', '\\.')}`), 'the page is printed as it is');
   const files = filesUnder(path.dirname(file));
   assert.ok(files.some((f) => f.endsWith('scout.json')));
-  assert.ok(!files.some((f) => f.endsWith('.jpg')), 'no picture');
+  assert.ok(files.some((f) => f.endsWith('.jpg')), 'a picture of the page');
   const everything = [r.stdout, r.stderr, ...files.map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
-  for (const seed of [...PRIVATE_SEEDS, 'fixture-session']) assert.ok(!everything.includes(seed), `leaked: ${seed}`);
+  assert.ok(!everything.includes('fixture-session'), 'the session cookie value is never written or printed');
 });
 
 test('an expired session: exit 1, "not signed in", and the earlier scout.json is untouched byte for byte', { timeout: 180000 }, async () => {

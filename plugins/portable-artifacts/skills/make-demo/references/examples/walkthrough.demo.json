@@ -4,16 +4,26 @@
   "origins": ["https://shop.example.test"],
   "rights": "own",
   "pages": ["/pricing"],
-  "mask": [{ "css": "html > body:nth-of-type(1) > footer:nth-of-type(1)" }],
   "opening": {
     "hook": "Find the right plan in two clicks.",
     "facts": [
-      { "text": "Plans start at 5 dollars a month", "value": 5, "from": "https://shop.example.test/pricing" },
+      { "text": "Plans start at 5 dollars a month", "value": 5, "from": "https://shop.example.test/pricing", "step": "see-plans" },
       { "text": "No contract", "from": "user" }
     ]
   },
   "ending": { "ask": "Start free today", "say": "That is the whole shop." },
   "brand": { "name": "Example Shop", "accent": "#1f6feb" },
+  "brief": {
+    "product": "An online shop for camping gear.",
+    "audience": { "who": "buyer", "knows": "has camped before, new to the shop", "where": "website", "action": "Start free today" },
+    "length": "standard",
+    "stories": [
+      { "useCase": "find-pricing", "why": "Buyers ask what it costs before anything else.", "evidence": "/pricing" }
+    ],
+    "lines": {
+      "see-plans": { "say": "Every plan is listed with its price.", "super": "Plans and prices" }
+    }
+  },
   "useCases": [
     {
       "id": "find-pricing",

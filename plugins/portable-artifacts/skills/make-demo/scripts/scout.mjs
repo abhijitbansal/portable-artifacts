@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // node scripts/scout.mjs <demo.json> [--json]
-// Opens the demo site read-only and writes scout/scout.json (and, signed out, one picture per page) beside demo.json. It never
+// Opens the demo site read-only and writes scout/scout.json (and one picture per page) beside demo.json. It never
 // clicks, types or submits, and follows only links it classes as `look`. It prints the digest of each page, then the path of
-// scout.json. With a `session` in demo.json nothing a page holds is printed or kept: names are masked, there is no picture.
+// scout.json. With a `session` in demo.json it reads, prints and keeps exactly as without one, except that it follows no links
+// (it opens the start URL and the named pages only) and refuses first unless git ignores the whole demo folder.
 // --json prints one line { ok, out, pages, stepped, errors } and no digest; `stepped` is the frame-by-frame verdict line.
 // exit 0 ok, 1 the spec or the start page is not usable (nothing written), 2 usage, no saved session, or another headless browser is live
 //
@@ -62,6 +63,15 @@ async function report({ scout, out, file, json }) {
 async function scout(file, json) {
   const spec = await readSpec(file, json);
   if (spec === null) return;
+  if (spec.session !== undefined) { // a signed-in site's pictures and text must not reach git: refuse before anything is opened or written
+    const { refuseTracked, TakeFolderRefused } = await import('./lib/take-folder.mjs');
+    try {
+      refuseTracked(path.dirname(path.resolve(file)));
+    } catch (error) {
+      if (error instanceof TakeFolderRefused) return stop(error.message, json);
+      throw error;
+    }
+  }
   const { liveBrowsers, launchBrowser } = await import('./lib/browser.mjs');
   const live = liveBrowsers();
   if (live.length > 0) throw new UsageError('another headless browser is running (pgrep -fl chrome-headless-shell); wait for it to end, then run scout again');

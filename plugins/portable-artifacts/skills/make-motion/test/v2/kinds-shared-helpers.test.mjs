@@ -56,8 +56,9 @@ const KIND_FILES = Object.freeze({
 // not copied); emphasis.mjs and emphasis-flags.mjs: the emphasis styles as a table, read by statement and the caption
 // styles (looks-four Task 1); stack-turn.mjs: the turned stack, part of stack.mjs's composition (statement and list,
 // looks-four Task 7 round three); strike.mjs: the beat bar under a hero on a spoken word, chart, code, diagram and compare
-// (gate-poster-2 ruling 3: one builder, the stack's beat bar)
-const SHARED_MODULES = Object.freeze(['shared.mjs', 'stack.mjs', 'stack-turn.mjs','slug.mjs', 'words.mjs', 'editorial.mjs', 'secondary.mjs', 'camera.mjs', 'highlighter.mjs', 'plain-tag.mjs', 'values.mjs', 'arrivals.mjs', 'close-ups.mjs', 'region-mark.mjs', 'clipping-rules.mjs', 'emphasis.mjs', 'emphasis-flags.mjs', 'emphasis-fallback.mjs', 'strike.mjs', 'underline.mjs', 'screen-frame.mjs', 'screen-layout.mjs']);
+// (gate-poster-2 ruling 3: one builder, the stack's beat bar); supers.mjs, supers-time.mjs and supers-stills.mjs: the text over a
+// product picture, drawn by walk and by screen and media (make-demo director Tasks 11 and 12)
+const SHARED_MODULES = Object.freeze(['supers.mjs', 'supers-time.mjs', 'supers-stills.mjs', 'shared.mjs', 'stack.mjs', 'stack-turn.mjs','slug.mjs', 'words.mjs', 'editorial.mjs', 'secondary.mjs', 'camera.mjs', 'highlighter.mjs', 'plain-tag.mjs', 'values.mjs', 'arrivals.mjs', 'close-ups.mjs', 'region-mark.mjs', 'clipping-rules.mjs', 'emphasis.mjs', 'emphasis-flags.mjs', 'emphasis-fallback.mjs', 'strike.mjs', 'underline.mjs', 'screen-frame.mjs', 'screen-layout.mjs']);
 // screen-frame.mjs and screen-layout.mjs: the browser chrome, the room and the fit of a framed picture, which the walk kind
 // draws a take in as the screen kind draws a screenshot (plan 2026-11-26-make-demo-p3 Task 5: reused, not copied)
 

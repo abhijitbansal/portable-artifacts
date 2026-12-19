@@ -20,7 +20,6 @@ const motion = (rel) => import(pathToFileURL(path.join(siblingDir('make-motion')
 const { probeClip } = await motion('scripts/v2/clips.mjs');
 const { findFfmpeg, findFfprobe } = await motion('scripts/v2/render.mjs');
 const ffprobe = findFfprobe({ ffmpeg: await findFfmpeg() });
-const MASK_LINE = 'nothing in a recording is masked: blur or cut private parts before import';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-import-'));
 let seq = 0;
@@ -69,7 +68,7 @@ const listing = (dir) => fs.readdirSync(dir, { recursive: true }).sort();
 const importFolders = (dir) => fs.readdirSync(dir).filter((n) => /^import-\d+$/.test(n));
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 
-test('an import exits 0, writes import-1/ with clips, a still and a film make-motion accepts, and prints the notes and the masking line', T, async () => {
+test('an import exits 0, writes import-1/ with clips, a still and a film make-motion accepts, and prints the notes and no masking line', T, async () => {
   const { dir, file } = setup();
   const r = await run([file]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -79,7 +78,7 @@ test('an import exits 0, writes import-1/ with clips, a still and a film make-mo
   const film = JSON.parse(fs.readFileSync(path.join(out, 'film.json'), 'utf8'));
   assert.deepEqual(film.shots.map((s) => s.id), ['title', 'range-1-1', 'zoom-1', 'range-1-2', 'range-2-1', 'close']);
   assert.equal(film.shots[1].src, 'clip-1.mp4', 'a clip src is relative to the import folder');
-  assert.ok(r.stdout.includes(MASK_LINE), r.stdout);
+  assert.ok(!/masked/.test(r.stdout), r.stdout);
   assert.match(r.stdout, /clip-1\.mp4/);
   assert.match(r.stdout, /shots: 6/);
   assert.match(r.stdout, /note: .*sound breaks at 2\.5 s for the still/);
@@ -89,7 +88,7 @@ test('an import exits 0, writes import-1/ with clips, a still and a film make-mo
   assert.equal(JSON.parse(made.stdout.trim().split('\n').at(-1)).ok, true);
 });
 
-test('--json prints one JSON line with the folder, the film and the masking line', T, async () => {
+test('--json prints one JSON line with the folder and the film, and no warning', T, async () => {
   const { dir, file } = setup();
   const r = await run([file, '--json']);
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -99,7 +98,7 @@ test('--json prints one JSON line with the folder, the film and the masking line
   assert.equal(body.ok, true);
   assert.equal(body.file, path.join(fs.realpathSync(dir), 'import-1', 'film.json'));
   assert.equal(body.shots, 6);
-  assert.equal(body.warning, MASK_LINE);
+  assert.equal('warning' in body, false);
 });
 
 test('a second run writes import-2/ and leaves import-1/ byte for byte', T, async () => {
@@ -288,15 +287,77 @@ test('a range from 1e-7 s imports: times reach ffmpeg in plain decimals', T, asy
   assert.ok(fs.existsSync(path.join(dir, 'import-1', 'film.json')));
 });
 
-test('a film make-motion refuses (look "nope") exits 1, names film.json and the look problem, and the file stays', T, async () => {
-  const { dir, file } = setup({ look: 'nope' });
+test('a cut list look outside the stills looks exits 1 naming the allowed looks, before any clip is encoded: no import folder is made', T, async () => {
+  for (const look of ['nope', 'studio']) {
+    const { dir, file } = setup({ look });
+    const r = await run([file]);
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /look: .*is not a look for a recording; use keynote, desk, cosmos, ledger, poster, midnight, terminal, spark/, look);
+    assert.deepEqual(importFolders(dir), [], `${look}: nothing was encoded`);
+  }
+});
+
+test('a film make-motion refuses (a title with an unpaired mark) exits 1, names film.json and the problem, and the file stays', T, async () => {
+  const { dir, file } = setup({ title: 'A *broken title' });
   const r = await run([file]);
   assert.equal(r.code, 1, r.stdout + r.stderr);
   const film = path.join(fs.realpathSync(dir), 'import-1', 'film.json');
   assert.ok(r.stdout.includes(film), r.stdout);
-  assert.match(r.stdout, /look: unknown look "nope"/);
   assert.match(r.stdout, /edit film\.json or the cut list/);
   assert.ok(fs.existsSync(film));
+});
+
+test('--look draws the film in that look, over the cut list\'s own, and make-motion accepts it; the cut list copy is as checked', T, async () => {
+  const { dir, file } = setup({ look: 'desk' });
+  const r = await run([file, '--look', 'ledger']);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const out = path.join(dir, 'import-1');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'film.json'), 'utf8')).look, 'ledger');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'cuts.json'), 'utf8')).look, 'desk', 'cuts.json is the cut list as checked, not the flag');
+  const plain = setup();
+  const p = await run([plain.file]);
+  assert.equal(p.code, 0, p.stdout + p.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(plain.dir, 'import-1', 'film.json'), 'utf8')).look, 'keynote', 'no flag, no cut-list look: keynote as before');
+});
+
+test('--look wins over a bad cuts.look: the import is written and --compare of it still reads the list', T, async () => {
+  const { dir, file } = setup({ look: 'studio' });
+  assert.equal((await run([file])).code, 1, 'no --look: the bad look is refused');
+  assert.deepEqual(importFolders(dir), []);
+  const r = await run([file, '--look', 'keynote']);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const out = path.join(dir, 'import-1');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'film.json'), 'utf8')).look, 'keynote');
+  fs.copyFileSync(plain, path.join(out, 'film.mp4'));
+  const c = await run([path.join(out, 'film.json'), '--compare', path.join(out, 'film.mp4')]);
+  assert.equal(c.code, 0, c.stdout + c.stderr);
+});
+
+test('a 9:16 recording takes the six tall looks: midnight and terminal exit 1 naming the six, before any clip is encoded; --look wins over the cut list', T, async () => {
+  const tall = await makeClip(path.join(root, 'made'), { name: 'tall.mp4', seconds: 12, rotate: 90 });
+  const tallLooks = 'keynote, desk, cosmos, ledger, poster, spark';
+  for (const look of ['midnight', 'terminal']) {
+    const fromList = setup({ look }, { clip: tall });
+    const a = await run([fromList.file]);
+    assert.equal(a.code, 1, a.stdout + a.stderr);
+    assert.ok(a.stdout.includes(`use ${tallLooks}`), a.stdout);
+    assert.deepEqual(importFolders(fromList.dir), [], 'nothing was encoded');
+    const fromFlag = setup({}, { clip: tall });
+    const b = await run([fromFlag.file, '--look', look]);
+    assert.equal(b.code, 1, b.stdout + b.stderr);
+    assert.ok(b.stdout.includes(`use ${tallLooks}`), b.stdout);
+    assert.deepEqual(importFolders(fromFlag.dir), []);
+    const wins = setup({ look }, { clip: tall });
+    assert.equal((await run([wins.file, '--look', 'spark'])).code, 0, '--look spark wins');
+  }
+});
+
+test('--look with a name outside the stills looks exits 2 before any folder is made', T, async () => {
+  const { dir, file } = setup();
+  const r = await run([file, '--look', 'studio']);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /keynote, desk, cosmos, ledger, poster, midnight, terminal, spark/);
+  assert.deepEqual(importFolders(dir), []);
 });
 
 test('a missing ffmpeg and ffprobe is usage (exit 2), before any check probes the recording, and no folder is made', T, async () => {

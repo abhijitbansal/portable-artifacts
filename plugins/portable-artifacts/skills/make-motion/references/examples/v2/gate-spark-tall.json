@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "mode": "pro",
+  "look": "spark",
+  "format": "9:16",
+  "voice": {
+    "name": "af_heart"
+  },
+  "sound": "on",
+  "music": {
+    "bed": "drift",
+    "bpm": 90
+  },
+  "seed": 43,
+  "shots": [
+    {
+      "id": "open",
+      "show": "statement",
+      "say": "One page for every *order*."
+    },
+    {
+      "id": "dash",
+      "show": "screen",
+      "src": "dashboard.png",
+      "title": "Orders dashboard",
+      "url": "ridgelineprints.shop/orders",
+      "regions": {
+        "region": [0.497, 0.226, 0.485, 0.476]
+      },
+      "zoom": "region",
+      "say": "The dashboard counts every paid order, region by region.",
+      "supers": [{ "text": "Every paid order", "place": "lower" }]
+    },
+    {
+      "id": "month",
+      "show": "screen",
+      "src": "dashboard.png",
+      "title": "Orders by month",
+      "url": "ridgelineprints.shop/orders",
+      "regions": {
+        "month": [0.02, 0.226, 0.46, 0.476]
+      },
+      "zoom": "month",
+      "say": "And the same orders, month by month, so the busy weeks stand out.",
+      "supers": [{ "text": "Month by month", "place": "chip", "at": 0.6 }]
+    },
+    {
+      "id": "close",
+      "show": "end",
+      "say": "See every order.",
+      "ask": "ridgeline.shop",
+      "mark": "Ridgeline"
+    }
+  ]
+}

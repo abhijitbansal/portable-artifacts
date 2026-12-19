@@ -107,6 +107,15 @@ test('isFollowable is false for any link with a query', () => {
   assert.equal(isFollowable(link('Docs', '/docs'), ctx), true, 'control: no query is followed');
 });
 
+test('the signed-in fixture link (/members/links to /members/docs) is a followable look, and loses that with no lang or an `account` path', () => {
+  const ctx = (pageUrl, lang) => ({ pageUrl, origins: ORIGINS, lang });
+  const docs = (path) => link('Docs', path);
+  assert.equal(classify({ do: 'click', control: docs('/members/docs'), ...ctx('https://s.test/members/links', 'en') }).effect, 'look');
+  assert.equal(isFollowable(docs('/members/docs'), ctx('https://s.test/members/links', 'en')), true);
+  assert.equal(isFollowable(docs('/members/docs'), ctx('https://s.test/members/links', null)), false, 'a page with no lang makes every link a change');
+  assert.equal(classify({ do: 'click', control: docs('/account/docs'), ...ctx('https://s.test/account/links', 'en') }).effect, 'danger', 'the address holds "account"');
+});
+
 test('dangerWord finds whole words only', () => {
   assert.equal(dangerWord('Paypal overview'), null);
   assert.equal(dangerWord('Resender'), null);

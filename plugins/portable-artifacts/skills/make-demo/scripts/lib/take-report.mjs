@@ -1,7 +1,6 @@
 // The report of a take, as text for the director to read: at most REPORT_BYTES, every piece of text that came from the site or the
 // demo file through agentText (invisible characters written as code points, long text cut). It holds nothing take.json does not, and
-// take.json holds nothing scout.json would not: signed in, names are already masked there, and a stop that came from an error carries
-// the error's name only. It never holds a request body, and signed in it says the frames and the contact sheet are for the user.
+// take.json holds nothing scout.json would not. It never holds a request body.
 //   takeReport(take, { dir, total, note }) -> string   `total` is the number of rows in the plan (the take does not carry it); `note`,
 //                                                      when given, is one line after the opening lines (after `bytes:`; scout's note, see stepped-cause.mjs)
 // A `skipped:` line per use case the take passed over (take.skipped) follows the opening lines, before the note.
@@ -71,19 +70,15 @@ function skippedPiece(skipped) {
 }
 
 function boxLines(take) {
-  const covered = take.steps.filter((s) => count(s.covered) > 0);
   const moved = take.steps.filter((s) => s.boxMoved === true);
-  const sum = covered.reduce((n, s) => n + count(s.covered), 0);
-  const most = Math.max(0, ...covered.map((s) => count(s.covered)));
-  const coveredLine = covered.length === 0 ? 'boxes covered: none' : `boxes covered: ${sum} over ${covered.length} steps (most on one step: ${most})`;
   const movedPart = moved.length === 0 ? { lines: [essential('boxes that moved: none')], hidden: 0 } : inline(`boxes that moved: ${moved.length} steps`, moved.map((s) => s.id), { open: ' (', close: ')' });
   const again = take.again.length === 0 ? { lines: [essential('rows run again: none')], hidden: 0 } : inline('rows run again', take.again);
-  return [{ lines: [essential(coveredLine)], hidden: 0 }, movedPart, again];
+  return [movedPart, again];
 }
 
 function sections(take, { dir, total, note }) {
   const { seen } = take;
-  const pieces = [
+  return [
     { lines: startLines(take, total), hidden: 0 },
     skippedPiece(take.skipped),
     ...(note ? [{ lines: [essential(text(note, NOTE_MAX))], hidden: 0 }] : []),
@@ -95,10 +90,6 @@ function sections(take, { dir, total, note }) {
     ...boxLines(take),
     { lines: [essential(`folder: ${text(dir, PATH_MAX)}`), essential(`contact sheet: ${text(path.join(dir, 'contact.jpg'), PATH_MAX)}`)], hidden: 0 },
   ];
-  if (take.signedIn === true) {
-    pieces.push({ lines: [essential('signed in: the frames and the contact sheet show signed-in pages for the user to look at; do not open them, or any file in frames/. Work from this report.')], hidden: 0 });
-  }
-  return pieces;
 }
 
 /** Join the pieces; while over REPORT_BYTES drop entries from the end, then inline lines, and say how many lines were left out. */

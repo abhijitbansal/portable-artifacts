@@ -1,4 +1,5 @@
 // draftGuide on hand-made inputs: the section order, the frame paths, the 40-section cut, the third-party callout and the plan refusals.
+import crypto from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { draftGuide } from '../scripts/lib/guide-draft.mjs';
@@ -124,6 +125,39 @@ test('a changed brand after the take is refused as another plan, with the film c
   assert.throws(() => draftGuide({ spec, rows: ROWS, take: taken, video: 'film.mp4' }), (e) => e instanceof Refused && e.errors[0].path === 'take.planKey' && /another plan.*plan, approve and take again/.test(e.message));
   const ghost = [...STEPS, { id: 'ghost', do: 'click', hasBox: true, settledIndex: 0 }];
   assert.throws(() => draft(baseSpec(), { steps: ghost }), (e) => e instanceof Refused && e.errors.some((x) => x.path === 'take.steps[5].id'));
+});
+
+test('a written say is the guide step\'s sentence, its alt and its caption; the other steps keep the placeholder', () => {
+  const { guide } = draft(baseSpec({ brief: { lines: { card: { say: 'Find any order in a second.' } } } }));
+  assert.deepEqual(guide.sections[1].items.map((i) => i.title), ['Open the start page.', 'Find any order in a second.', 'Click Name buy.']);
+  const images = guide.sections.filter((s) => s.type === 'image');
+  assert.equal(images[1].alt, 'Find any order in a second.');
+  assert.equal(images[1].caption, 'Find any order in a second.');
+  assert.equal(images[0].caption, 'Open the start page.');
+});
+
+test('a written say is trimmed and gets a full stop when it has no sentence end', () => {
+  const { guide } = draft(baseSpec({ brief: { lines: { card: { say: '  Find any order  ' } } } }));
+  assert.equal(guide.sections[1].items[1].title, 'Find any order.');
+});
+
+test('a written say shows without its markup in the title, alt and caption: stars, asides, pauses and hints go, the three dots stay', () => {
+  const say = 'Find *any* _quick_ order (0.5) now... [word](/ipa/) done';
+  const { guide } = draft(baseSpec({ brief: { lines: { card: { say } } } }));
+  const shown = 'Find any quick order now... word done.';
+  assert.equal(guide.sections[1].items[1].title, shown);
+  const images = guide.sections.filter((s) => s.type === 'image');
+  assert.equal(images[1].alt, shown);
+  assert.equal(images[1].caption, shown);
+});
+
+// Pinned from the guide before brief.lines existed: a demo with no lines drafts the same bytes.
+const PINNED = '8a8036f6d43c5ba12a83dbd2093432154d1181f348b5d8c0b9de7695aab26262';
+const digest = (drafted) => crypto.createHash('sha256').update(JSON.stringify(drafted)).digest('hex');
+
+test('with no brief.lines the guide and its notes are byte for byte what they were', () => {
+  const same = [baseSpec(), baseSpec({ brief: { lines: {} } }), baseSpec({ brief: { product: 'A shop', length: 'short' } })].map((spec) => digest(draft(spec)));
+  assert.deepEqual(same, [PINNED, PINNED, PINNED]);
 });
 
 test('a changed opening, ending or look is accepted: they are words, not bound by the plan', () => {

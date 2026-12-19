@@ -45,20 +45,21 @@ read it before you rely on a `look` label.
 - **Loaded twice.** The first page is read once in real time and once under a stepped clock, so what it sends on load is
   sent twice. Both loads are listed on the first page, once, with the counts added.
 - **The page's own writes.** A request that is not GET and that a page sends on its own is not stopped. It is listed with its
-  method (a standard one, else `OTHER`), origin and masked path, with no body. The lists of requests and refused moves have no
+  method (a standard one, else `OTHER`), origin and path, with no body. The lists of requests and refused moves have no
   cap, so a page that retries in a loop makes a long `scout.json`.
 - **The start address.** `source.url` is not checked for a danger word and is opened twice: you typed it.
 - **A click plan needs no ffmpeg.** `make.mjs` builds it with node, the browser and make-explainer only. `doctor.mjs --for film` adds make-motion; `--for import` adds ffmpeg too, for `import.mjs`.
-- **Site pictures skip the git check.** Scout and build write their pictures without the git-track check that take and import run. They do stop at a folder that is a link or leads out of the repository.
+- **Site pictures skip the git check, signed out.** Scout and build write their pictures without the git-track check that take and import run, unless the demo has a `session`: then both refuse before writing unless git ignores the whole demo folder (it also holds `shots/` and the take folders). Keep the whole demo folder out of git. They stop at a folder that is a link or leads out of the repository either way.
 
 ## Signed-in sites
 
-- Control names and headings are shown. Emails, long numbers and keys are masked; a person's name, a short code or an amount
-  in a name is not. A control whose name carries what a field holds, and every option of a list, is only `<text N>`.
-- Field values, body text and pictures are never kept or printed, and no picture is made. Scout does bring up to 3,000
-  characters of page text into memory to spot a wall, and the stepped load takes pictures in memory; neither is kept.
-- Addresses are cut to the origin and a masked path; masking leaves a short code, `+` or `/` inside a number or key, a letters-only
-  token and a non-ASCII address alone. Origins are not masked, so a per-user subdomain shows, and `lang` is kept as the page wrote it.
+- Control names and headings are shown as the page has them: a person's name, an email or an amount in a name shows.
+- Field values are never kept or printed. Scout keeps and prints what each page says about itself (`about:`: its description,
+  hero heading and lead, navigation names, section headings with a first sentence, calls to action, plans and prices), which can
+  hold an account's own words. It saves a picture of each page, as it does for any site. It also brings up to 3,000 characters of
+  page text into memory to spot a wall; a wall's reason may quote a title or heading.
+- Addresses and request paths are kept as the page wrote them, so a per-user subdomain or an id in a path shows, and `lang` is
+  kept as the page wrote it.
 - Google and similar sign-ins usually refuse Playwright's Chromium. A login kept only in `sessionStorage` is not saved.
 - `session.mjs from-chrome` needs Chrome 144 or later with remote debugging turned on at `chrome://inspect/#remote-debugging`
   (turn the toggle off again afterwards; Chrome asks to Allow at every import and the command waits 60 seconds). It reads Chrome
@@ -73,6 +74,16 @@ read it before you rely on a `look` label.
   acted on. Paths it does not know as sign-in pages (`/users/sign_in`) are checked, not skipped. A site that binds its cookies
   to the device or to Chrome (Google's device-bound sessions, for one) may not accept the copied cookies in the bundled
   Chromium: from-chrome then refuses with "not signed in … in Chrome?" although the user is signed in there; use `login`.
+- Signed in, scout follows no links. It opens the start URL and the pages named in `pages`, because a GET link on a live
+  account can change it or end the session. Name the pages you want read in `pages`.
+- Nothing is masked. If a site writes a session id into its own links or text (`;jsessionid=`, `?token=`), it appears in
+  `scout.json`, the digest and the plan page, and in a take's failure text in `take.json` and the take report. Do not share those
+  for such a site.
+- A scout made by a release before 2.8.0, signed in or out, is refused for a new plan or take ("this scout was made by an older
+  release"): run scout again. A film, guide or promo of an existing take still works only when its demo had no `mask` (an empty one counts as none) and was not
+  signed in. A demo that had a non-empty `mask` must scout, plan and take again (removing `mask` changes the plan, so the old take is refused as
+  another plan). So should a signed-in demo: its older scout held covered names and addresses that the plan now reads as they are, so
+  the old take may be refused as another plan.
 - A session expires with the site's own cookie: scout then says it is not signed in and keeps the earlier `scout.json`.
 - `from-chrome` that finds no cookie and no localStorage of the origins, or a `login` window closed with no cookie, storage
   or IndexedDB of them, saves nothing and exits 1, leaving a session of that name as it was. A signed-out browser with only a
@@ -120,18 +131,7 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
   on the row's own page. A `look` row that now sends, from another page, a write scout saw on a different page is not caught.
 - **One endpoint, many writes.** A `look` row that sends a write to the same method, origin and path as a write scout saw (one
   `POST /graphql` for everything) is not stopped: the check matches those three, not what the request does.
-- **Controls.** The take compares the live control with the approved one by role, name, kind, address and form. Signed in, the
-  name is masked as scout masked it, so a twin control with the same masked name is not detected (the css, role and kind must
-  still match), and a stored `<text N>` name is not compared at all. Signed in, a heading with no css is found by its stored name,
-  so a heading whose name masking changed is `no match`.
-- **Masking covers emails, long numbers (7 or more digits), keys, password fields and `mask` targets.** Not covered: names,
-  faces, short codes and amounts (use `mask` for those), text made by CSS (`content: attr(...)`), text inside an image, a canvas
-  or a video, and a closed shadow root. A `mask` target that matches nothing, or whose css the browser refuses, covers nothing and
-  says nothing. Signed in, a `{ role, name }` target is matched against the live name, which scout printed masked: use `css`.
-- **A value that lands between the cover and the picture.** The cover is drawn once per frame, just before the picture. A value
-  that arrives in real time after it (a network reply) and before the shot is not covered; list such a place in `mask`.
-- **Over-covering.** A number written across sibling elements (a pager of separate links, `1 2 3 4 5 6 7`) counts as a long number
-  and is covered in whole.
+- **Controls.** The take compares the live control with the approved one by role, name, kind, address and form.
 - **Downloads.** They are kept as the site sent them and never opened or checked. Each file over 100 MB is deleted and listed;
   the take caps neither their number nor their total size. Chromium cleans a download's suggested name before the take sees it, so
   the name in the report is the cleaned one (the take stores the file under a name of its own and shows the name through
@@ -159,32 +159,25 @@ A take runs the approved rows and keeps frames (`references/take.md`). It does w
 - **A refused form.** A form that moved to another origin since scout is refused, and the page is left on the browser's error
   page; the take stops at that row.
 - **A control is found by its place.** The css scout wrote is a position (`tr:nth-of-type(2) button`). If a list changed
-  between scout and take, a same-named control of another record can sit in that place and pass the check: signed out its
-  address must still match, signed in the address is masked (ids and queries dropped). Scout again right before a take whose
+  between scout and take, a same-named control of another record can sit in that place and pass the check: its
+  address must still match. Scout again right before a take whose
   `danger` row sits in a list.
 - **A control is matched by role and name.** A same-named control of another record can be the one clicked when the number of
   such controls is unchanged (a list reordered, a record swapped for another with the same name).
 - **The page is not compared before a row.** The take checks the control, not the page's address; a same-origin page that moved
   itself to another address with the same control in the same place passes.
-- **Typing is filmed as typed.** An approved typed value is not masked (it is on the plan page). While it is typed, a part of an
-  email, number or key that does not yet match a pattern (`alice@example.c`) shows in frames; the whole value is covered once it
-  matches. Keys go to the focused element; a page that moves focus mid-typing gets the rest.
-- **Long text is not scanned.** A text node over 100,000 characters (a log or JSON view) is not checked for emails, numbers or
-  keys; list it in `mask`. Covering and the picture have no time limit of their own.
+- **Typing is filmed as typed.** An approved typed value shows in the frames, as it does on the plan page. Keys go to the focused
+  element; a page that moves focus mid-typing gets the rest.
 - **Frames inside the page.** A form with `target` set to an `iframe`, or any navigation inside a frame, is not guarded; only
   the main page's moves are.
 - **Approval comments are not read.** A comment on an approval or the verdict ("only the test item") does not change what runs;
   the gate reads the choice only. Approve with `changes` instead.
 - **`click-plan.json` is trusted.** The gate checks its key against the plan recomputed from `demo.json` and `scout.json`, and
   `answers.mjs` checks the answers against the file; the page the owner read is not compared again.
-- **Scout's signed-out picture** is taken in real time after the cover is drawn, so a `mask` target that moves during the
-  full-page shot can show.
 - **A crash exits 1,** like a stop or a refusal; read the printed reason.
 - **In tests only,** `NODE_ENV=test` with `PA_SIBLINGS_ROOT` picks which make-explainer `answers.mjs` the take trusts.
-- **Hostile pages** are out of scope. A page can see the take (`window.__makeDemoCover`), remove or hide the cover layer, write
-  over a WebSocket after a `look` row (counted, not a stop), react to the pointer passing over other elements on its way, and
-  nest a link inside an approved button to take the click. Text in a broken image's `alt` or in a listbox's options is not
-  covered.
+- **Hostile pages** are out of scope. A page can write over a WebSocket after a `look` row (counted, not a stop), react to the
+  pointer passing over other elements on its way, and nest a link inside an approved button to take the click.
 - **The take is not a proof.** The hash shows drift between the plan, the answers and `demo.json`; it does not stop an agent that
   forges an answers file (see below).
 
@@ -202,8 +195,6 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Idle means identical frame files.** Idle stretches are cut where the same file repeats. A blinking caret or a spinner makes a
   still screen play at real speed.
 - **`textPx` is the main frame only.** Text in a canvas, an image or another origin's frame is not measured.
-- **A covered value shows as its grey cover at any zoom.** Frames are drawn as stored, so a cover box stays a grey box when the
-  camera pushes in.
 - **The reader checks headers and first bytes.** It checks each frame's header and its first bytes, not a full decode. A corrupt
   frame fails in the page; the error does not always name the frame. A JPEG's EXIF orientation is not read, so a turned frame
   can decode at another size than the one checked.
@@ -211,8 +202,6 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   folder. It does not check the file's size or type again, so a file swapped in during a render is served as it is. The take is
   read again when the server starts, so a take changed between prepare and render is served as it is then. Hard links pass the
   folder check.
-- **The signed-in rule trusts the take.** The notice comes from the take's own `signedIn` flag. The rule is the agent's to keep:
-  make-motion still writes sheets and the film.
 - **A box with no area keeps the picture whole.** A step whose box has no width or height, or lies off the page, has its marks
   and stops on the whole picture.
 - **At most 4 takes a film**, counted by how `src` is spelled, and checked when the render starts, after the voice is made.
@@ -242,8 +231,10 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   camera moves, clicks and hovers are heard); a named `keynote` or `desk` draft has no sound cues. The voice needs make-motion's
   voiceover install (about 313 MB, plus a 93 MB model on first use; the doctor's measured figure); without it the film renders only
   after `voice` is removed. There is no choice of voice or bed in `demo.json`: change them in `film.json`.
-- **Studio: a directed film, drafted once.** Each use case that plays opens on a chapter card, then a walk shot that fills the
-  frame (`frame: "bleed"`) with a spot where the keynote form has a lift. The camera pushes to every step by itself and blurs as it
+- **Studio: a directed film, drafted once.** Each use case that plays is a walk shot that fills the frame (`frame: "bleed"`) with
+  a spot where the keynote form has a lift. With two or more use cases playing, a chapter chip (a super, `1 of 3 · Title`) sits on
+  each walk's first step; one use case gets none. The hook is a `lower` super on the first step (a statement card only when it is over 42
+  characters). The camera pushes to every step by itself and blurs as it
   moves. The draft makes no `stops`, `title` or `lift`; a lift is refused in studio.
 - **Keynote and desk: whole view only.** No stop pushes in. Page text shows at about its CSS size at 1080p (measured 0.94 times
   in keynote, 1.01 in desk on a 1280-wide take; not measured again at the 1440 default), so small text stays small. The lift is the only closer look: one per use case, on the last boxed `hover`, `show`, `type` or `select`
@@ -255,7 +246,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   seam one hard cut; in keynote and desk the first walk shot after an opening and the closing card carry their own.
 - **One walk shot per use case, unless its sentences are too long.** make-motion caps a shot's `say` at 400 characters, so
   `film.mjs` splits a long use case into consecutive walk shots (`uc-<id>`, `uc-<id>-2`, ...), each with its own lift (keynote and
-  desk, with the use case title) or spot (studio; one chapter card per use case, before the first). Only the film's first walk shot
+  desk, with the use case title) or spot (studio; the chapter chip is on the first). Only the film's first walk shot
   gets the hard cut when an opening comes before it (keynote and desk).
 - **Brand is a name and an accent.** They come from `og:site_name`, the title and `theme-color` of the first page. No logo, no
   colour read from the page's own styles. A site without `theme-color` gives no accent.
@@ -266,23 +257,15 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **`film.mjs` reads little of `take.json`.** Only the step ids, verbs, box flags and frame names, the flags `signedIn` and
   `stopped`, and the plan key. The frames themselves are checked when make-motion renders.
 - **It never overwrites.** A second draft needs `--out` with a new name, and a `film.json` you edited is kept as it is.
-- **No storyboard for yes 2.** The user watches the MP4. Signed out, the director also views the sheets.
-- **Signed in.** `film.mjs` prints a notice. The model never opens the film's sheets or the MP4, and gives them to no agent, not
-  even `motion-reviewer`: it works from make-motion's `--json` report. The rule is the agent's to keep: make-motion still writes
-  the sheets and the film.
+- **No storyboard for yes 2.** The user watches the MP4. The director also views the sheets.
 - **`--out` sits in the demo folder.** The walk shot's `src` is the take folder's name, relative to the folder that holds `film.json`.
-- **Typed values are spoken.** The narration and the guide's captions say a typed value as the author wrote it, even where the take
-  masks that field on its frames. A studio film and promo also burn their captions into the video, so the words (`Type <value> into
-  <name>`) show on screen on every frame of the shot. The exception: when `demo.json` has a `mask`, or the take is signed in (a
-  `session`), `film.mjs` and the studio promo draft the type and select lines without the value (`Type into <name>`, `Choose an option
-  in <name>`). The guide's captions still say it, and so does any sentence the agent rewrites, so signed in, put nothing private in a
-  `type` value.
+- **Typed values are spoken.** The narration and the guide's captions say a typed value as the author wrote it. A studio film and
+  promo also burn their captions into the video, so the words (`Type <value> into <name>`) show on screen on every frame of the shot.
 - **A click on an option says its name.** A click on an option (a custom dropdown or a typeahead) is drafted as `Click <option name>`,
-  and studio shows that as a caption even with a `mask` or a `session`. Rewrite that sentence in the drafted `film.json` (its
-  `say` line) so it does not name the value; an `intent` cannot carry a target, so it is no way round this.
-- **The brand name is page text.** Signed in, the proposed brand name can come from the page title, masked only by pattern (emails,
-  keys, long numbers), so a person's name in a title passes. Read the proposal before you copy it into `brand.name`. It then
-  reaches the end card and the guide title.
+  and studio shows that as a caption. Rewrite that sentence in the drafted `film.json` (its `say` line) if you do not want it to
+  name the value; an `intent` cannot carry a target, so it is no way round this.
+- **The brand name is page text.** The proposed brand name can come from the page title. Read the proposal before you copy it into
+  `brand.name`. It then reaches the end card and the guide title.
 - **The take is trusted at its plan key.** `film.mjs` and `guide.mjs` compare the hash with `planKey` in `take.json`, and do not
   re-check the click-plan answers. Editing `planKey` on purpose defeats the binding; it guards against drift only.
 - **Take steps are checked by id only.** Duplicates, order and each step's verb are not checked by `film.mjs` (the lift reads the
@@ -300,18 +283,20 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 
 - **Two forms.** A 16:9 promo with no `look` or `look: "studio"` is the studio promo (walk excerpts, experimental). A 9:16 promo,
   or a 16:9 one with a named `keynote` or `desk`, is stills. At 9:16 a `studio` look falls back to keynote, with a note.
-- **The studio promo plays at most 2 steps of each use case,** from at most 2 use cases, with a spot on the last `hover`, `show`, `type`
-  or `select` step of its 2-step excerpt (none when the excerpt has none), and a chapter card between the two. What it leaves out is
-  named in the notes. It is aimed at 15 to 25 s, not checked by the code. It speaks page text (control names, typed values), and captions show it.
+- **The studio promo plays at most 2 steps of each use case,** from one use case (two with `--uses`), with a spot on the last `hover`, `show`, `type`
+  or `select` step of its 2-step excerpt (none when the excerpt has none). The hook is a `lower` super on the first walk's first step (a
+  statement card only when over 42 characters) and, with two use cases, each walk has a chapter chip; the written supers of the steps it
+  keeps are placed as the film places them (one over 42 characters is left out, with one counted note). What it leaves out is
+  named in the notes. With one use case it is the `teaser` tier, 20 to 30 s (two use cases: the brief's length, else no tier): the command prints the target and an estimate, and checks nothing. It speaks page text (control names, typed values), and captions show it.
 - **A studio promo has no recap board, no part and no 26 px note.** It plays the real page, and the camera chooses the closeness.
 - **Stills, not live action.** In the stills form, one `screen` still per step: the frame where its box is (the start frame if the box moved, the frame of the act for a click or press on a link or a form control, which may leave the page, else the settled frame) and its box as the part. No cursor, no recorded
   motion, no close-up that moves. A tall film that fills its frame is not built.
 - **A bed, not cuts on the beat.** The `pulse` bed follows the cuts. Another bed (`drift`, `tape`) or a track of your own is set by hand in
   `promo.json`. `music.snap` is by hand
   only, with the user's own track and no `say` anywhere, as make-motion requires, so never in the studio promo, which has a voice.
-- **Voice and sound by form.** The studio promo has the made voice, captions and sound cues, and needs make-motion's voice install.
-  The stills have no voice and no sound cues: the hook is shown as words, and a voice is added by hand.
-- **At most 6 steps from at most 2 use cases (stills).** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
+- **Voice and sound by form.** Every promo has the made voice and the bed, and needs make-motion's voice install. The studio promo also has captions
+  and sound cues. The stills have no sound cues and no captions: each still's sentence is heard, not shown.
+- **At most 4 steps from one use case, or 6 from two named with `--uses` (stills).** Two use cases share the 6 (up to 3 each, free slots to the other's remaining steps). The rest is named in the notes.
 - **Facts are left out.** The hook is `opening.hook` only, and with no `opening` there is no hook.
 - **A step is skipped, not clamped.** A step with no box, or with less than half its box on screen, is left out with a note. A take with
   no step that has a box is refused.
@@ -319,7 +304,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
   before it in the same use case. Two frames that differ by a hover glow both stay, and the recap can still show one page more than once.
 - **The part is the box, grown.** It grows to 320 CSS px wide at 9:16 (480 at 16:9), so a small link reads as a wide strip of the page.
   At 9:16 the enlarged panel is tall, so most of it is the page around the box.
-- **Stills have no captions.** A still carries no words; with no voice, the viewer reads only the page. The studio promo has captions on.
+- **Stills have no captions.** A still carries no words on screen: the viewer hears the sentence and reads the page. The studio promo has captions on.
 - **The 26 px note is an estimate.** It uses the take's `textPx` (the main frame only) and the box, with no frame opened. It names a
   step; it does not drop it.
 - **The recap needs 2 steps.** It is a `free` shot of up to 6 frames on a grid with a line through them in order. Dropping a shot by
@@ -327,7 +312,7 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Options are flags.** `--format` and `--uses` are not fields of `demo.json`, so a take never goes stale for them. `--format` is
   `9:16` or `16:9` only.
 - **Same trust as the film.** The take is trusted at its plan key, the promo never overwrites a file, `--out` sits directly in the demo
-  folder, and a signed-in take gets a notice. Its frames, sheets and MP4 stay unopened by the model.
+  folder.
 - **The stills use `screen`, not `walk`,** so they are not held up by the `walk` look gate. The studio promo uses `walk`, which only
   the experimental `studio` look draws.
 - **The take's viewport is trusted.** It is range-checked, not compared with the frames' size: an edited `viewport` points every
@@ -354,8 +339,6 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Paths.** `--out` must sit directly in the demo folder, because the guide's paths are relative to its own folder. `--video` is
   an `.mp4` inside the demo folder of at most 50 MB.
 - **It never overwrites,** as `film.mjs` does not.
-- **Signed in.** `guide.mjs` prints a notice. The model never opens the guide, its pictures or its check PNGs, and gives them to
-  no agent. The user opens the page.
 - **A third party's guide** carries the callout `Source: <host>. Not made by its owner.`
 - **The guide's title is plain text.** The brand name keeps letters, digits, spaces and `, ' - . &` only, because make-explainer
   renders a page title as markup. A name with no letter or digit gives the host.
@@ -365,13 +348,12 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **Check-time gaps.** `take.json`'s size is read, then the file; a take folder or `frames/` that is a link inside the demo folder
   passes `film.mjs` (make-explainer refuses a path through a link, so the guide build fails and nothing leaks).
 - **The plan's brand source label** (`scout: og:site_name`) trusts `scout.json` on disk; an edited file can mislabel where a name came from.
-- **Signed-in brand masking** counts a title's length before whitespace collapses, so a padded title is dropped, not leaked.
 
 ## Recordings
 
 `import.mjs` writes a draft film over a screen recording by fixed rules (`references/recording.md`). What it does not do:
 
-- **Nothing is masked.** Names, faces, tokens and private pages stay in the clips and the sound. The user blurs or cuts private parts before import.
+- **Nothing is hidden.** Names, faces, tokens and private pages stay in the clips and the sound, and the agent may look at them. Blur or cut private parts in your own editor before import.
 - **One recording per cut list.** No voice, no cursor, no ripple, no lift, and no side panels. Ranges are named by the user: scene times are only
   suggestions, and no moments are found from stills or change regions.
 - **One more lossy encode.** Each range is re-encoded (H.264, CRF 18), so a clip is a little softer than the recording.
@@ -396,7 +378,8 @@ make-motion's `walk` shot plays a take as a film shot (make-motion's `references
 - **A zoom on a portrait recording** shows a small part under the whole picture at 9:16.
 - **A window capture a little off the film's shape** (a 1920 × 1242 window is 13% off 16:9) plays as a cut-out at about 70% of the width, where small UI
   text cannot be read. Zoom on what matters, or crop the recording to 16:9 before import so it bleeds.
-- **A silent audio track counts as sound.** The film then gets no bed, and make-motion leaves the silent sound out, so it plays with no sound at all.
+- **A silent audio track counts as sound.** make-motion lowers the bed under every unmuted range whose recording has an audio track, though it leaves
+  a silent track out of the mix, so the bed plays lowered there with nothing under it. Mute the range (`muted: true`) to keep the bed at full level.
 - **Subtitle cleaning is plain.** Text between `<` and `>` is removed as a tag even when it was not one, HTML entities are not decoded, and zero-width
   characters stay.
 - **Error text is not always shortened.** A schema message about an unknown key and ffprobe's own error line reach the report as they are.

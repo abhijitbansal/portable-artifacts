@@ -36,7 +36,7 @@ import { comparePath, memoiseMusicInput, writeComparison } from './compare.mjs';
 import { writeSubtitles } from './subtitles.mjs';
 import { assertContained } from '../../shared/write-file.mjs';
 import { logoThrowFinding, pictureLoadFinding } from './picture-finding.mjs';
-import { NOT_RENDERED_NOTE, describeError, experimentalLook, experimentalKinds, experimentalKindLine, outlineOf, pageFinding, reportOf, reviewFinding, signedInNotices, validationFinding } from './report.mjs';
+import { NOT_RENDERED_NOTE, describeError, experimentalLook, experimentalKinds, experimentalKindLine, outlineOf, pageFinding, reportOf, reviewFinding, validationFinding } from './report.mjs';
 
 const MS_PER_SECOND = 1000;
 const MILLIS_DECIMALS = 1000;
@@ -266,7 +266,7 @@ async function soundSteps() {
     import('./sound/beats-file.mjs'), import('./sound/snap.mjs'),
   ]);
   return {
-    planCues: cues.planCues, ducksCues: cues.ducksCues, ...bed, renderCues: synth.renderCues, duckEnvelope: duck.duckEnvelope, heardWordSpans: duck.heardWordSpans,
+    planCues: cues.planCues, ducksCues: cues.ducksCues, ...bed, renderCues: synth.renderCues, duckEnvelope: duck.duckEnvelope, heardWordSpans: duck.heardWordSpans, bedDuckSpans: duck.bedDuckSpans,
     readBeatsFile: beatsFile.readBeatsFile, snapFilm: snap.snapFilm,
   };
 }
@@ -341,7 +341,7 @@ async function musicPlan(steps, film, timeline, specDir, signal) {
 
 // The cue track and the music written into `work` for the render: { cues, music } as renderFilm takes them, or null when
 // there is nothing to put in the film.
-async function soundFiles(steps, { film, timeline, cues, music, tracks = [], work }) {
+async function soundFiles(steps, { film, timeline, cues, music, tracks = [], clips = [], work }) {
   const seconds = timeline.duration;
   // The count is of the cues the track holds: the plan holds every cue inside the film, so none is dropped today, but
   // the report would say so if one were.
@@ -351,8 +351,9 @@ async function soundFiles(steps, { film, timeline, cues, music, tracks = [], wor
   const cueTrack = rendered === null ? null : { file: rendered.file, count: cues.length - rendered.dropped, ...cueDuck };
   let musicTrack = null;
   if (music !== null) {
-    // The bed ducks under the words as they are heard (sound/duck.mjs heardWordSpans), for a film with a voice only.
-    const duck = steps.duckEnvelope(film.voice === undefined ? [] : steps.heardWordSpans(timeline), { seconds });
+    // The bed ducks under the words as they are heard (sound/duck.mjs heardWordSpans), for a film with a voice, and under
+    // the sound of its unmuted clips (clipSpans).
+    const duck = steps.duckEnvelope(steps.bedDuckSpans(timeline, { voiced: film.voice !== undefined, shots: film.shots, clips }), { seconds });
     musicTrack = music.input === undefined
       ? { file: await steps.renderBed({ bed: music.bed, grid: music.grid, seconds, seed: film.seed, out: path.join(work, 'bed.wav') }), recording: false, fadeFrom: null, duck, summary: music.summary }
       : { file: music.input.file, recording: true, fadeFrom: music.end.fadeFrom, duck, summary: music.summary };
@@ -415,7 +416,7 @@ export async function makeSound(loaded, timeline, state, io, work, clips = [], {
       if (cues.length > 0 || music !== null || tracks.length > 0) state.audio = { lufs: null, truePeakDb: null, note: NOT_RENDERED_NOTE, cues: cues.length, music: music?.summary ?? null, ...extra };
       // `mutedMusic` is the summary of the music left out, beside `sound` (the render plan): a film with no other sound has no plan
       const mutedMusic = muted ? music.summary : null;
-      const files = { film, timeline: drawn, cues, tracks, work, music: muted ? null : music };
+      const files = { film, timeline: drawn, cues, tracks, clips, work, music: muted ? null : music };
       return { timeline: drawn, sound: work === null ? null : await soundFiles(steps, files), mutedMusic };
     });
   } catch (err) {
@@ -531,8 +532,7 @@ async function previewVoice(film, specDir, options, state, io) {
 /**
  * The stages a preview runs before it serves the page (scripts/v2/viewer-run.mjs): validate, voice, timeline and sound
  * as a render does, the cue and bed WAVs written into `work` (the caller's folder, which it removes). -> { loaded, made,
- * sound, notice, notices, findings }: `loaded` null when the film is at fault (`findings` then say why); `notices` the
- * signed-in take lines of a render's report (signedInNotices).
+ * sound, notice, findings }: `loaded` null when the film is at fault (`findings` then say why).
  */
 export async function previewStages(options, { work, signal, log = () => {}, synthesise = synthesiseFilm } = {}) {
   const state = newState();
@@ -549,8 +549,7 @@ export async function previewStages(options, { work, signal, log = () => {}, syn
   if (clips === null) return failed();
   const planned = wantsSound(film, clips) ? await makeSound(loaded, timeline, state, io, work, clips) : { sound: null };
   if (planned === null) return failed();
-  const notices = signedInNotices(film, loaded.prepared); // a walk shot on a signed-in take: the preview serves its frames too
-  return { loaded: { film, timeline: planned.timeline ?? timeline, specDir, prepared: loaded.prepared, clips }, made: voice.made, sound: planned.sound, notice: voice.notice, notices, findings: state.findings };
+  return { loaded: { film, timeline: planned.timeline ?? timeline, specDir, prepared: loaded.prepared, clips }, made: voice.made, sound: planned.sound, notice: voice.notice, findings: state.findings };
 }
 
 // ---- the outline ---------------------------------------------------------------------------------------------------------
@@ -594,8 +593,6 @@ async function execute(options, state, io) {
   // so does a parked kind (or chart type) in the film's look: one line each, and the report's `kinds`
   state.kinds = experimentalKinds(film);
   for (const entry of state.kinds) io.log(experimentalKindLine(entry));
-  // a walk shot on a signed-in take: the report says its frames, sheets and film are the user's to look at
-  state.notices = signedInNotices(film, loaded.prepared);
   // an emphasis device the look does not draw takes the look's own emphasis: one info line per event, never a finding
   for (const entry of withLookEmphasis(film).moved) io.log(fallbackNotice(resolveLook(film).name, entry));
   // --poster and --inspect: a reference that names nothing in the film is refused on the estimated timeline, before any voice is made.

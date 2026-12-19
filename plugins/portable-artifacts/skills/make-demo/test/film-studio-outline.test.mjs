@@ -80,6 +80,43 @@ test('make-motion accepts the studio draft, with and without voice, and refuses 
   }
 });
 
+test('make-motion accepts the film and the 16:9 promo in midnight, terminal and spark, drawn as studio is (outline only)', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-family-'));
+  fs.cpSync(FIXTURE_TAKE, path.join(work, 'take-3'), { recursive: true });
+  try {
+    const rows = ROWS.map((r) => ({ ...r, useCase: ['tab', 'hover'].includes(r.id) ? 'a' : 'b' }));
+    const spec = {
+      version: 1,
+      source: { url: START },
+      rights: 'own',
+      viewport: { width: 960, height: 540 },
+      useCases: [{ id: 'a', title: 'Browse the shop', steps: [] }, { id: 'b', title: 'Add a thing', steps: [] }],
+      opening: { hook: 'Adding is quick', facts: [{ text: 'One field', value: 1, from: 'user', step: 'search' }] },
+      ending: { ask: 'Try it today' },
+      brand: { name: 'Shop', accent: '#1f6feb' },
+      brief: { lines: { tab: { say: 'Open the tab.', super: 'Orders live here' } } },
+    };
+    const steps = STEPS.map((s, i) => ({ ...s, settledIndex: i, startFrame: i + 1, actFrame: i + 1, boxMoved: false, box: s.hasBox ? BOXES[s.id] : null, textPx: s.hasBox ? 20 : null }));
+    const frames = Array.from({ length: STEPS.length }, (_, i) => `${String(i).padStart(15, '0')}${i}.png`);
+    const take = { dir: path.join(work, 'take-3'), signedIn: false, stoppedAt: null, skipped: [], frames, viewport: VIEWPORT, steps, planKey: `demo-${planHash(spec, rows)}` };
+    for (const look of ['midnight', 'terminal', 'spark']) {
+      const { film } = draftFilm({ spec: { ...spec, look }, rows, scout: { pages: [{ url: START }] }, take }, {});
+      const { film: promo } = draftPromo({ spec: { ...spec, look }, rows, scout: { pages: [{ url: START }] }, take }, { format: '16:9', uses: ['a', 'b'] });
+      for (const [name, drawn] of [['film', film], ['promo', promo]]) {
+        assert.equal(drawn.look, look);
+        assert.ok(drawn.shots.some((s) => s.show === 'walk' && s.supers !== undefined), `${look} ${name}: supers ride on the walk`);
+        const file = path.join(work, `${name}-${look}.json`);
+        fs.writeFileSync(file, JSON.stringify(drawn));
+        const r = await run(MAKE, [file, '--outline', '--json']);
+        assert.equal(r.code, 0, `${look} ${name}: ${r.stdout}${r.stderr}`);
+        assert.equal(JSON.parse(r.stdout).ok, true, r.stdout);
+      }
+    }
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test('make-motion accepts the 16:9 studio promo, with and without voice (outline only)', async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'make-demo-studio-promo-'));
   fs.cpSync(FIXTURE_TAKE, path.join(work, 'take-3'), { recursive: true });
@@ -99,8 +136,9 @@ test('make-motion accepts the 16:9 studio promo, with and without voice (outline
     const frames = Array.from({ length: STEPS.length }, (_, i) => `${String(i).padStart(15, '0')}${i}.png`);
     const steps = STEPS.map((s, i) => ({ ...s, settledIndex: i, startFrame: i + 1, actFrame: i + 1, boxMoved: false, box: s.hasBox ? { x: 100, y: 120, width: 200, height: 60 } : null, textPx: s.hasBox ? 20 : null }));
     const take = { dir: path.join(work, 'take-3'), signedIn: false, stoppedAt: null, skipped: [], frames, viewport: { width: 960, height: 540 }, steps, planKey: `demo-${planHash(spec, rows)}` };
-    const { film, uses } = draftPromo({ spec, rows, scout: { pages: [{ url: START }] }, take }, { format: '16:9' });
-    assert.deepEqual(film.shots.map((s) => s.id), ['hook', 'uc-a', 'ch-b', 'uc-b', 'close']);
+    const { film, uses } = draftPromo({ spec, rows, scout: { pages: [{ url: START }] }, take }, { format: '16:9', uses: ['a', 'b'] });
+    assert.deepEqual(film.shots.map((s) => s.id), ['uc-a', 'uc-b', 'close']);
+    assert.deepEqual(film.shots.flatMap((s) => (s.supers ?? []).map((u) => u.place)), ['lower', 'chip', 'chip'], 'the hook and two chapter chips ride as supers');
     assert.deepEqual(uses, [{ id: 'a', steps: 2 }, { id: 'b', steps: 2 }]);
 
     const write = (name, value) => {

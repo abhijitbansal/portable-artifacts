@@ -3,64 +3,56 @@
   "mode": "pro",
   "look": "keynote",
   "format": "9:16",
+  "voice": {
+    "name": "af_heart"
+  },
   "music": {
     "bed": "pulse"
   },
   "shots": [
     {
-      "id": "hook",
-      "show": "statement",
-      "say": "Keep the whole team on one board."
-    },
-    {
       "id": "step-1",
       "show": "screen",
-      "src": "take-1/frames/a2ce0838dc9f076e.jpg",
+      "src": "take-1/frames/414d71d3e5b87656.jpg",
       "frame": "window",
       "regions": {
         "part": [
-          0.1727,
+          0.2091,
           0,
-          0.25,
-          0.2167
+          0.2222,
+          0.1926
         ]
       },
       "zoom": "part",
-      "hold": 2.5,
-      "cut": "cut"
+      "say": "The price is one click from the home page.",
+      "supers": [
+        {
+          "text": "Keep the whole team on one board.",
+          "place": "lower"
+        }
+      ]
     },
     {
       "id": "step-2",
       "show": "screen",
-      "src": "take-1/frames/34e961b20b74231a.jpg",
+      "src": "take-1/frames/6cead7f9ca93165f.jpg",
       "frame": "window",
       "regions": {
         "part": [
-          0.375,
-          0.8101,
-          0.25,
-          0.1112
+          0.3889,
+          0.7201,
+          0.2222,
+          0.0988
         ]
       },
       "zoom": "part",
-      "hold": 2.5,
-      "cut": "cut"
-    },
-    {
-      "id": "step-3",
-      "show": "screen",
-      "src": "take-1/frames/e8d742a713e14928.jpg",
-      "frame": "window",
-      "regions": {
-        "part": [
-          0.6977,
-          0,
-          0.25,
-          0.1112
-        ]
-      },
-      "zoom": "part",
-      "hold": 2.5,
+      "say": "The Team plan is *twelve dollars* a month.",
+      "supers": [
+        {
+          "text": "Team: $12 a month",
+          "place": "lower"
+        }
+      ],
       "cut": "cut"
     },
     {
@@ -70,16 +62,15 @@
       "cut": "cut",
       "background": "#f5f5f7",
       "srcs": [
-        "take-1/frames/a2ce0838dc9f076e.jpg",
-        "take-1/frames/34e961b20b74231a.jpg",
-        "take-1/frames/e8d742a713e14928.jpg"
+        "take-1/frames/414d71d3e5b87656.jpg",
+        "take-1/frames/6cead7f9ca93165f.jpg"
       ],
       "nodes": [
         {
           "type": "path",
           "id": "recap-route",
           "props": {
-            "d": "M540 388L540 960L540 1532",
+            "d": "M540 674L540 1246",
             "stroke": "#3b5bff",
             "strokeWidth": 4
           },
@@ -95,7 +86,7 @@
                   "v": 0
                 },
                 {
-                  "t": 1.05,
+                  "t": 0.8,
                   "v": 1
                 }
               ]
@@ -108,7 +99,7 @@
           "props": {
             "d": "M-1 7A8 8 0 0 1 7 -1H953A8 8 0 0 1 961 7V533A8 8 0 0 1 953 541H7A8 8 0 0 1 -1 533Z",
             "x": 60,
-            "y": 118,
+            "y": 404,
             "stroke": "#0b0b0f",
             "strokeWidth": 1
           },
@@ -131,9 +122,9 @@
           "type": "image",
           "id": "recap-tile-0",
           "props": {
-            "src": "take-1/frames/a2ce0838dc9f076e.jpg",
+            "src": "take-1/frames/414d71d3e5b87656.jpg",
             "x": 60,
-            "y": 118,
+            "y": 404,
             "w": 960,
             "h": 540,
             "round": 8
@@ -159,7 +150,7 @@
           "props": {
             "d": "M-1 7A8 8 0 0 1 7 -1H953A8 8 0 0 1 961 7V533A8 8 0 0 1 953 541H7A8 8 0 0 1 -1 533Z",
             "x": 60,
-            "y": 690,
+            "y": 976,
             "stroke": "#0b0b0f",
             "strokeWidth": 1
           },
@@ -187,9 +178,9 @@
           "type": "image",
           "id": "recap-tile-1",
           "props": {
-            "src": "take-1/frames/34e961b20b74231a.jpg",
+            "src": "take-1/frames/6cead7f9ca93165f.jpg",
             "x": 60,
-            "y": 690,
+            "y": 976,
             "w": 960,
             "h": 540,
             "round": 8
@@ -207,67 +198,6 @@
                 },
                 {
                   "t": 0.55,
-                  "v": 1,
-                  "ease": "outCubic"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "type": "path",
-          "id": "recap-edge-2",
-          "props": {
-            "d": "M-1 7A8 8 0 0 1 7 -1H953A8 8 0 0 1 961 7V533A8 8 0 0 1 953 541H7A8 8 0 0 1 -1 533Z",
-            "x": 60,
-            "y": 1262,
-            "stroke": "#0b0b0f",
-            "strokeWidth": 1
-          },
-          "tracks": {
-            "opacity": {
-              "keys": [
-                {
-                  "t": 0,
-                  "v": 0
-                },
-                {
-                  "t": 0.5,
-                  "v": 0
-                },
-                {
-                  "t": 0.8,
-                  "v": 0.15,
-                  "ease": "outCubic"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "type": "image",
-          "id": "recap-tile-2",
-          "props": {
-            "src": "take-1/frames/e8d742a713e14928.jpg",
-            "x": 60,
-            "y": 1262,
-            "w": 960,
-            "h": 540,
-            "round": 8
-          },
-          "tracks": {
-            "opacity": {
-              "keys": [
-                {
-                  "t": 0,
-                  "v": 0
-                },
-                {
-                  "t": 0.5,
-                  "v": 0
-                },
-                {
-                  "t": 0.8,
                   "v": 1,
                   "ease": "outCubic"
                 }

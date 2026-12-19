@@ -157,6 +157,69 @@ test('a spoken caption over a pinned text card is creative and names the shot; a
   assert.equal(auditFrame([card, statement], reviewCtx()).find((f) => f.rule === 'card-overlap').kind, 'mechanical');
 });
 
+test('a spoken caption over a super is the creative rule super-covers, not card-overlap; it names the shot and what to change', () => {
+  const card = group('proof.super0', [680, 840, 400, 120], [plain('proof.super0.paper', [680, 840, 400, 120], { textCard: true })]);
+  const found = auditFrame([card, captionNode()], reviewCtx());
+  const covers = found.find((f) => f.rule === 'super-covers');
+  assert.ok(covers, JSON.stringify(found.map((f) => f.rule)));
+  assert.equal(covers.kind, 'creative');
+  assert.match(covers.message, /shot "proof"/);
+  assert.match(covers.message, /super "proof\.super0"/);
+  assert.match(covers.message, /another step/);
+  assert.doesNotMatch(covers.message, NO_MOVE_ZONE);
+  assert.equal(found.find((f) => f.rule === 'card-overlap'), undefined, 'one finding, not two');
+});
+
+// A picture node as the snapshot gives it: drawn at `bbox` on screen (the camera applied).
+const pictureAt = (id, props, bbox) => ({ ...plain(id, bbox), type: 'image', props, bbox });
+const besideSuper = (paper, target) => ({ ...group('proof.super0', paper, [plain('proof.super0.paper', paper, { textCard: true })]), props: { target } });
+
+test('a beside super whose paper lies over the box it points at is the creative rule super-covers; one beside it is not', () => {
+  // the picture is drawn 1.5 times its own size and shifted: its box [100, 100, 200, 100] stands at [350, 300, 300, 150] on screen
+  const picture = pictureAt('proof.screen.image', {}, [200, 150, 1500, 1200]);
+  const target = { picture: 'proof.screen.image', space: [0, 0, 1000, 800], box: [100, 100, 200, 100], step: 'hover' };
+  const over = auditFrame([picture, besideSuper([500, 340, 300, 70], target)], reviewCtx()).filter((f) => f.rule === 'super-covers');
+  assert.equal(over.length, 1, JSON.stringify(over));
+  assert.equal(over[0].kind, 'creative');
+  assert.match(over[0].message, /super "proof\.super0" covers the box of step "hover"/);
+  assert.deepEqual(auditFrame([picture, besideSuper([700, 340, 300, 70], target)], reviewCtx()).filter((f) => f.rule === 'super-covers'), [], 'clear of the box');
+  assert.deepEqual(auditFrame([picture, besideSuper([500, 340, 300, 70], { ...target, picture: 'nowhere' })], reviewCtx()).filter((f) => f.rule === 'super-covers'), [], 'no picture, no finding');
+});
+
+test('a screen or media super whose paper lies over a mark of its own shot is the creative rule super-covers; one clear of it, or over another shot\'s mark, is not', () => {
+  const mark = (id, box) => group(id, box, [plain(`${id}.side0`, box, { stroke: '#d63a2f' })]);
+  const paper = [650, 800, 400, 90];
+  const superCard = (id) => group(id, paper, [plain(`${id}.paper`, paper, { textCard: true })]);
+  const covers = (nodes) => auditFrame(nodes, reviewCtx()).filter((f) => f.rule === 'super-covers');
+  const over = covers([mark('proof.on0', [700, 820, 200, 60]), superCard('proof.super0')]);
+  assert.equal(over.length, 1, JSON.stringify(over));
+  assert.equal(over[0].kind, 'creative');
+  assert.match(over[0].message, /super "proof\.super0" covers the mark "proof\.on0" of its shot/);
+  assert.deepEqual(covers([mark('proof.on0', [700, 300, 200, 60]), superCard('proof.super0')]), [], 'clear of the mark');
+  assert.deepEqual(covers([mark('other.on0', [700, 820, 200, 60]), superCard('proof.super0')]), [], 'another shot\'s mark');
+  assert.deepEqual(covers([mark('proof.on0', [700, 820, 200, 60]), { ...superCard('proof.super0'), opacity: 0 }]), [], 'a faded-out super');
+});
+
+test('a beside super: no finding when it overlaps its box across only, none while it is faded out', () => {
+  const picture = pictureAt('proof.screen.image', {}, [200, 150, 1500, 1200]);
+  const target = { picture: 'proof.screen.image', space: [0, 0, 1000, 800], box: [100, 100, 200, 100], step: 'hover' };
+  const superRulesOf = (nodes) => auditFrame(nodes, reviewCtx()).filter((f) => f.rule === 'super-covers');
+  // the box stands at [350, 300, 300, 150]: this paper shares its columns but sits below it (down overlap 0), the review needs both ways
+  assert.deepEqual(superRulesOf([picture, besideSuper([400, 460, 300, 70], target)]), [], 'across only');
+  assert.deepEqual(superRulesOf([picture, { ...besideSuper([500, 340, 300, 70], target), opacity: 0 }]), [], 'a faded-out super is not on screen');
+});
+
+test('the text of a super over its own paper is not a card-overlap or an overlap, for a lower super or a beside one (one group deeper)', () => {
+  const paper = [680, 840, 400, 120];
+  const ink = (id) => ({ ...captionNode(), id, props: { role: 'hero' } });
+  const lower = group('proof.super0', paper, [plain('proof.super0.paper', paper, { textCard: true }), ink('proof.super0.text')]);
+  const beside = { ...group('proof.super0', paper, [plain('proof.super0.paper', paper, { textCard: true }), group('proof.super0.label', paper, [ink('proof.super0.label.text')])]), props: {} };
+  for (const [name, tree] of [['lower', lower], ['beside', beside]]) {
+    const own = auditFrame([tree], reviewCtx()).filter((f) => f.rule === 'card-overlap' || f.rule === 'overlap');
+    assert.deepEqual(own, [], `${name}: ${JSON.stringify(own)}`);
+  }
+});
+
 test('no caption finding asks the author to move the zone: no spec field controls it', () => {
   const outside = { ...captionNode(), x: 300, bbox: [300, 860, 400, 50] };
   const picture = { ...plain('proof.image', [650, 700, 500, 300]), type: 'image' };

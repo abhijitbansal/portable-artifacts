@@ -335,7 +335,8 @@ def test_full_films_linked_with_sound_have_an_audio_stream():
         assert out, f"no audio stream in {video}"
 
 
-DEMO_GALLERY = ("demo-walkthrough", "demo-promo", "demo-promo-studio", "demo-guide", "demo-recording")
+DEMO_GALLERY = ("demo-walkthrough", "demo-promo", "demo-promo-studio", "demo-guide", "demo-recording",
+                "demo-walkthrough-midnight", "demo-walkthrough-terminal", "demo-walkthrough-spark")
 
 
 def test_demo_gallery_files_hold_no_machine_path():

@@ -67,7 +67,7 @@ async function run(steps, check) {
   try {
     let pointer = null;
     for (const row of rowsFor(steps)) {
-      const result = await act(session.page, session.stepper, row, { signedIn: false, pointer, scoutPage, onFrame: async () => { frames.n += 1; } });
+      const result = await act(session.page, session.stepper, row, { pointer, scoutPage, onFrame: async () => { frames.n += 1; } });
       pointer = result.pointer;
       results.push(result);
     }
@@ -160,7 +160,7 @@ test('a click whose page navigates from a timer to a page that fetches on load: 
     await visit.page.goto(`${sites.origin}/take/`, { waitUntil: 'domcontentloaded' });
     await stepper.settle();
     const [row] = rowsFor([{ id: 'z', do: 'click', target: byName('button', 'Leave later') }]);
-    const result = await act(visit.page, stepper, row, { signedIn: false, pointer: null, scoutPage });
+    const result = await act(visit.page, stepper, row, { pointer: null, scoutPage });
     assert.equal(new URL(visit.page.url()).pathname, '/slow/load-fetch.html');
     assert.equal(await text(visit.page, '#out'), 'Late reply arrived');
     assert.equal(result.settle.capped, false);
@@ -218,7 +218,7 @@ test('an act on a control something now covers is refused, not clicked at the wr
       cover.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0.5';
       document.body.append(cover);
     });
-    await assert.rejects(act(session.page, session.stepper, row, { signedIn: false, pointer: null, scoutPage }), ActRefused);
+    await assert.rejects(act(session.page, session.stepper, row, { pointer: null, scoutPage }), ActRefused);
     assert.equal(await text(session.page, '#status'), 'Waiting');
   } finally {
     await session.context.close();
@@ -231,7 +231,7 @@ async function live(row, extra = {}) {
   const session = await open();
   try {
     if (extra.change) await session.page.evaluate(extra.change);
-    return await liveControl(session.page, row, { signedIn: extra.signedIn ?? false, scoutPage });
+    return await liveControl(session.page, row, { scoutPage: 'scoutPage' in extra ? extra.scoutPage : scoutPage });
   } finally {
     await session.context.close();
   }
@@ -279,20 +279,12 @@ test('liveControl finds a heading by role and exact name; a second heading with 
   assert.deepEqual(twin, { ok: false, reason: '2 matches' });
 });
 
-test('signed in, the live name is masked as scout masked it, so a stored masked name matches', T, async () => {
+test('a name that holds an email is compared as it is: the same text matches, other text is a changed name', T, async () => {
   const row = REVEAL();
-  const stored = { ...row, target: { ...row.target, name: 'Mail <email>' } };
+  const stored = { ...row, target: { ...row.target, name: 'Mail ada@example.test' } };
   const change = () => { document.getElementById('go').textContent = 'Mail ada@example.test'; };
-  assert.equal((await live(stored, { signedIn: true, change })).ok, true);
-  const other = await live({ ...stored, target: { ...stored.target, name: 'Mail someone' } }, { signedIn: true, change });
+  // The scouted page never held this name, so the twin count (live against scout) is left out: this is the name check alone.
+  assert.equal((await live(stored, { change, scoutPage: null })).ok, true);
+  const other = await live({ ...stored, target: { ...stored.target, name: 'Mail someone' } }, { change, scoutPage: null });
   assert.deepEqual(other, { ok: false, reason: 'the control changed: name' });
-});
-
-test('signed in, a stored <text N> name compares role, kind and css only', T, async () => {
-  const row = REVEAL();
-  const stored = { ...row, target: { ...row.target, name: '<text 90>' } };
-  const change = () => { document.getElementById('go').textContent = 'A much longer label now'; };
-  assert.equal((await live(stored, { signedIn: true, change })).ok, true);
-  const role = await live(stored, { signedIn: true, change: () => document.getElementById('go').setAttribute('role', 'link') });
-  assert.deepEqual(role, { ok: false, reason: 'the control changed: role' });
 });

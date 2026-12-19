@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// node scripts/import.mjs <cuts.json> [--json]
+// node scripts/import.mjs <cuts.json> [--look <name>] [--json]
 // node scripts/import.mjs --scenes <recording> [--json]
 // node scripts/import.mjs <import-<n>/film.json> --compare <film.mp4> [--json]
 // A draft film over an existing screen recording, by fixed rules and with no model (references/recording.md). The first form reads the cut list, checks it and
 // the recording (scripts/lib/recording-check.mjs) before anything is decoded, then writes a NEW import-<n>/ folder beside the cut list: each range re-encoded
 // as clip-<k>.mp4, a still per zoom in stills/, the checked cut list as cuts.json, and film.json (scripts/lib/recording-draft.mjs), which make-motion then
-// validates (make.mjs film.json --outline --json) so a film it would refuse is never handed on. A clip's `to` never passes the length the cut measured at.
+// validates (make.mjs film.json --outline --json) so a film it would refuse is never handed on. --look names the film's look (one of the stills looks,
+// scripts/lib/schema.mjs; a 9:16 recording takes the six TALL_LOOKS, not midnight or terminal) over the cut list's own `look`, which is then not checked; cuts.json keeps the list as checked. A clip's `to` never passes the length the cut measured at.
 // It never overwrites a file and writes only inside that folder. A failure partway leaves the folder it made, says so, and the next run takes import-<n+1>/. --scenes prints times where the picture changes, to
 // help name ranges, and writes nothing. --compare writes compare.json beside film.json (a make-explainer spec: a timing sheet, the film, each range as
 // recorded) and prints the command that builds the page; it reads the import folder's own cuts.json (the list the import used) and takes the shot times from make-motion's --outline.
-// Nothing in a recording is masked, and every import says so.
 // exit 0 written, 1 refused (cut list, recording, subtitle, film or video errors, an ffmpeg failure, a folder git would track), 2 usage or a missing
 // make-motion or make-explainer
 //
@@ -19,15 +19,16 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { UsageError, parseCli, exitUsage } from '../shared/cli.mjs';
-import { agentText, escapeJsonInvisible } from '../shared/agent-text.mjs';
+import { agentJson, agentText, escapeJsonInvisible } from '../shared/agent-text.mjs';
 import { quoteArg } from '../shared/doctor.mjs';
 import { preflight } from '../shared/preflight.mjs';
 import { exitInternal } from './lib/internal-error.mjs';
+import { STILLS_LOOKS } from './lib/schema.mjs'; // plain data: it loads no ajv
 
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'node scripts/import.mjs <cuts.json> [--json] | --scenes <recording> [--json] | <import-<n>/film.json> --compare <film.mp4> [--json]';
-const OPTIONS = { scenes: { type: 'boolean' }, compare: { type: 'string' }, json: { type: 'boolean' } };
-const MASK_LINE = 'nothing in a recording is masked: blur or cut private parts before import';
+const USAGE = 'node scripts/import.mjs <cuts.json> [--look <name>] [--json] | --scenes <recording> [--json] | <import-<n>/film.json> --compare <film.mp4> [--json]';
+const OPTIONS = { scenes: { type: 'boolean' }, compare: { type: 'string' }, look: { type: 'string' }, json: { type: 'boolean' } };
+const LOOK_ECHO_MAX = 40;
 const IMPORT_FOLDER = /^import-(\d+)$/;
 const OUTLINE_MAX_BYTES = 8 * 1024 * 1024;
 const OUTLINE_TIMEOUT_MS = 60_000;
@@ -132,14 +133,13 @@ function printImport(body, json) {
   say(`shots: ${body.shots}`);
   for (const note of body.notes) say(`note: ${note}`);
   say(`next: ${body.next}`);
-  say(body.warning);
   return undefined;
 }
 
-async function importCuts(file, { json, makeScript, tools }) {
+async function importCuts(file, { json, makeScript, tools, look }) {
   const { Refused } = await import('./lib/demo-out.mjs');
   const { checkCuts } = await import('./lib/recording-check.mjs');
-  const checked = await checkCuts(file);
+  const checked = await checkCuts(file, { look });
   const { cues, notes: wordNotes } = await cuesOf(checked.wordsFile); // a bad subtitle file is refused before any folder is made
   const { n, out } = await makeImportFolder(checked.dir);
   writeNew(path.join(out, 'cuts.json'), checked.cuts); // --compare reads this copy, not a file beside the folder that anyone may have changed since
@@ -151,12 +151,12 @@ async function importCuts(file, { json, makeScript, tools }) {
     throw new Refused({ path: 'recording', message: `${cleanLine(error.message)}; import-${n}/ was left as it stands, and the next run takes import-${n + 1}/` });
   }
   const { draftRecordingFilm } = await import('./lib/recording-draft.mjs');
-  const drafted = draftRecordingFilm({ cuts: checked.cuts, probe: checked.probe, clips: made.clips, stills: made.stills, cues });
+  const drafted = draftRecordingFilm({ cuts: checked.cuts, probe: checked.probe, clips: made.clips, stills: made.stills, cues, look });
   const target = path.join(out, 'film.json');
   writeNew(target, drafted.film);
   refuseUnlessValid(target, makeScript, Refused);
   const next = `node ${quoteArg(makeScript)} ${quoteArg(target)} --json`;
-  printImport({ file: target, folder: out, clips: made.clips.map(({ src, bytes }) => ({ src, bytes })), shots: drafted.film.shots.length, notes: [...wordNotes, ...drafted.notes], next, warning: MASK_LINE }, json);
+  printImport({ file: target, folder: out, clips: made.clips.map(({ src, bytes }) => ({ src, bytes })), shots: drafted.film.shots.length, notes: [...wordNotes, ...drafted.notes], next }, json);
 }
 
 // ---- scenes ---------------------------------------------------------------------------------------------------------------------------------------
@@ -241,7 +241,7 @@ async function compare(filmArg, videoArg, { json, makeScript, buildScript }) {
   const film = readJson(filmFile, 'film', Refused);
   const cutsFile = path.join(dir, 'cuts.json');
   if (!fs.existsSync(cutsFile)) throw refuse('cuts', `${cutsFile} not found: the cut list is read from the import folder itself, where the import wrote it`);
-  const cuts = readCuts(cutsFile);
+  const cuts = readCuts(cutsFile, { checkLook: false }); // the import accepted this list, and --look may have won over its look
   const video = videoRef(dir, videoArg);
   const outline = outlineOf(makeScript, filmFile, Refused);
   const clips = cuts.ranges.map((range, i) => ({ src: `clip-${i + 1}.mp4`, from: range.from, to: range.to }));
@@ -283,7 +283,7 @@ async function main(file, values) {
   try {
     if (values.scenes) await scenes(file, { json, tools });
     else if (values.compare !== undefined) await compare(file, values.compare, { json, makeScript, buildScript });
-    else await importCuts(file, { json, makeScript, tools });
+    else await importCuts(file, { json, makeScript, tools, look: values.look });
   } catch (error) {
     if (error instanceof Refused) return stop(error.errors, { json, demo: file, skillRoot: SKILL_ROOT });
     throw error;
@@ -298,6 +298,10 @@ try {
   json = values.json === true;
   if (positionals.length !== 1) throw new UsageError(`expected one file (a cut list, a recording with --scenes, or a film.json with --compare); usage: ${USAGE}`);
   if (values.scenes === true && values.compare !== undefined) throw new UsageError(`--scenes and --compare are two commands; give one; usage: ${USAGE}`);
+  if (values.look !== undefined && (values.scenes === true || values.compare !== undefined)) throw new UsageError(`--look draws the film of a cut list; it has no meaning with --scenes or --compare; usage: ${USAGE}`);
+  if (values.look !== undefined && !STILLS_LOOKS.includes(values.look)) {
+    throw new UsageError(`--look ${agentJson(values.look, { max: LOOK_ECHO_MAX })} is not a look for a recording; use ${STILLS_LOOKS.join(', ')}; usage: ${USAGE}`);
+  }
   if (preflight(SKILL_ROOT, { argv })) await main(positionals[0], values);
 } catch (e) {
   if (e instanceof UsageError || e?.name === 'SiblingError') exitUsage(e, { json });

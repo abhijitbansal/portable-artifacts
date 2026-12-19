@@ -6,10 +6,9 @@
 //     before it can be refused (scout-page.mjs then takes no digest; a test pins this).
 //     A popup's navigation is refused the same way and listed with `popup: true`; it does not make the visit page unusable.
 //   - The page's own requests run, as they do for any visitor. Those that are not GET, HEAD or OPTIONS (a fetch, a beacon, an XHR) are
-//     listed: { method, origin, path (masked), count }. No query, no body, no header is kept.
+//     listed: { method, origin, path, count }. No query, no body, no header is kept.
 //   - Page errors and console errors are counted, never read. WebSockets are counted, not blocked.
 // Nothing here clicks, types, scrolls or focuses.
-import { maskPath } from './mask.mjs';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const STANDARD_METHODS = new Set([...SAFE_METHODS, 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -27,7 +26,7 @@ export function listRequests(seen) {
 
 function addWrite(seen, method, url) {
   const origin = url.origin;
-  const pathText = maskPath(url.pathname);
+  const pathText = url.pathname;
   const listed = listedMethod(method);
   const key = `${listed} ${origin}${pathText}`;
   const entry = seen.writes.get(key) ?? { method: listed, origin, path: pathText, count: 0 };
@@ -57,7 +56,7 @@ async function decide(route, { origins, seen, own, posts }) {
   const url = new URL(request.url());
   const navigation = mainNavigation(request, own);
   if (navigation !== null && (!origins.includes(url.origin) || (method !== 'GET' && !posts))) {
-    seen.refused.push({ method: listedMethod(method), origin: url.origin, path: maskPath(url.pathname), ...(navigation === 'popup' ? { popup: true } : {}) });
+    seen.refused.push({ method: listedMethod(method), origin: url.origin, path: url.pathname, ...(navigation === 'popup' ? { popup: true } : {}) });
     return route.abort('blockedbyclient');
   }
   if (!SAFE_METHODS.has(method)) addWrite(seen, method, url);
