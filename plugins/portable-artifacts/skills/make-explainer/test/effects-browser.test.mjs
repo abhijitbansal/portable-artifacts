@@ -2,6 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFile, exampleFile, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
+import { FLAVORED as FLAVORS } from './helpers/themes.mjs';
 import { grainContrast } from './helpers/grain.mjs';
 
 after(closeSharedBrowser);
@@ -44,7 +45,6 @@ test('dusk deck cover: frosted by default; with reduced transparency no blur and
 // flavor.test.mjs cannot see. Every text box on a flat ground is measured (p05 of its pixels) with the grain on;
 // the headroom keeps a token drift from scraping past 4.5. Text on art or other non-flat grounds is skipped,
 // so the skipped count is capped to notice text quietly leaving the check.
-const FLAVORS = ['dusk', 'press', 'poster'];
 const MODES = ['light', 'dark'];
 const TEXT_MIN = 4.5;
 const HEADROOM = 0.15;

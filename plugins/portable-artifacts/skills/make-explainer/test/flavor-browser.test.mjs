@@ -3,10 +3,10 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSpec, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
+import { FLAVORED } from './helpers/themes.mjs';
 
 after(closeSharedBrowser);
 
-const FLAVORED = ['dusk', 'press', 'poster'];
 const MODES = ['light', 'dark'];
 const TONES = ['info', 'warn', 'good', 'bad'];
 

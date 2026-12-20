@@ -1,13 +1,10 @@
 /* flavors */
 /* Loaded only for the dusk, press and poster themes (html[data-flavor]); the classic themes never see it.
    Colours come from theme tokens only; a solid fill with text on it uses --card-bg / --card-fg, the pairs
-   flavor.mjs declares and test/flavor.test.mjs checks at 4.5:1. Weights match the one shipped display cut. */
-
-/* ---- knobs ---------------------------------------------------------------------------------------- */
-:root[data-flavor] { --r-card: 0px; --r-big: 0px; --rule-w: 1px; --head-weight: 700; --head-case: none; --head-track: -0.03em; --lh-hero: 0.95; --display: var(--fs-display); --grain-op: 0.07; }
-:root[data-flavor="dusk"] { --r-card: 22px; --r-big: 40px; --head-track: -0.035em; --grain-op: 0.09; }
-:root[data-flavor="press"] { --rule-w: 2px; --head-weight: 400; --head-track: -0.025em; --lh-hero: 0.98; --display: calc(var(--fs-display) * 0.92); --grain-op: 0.08; }
-:root[data-flavor="poster"] { --head-weight: 900; --head-case: uppercase; --head-track: 0.004em; --lh-hero: 0.86; --display: calc(var(--fs-display) * 1.22); --grain-op: 0.06; }
+   the theme's character pack declares (shared/character/<theme>.json) and shared/test/character.test.mjs checks at 4.5:1.
+   Weights match the one shipped display cut. The knobs (radius, rule width, heading weight, case and tracking,
+   hero leading, display scale, grain, card shadow, phone hero size) are custom properties the pack writes into the
+   theme style at :root[data-flavor]; this sheet only reads them. */
 
 html[data-flavor] body { -webkit-font-smoothing: antialiased; }
 /* print looks: blocks stay flat (hard offset shadows only, set per flavor below), never the soft classic elevation */
@@ -67,8 +64,8 @@ html[data-flavor] .theme-toggle { background: var(--surface); }
 /* the verdict card: a solid fill drawn on a pseudo-element, so the text never moves (dusk tilts only the fill) */
 html[data-flavor] .hero-tldr { grid-column: 1 / -1; position: relative; isolation: isolate; margin: var(--sp-7) 0 0; max-width: none; padding: var(--sp-6) var(--sp-6); background: none; border: 0; border-radius: 0; color: var(--card-fg); }
 html[data-flavor] .hero-tldr::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--card-bg); border-radius: var(--r-card); }
-:root[data-flavor="dusk"] .hero-tldr::before { border-radius: var(--r-card) var(--r-card) var(--r-card) 4px; transform: rotate(-1.1deg); box-shadow: 8px 10px 0 var(--text); }
-:root[data-flavor="press"] .hero-tldr::before { box-shadow: 6px 6px 0 var(--accent); }
+:root[data-flavor="dusk"] .hero-tldr::before { border-radius: var(--r-card) var(--r-card) var(--r-card) 4px; transform: rotate(-1.1deg); box-shadow: var(--card-shadow); }
+:root[data-flavor="press"] .hero-tldr::before { box-shadow: var(--card-shadow); }
 :root[data-flavor="poster"] .hero-tldr::before { border: 1px solid var(--text); }
 html[data-flavor] .hero-tldr :is(.pa-label, .sec-eyebrow.pa-label, .hero-tldr-title, .points, a, .chip) { color: inherit; }
 html[data-flavor] .hero-tldr .pa-label { font-family: var(--mono); font-weight: 400; letter-spacing: 0.14em; }
@@ -100,30 +97,30 @@ html[data-flavor] .sec-alt { border-radius: var(--r-big); }
 html[data-flavor] .sec:has(> .sec-title)::before { content: counter(sec, decimal-leading-zero); content: counter(sec, decimal-leading-zero) / ""; pointer-events: none; user-select: none; font-family: var(--font-display); font-weight: var(--head-weight); font-variant-numeric: var(--num); }
 
 /* dusk: an oversized outlined numeral floats at the heading's right end; the section's content clears it */
-:root[data-flavor="dusk"] .sec:has(> .sec-title)::before { float: right; margin: 0 0 var(--sp-2) var(--sp-4); font-size: calc(var(--fs-numeral) * 0.8); line-height: 0.8; letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
-:root[data-flavor="dusk"] .sec:has(> .sec-title) > :is(.sec-eyebrow, .sec-title) { display: flow-root; }
-:root[data-flavor="dusk"] .sec:has(> .sec-title) > :not(.sec-eyebrow, .sec-title) { clear: both; }
+:root[data-numeral="outline-float"] .sec:has(> .sec-title)::before { float: right; margin: 0 0 var(--sp-2) var(--sp-4); font-size: calc(var(--fs-numeral) * 0.8); line-height: 0.8; letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
+:root[data-numeral="outline-float"] .sec:has(> .sec-title) > :is(.sec-eyebrow, .sec-title) { display: flow-root; }
+:root[data-numeral="outline-float"] .sec:has(> .sec-title) > :not(.sec-eyebrow, .sec-title) { clear: both; }
 
 /* press: a newspaper rule over each section; the numeral sits in a margin column; drop caps open the text */
 :root[data-flavor="press"] .sec { border-top: 2px solid var(--text); padding-top: var(--sp-4); }
 :root[data-flavor="press"] .sec-alt { background: none; border-radius: 0; margin-inline: 0; padding: var(--sp-4) 0 0; }
 :root[data-flavor="press"] .sec-alt :is(.kpi, .card, .cmp-col, .tablewrap) { background: none; }
 :root[data-flavor="press"] .layout:has(.sections > .sec-alt:first-child) .toc { margin-top: 24px; }
-:root[data-flavor="press"] .sec:has(> .sec-title)::before { display: block; margin: 0 0 var(--sp-2); font-size: 2.6rem; line-height: 0.85; color: var(--accent); }
+:root[data-numeral="margin"] .sec:has(> .sec-title)::before { display: block; margin: 0 0 var(--sp-2); font-size: 2.6rem; line-height: 0.85; color: var(--accent); }
 :root[data-flavor="press"] .sec-text .prose > p:first-child::first-letter { float: left; margin: 0.06em 0.1em 0 0; font-family: var(--font-display); font-size: 3.7em; line-height: 0.8; color: var(--accent); }
 @media (min-width: 760px) {
   :root[data-flavor="press"] .sec { padding-left: 5.5rem; }
-  :root[data-flavor="press"] .sec:has(> .sec-title)::before { position: absolute; left: 0; top: var(--sp-4); margin: 0; font-size: 3.6rem; }
+  :root[data-numeral="margin"] .sec:has(> .sec-title)::before { position: absolute; left: 0; top: var(--sp-4); margin: 0; font-size: 3.6rem; }
 }
 
 /* poster: hard 1px rules, condensed caps and an outlined numeral beside the heading */
 :root[data-flavor="poster"] .sec { border-top: 1px solid var(--text); padding-top: var(--sp-4); }
 :root[data-flavor="poster"] .sec-alt { border-radius: 0; padding-top: var(--band-y); }
 :root[data-flavor="poster"] .sec-title { font-size: clamp(34px, 2vw + 22px, 56px); line-height: 0.9; }
-:root[data-flavor="poster"] .sec:has(> .sec-title)::before { float: left; width: 1.1em; margin: 0 var(--sp-4) 0 0; font-size: clamp(3.2rem, 2rem + 3vw, 5rem); line-height: 0.82; white-space: nowrap; color: transparent; -webkit-text-stroke: 1px var(--text); }
-:root[data-flavor="poster"] .sec:has(> .sec-title) > :not(.sec-eyebrow, .sec-title) { clear: both; }
+:root[data-numeral="outline-left"] .sec:has(> .sec-title)::before { float: left; width: 1.1em; margin: 0 var(--sp-4) 0 0; font-size: clamp(3.2rem, 2rem + 3vw, 5rem); line-height: 0.82; white-space: nowrap; color: transparent; -webkit-text-stroke: 1px var(--text); }
+:root[data-numeral="outline-left"] .sec:has(> .sec-title) > :not(.sec-eyebrow, .sec-title) { clear: both; }
 /* the eyebrow and a wrapping title stay beside the numeral instead of running under it */
-:root[data-flavor="poster"] .sec:has(> .sec-title) > :is(.sec-eyebrow, .sec-title) { display: flow-root; }
+:root[data-numeral="outline-left"] .sec:has(> .sec-title) > :is(.sec-eyebrow, .sec-title) { display: flow-root; }
 
 /* ---- numbers: large display values over a rule (dusk: tiles that are deliberately not identical) ---- */
 html[data-flavor] .kpis { gap: var(--sp-5); grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
@@ -233,8 +230,6 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
 
 /* ---- phone ------------------------------------------------------------------------------------------ */
 @media (max-width: 640px) {
-  :root[data-flavor] { --hero-top: 64px; --fs-hero-phone: clamp(34px, 9.5vw, 44px); }
-  :root[data-flavor="poster"] { --fs-hero-phone: clamp(40px, 12.5vw, 56px); }
   html[data-flavor] .hero { padding-top: var(--hero-top); }
   /* The toggle sits in the band above the title, not beside its first line: a wide display word (the press serif,
      the poster caps) does not break to make room for the classic float and ran under the toggle. */
@@ -243,13 +238,12 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
   html[data-flavor] .hero > .theme-toggle { top: 16px; }
   html[data-flavor] .hero-art { height: 8.5rem; margin-top: var(--sp-5); }
   html[data-flavor] .hero-tldr { margin: var(--sp-6) 4px 0; padding: var(--sp-5) var(--sp-4); }
-  :root[data-flavor="dusk"] .hero-tldr::before { transform: rotate(-0.8deg); box-shadow: 5px 6px 0 var(--text); }
-  :root[data-flavor="press"] .hero-tldr::before { box-shadow: 4px 4px 0 var(--accent); }
+  :root[data-flavor="dusk"] .hero-tldr::before { transform: rotate(-0.8deg); }
   html[data-flavor] .sec + .sec { margin-top: var(--sp-7); }
   html[data-flavor] .sec-alt { border-radius: 0; }
   html[data-flavor] .sec-title { font-size: clamp(26px, 6.4vw, 32px); }
   :root[data-flavor="poster"] .sec-title { font-size: clamp(30px, 9vw, 40px); }
-  :root[data-flavor="dusk"] .sec:has(> .sec-title)::before { font-size: 4rem; }
+  :root[data-numeral="outline-float"] .sec:has(> .sec-title)::before { font-size: 4rem; }
   html[data-flavor] .step { padding-left: 50px; }
   :root[data-flavor="poster"] :is(.path, .dir, .stat, .code pre) { font-size: 12px; }
 }

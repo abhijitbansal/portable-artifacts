@@ -19,7 +19,8 @@ import { faviconLink } from '../../shared/icons.mjs';
 import { generatorMeta, provenanceHtml, buildDate } from '../../shared/provenance.mjs';
 import { toggleIcons, TOGGLE_CSS, TOGGLE_JS } from '../../shared/theme-toggle.mjs';
 import { esc, inline, headingInline, plain, rawText, toneClass } from './render/ui.mjs';
-import { flavorFor, flavorVars, scrimVar, CLASSIC } from './flavor.mjs';
+import { CLASSIC } from './flavor.mjs';
+import { loadCharacter, characterCss, scrimCss, rootAttrs } from '../../shared/character.mjs';
 import { artSvg } from '../../shared/art.mjs';
 import { deckArtPair } from './deck-art.mjs';
 import { colophonHtml } from './colophon.mjs';
@@ -292,13 +293,20 @@ function deckParts(spec, ctx) {
 const readCss = (url) => fs.readFileSync(url, 'utf8').replace(/\n$/, '');
 
 // Stylesheets after the template's own. Every deck gets the art sheet (title and closing slides) and the scrim, so
-// all nine themes draw art; a flavored page gets the flavor sheet, and a flavored deck gets it too (its section
+// every theme draws art; a flavored page gets the flavor sheet, and a flavored deck gets it too (its section
 // treatments are shared) plus the deck flavor sheet. A classic page gets nothing.
-function flavorSheets(flavor, slides) {
+function flavorSheets(flavor, slides, character) {
   const flavored = flavor !== CLASSIC;
   if (!slides) return flavored ? `<style>\n${readCss(FLAVOR_CSS)}\n</style>` : '';
-  const sheets = [...(flavored ? [readCss(FLAVOR_CSS)] : []), scrimVar(), readCss(DECK_ART_CSS), ...(flavored ? [readCss(DECK_FLAVOR_CSS)] : [])];
+  const sheets = [...(flavored ? [readCss(FLAVOR_CSS)] : []), scrimCss(character), readCss(DECK_ART_CSS), ...(flavored ? [readCss(DECK_FLAVOR_CSS)] : [])];
   return `<style>\n${sheets.join('\n')}\n</style>`;
+}
+
+// The theme tokens, then the pack's own block (knobs, phone step-down, card inks) when it has one. The knobs sit on
+// :root[data-flavor], the specificity the flavor sheet's own rules were written against.
+function themeWithCharacter(themeData, character) {
+  const block = characterCss(character, { scope: ':root[data-flavor]' });
+  return block === '' ? themeCss(themeData) : `${themeCss(themeData)}\n${block}`;
 }
 
 /**
@@ -318,7 +326,8 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
   const slug = pageSlug(target);
   const slides = isSlides(spec);
   const ids = sectionIds(spec.sections);
-  const flavor = flavorFor(themeData.name);
+  const character = loadCharacter(themeData.name);
+  const flavor = character.family;
   const footer = `<footer class="pa-footer">${provenanceHtml('make-explainer', spec.generatedBy, buildDate(env))}<p class="pa-theme">Theme: ${esc(themeData.name)}</p></footer>`;
   const ctx = {
     theme: themeData,
@@ -353,13 +362,14 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
     TOGGLE_CSS,
     TOGGLE_JS: inlineCode(TOGGLE_JS),
     FOOTER: footer,
-    THEME: flavored ? `${themeCss(themeData)}\n${flavorVars(flavor)}` : themeCss(themeData),
+    THEME: themeWithCharacter(themeData, character),
     BASECSS: fs.readFileSync(BASE_CSS, 'utf8').replace(/\n$/, ''),
     FLAVOR: flavor,
     THEMENAME: esc(themeData.name),
     PRESETATTR: spec.preset === undefined ? '' : ` data-preset="${esc(spec.preset)}"`,
     PLANATTRS: planAttrs(spec, slides),
-    FLAVORCSS: flavorSheets(flavor, slides),
+    CHARATTRS: rootAttrs(character),
+    FLAVORCSS: flavorSheets(flavor, slides, character),
     SIMPLEHEAD: hasSimple(spec) ? simpleHead() : '',
     SIMPLETOGGLE: hasSimple(spec) ? simpleToggle() : '',
     HEROART: flavored && !slides ? heroArt(spec, themeData, typeof heroImage === 'function' ? undefined : heroImage) : '',

@@ -1,6 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSpec, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
+import { FLAVORED, familyOf } from './helpers/themes.mjs';
 
 after(closeSharedBrowser);
 
@@ -36,7 +37,6 @@ test('a scene host in fill mode is position: fixed inside the explainer card', a
 // A flavored theme gives every .sec its own stacking context (isolation: isolate), which traps the fixed full-screen
 // host inside its section: a later section, painted after it, would cover the "full screen" scene. In fill mode the
 // section must rejoin the page's stacking order on top.
-const FLAVORED = ['dusk', 'press', 'poster'];
 const filler = (n) => ({ type: 'text', title: `Later section ${n}`, text: 'Words that fill the viewport. '.repeat(40) });
 const fillDoc = (theme) => ({
   title: 'Doc',
@@ -55,7 +55,7 @@ for (const theme of FLAVORED) {
     const built = buildSpec(fillDoc(theme), { name: `fill-${theme}` });
     const { page, context } = await openPage(built.url, { width: 1000, height: 700 });
     try {
-      assert.equal(await page.evaluate(() => document.documentElement.dataset.flavor), theme, 'the flavored theme is on');
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.flavor), familyOf(theme), 'the flavored theme is on');
       const hits = await page.evaluate(() => {
         const host = document.querySelector('.sc-frame .pa-scene');
         // Scrolled so the next section starts at 40% of the viewport: the later sections paint across its lower part.

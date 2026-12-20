@@ -204,7 +204,7 @@ from your project folder):
 - **Chart kinds:** bar, stacked-bar, grouped-bar, line, area, scatter, bubble, heatmap, histogram, boxplot and donut. The agent names the columns and the build writes the chart. Raw Vega-Lite still works for anything else. Reference: `make-dashboard/references/kinds.md`.
 - **Views:** each card can switch between alternate views (sorted, share, 100%, area, boxplot, …) and a sortable Table view; `pair: true` shows two side by side.
 - **Export:** every card has an Export menu for PNG, SVG and CSV.
-- **Themes:** `paper` (default), `blueprint`, `editorial`, `ink`, the newer `dusk`, `press` and `poster`, and the plan-page themes `mono` and `brief` (see the [README](README.md#themes-and-art)). Ask for one, or pass `--theme <name>` to `build.mjs`. The page also has an icon toggle that cycles Auto, Light and Dark.
+- **Themes:** <!-- pa:themes:list -->`blueprint`, `brief`, `dusk`, `editorial`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default (see the [README](README.md#themes-and-art)). Ask for one, or pass `--theme <name>` to `build.mjs`. The page also has an icon toggle that cycles Auto, Light and Dark.
 - **Live reload:** see below.
 
 **Open the result:** double-click `dist/index.html` (it is one
@@ -275,8 +275,7 @@ your project folder):
    page, never written through, and in a git repository a symlink on the folder's path that leads outside it is refused
    (pass the folder's real path). Add `.scratch/` to `.gitignore`
    (the build prints a note when it is not ignored). `--theme <name>` overrides the spec's
-   theme: `blueprint` (default), `paper`, `ink`, `editorial`, `dusk`, `press`,
-   `poster`, `mono` or `brief`. `--format svg --out diagram.svg` writes one standalone SVG
+   theme: one of <!-- pa:themes:list -->`blueprint`, `brief`, `dusk`, `editorial`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `blueprint` is the default. `--format svg --out diagram.svg` writes one standalone SVG
    instead, in the theme's light palette, with no browser.
 5. `check.mjs <page>` opens the page at 1440 and 390 px and reports overflow,
    console errors, text that leaves its box, a node under the legend
@@ -375,8 +374,7 @@ your project folder):
    `--out ./<name>.html`. `--out file.html` or `--out dir` overrides all of these. `--strict` is the same as
    in validate. `--md` also writes the markdown twin of the checklist sections (`<name>.md`) next to
    the page and is an error when the spec has no checklist. `--theme <name>` overrides the spec's
-   theme: `dusk` (default), `press`, `poster`, `paper`, `blueprint`, `ink`,
-   `editorial`, `mono` or `brief` (see [Choosing a theme](#choosing-a-theme)); `--model`, `--effort` and `--agent` set the
+   theme: one of <!-- pa:themes:list -->`blueprint`, `brief`, `dusk`, `editorial`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `dusk` is the default (see [Choosing a theme](#choosing-a-theme)); `--model`, `--effort` and `--agent` set the
    provenance stamp (see [section 8](#8-what-every-page-carries)). A video or an interactive chart adds a
    `<name>.assets/` folder beside the page: keep them together.
    `--image-api <https-endpoint>` is an optional extra described
@@ -506,10 +504,23 @@ make-explainer follows these rules (a make-motion film has a look, not a theme; 
    three with a one-line feel each (`dusk` soft and warm, `press` calm print,
    `poster` loud and condensed). If it cannot ask, it uses `dusk`.
 
-`paper`, `blueprint`, `ink`, `editorial`, `mono` and `brief` still work, but only
-when you name them (`mono` and `brief` are meant for plan pages; a `plan` defaults to `mono`). In `dusk`, `press` and `poster` the page hero and a deck's title and
+Every theme, and what it suits:
+
+<!-- pa:themes:guide -->
+- `blueprint`: When you name it; make-diagram's default.
+- `brief`: Decision briefs and sign-off pages.
+- `dusk`: Anything; the default for make-explainer.
+- `editorial`: When you name it.
+- `ink`: When you name it.
+- `mono`: Technical pages and plans.
+- `paper`: When you name it; dashboards.
+- `poster`: Launch decks, pitches, demos, energetic clips.
+- `press`: Dense docs, long reads, changelogs, branch recaps.
+<!-- /pa:themes:guide -->
+
+Themes other than `dusk`, `press` and `poster` are used only when you name them (`mono` and `brief` are meant for plan pages; a `plan` defaults to `mono`). In `dusk`, `press` and `poster` the page hero and a deck's title and
 closing slides carry procedural art drawn from the title: no network, and the
-same title gives the same picture. The other six themes draw their own art on a deck's title and closing slides only; their page hero carries none.
+same title gives the same picture. The other themes draw their own art on a deck's title and closing slides only; their page hero carries none.
 
 ### Optional hero image
 
@@ -587,7 +598,7 @@ make-motion 2 reads version 2 films only: a script of shots in one JSON file, `f
 - Finished films to copy are in `skills/make-motion/references/examples/v2/` (30 of them; `how-it-works.json` is an 88 s voiced film about how a film is made). The fields every film and shot take, the report and the exit codes are in `references/schema.md`; how to write for the picture is in `references/story.md`; what gives each look away is in `references/tells.md`; how each type of film is built is in `references/types/` (`explainer.md`, `data.md`, `vertical.md`); and the other references (`rules.md`, `calibration.md`, `reviewing.md`, `tools.md`, `broll.md`, `music.md`) are listed in `skills/make-motion/README.md`.
 - **Look data.** A look gives a statement an entrance of its own: `cosmos` brings a word in letter by letter (`letters`) and `desk` brings each line in as one block (`lines`), neither in `viral`. They are part of the look, not film fields.
 
-**Not in 2.0.** Lottie, the nine themes and `--theme`, the 38 blocks, scenes with elements and keyframes, colour grades, a caption file as input, the recorded `kenney:` cues, `"beat:<n>"` times, `voice.mjs` as its own command, and `--contact-sheet`, `--quality`, `--fps`, `--size`, `--loudness` and `--true-peak` (each refused with a hint). `references/migrating.md` says what replaces each one.
+**Not in 2.0.** Lottie, the shared themes and `--theme`, the 38 blocks, scenes with elements and keyframes, colour grades, a caption file as input, the recorded `kenney:` cues, `"beat:<n>"` times, `voice.mjs` as its own command, and `--contact-sheet`, `--quality`, `--fps`, `--size`, `--loudness` and `--true-peak` (each refused with a hint). `references/migrating.md` says what replaces each one.
 
 ## 6. 3D scenes with make-scene
 

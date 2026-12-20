@@ -6,7 +6,9 @@ import { artSvg, seedFrom, assertHex, ART_STYLES } from '../art.mjs';
 import { ThemeError, listThemes, loadTheme } from '../theme.mjs';
 
 const THEMES = listThemes();
-const ORIGINAL = ['dusk', 'press', 'poster'];
+// The themes whose art is pinned byte for byte are the ones named in the pin fixture; every other theme is held to its tokens.
+const PINS = JSON.parse(fs.readFileSync(new URL('./fixtures/art-pins.json', import.meta.url), 'utf8'));
+const ORIGINAL = [...new Set(Object.keys(PINS).map((key) => key.split('|')[0]))];
 const NEW_STYLES = THEMES.filter((t) => !ORIGINAL.includes(t));
 const MODES = ['light', 'dark'];
 const base = { theme: 'dusk', seed: 'Launch review', width: 1280, height: 720, mode: 'dark' };
@@ -121,9 +123,8 @@ test('no two themes give the same bytes for the same seed, in either mode', () =
 });
 
 test('the three original styles keep their bytes (pinned at HEAD before the move into shared/art/)', () => {
-  const pins = JSON.parse(fs.readFileSync(new URL('./fixtures/art-pins.json', import.meta.url), 'utf8'));
-  assert.equal(Object.keys(pins).length, 90);
-  for (const [key, sha] of Object.entries(pins)) {
+  assert.equal(Object.keys(PINS).length, 90);
+  for (const [key, sha] of Object.entries(PINS)) {
     const [theme, mode, size, seed] = key.split('|');
     const [width, height] = size.split('x').map(Number);
     const got = crypto.createHash('sha256').update(artSvg({ theme, mode, width, height, seed })).digest('hex');

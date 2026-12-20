@@ -111,7 +111,7 @@ test('scaffold plan: validate rejects the starter only for its TODOs; filled, it
     const r = node('build.mjs', [file, '--out', out]);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /^theme: mono$/m);
-    assert.match(fs.readFileSync(out, 'utf8'), /<html lang="en" data-flavor="classic" data-theme-name="mono" data-preset="plan" data-plan-key="plan-draft"/);
+    assert.match(fs.readFileSync(out, 'utf8'), /<html lang="en" data-flavor="classic" data-theme-name="mono" data-numeral="none" data-preset="plan" data-plan-key="plan-draft"/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -194,7 +194,7 @@ test('the plan example builds as mono by default and as brief with --theme brief
       assert.equal(r.status, 0, r.stdout + r.stderr);
       assert.match(r.stdout, new RegExp(`^theme: ${theme}$`, 'm'));
       const html = fs.readFileSync(out, 'utf8');
-      assert.match(html, new RegExp(`<html lang="en" data-flavor="classic" data-theme-name="${theme}" data-preset="plan" data-plan-key="`));
+      assert.match(html, new RegExp(`<html lang="en" data-flavor="classic" data-theme-name="${theme}" data-numeral="none" data-preset="plan" data-plan-key="`));
       assert.match(html, /<a href="#verdict"[^>]*>Your verdict<\/a>/, 'the verdict is listed in the contents');
       assert.match(html, /\sid="verdict"/);
     }

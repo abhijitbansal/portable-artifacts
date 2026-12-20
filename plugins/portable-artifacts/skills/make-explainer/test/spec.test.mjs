@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { loadSpec, validateSpec } from '../scripts/lib/spec.mjs';
 import { registerCheck, unregisterCheck, checksFor } from '../scripts/lib/checks.mjs';
 import { UsageError } from '../shared/cli.mjs';
+import { listThemes } from '../shared/theme.mjs';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const fixture = () => structuredClone(loadSpec(path.join(FIXTURES, 'all-types.explainer.json')).spec);
@@ -161,7 +162,7 @@ test('top-level limits state the value and the limit', async () => {
   assert.equal((await validateSpec(doc(Array.from({ length: 40 }, () => text())), { dir: FIXTURES })).ok, true);
   assert.deepEqual(await errorsOf(doc([text()], { theme: 'papr' })), [{ path: 'theme', message: 'unknown theme "papr"; did you mean "paper"?' }]);
   assert.deepEqual(await errorsOf(doc([text()], { theme: 'zzzzzzzzzz' })), [
-    { path: 'theme', message: 'unknown theme "zzzzzzzzzz"; available: blueprint, brief, dusk, editorial, ink, mono, paper, poster, press' },
+    { path: 'theme', message: `unknown theme "zzzzzzzzzz"; available: ${listThemes().join(', ')}` },
   ]);
 });
 

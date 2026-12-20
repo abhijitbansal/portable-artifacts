@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { buildPage, BuildError } from '../scripts/lib/page.mjs';
 import { validateSpec } from '../scripts/lib/spec.mjs';
+import { ALL_THEMES, FLAVORED, FOUNDING_CLASSIC, familyOf } from './helpers/themes.mjs';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const OUT = path.join(FIXTURES, '..', '.unused', 'deck.html');
@@ -132,7 +133,6 @@ const example = (theme) => buildPage(exampleSpec(), { dir: EXAMPLES, out: OUT, t
 const slideChunks = (html) => html.slice(0, html.indexOf('</main>')).split(/(?=<section class="slide[ "])/).slice(1);
 const slideHeads = (html) => [...html.matchAll(/<section class="slide[^"]*" (id="slide-\d+"(?: data-sid="[^"]*")?) tabindex="-1" aria-label="([^"]+)">/g)].map((m) => [m[1], m[2]]);
 const flavorOf = (html) => html.match(/^<!doctype html>\n<html lang="en" data-flavor="([^"]*)"[ >]/)?.[1];
-const FLAVORED = ['dusk', 'press', 'poster'];
 
 test('a flavored deck puts full-bleed art on the first and last slides only, in a light and a dark drawing', async () => {
   for (const theme of FLAVORED) {
@@ -156,17 +156,14 @@ test('the first and last slides seed different drawings, so their svg ids never 
   assert.equal(new Set(found).size, found.length, `duplicate ids: ${found.filter((x, i) => found.indexOf(x) !== i)}`);
 });
 
-test('data-flavor on <html>: dusk by default, the theme name for press and poster, classic for the older themes', async () => {
+test('data-flavor on <html>: dusk by default, the theme family for every theme, classic for the founding classic themes', async () => {
   assert.equal(flavorOf((await build(deck([text(1)]))).html), 'dusk');
-  assert.equal(flavorOf((await build(deck([text(1)]), { theme: 'press' })).html), 'press');
-  assert.equal(flavorOf((await build(deck([text(1)]), { theme: 'poster' })).html), 'poster');
-  for (const theme of ['paper', 'blueprint', 'ink', 'editorial']) assert.equal(flavorOf((await build(deck([text(1)]), { theme })).html), 'classic', theme);
+  for (const theme of ALL_THEMES) assert.equal(flavorOf((await build(deck([text(1)]), { theme })).html), familyOf(theme), theme);
+  for (const theme of FOUNDING_CLASSIC) assert.equal(flavorOf((await build(deck([text(1)]), { theme })).html), 'classic', theme);
 });
 
-// Every one of the nine themes draws its own art on the first and last slide (shared/art, Task 3); a classic theme
+// Every shipped theme draws its own art on the first and last slide (shared/art, Task 3); a classic theme
 // gets the art and its scrim but none of the flavor stylesheets.
-const ALL_THEMES = ['blueprint', 'brief', 'dusk', 'editorial', 'ink', 'mono', 'paper', 'poster', 'press'];
-
 test('every theme draws its own art on the title and closing slides, classic themes included', async () => {
   for (const theme of ALL_THEMES) {
     const { html } = await build(deck([text(1), text(2)]), { theme });

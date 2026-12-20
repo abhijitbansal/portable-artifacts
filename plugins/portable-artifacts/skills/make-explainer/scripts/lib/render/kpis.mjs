@@ -1,4 +1,5 @@
 import { esc, inline, toneChip, toneClass } from './ui.mjs';
+import { narrowestKpiTile } from '../../../shared/character.mjs';
 
 // A number prints with every digit it has and, from 10,000 up, thousands separators ("min2": 2026 and 1107 stay
 // as written, 51301 shows as 51,301). Always en-US, so a build never depends on the machine's locale.
@@ -19,13 +20,15 @@ const valueText = (value) => (typeof value === 'number' ? NUMBER_FORMAT.format(v
 //   narrowest wide tile, page: 246px (paper, ink, blueprint, editorial, mono, brief), 240px (dusk), 288px (press, poster)
 //   narrowest wide tile, deck: 246px; flavored decks floor at --fs-sm (14px) instead, 200px, 20 characters
 //   short tile: 9.5rem = 152px less 42px of padding and border = 110px
+// The tile widths now live in the theme packs (kpi.pageTilePx and kpi.deckTilePx in shared/character/<theme>.json).
 // The page figure that binds is dusk's 240px, so 240 / 14.7 = 16.3: 16 characters fit one line in any wide tile.
 //   KPI_WIDE_CHARS 10 (the 11-character "123,456,789" is the first that no longer fits a short tile at 21px)
-//   KPI_LONG_CHARS 16
+//   KPI_LONG_CHARS 16, derived from the narrowest page tile of any pack
 // A value over KPI_LONG_CHARS would not fit even a wide tile at the smallest size, so it may wrap (and break
 // anywhere) rather than spill; the page and the deck never widen for it.
 const KPI_WIDE_CHARS = 10;
-const KPI_LONG_CHARS = 16;
+export const KPI_CHAR_PX = 14.7;
+export const KPI_LONG_CHARS = Math.floor(narrowestKpiTile('page') / KPI_CHAR_PX);
 
 // A visual section: every second one on a page sits on the surface band.
 export const band = true;

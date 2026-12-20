@@ -11,14 +11,16 @@
 //  - poster keeps only its top registration mark (the bottom one ended under the colophon); mono's dark field is dimmed.
 // shared/ is a synced copy in every skill, so these live here and call into it. Output is pure: same arguments, same bytes.
 import { artSvg } from '../../shared/art.mjs';
-import { loadTheme } from '../../shared/theme.mjs';
+import { loadTheme, listThemes } from '../../shared/theme.mjs';
+import { loadCharacter } from '../../shared/character.mjs';
 import { TAU, f, fi, assertHex, seedFrom, mulberry32, grain, bounded, ring } from '../../shared/art/pieces.mjs';
 
 export const WIDE = Object.freeze({ width: 1920, height: 1080 });
 export const TALL = Object.freeze({ width: 1080, height: 1920 });
 // The six themes whose deck draws on the classic layout (no flavor stylesheet): their title card is feathered and
 // they get the portrait picture. dusk, press and poster keep their own cards and their one picture.
-export const CLASSIC_ART_THEMES = Object.freeze(['blueprint', 'brief', 'editorial', 'ink', 'mono', 'paper']);
+// Read from the packs (deckArt: "card"), so a new theme joins by naming its treatment, not by editing this list.
+export const CLASSIC_ART_THEMES = Object.freeze(listThemes().filter((name) => loadCharacter(name).deckArt === 'card'));
 const MODES = ['light', 'dark'];
 const XMLNS = 'http://www.w3.org/2000/svg';
 
@@ -252,7 +254,7 @@ const tag = (svg, cls) => svg.replace(/^<svg /, `<svg class="${cls}" `);
  * two (light, dark). `class` lets the deck stylesheet pick one by colour mode and orientation.
  */
 export function deckArtPair(theme, seed) {
-  if (!CLASSIC_ART_THEMES.includes(theme)) return MODES.map((mode) => tag(drawing(theme, seed, WIDE, mode), `art-${mode}`)).join('');
+  if (loadCharacter(theme).deckArt !== 'card') return MODES.map((mode) => tag(drawing(theme, seed, WIDE, mode), `art-${mode}`)).join('');
   const out = [];
   for (const [shape, size] of [['wide', WIDE], ['tall', TALL]]) {
     for (const mode of MODES) out.push(tag(drawing(theme, `${seed}${shape === 'tall' ? '|tall' : ''}`, size, mode), `art-${mode} art-${shape}`));

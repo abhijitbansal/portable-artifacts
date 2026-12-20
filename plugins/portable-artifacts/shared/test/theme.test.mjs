@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_THEME, TOKENS, listThemes, loadTheme, themeCss, fontPayloadBytes, ThemeError, themeWeights, nearestWeight } from '../theme.mjs';
 
-test('nine themes ship, paper is the default', () => {
-  assert.deepEqual(listThemes(), ['blueprint', 'brief', 'dusk', 'editorial', 'ink', 'mono', 'paper', 'poster', 'press']);
+test('the nine founding themes still ship, the list is sorted, paper is the default', () => {
+  const names = listThemes();
+  for (const name of ['blueprint', 'brief', 'dusk', 'editorial', 'ink', 'mono', 'paper', 'poster', 'press']) assert.ok(names.includes(name), `${name} ships`);
+  assert.deepEqual(names, [...names].sort());
   assert.equal(DEFAULT_THEME, 'paper');
 });
 

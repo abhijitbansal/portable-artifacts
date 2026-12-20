@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listThemes } from '../../shared/theme.mjs';
+import { FAMILIES } from '../../shared/character.mjs';
 
 const SKILLS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills');
 const HEADING = 'Choosing a theme';
@@ -32,7 +33,7 @@ for (const skill of ['make-explainer']) {
     const section = guidanceSection(md);
     assert.ok(section, `missing "## ${HEADING}"`);
     assert.deepEqual(problems(section), []);
-    for (const t of ['dusk', 'press', 'poster']) assert.ok(themeLikeNames(section).includes(t), `${t} not named`);
+    for (const t of FAMILIES) assert.ok(themeLikeNames(section).includes(t), `${t} not named`);
   });
 }
 

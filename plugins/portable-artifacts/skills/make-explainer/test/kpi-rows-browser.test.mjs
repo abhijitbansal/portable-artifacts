@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { buildFile, buildSpec, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
+import { FLAVORED } from './helpers/themes.mjs';
 import { overflowProblems } from '../shared/nowrap-probe.mjs';
 
 after(closeSharedBrowser);
@@ -49,7 +50,7 @@ const spec = JSON.parse(fs.readFileSync(fixture('kpi-rows.explainer.json'), 'utf
 
 // The theme is always named: buildFile passes --theme only when it is set and the fixture's own theme is dusk, so an unnamed iteration would test dusk twice.
 // paper stands for every classic theme (ink, blueprint, editorial, mono, brief share base.css with it); the three flavors have their own kpi rules.
-for (const theme of ['paper', 'dusk', 'press', 'poster']) {
+for (const theme of ['paper', ...FLAVORED]) {
   test(`page and deck: every one-line value in a KPI group has one font size at 390, 1280 and 1800 (${theme})`, async (t) => {
     if (await skipUnlessBrowser(t)) return;
     const builds = [buildFile(fixture('kpi-rows.explainer.json'), { theme }), buildSpec({ ...spec, mode: 'slides', theme }, { name: 'deck' })];
