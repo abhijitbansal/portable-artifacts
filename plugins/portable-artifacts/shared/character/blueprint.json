@@ -1,0 +1,13 @@
+{
+  "summary": "Geist and Geist Mono on a drafting-sheet page; the earlier look.",
+  "suits": "When you name it; make-diagram's default.",
+  "family": "classic",
+  "knobs": null,
+  "phone": null,
+  "cardInk": null,
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "soft" },
+  "numeral": "none",
+  "kpi": { "pageTilePx": 246, "deckTilePx": 246 },
+  "deckArt": "card"
+}

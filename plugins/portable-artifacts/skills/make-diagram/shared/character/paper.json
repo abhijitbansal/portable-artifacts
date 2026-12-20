@@ -1,0 +1,13 @@
+{
+  "summary": "Geist on a clean neutral page; the earlier look, and make-dashboard's default.",
+  "suits": "When you name it; dashboards.",
+  "family": "classic",
+  "knobs": null,
+  "phone": null,
+  "cardInk": null,
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "soft" },
+  "numeral": "none",
+  "kpi": { "pageTilePx": 246, "deckTilePx": 246 },
+  "deckArt": "card"
+}

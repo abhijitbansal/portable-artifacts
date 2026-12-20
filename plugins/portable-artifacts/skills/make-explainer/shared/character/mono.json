@@ -1,0 +1,13 @@
+{
+  "summary": "Terminal and engineering console: near-black page, one cyan accent, cool grey lines in dark mode; a clean light mode; regular weight only; no art on a page, dot-matrix art on a deck's title and closing slides.",
+  "suits": "Technical pages and plans.",
+  "family": "classic",
+  "knobs": null,
+  "phone": null,
+  "cardInk": null,
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "soft" },
+  "numeral": "none",
+  "kpi": { "pageTilePx": 246, "deckTilePx": 246 },
+  "deckArt": "card"
+}

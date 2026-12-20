@@ -1,0 +1,13 @@
+{
+  "summary": "Bone paper, ink and vermilion, marginal numerals.",
+  "suits": "Dense docs, long reads, changelogs, branch recaps.",
+  "family": "press",
+  "knobs": { "radiusCard": "0px", "radiusBig": "0px", "ruleWidth": "2px", "headWeight": 400, "headCase": "none", "headTrack": "-0.025em", "heroLeading": 0.98, "displayScale": 0.92, "grain": 0.08 },
+  "phone": { "heroTop": "64px", "heroSize": "clamp(34px, 9.5vw, 44px)" },
+  "cardInk": { "light": ["text", "page"], "dark": ["text", "page"] },
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "hard", "x": 6, "y": 6, "ink": "accent", "phone": { "x": 4, "y": 4 } },
+  "numeral": "margin",
+  "kpi": { "pageTilePx": 288, "deckTilePx": 200 },
+  "deckArt": "bleed"
+}
