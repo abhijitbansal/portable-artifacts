@@ -51,3 +51,29 @@ test('panels sit on the surface with elevation, their controls one surface step 
   assert.match(rule(page, '.sc-btn'), /background(?:-color)?:\s*var\(--surface-2\)/, 'a control is a step above its panel');
   assert.match(page, /@media print\s*\{[^@]*\.sc-bottom[^@]*\.sc-explore[^@]*\.sc-tip/s, 'the print rules hide the panels (legend and tour live in .sc-bottom), so no shadow prints');
 });
+
+test('a dusk scene page carries --r-card:22px and --head-weight:700, and the chrome reads them with fallbacks', async () => {
+  const page = await html();
+  assert.ok(page.includes('--r-card:22px'));
+  assert.ok(page.includes('--head-weight:700'));
+  assert.ok(page.includes('border-radius: min(var(--r-card, 8px), 12px)'), 'the toolbar button radius is capped at 12px');
+  assert.match(page, /font-weight: var\(--head-weight, 600\)/);
+});
+
+test('the grain layer is on the body for a theme with grain, and a blueprint scene has none', async () => {
+  assert.ok((await html()).includes('body::before {'), 'dusk has grain');
+  const blueprint = loadTheme('blueprint');
+  const spec = citySpec();
+  const plain = renderPage(spec, await buildScene(spec, { dir: process.cwd(), theme: blueprint }), { theme: blueprint, env: PINNED_ENV });
+  assert.ok(!plain.includes('body::before'), 'blueprint has grain 0');
+  assert.ok(plain.includes('--r-card:2px'));
+});
+
+test('a theme object with an unshipped name builds, with no character block and the fallbacks in the chrome', async () => {
+  const custom = { ...loadTheme('paper'), name: 'custom' };
+  const spec = citySpec();
+  const page = renderPage(spec, await buildScene(spec, { dir: process.cwd(), theme: custom }), { theme: custom, env: PINNED_ENV });
+  assert.ok(!page.includes('--r-card:'), 'no pack block');
+  assert.ok(!page.includes('body::before'), 'no grain');
+  assert.ok(page.includes('var(--r-card, 8px)'), 'the chrome keeps its own radius as the fallback');
+});
