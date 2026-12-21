@@ -313,3 +313,17 @@ test('depot is a flat sign: poster family, square corners, no shadow, an upperca
   // the two card inks are the sign panel: ink on the ground in light, the sign yellow lit in dark
   assert.deepEqual(depot.cardInk, { light: ['text', 'page'], dark: ['accent', 'page'] });
 });
+
+test('exposure is a classic print with its own knobs: no other classic pack shares its corner, rule, head and shadow settings', () => {
+  const exposure = loadCharacter('exposure');
+  assert.equal(exposure.family, CLASSIC, 'depot took poster; exposure stays on the classic sheet');
+  assert.equal(exposure.numeral, 'none', 'a classic page draws no numeral');
+  assert.ok(exposure.kpi.pageTilePx >= 240, `kpi.pageTilePx ${exposure.kpi.pageTilePx} keeps KPI_LONG_CHARS at 16`);
+  assert.ok(exposure.kpi.deckTilePx >= 200, `kpi.deckTilePx ${exposure.kpi.deckTilePx}`);
+  assert.ok(exposure.summary.length > 0 && exposure.suits.length > 0, 'the docs read summary and suits');
+  const sig = (c) => JSON.stringify([c.knobs.radiusCard, c.knobs.radiusBig, c.knobs.ruleWidth, c.knobs.headCase, c.knobs.headTrack, c.shadow.kind]);
+  for (const name of listThemes().filter((n) => n !== 'exposure' && loadCharacter(n).family === CLASSIC)) {
+    assert.notEqual(sig(loadCharacter(name)), sig(exposure), `exposure's knobs read as a recoloured ${name}`);
+  }
+  assert.ok(exposure.knobs.grain > 0 && exposure.knobs.grain <= 0.05, `grain ${exposure.knobs.grain} is film grain inside the classic contrast budget`);
+});

@@ -28,13 +28,14 @@ import { mono } from './art/mono.mjs';
 import { brief } from './art/brief.mjs';
 import { editorial } from './art/editorial.mjs';
 import { depot } from './art/depot.mjs';
+import { exposure } from './art/exposure.mjs';
 
 export { ThemeError, assertHex, seedFrom };
 
 // paper = ruled sheet and folds; ink = brush washes; blueprint = drafting grid and dimensions; mono = dot-matrix
 // raster; brief = memo tabs and rules; editorial = column rules and a fleuron; depot = a split-flap board, one row
-// caught mid-swap.
-const GENERATORS = { dusk, press, poster, paper, ink, blueprint, mono, brief, editorial, depot };
+// caught mid-swap; exposure = a long-exposure light trace across an empty field.
+const GENERATORS = { dusk, press, poster, paper, ink, blueprint, mono, brief, editorial, depot, exposure };
 
 // Theme name -> style: one per shipped theme. A theme file added later without its own style falls back to press,
 // whose print look reads well in any palette.

@@ -84,6 +84,9 @@ test('type systems: Geist for paper/blueprint/ink, serif editorial and brief, mo
   assert.equal(fam('depot', 'display'), 'Barlow Semi Condensed');
   assert.equal(fam('depot', 'body'), 'Barlow');
   assert.equal(fam('depot', 'mono'), 'Courier Prime');
+  assert.equal(fam('exposure', 'display'), 'IBM Plex Sans');
+  assert.equal(fam('exposure', 'body'), 'IBM Plex Sans');
+  assert.equal(fam('exposure', 'mono'), 'Share Tech Mono');
 });
 
 const FOUNDING = ['blueprint', 'brief', 'dusk', 'editorial', 'ink', 'mono', 'paper', 'poster', 'press'];
@@ -91,7 +94,7 @@ const BANNED_FACES = ['Inter', 'Geist', 'Geist Mono', 'Space Grotesk', 'Instrume
 
 test('no theme added after the founding nine ships a banned face', () => {
   const added = listThemes().filter((name) => !FOUNDING.includes(name));
-  assert.ok(added.includes('depot'), 'depot is the first added theme');
+  assert.ok(added.includes('depot') && added.includes('exposure'), 'depot and exposure are added themes');
   for (const name of added) {
     for (const [role, font] of Object.entries(loadTheme(name).fonts)) {
       assert.ok(!BANNED_FACES.includes(font.family), `${name} ${role} uses the banned face ${font.family}`);
@@ -125,6 +128,35 @@ test('depot ships at most 6 font files, OFL licences committed, and a SOURCES.md
   for (const slug of ['barlow', 'barlow-semi-condensed', 'courier-prime']) {
     const licence = fs.readFileSync(new URL(`../fonts/LICENSES/${slug}.txt`, import.meta.url), 'utf8');
     assert.match(licence, /SIL OPEN FONT LICENSE Version 1\.1/, `${slug} licence is the OFL 1.1`);
+  }
+});
+
+test('exposure keeps coloured grounds: a mid-light neutral grey card in light, the brown film mask in dark, neither off-white nor near-black', () => {
+  const exposure = loadTheme('exposure');
+  const [lr, lg, lb] = channels(exposure.light.page);
+  assert.ok(Math.max(lr, lg, lb) - Math.min(lr, lg, lb) <= 0x0c, `light ground ${exposure.light.page} is a neutral grey, not tinted`);
+  assert.ok(lr >= 0xc4 && lr <= 0xdc, `light ground ${exposure.light.page} is mid-light (red ${lr}), neither white nor dark`);
+  const [dr, dg, db] = channels(exposure.dark.page);
+  assert.ok(dr >= 0x34 && dr <= 0x58, `dark ground ${exposure.dark.page} is clearly brown, not near-black (red ${dr})`);
+  assert.ok(dr - db >= 0x20 && dr - dg >= 0x14 && dg >= db, `dark ground ${exposure.dark.page} is the orange-brown of a film base (red ${dr}, green ${dg}, blue ${db})`);
+});
+
+test('exposure ships at most 6 font files, OFL licences committed, and a SOURCES.md entry for each', () => {
+  const exposure = loadTheme('exposure');
+  const files = [...new Set(Object.values(exposure.fonts).flatMap((f) => Object.values(f.weights)))];
+  assert.ok(files.length <= 6, `${files.length} files`);
+  const sources = fs.readFileSync(new URL('../fonts/SOURCES.md', import.meta.url), 'utf8');
+  let total = 0;
+  for (const file of files) {
+    assert.ok(fs.existsSync(new URL(`../fonts/${file}`, import.meta.url)), `${file} exists`);
+    total += fs.statSync(new URL(`../fonts/${file}`, import.meta.url)).size;
+    const slug = file.replace(/-latin-\d+-normal\.woff2$/, '');
+    assert.ok(sources.includes(`@fontsource/${slug}@`), `${file} has a SOURCES.md entry naming its package and version`);
+  }
+  assert.ok(total <= 200 * 1024, `${total} bytes of fonts, over 200 KiB`);
+  for (const slug of ['ibm-plex-sans', 'share-tech-mono']) {
+    const licence = fs.readFileSync(new URL(`../fonts/LICENSES/${slug}.txt`, import.meta.url), 'utf8');
+    assert.match(licence, /SIL Open Font License, Version 1\.1/i, `${slug} licence is the OFL 1.1`);
   }
 });
 

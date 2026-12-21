@@ -344,3 +344,81 @@ test('depot source is deterministic: no Math.random, no Date', () => {
   const src = fs.readFileSync(new URL('../art/depot.mjs', import.meta.url), 'utf8');
   assert.ok(!/Math\.random|Date\b/.test(src.replace(/\/\/.*$/gm, '')));
 });
+
+// ---- exposure: a long exposure, one light trace across a large empty field, built from thin offsets of one path ----
+
+const exposureArt = (over = {}) => artSvg({ ...base, theme: 'exposure', ...over });
+// the trace strands are polylines (M and L only); the frame ticks are the one path of short v and h segments
+const strands = (svg) => [...svg.matchAll(/<path d="(M[^"]*)"([^>]*)\/>/g)].filter((m) => !/[vhVHcCqQzZ]/.test(m[1])).map((m) => ({ d: m[1], attrs: m[2], points: [...m[1].matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((p) => [Number(p[1]), Number(p[2])]) }));
+const tickPaths = (svg) => [...svg.matchAll(/<path d="(M[^"]*)"([^>]*)\/>/g)].filter((m) => /[vh]/.test(m[1]) && !/[cCqQzZ]/.test(m[1]));
+const attr = (attrs, name) => (new RegExp(`${name}="([^"]+)"`).exec(attrs) || [])[1];
+
+test('exposure draws light, not gradients, glow filters, letters or round objects', () => {
+  for (const mode of MODES) {
+    for (const seed of SEEDS) {
+      const svg = exposureArt({ mode, seed });
+      assert.ok(!/<(radialGradient|linearGradient|text|tspan|circle|ellipse|image)\b/.test(svg), `${mode}/${seed}`);
+      assert.ok(!/font-family|font-size|blur|feGaussian/i.test(svg), `${mode}/${seed}: nothing is set in a typeface, nothing is blurred`);
+      assert.ok(Buffer.byteLength(svg) > 4000 && Buffer.byteLength(svg) < 40 * 1024, `${mode}/${seed}: ${Buffer.byteLength(svg)} bytes`);
+    }
+  }
+});
+
+test('exposure builds the glow from many thin offsets of one path: at least 20 hairline strands, none thicker than 2.5', () => {
+  for (const mode of MODES) {
+    for (const seed of SEEDS) {
+      const found = strands(exposureArt({ mode, seed }));
+      assert.ok(found.length >= 20, `${mode}/${seed}: ${found.length} strands`);
+      for (const s of found) assert.ok(Number(attr(s.attrs, 'stroke-width')) <= 2.5, `${mode}/${seed}: stroke ${attr(s.attrs, 'stroke-width')} is not a hairline`);
+      assert.ok(found.some((s) => Number(attr(s.attrs, 'opacity') ?? 1) < 0.5), `${mode}/${seed}: the offsets are faint where they overlap`);
+    }
+  }
+});
+
+test('exposure runs one trace across the field, and leaves most of the field empty', () => {
+  for (const mode of MODES) {
+    for (const seed of SEEDS) {
+      const pts = strands(exposureArt({ mode, seed })).flatMap((s) => s.points);
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      assert.ok(Math.min(...xs) <= 1280 * 0.1 && Math.max(...xs) >= 1280 * 0.9, `${mode}/${seed}: the trace crosses the frame (x ${Math.min(...xs)}..${Math.max(...xs)})`);
+      assert.ok(Math.max(...ys) - Math.min(...ys) <= 720 * 0.7, `${mode}/${seed}: the trace keeps to a band, the rest of the field is empty (${Math.max(...ys) - Math.min(...ys)} tall)`);
+    }
+  }
+});
+
+test('exposure clashes two colours: the trace doubles into a second branch in the second category colour', () => {
+  for (const mode of MODES) {
+    const c = loadTheme('exposure')[mode];
+    const used = new Set(strands(exposureArt({ mode })).map((s) => attr(s.attrs, 'stroke')));
+    assert.ok(used.has(c.accent), `${mode}: the main trace is the accent`);
+    assert.ok(used.has(c.cat2), `${mode}: the branch is cat2, the safelight red`);
+  }
+});
+
+test('exposure marks the frame edge with sparse ticks, never digits', () => {
+  for (const mode of MODES) {
+    const ticks = tickPaths(exposureArt({ mode }));
+    assert.equal(ticks.length, 1, `${mode}: one tick path`);
+    const segments = (ticks[0][1].match(/[vh]/g) || []).length;
+    assert.ok(segments >= 6 && segments <= 40, `${mode}: ${segments} ticks is sparse but present`);
+  }
+});
+
+test('exposure holds on a thin strip and a thin column: a trace, strands and ticks, in bounds', () => {
+  for (const [width, height] of [[1920, 200], [200, 1920], [1100, 176], [390, 844], [3000, 100], [100, 3000]]) {
+    const svg = exposureArt({ width, height });
+    const found = strands(svg);
+    assert.ok(found.length >= 20, `${width}x${height}: ${found.length} strands`);
+    assert.equal(tickPaths(svg).length, 1, `${width}x${height}: ticks`);
+    const pts = found.flatMap((s) => s.points);
+    const slack = Math.min(width, height) * 0.5;
+    for (const [x, y] of pts) assert.ok(x >= -slack && x <= width + slack && y >= -slack && y <= height + slack, `${width}x${height}: point ${x},${y} runs far off the canvas`);
+    assert.ok(Buffer.byteLength(svg) < 40 * 1024, `${width}x${height}: ${Buffer.byteLength(svg)} bytes`);
+  }
+});
+
+test('exposure source is deterministic: no Math.random, no Date', () => {
+  const src = fs.readFileSync(new URL('../art/exposure.mjs', import.meta.url), 'utf8');
+  assert.ok(!/Math\.random|Date\b/.test(src.replace(/\/\/.*$/gm, '')));
+});

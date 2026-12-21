@@ -25,7 +25,7 @@ page makes no requests.
   the build adds tooltips, legend filter or zoom, alternate views (sorted,
   share, 100%, area/line, ...), a sortable Table view and PNG, SVG and CSV
   export. Raw Vega-Lite still works for anything else.
-- **Themes**: <!-- pa:themes:list -->`blueprint`, `brief`, `depot`, `dusk`, `editorial`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default.
+- **Themes**: <!-- pa:themes:list -->`blueprint`, `brief`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default.
   The page also toggles Auto, Light and Dark.
 - **Live reload**: `serve.mjs --watch dashboard.json` rebuilds when you save the
   spec or the data and reloads the page.
@@ -84,7 +84,7 @@ monthly trend from data/sales.csv."* In Claude Code or Copilot you can call
 | `queries` | One SQL `SELECT` per name. Alias every aggregate; chart fields are those aliases |
 | `kpis` | Number tiles: `query`, `field`, `format` = `number`, `currency`, `percent` or `compact` |
 | `charts` | Each has exactly one of `kind` (+ role columns `x`, `y`, `color`, `size`, `value`, optional `format`, `views`, `pair`) or raw `vegaLite` (a Vega-Lite spec **without `data`**). `width` = `full` or `half` |
-| `theme` | one of <!-- pa:themes:list -->`blueprint`, `brief`, `depot`, `dusk`, `editorial`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default |
+| `theme` | one of <!-- pa:themes:list -->`blueprint`, `brief`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default |
 | `maxRows` | Row cap applied to every query (default 5000, max 100000) |
 
 The full reference is in [`references/schema.md`](references/schema.md), every kind
