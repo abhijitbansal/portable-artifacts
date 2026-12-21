@@ -91,12 +91,14 @@ export function artSvg(args) {
 }
 
 // The same drawing as one standalone <svg> per layer, far to near, for a scene that moves them at different speeds.
-// Same viewBox, size and crop as artSvg; the first layer holds the ground, the last the grain, and the defs and bodies
-// of the set joined in order are the flat drawing's. A style without layers gives [artSvg(args)].
+// Same viewBox, size and crop as artSvg; the first layer holds the ground, and the defs and bodies of the set joined in
+// order are the flat drawing's without its grain. The grain is left out on purpose: it blends (soft-light) with what is
+// under it, and every layer's root is its own isolated group, so on its own layer it has nothing to blend with and paints
+// as flat grey noise over the picture. The page ground and the tooth layer carry the texture. A style without layers gives
+// [artSvg(args)], grain included.
 export function artLayers(args) {
   const d = draw(args);
   const { art, g } = d;
   if (!art.layers) return [`${root(d)}<defs>${art.defs}${g.defs}</defs>${art.body}${g.layer}</svg>`];
-  const last = art.layers.length - 1;
-  return art.layers.map((l, i) => `${root(d, ` data-art-layer="${i}"`)}<defs>${l.defs}${i === last ? g.defs : ''}</defs>${l.body}${i === last ? g.layer : ''}</svg>`);
+  return art.layers.map((l, i) => `${root(d, ` data-art-layer="${i}"`)}<defs>${l.defs}</defs>${l.body}</svg>`);
 }

@@ -14,6 +14,16 @@ test('the probes that run in the page are functions, and scrollTo takes a page',
   for (const f of [stagesProbe, hiddenTextProbe, stuckProbe, scrollTo]) assert.equal(typeof f, 'function');
 });
 
+// The behaviour (a hidden caption beside a visible one is not hidden text; a group with none showing still is) runs in a real
+// page: make-explainer's story-diagram-browser.test.mjs. Here only that the in-page function carries the swap rule.
+test('hiddenTextProbe carries the swap-group rule, and it is self-contained so page.evaluate can run it', () => {
+  const source = hiddenTextProbe.toString();
+  assert.match(source, /data-pa-swap/);
+  assert.match(source, /dialog:not\(\[open\]\)/, 'and skips a closed dialog');
+  assert.match(source, /data-pa-cond/, 'and skips text marked as conditional');
+  assert.doesNotMatch(source, /\bimport\b|\brequire\b/);
+});
+
 test('newlyHidden returns only what the baseline did not hide', () => {
   const found = [{ key: 'a', what: 'A', why: 'x' }, { key: 'b', what: 'B', why: 'y' }];
   assert.deepEqual(newlyHidden(found, [{ key: 'a' }]), [found[1]]);

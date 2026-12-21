@@ -229,7 +229,7 @@ test('dusk source is deterministic: no Math.random, no Date', () => {
   assert.ok(!/Math\.random|Date\b/.test(src.replace(/\/\/.*$/gm, '')));
 });
 
-test('artLayers: 3 to 5 standalone layers, each under 60 KB, ids unique across the set, only the last has the filter', () => {
+test('artLayers: 3 to 5 standalone layers, each under 60 KB, ids unique across the set, no layer has a filter', () => {
   for (const mode of MODES) {
     for (const seed of SEEDS) {
       for (const [width, height] of LAYER_SIZES) {
@@ -246,7 +246,7 @@ test('artLayers: 3 to 5 standalone layers, each under 60 KB, ids unique across t
           assert.ok(!/NaN|Infinity|undefined/.test(svg), `${label} layer ${i}`);
           const own = ids(svg);
           for (const r of refs(svg)) assert.ok(own.includes(r), `${label} layer ${i}: dangling url(#${r})`);
-          assert.equal((svg.match(/<filter\b/g) || []).length, i === set.length - 1 ? 1 : 0, `${label} layer ${i} filter count`);
+          assert.equal((svg.match(/<filter\b/g) || []).length, 0, `${label} layer ${i} filter count`);
           allIds.push(...own);
         });
         assert.equal(new Set(allIds).size, allIds.length, `${label}: ids shared between layers`);
@@ -255,16 +255,30 @@ test('artLayers: 3 to 5 standalone layers, each under 60 KB, ids unique across t
   }
 });
 
-test('artLayers: the layers are the flat drawing in order, ground first and grain last', () => {
+test('artLayers: no layer blends with what is under it (a blend inside a layer that is isolated paints as flat grey)', () => {
+  for (const mode of MODES) {
+    for (const [width, height] of [[1280, 720], [390, 844]]) {
+      for (const [i, svg] of artLayers({ ...base, theme: 'dusk', mode, seed: 'Launch review', width, height }).entries()) {
+        assert.ok(!svg.includes('mix-blend-mode'), `${mode} ${width}x${height} layer ${i} has mix-blend-mode`);
+      }
+    }
+  }
+});
+
+test('artLayers: the layers are the flat drawing in order without its grain, ground first', () => {
   for (const mode of MODES) {
     const args = { ...base, theme: 'dusk', mode, seed: 'Launch review' };
     const flat = parts(artSvg(args));
     const set = artLayers(args).map(parts);
-    assert.equal(set.map((l) => l.defs).join(''), flat.defs, `${mode}: defs`);
-    assert.equal(set.map((l) => l.body).join(''), flat.body, `${mode}: body`);
+    const defs = set.map((l) => l.defs).join('');
+    const body = set.map((l) => l.body).join('');
+    // what the flat drawing adds is only the grain: its filter, then its one soft-light rect, both after the layers' own
+    assert.ok(flat.defs.startsWith(defs), `${mode}: defs`);
+    assert.match(flat.defs.slice(defs.length), /^<filter\b.*<\/filter>$/s, `${mode}: the flat defs add only the grain filter`);
+    assert.ok(flat.body.startsWith(body), `${mode}: body`);
+    assert.match(flat.body.slice(body.length), /^<rect\b[^>]*mix-blend-mode:soft-light[^>]*\/>$/, `${mode}: the flat body adds only the grain rect`);
     assert.ok(set[0].body.includes(`<rect width="1280" height="720" fill="${loadTheme('dusk')[mode].page}"/>`), `${mode}: the first layer holds the paper`);
     assert.ok(set.slice(1).every((l) => !l.body.includes(`fill="${loadTheme('dusk')[mode].page}"/>`) || !l.body.startsWith('<rect')), `${mode}: only the first layer is ground`);
-    assert.ok(set.at(-1).body.includes('mix-blend-mode:soft-light'), `${mode}: the grain is on the last layer`);
   }
 });
 

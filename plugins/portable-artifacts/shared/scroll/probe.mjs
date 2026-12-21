@@ -65,6 +65,9 @@ export const stagesProbe = () => {
  * display none, content-visibility hidden, visibility hidden, opacity 0 through any ancestor, an element that is not
  * rendered (a closed <details>), a zero-size box, or a box wholly outside an ancestor that clips it. `key` is the closest
  * [id], the tag and the first 60 characters of the element's own text, so the same element has the same key in every pass.
+ * Text inside a [data-pa-swap] item is not reported while a sibling [data-pa-swap] item shows (a caption list that shows one
+ * item at a time). Text inside a closed <dialog>, or inside a [data-pa-cond] element (shown by script only while a condition holds),
+ * is not reported at all.
  */
 export const hiddenTextProbe = () => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'HEAD', 'META', 'LINK']);
@@ -137,14 +140,29 @@ export const hiddenTextProbe = () => {
     if (!card || !lastClipper || !lastClipper.classList.contains('pa-pin') || !lastClipper.contains(card.parentElement)) return null;
     return `${tracks.indexOf(card.parentElement)}:${[...card.parentElement.children].indexOf(card)}`;
   };
+  // An item of a swap group (a [data-pa-swap] caption among its siblings, shown one at a time as a stage moves) is not hidden
+  // text while another item of its group shows. A group with nothing showing is still reported.
+  const shownNow = (el) => {
+    const up = chainOf(el);
+    return up.blocked === null && styleOf(el).visibility === 'visible' && up.opacity > FADED && el.getClientRects().length > 0;
+  };
+  const swappedOut = (el) => {
+    const item = el.closest('[data-pa-swap]');
+    return item !== null && item.parentElement !== null && [...item.parentElement.children].some((s) => s !== item && s.hasAttribute('data-pa-swap') && shownNow(s));
+  };
   const found = [];
   for (const el of document.body.querySelectorAll('*')) {
     if (SKIP.has(el.tagName.toUpperCase())) continue;
     const text = ownText(el);
     if (text === '') continue;
+    // A closed <dialog> is chrome that is out of sight by design, and a viewer inside it may repaint its text as a stage
+    // moves (a diagram's transport line), so its text is never part of what a pass compares.
+    if (el.closest('dialog:not([open])')) continue;
+    // [data-pa-cond] marks text that script shows only while a condition holds (a cue for a drawing that scrolls sideways).
+    if (el.closest('[data-pa-cond]')) continue;
     lastClipper = null;
     const reason = why(el);
-    if (!reason) continue;
+    if (!reason || swappedOut(el)) continue;
     const entry = { key: `${el.closest('[id]')?.id ?? ''}|${el.tagName.toLowerCase()}|${text.slice(0, 60)}`, what: `${describe(el)} "${text.slice(0, 40)}"`, why: reason };
     const card = reason.startsWith('clipped by') ? cardOf(el) : null;
     found.push(card === null ? entry : { ...entry, card });
