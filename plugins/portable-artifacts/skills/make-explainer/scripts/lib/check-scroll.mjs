@@ -96,11 +96,11 @@ async function sampleStages(page, label, problems, base) {
       const swap = await page.evaluate(swapProbe, stage.index);
       swapCount = Math.max(swapCount, swap.count);
       swap.keys.forEach((key) => shown.add(key));
-      let found = newlyHidden(await page.evaluate(hiddenTextProbe, stage.index), base.baseline);
+      let found = newlyHidden(await page.evaluate(hiddenTextProbe, { index: stage.index, stop }), base.baseline);
       // At the last stop everything that arrives is in, but a camera that glides home (a diagram story) needs a moment to land.
       for (let until = Date.now() + SETTLE_MS; stop === 100 && found.some((e) => e.arrives) && Date.now() < until;) {
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        found = newlyHidden(await page.evaluate(hiddenTextProbe, stage.index), base.baseline);
+        found = newlyHidden(await page.evaluate(hiddenTextProbe, { index: stage.index, stop }), base.baseline);
       }
       hiddenAt.push({ stop, found });
       // What takes the click at the centre of the stage's heading must be the heading. A slide is covered by the next one at its last

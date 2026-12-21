@@ -111,6 +111,30 @@ test('a diagram node clipped by the diagram svg arrives; one clipped by anything
   await close();
 });
 
+test('a slide of a stages deck may be dimmed once it is being covered, never at its own 0 % stop', async (t) => {
+  if (skipUnlessBrowser(t)) return;
+  const { page, close } = await open('<section class="slide pa-stage" data-pa-stage="cover"><h2 style="opacity:0.05">Slide words</h2></section>');
+  const at = (arg) => page.evaluate(hiddenTextProbe, arg);
+  assert.deepEqual(whats(await at({ index: 0, stop: 0 })), ['<h2> "Slide words"'], 'at stop 0 nothing covers the slide, so 5 % opacity is reported');
+  assert.deepEqual((await at({ index: 0, stop: 0 }))[0].why, 'opacity 0.05');
+  assert.deepEqual(whats(await at({ index: 0, stop: 50 })), [], 'at 50 % the next slide is coming over it');
+  assert.deepEqual(whats(await at({ index: 0, stop: 100 })), [], 'and at 100 %');
+  assert.deepEqual(whats(await at(0)), [], 'a caller that does not say the stop keeps the exception');
+  await page.evaluate(() => { document.querySelector('h2').style.opacity = '0'; });
+  assert.deepEqual(whats(await at({ index: 0, stop: 100 })), ['<h2> "Slide words"'], 'a slide that is not drawn at all is reported at any stop');
+  await close();
+});
+
+test('a scene whose 3D view runs owns its chrome; one that is loading or fell back is judged like any text', async (t) => {
+  if (skipUnlessBrowser(t)) return;
+  const scene = (state) => `<div data-pa-scene ${state ? `data-scene-state="${state}"` : ''}><div data-scene-fallback style="visibility:hidden"><table><caption>Commits</caption></table></div><aside hidden><p>Explore</p></aside></div>`;
+  for (const [state, expected] of [['ready', []], ['loading', ['<caption> "Commits"', '<p> "Explore"']], ['fallback', ['<caption> "Commits"', '<p> "Explore"']], ['', ['<caption> "Commits"', '<p> "Explore"']]]) {
+    const { page, close } = await open(scene(state));
+    assert.deepEqual(whats(await page.evaluate(hiddenTextProbe)), expected, `state "${state}"`);
+    await close();
+  }
+});
+
 test('a reel card is whole only when its text is inside the pin as well', async (t) => {
   if (skipUnlessBrowser(t)) return;
   const css = '.pa-pin{width:300px;height:200px;position:relative;overflow:hidden}[data-pa-reel]{display:flex}.card{flex:0 0 300px;height:150px}';

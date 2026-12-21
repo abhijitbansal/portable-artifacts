@@ -68,6 +68,14 @@ test('text that only the armed deck hides is reported, on a slide the first scre
   assert.ok(result.problems.some((p) => /^1280px \(motion\): after scrolling to the end <h2#slide-3-title> ".*" is still hidden \(opacity 0\)$/.test(p)), result.problems.join('\n'));
 });
 
+test('a slide at 5% opacity when the reader is on it (stop 0) is reported; the three transitions of a good deck pass', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const result = await checkPage(variant({ head: '<style>html.pa-scroll #slide-2-title { opacity: .05; }</style>' }));
+  assert.equal(result.status, 'failed');
+  assert.ok(result.problems.some((p) => /slide-2-title/.test(p) && /opacity 0\.05/.test(p) && /at 0%/.test(p)), result.problems.join('\n'));
+  // the covered slides of the clean deck (its three transitions) are not reported: the clean-deck test above passes
+});
+
 test('the arrow-key walk runs with motion on: a deck that stalls only when armed is reported', async (t) => {
   if (await skipUnlessBrowser(t)) return;
   const stall = "if (document.documentElement.classList.contains('pa-scroll')) document.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight' && document.querySelector('[data-deck]').dataset.current === '3') e.stopImmediatePropagation(); }, true);";

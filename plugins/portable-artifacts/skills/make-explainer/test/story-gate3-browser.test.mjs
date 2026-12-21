@@ -157,13 +157,14 @@ for (const [moment, fixture] of MOMENTS) {
 // ---- H13: Save as HTML ---------------------------------------------------------------------------------------------------------
 const LEFTOVERS = /style="[^"]*(?:--kn|--st-x1|--st-x2|--st-gutter|--st-swing|--reel-travel|--reel-bleed|--hug|--hug-sub|--fit)\s*:|class="st-reel-[wg]"|<h1[^>]*style="[^"]*overflow-wrap/;
 for (const [moment, fixture] of MOMENTS) {
-  test(`H13: ${moment}: a plan copy saved from the middle of the stage keeps no measured layout`, async (t) => {
+  test(`H13: ${moment}: a plan copy saved from the middle of the stage keeps no measured layout${moment === 'path' ? ' (the path is back to its built values)' : ''}`, async (t) => {
     if (await skipUnlessBrowser(t)) return;
     const spec = JSON.parse(fs.readFileSync(path.join(FIXTURES, `${fixture}.explainer.json`), 'utf8'));
     spec.preset = 'plan';
     spec.key = `gate-three-${moment}`;
     spec.sections.push({ type: 'question', id: 'q-one', title: 'One question', text: 'Is this right?' }, { type: 'verdict', id: 'v-one', title: 'Verdict' });
-    const { page, context } = await openPage(buildSpec(spec, { name: `plan-${moment}` }).url, { width: 1280, height: 900, reducedMotion: 'no-preference' });
+    const plan = buildSpec(spec, { name: `plan-${moment}` });
+    const { page, context } = await openPage(plan.url, { width: 1280, height: 900, reducedMotion: 'no-preference' });
     await settle(page);
     const g = await stageGeometry(page);
     await toY(page, Math.round(g.top + 0.5 * (g.height - g.vh)));
@@ -172,6 +173,24 @@ for (const [moment, fixture] of MOMENTS) {
     const found = LEFTOVERS.exec(saved);
     assert.ok(found === null, `the saved copy keeps: ${found && found[0].slice(0, 200)}`);
     assert.match(saved, /--stage-len:\d+/, 'the stage keeps its own length');
+    if (moment === 'path') {
+      // what the path measured (its viewBox, the d of its two paths, each item's --k) is put back to what the build wrote
+      const pathValues = async (file) => {
+        const bare = await openPage(pathToFileURL(file).href, { javaScript: false });
+        try {
+          return await bare.page.evaluate(() => ({
+            viewBox: document.querySelector('.st-path-svg').getAttribute('viewBox'),
+            d: [...document.querySelectorAll('.st-path-svg path')].map((p) => p.getAttribute('d')),
+            k: [...document.querySelectorAll('.st-trail .steps > li, .st-trail .timeline > li')].map((li) => li.style.getPropertyValue('--k')),
+          }));
+        } finally { await bare.context.close(); }
+      };
+      const savedFile = path.join(path.dirname(plan.file), 'saved-copy.html');
+      fs.writeFileSync(savedFile, saved);
+      const want = await pathValues(plan.file);
+      assert.ok(want.d.length > 0 && want.k.length > 0 && want.k.every((k) => k !== ''), `the build wrote the path values: ${JSON.stringify(want).slice(0, 200)}`);
+      assert.deepEqual(await pathValues(savedFile), want, 'the saved copy keeps the values the build wrote');
+    }
     await context.close();
   });
 }

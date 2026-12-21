@@ -182,13 +182,26 @@
   var FIT_STEP = 0.04;
   var FIT_FLOOR = 0.5;
   var FIT_HEIGHT = 0.62;
+  // The small viewport height (100svh, what the pinned hero is sized to). window.innerHeight changes while a phone's address bar shows
+  // or hides, and the title must not change size then.
+  function smallHeight() {
+    var probeEl = document.createElement('div');
+    probeEl.style.position = 'fixed';
+    probeEl.style.visibility = 'hidden';
+    probeEl.style.height = '100svh';
+    document.body.appendChild(probeEl);
+    var h = probeEl.getBoundingClientRect().height;
+    document.body.removeChild(probeEl);
+    return h > 0 ? h : window.innerHeight;
+  }
   function fitTitle(stage) {
     var h1 = stage.querySelector('h1');
     var block = stage.querySelector('.mast-text');
     if (!h1 || !block || !document.documentElement.classList.contains('pa-scroll')) return;
     var fit = 1;
+    var limit = smallHeight() * FIT_HEIGHT;
     var wide = function () { return h1.scrollWidth > h1.clientWidth + 1; };
-    var tall = function () { return block.offsetHeight > window.innerHeight * FIT_HEIGHT; };
+    var tall = function () { return block.offsetHeight > limit; };
     h1.style.removeProperty('--fit');
     h1.style.removeProperty('overflow-wrap');
     h1.style.removeProperty('--hug');
@@ -264,6 +277,18 @@
   var heroes = [].slice.call(document.querySelectorAll('.st-layers'));
   var builds = [].slice.call(document.querySelectorAll('.st-build'));
   builds.forEach(orderBuild); // once: the order is in the svg, not in the layout
+  // What the build wrote into each path (its viewBox, the d of its two paths, each item's --k), kept to put a saved copy back to it.
+  function pathParts(wrap) {
+    return { svg: wrap.querySelector('.st-path-svg'), items: [].slice.call(wrap.querySelectorAll('.steps > li, .timeline > li')) };
+  }
+  var builtPaths = paths.map(function (wrap) {
+    var parts = pathParts(wrap);
+    return {
+      viewBox: parts.svg ? parts.svg.getAttribute('viewBox') : null,
+      d: parts.svg ? [].map.call(parts.svg.querySelectorAll('path'), function (p) { return p.getAttribute('d'); }) : [],
+      k: parts.items.map(function (li) { return li.style.getPropertyValue('--k'); }),
+    };
+  });
 
   // ---- moment "story" ----------------------------------------------------------------------------
   // On a phone the diagram would be too small to follow beat by beat, so the stage is not pinned there (data-pa-flat: the engine
@@ -327,11 +352,19 @@
       if (el.nodeName === 'H1' && el.closest('.st-layers')) el.style.removeProperty('overflow-wrap');
       if (el.getAttribute('style') === '') el.removeAttribute('style');
     });
+    [].forEach.call(copy.querySelectorAll('.st-trail'), function (wrap, i) {
+      var was = builtPaths[i];
+      var parts = pathParts(wrap);
+      if (!was || !parts.svg) return;
+      if (was.viewBox !== null) parts.svg.setAttribute('viewBox', was.viewBox);
+      [].forEach.call(parts.svg.querySelectorAll('path'), function (p, j) { if (was.d[j] !== undefined && was.d[j] !== null) p.setAttribute('d', was.d[j]); });
+      parts.items.forEach(function (li, j) { if (was.k[j]) li.style.setProperty('--k', was.k[j]); });
+    });
   }
   var MEASURED = ['--kn', '--st-x1', '--st-x2', '--st-gutter', '--st-swing', '--reel-travel', '--reel-bleed', '--fit', '--hug', '--hug-sub'];
 
+  var again = function () { layout(); window.requestAnimationFrame(function () { handle.refresh(); }); };
   if (paths.length + reels.length + heroes.length > 0) {
-    var again = function () { layout(); window.requestAnimationFrame(function () { handle.refresh(); }); };
     if ('ResizeObserver' in window) {
       var seen = new window.ResizeObserver(again);
       paths.forEach(function (wrap) { seen.observe(wrap); });
@@ -350,11 +383,12 @@
       reels.forEach(function (stage) { seenWidth.observe(stage.querySelector('.pa-pin')); });
     }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
-    // The Simple English toggle swaps in text of another height (simple.js flips [hidden] and aria-pressed): measure the layout again
-    if (window.MutationObserver) {
-      [].forEach.call(document.querySelectorAll('[data-simple-toggle]'), function (button) {
-        new window.MutationObserver(again).observe(button, { attributes: true, attributeFilter: ['aria-pressed'] });
-      });
-    }
+  }
+  // The Simple English toggle swaps in text of another height (simple.js flips [hidden] and aria-pressed): measure the layout again,
+  // on a page with any stage (a build or a story stage has no layout of its own, but it may stop fitting the window)
+  if (window.MutationObserver && handle.stages.length > 0) {
+    [].forEach.call(document.querySelectorAll('[data-simple-toggle]'), function (button) {
+      new window.MutationObserver(again).observe(button, { attributes: true, attributeFilter: ['aria-pressed'] });
+    });
   }
 })();

@@ -75,19 +75,26 @@ export const stagesProbe = () => {
  * [id], the tag and the first 60 characters of the element's own text; the same element has the same key in every pass, but
  * a key is not unique (a chart ships a light, a dark and a narrow drawing with the same words), so callers compare how many
  * entries carry a key (newlyHidden), never only whether it occurs.
- * Pass a stage's 0-based index to look inside that stage only. The named exceptions, each with a rule that catches a broken page:
+ * Pass a stage's 0-based index to look inside that stage only, or { index, stop } to say which stop it is scrolled to. The named
+ * exceptions, each with a rule that catches a broken page:
  * - Text inside a [data-pa-swap] item is not reported while a sibling [data-pa-swap] item shows (a caption list that shows one
  *   item at a time); swapProbe and unseenCards then require that every item showed at some stop.
  * - Text inside a closed <dialog> is chrome that is out of sight by design; check.mjs opens one overlay with motion on.
  * - Text inside a [data-pa-cond] element (shown by script only while a condition holds) is not reported; check.mjs judges the
  *   condition itself (a diagram that scrolls sideways must show its cue).
  * - Text inside the deck bar is not reported: its counter is rewritten as the deck moves, so no baseline can hold its key.
+ * - Text inside a scene whose host says data-scene-state="ready" (the 3D view runs) is not reported: the runtime hides the text
+ *   table and closes its explore panel by design. A scene that is still loading or fell back is judged like any other text, so a
+ *   table hidden on a scene that never started is reported.
  * - An entry carries `arrives: true` when it is inside a [data-st-mark] element (a chart's marks and value labels arrive over
  *   the scroll) or clipped by the diagram's own svg (the story camera has not brought it into frame yet); settleStop excuses
  *   them before the last stop only, where the whole chart and the whole diagram show.
  * - An entry clipped inside a reel card carries `card`; see settleReels.
  */
-export const hiddenTextProbe = (stageIndex) => {
+export const hiddenTextProbe = (which) => {
+  // `which` is a stage's 0-based index, or { index, stop }: the stop (0 to 100) the stage is scrolled to, when the caller knows it.
+  const stageIndex = which !== null && typeof which === 'object' ? which.index : which;
+  const atStop = which !== null && typeof which === 'object' ? which.stop : undefined;
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'HEAD', 'META', 'LINK']);
   const FADED = 0.01;
   // Text at a stop is meant to be fully opaque. A reading a little under 1 is a fade caught in its last frames (the runs wait for
@@ -165,9 +172,11 @@ export const hiddenTextProbe = (stageIndex) => {
     if (up.opacity <= FADED) return 'opacity 0';
     // A diagram dims the nodes and edges that are not on the beat it is showing (its player's own design), so its labels may be
     // drawn under MIN_OPACITY; text of a diagram that is not drawn at all (up to FADED) is still reported above. A deck slide that
-    // the next one is covering recedes by design (the `scale` transition dims it to 0.7 and then 0.4), so the slides of a stages deck
-    // are the other exception; one that is not drawn at all is still reported.
-    if (up.opacity < MIN_OPACITY && !el.closest('svg.pa-diagram, [data-pa-stage="cover"]')) return `opacity ${Number(up.opacity.toFixed(2))}`;
+    // the next one is covering recedes by design (the `scale` transition dims it to 0.7 and then 0.4), so a slide of a stages deck is
+    // the other exception, but only at a stop above 0: at its own 0 % stop nothing is covering it, and one that is not drawn at all is
+    // still reported.
+    const covered = atStop !== 0 && el.closest('[data-pa-stage="cover"]') !== null;
+    if (up.opacity < MIN_OPACITY && !covered && !el.closest('svg.pa-diagram')) return `opacity ${Number(up.opacity.toFixed(2))}`;
     if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) return 'not rendered';
     if (cs.display === 'contents') return null;
     const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
@@ -206,6 +215,9 @@ export const hiddenTextProbe = (stageIndex) => {
     if (el.closest('[data-pa-cond]')) continue;
     // The deck bar's counter is rewritten as the deck moves, so its text has no stable key.
     if (el.closest('.deck-bar')) continue;
+    // A scene whose 3D view runs owns its chrome: its text table is kept for assistive technology and drawn out of sight, its explore
+    // panel is closed, and none of that exists before the view starts (so no baseline holds it).
+    if (el.closest('[data-pa-scene][data-scene-state="ready"]')) continue;
     lastClipper = null;
     const reason = why(el);
     if (!reason || swappedOut(el)) continue;

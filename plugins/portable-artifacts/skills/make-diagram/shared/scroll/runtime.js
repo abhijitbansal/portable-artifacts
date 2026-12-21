@@ -2,7 +2,8 @@
 // Loaded as a classic script in the page and through node:vm in tests, so the maths needs no DOM; mount() does.
 // On a browser with scroll timelines the CSS (stage.css) writes --p itself and this file only adds the step number
 // and the callbacks. Elsewhere it writes --p inline from one requestAnimationFrame pass per scroll or resize event.
-// Scrolling is the browser's own: this file only reads positions and never moves the reader except scrollToProgress.
+// Scrolling is the browser's own: this file only reads positions and moves the reader only in scrollToProgress and when reduced
+// motion is switched while the page is open (to put the reader back where they were, see remember()).
 (function (host) {
   'use strict';
 
@@ -41,9 +42,10 @@
     var motion = host.matchMedia ? host.matchMedia('(prefers-reduced-motion: reduce)') : null;
     var mayRearm = !armed && !!motion && motion.matches;
     var records = [];
-    var listening = false;
-    var queued = false;
+    var listening = false; // frames write --p, steps or tell subscribers (see wantsScroll)
+    var framed = false;
     var resizeQueued = false;
+    var kept = null; // where the reader is, as content (see placeNow)
     var destroyed = false;
     var scroller = root || host;
     // The page's own layout (geometry it measures and writes as custom properties or classes, such as a reel's travel or a hero
@@ -61,14 +63,6 @@
 
     function viewport() { return root ? root.clientHeight : host.innerHeight; }
     function scrollTop() { return root ? root.scrollTop : (host.pageYOffset || html.scrollTop || 0); }
-    // Where the reader was at the last scroll event: read by anchor() (see there), and by nothing that runs per frame. Once the
-    // browser reports reduced motion on, the layout has changed under the reader and the scroll events that follow are the browser
-    // making up for it (clamping, scroll anchoring), not the reader: they are not the place to go back to, so the value is held.
-    var lastY = scrollTop();
-    function track() {
-      if (armed && motion && motion.matches) return;
-      lastY = scrollTop();
-    }
     function topOf(el) {
       var top = el.getBoundingClientRect().top;
       if (!root) return top;
@@ -89,28 +83,6 @@
         return flowTop === null ? 1 : coverProgress(scrollTop(), flowTop, vh);
       }
       return pinProgress(topOf(rec.el), rec.el.getBoundingClientRect().height, vh);
-    }
-    // The first element after the stage in document order that is not inside it: what the stage's own height pushes down the page.
-    function afterOf(rec) {
-      for (var n = rec.el; n && n !== doc.body; n = n.parentElement) if (n.nextElementSibling) return n.nextElementSibling;
-      return null;
-    }
-    // The scroll offsets [from, to] between which compute() runs from 0 to 1, or null where the stage has no range (not armed, off,
-    // no taller than the window). Read in the same pass as compute(); anchor() needs it because by the time the page hears that reduced
-    // motion went on, CSS has already unpinned every stage and the pinned geometry can no longer be read. A pin stage adds a third
-    // number, where the content after it started, so that anchor() can tell how far that content has moved since.
-    function rangeOf(rec) {
-      if (!armed || rec.el.classList.contains('pa-off')) return null;
-      var vh = viewport();
-      if (rec.kind === 'cover') {
-        var flowTop = flowTopOf(rec);
-        return flowTop === null ? null : [flowTop, flowTop + vh];
-      }
-      var height = rec.el.getBoundingClientRect().height;
-      if (height <= vh) return null;
-      var from = topOf(rec.el) + scrollTop();
-      var next = afterOf(rec);
-      return [from, from + height - vh, next ? topOf(next) + scrollTop() : null];
     }
 
     // A stage whose content is taller than the viewport cannot sit pinned without clipping: it is laid out as a plain block.
@@ -171,13 +143,9 @@
       });
     }
     function update() {
-      queued = false;
       if (destroyed) return;
       try {
-        var next = records.map(function (rec) {
-          rec.range = rangeOf(rec);
-          return Math.round(compute(rec) * 10000) / 10000;
-        });
+        var next = records.map(function (rec) { return Math.round(compute(rec) * 10000) / 10000; });
         var told = [];
         records.forEach(function (rec, i) {
           var p = next[i];
@@ -198,10 +166,18 @@
       }
     }
 
-    function request() {
-      if (queued || destroyed) return;
-      queued = true;
-      host.requestAnimationFrame(update);
+    // One pass per scroll frame (and per details toggle): the reads first, then the writes. The reads are of clean layout, so a frame
+    // on the timeline path costs the stage rectangles and one hit test and writes nothing.
+    function onScroll() {
+      if (framed || destroyed) return;
+      framed = true;
+      host.requestAnimationFrame(frame);
+    }
+    function frame() {
+      framed = false;
+      if (destroyed) return;
+      remember();
+      if (listening) update();
     }
 
     function refresh() {
@@ -209,6 +185,7 @@
       measure();
       markAnimated();
       update();
+      remember();
     }
 
     // The page lays itself out first; a page that throws goes back to plain blocks, as it does when a frame cannot be driven.
@@ -240,39 +217,22 @@
     function listen() {
       if (listening || destroyed || !armed || !wantsScroll()) return;
       listening = true;
-      scroller.addEventListener('scroll', request, { passive: true });
     }
-    function unlisten() {
-      if (!listening) return;
-      listening = false;
-      scroller.removeEventListener('scroll', request);
-    }
+    function unlisten() { listening = false; }
 
-    // The reader switches reduced motion on or off while the page is open. Reduced motion unpins every stage by CSS at once, so the
-    // engine follows: on, it takes the page out of the armed state (no --p, no steps, no beats; the stages stay mounted); off, it arms
-    // the page again, as the head script would at load. The reader keeps their place: inside a stage, the same fraction of it; elsewhere,
-    // the same content at the top of the window.
-    function anchor() {
-      // Progress is worked out now, from where the reader is. It is never rec.p: on the CSS timeline path nothing listens to the
-      // scroll for a stage without steps or subscribers, so rec.p is only as old as the last load, resize or refresh. Nor is it
-      // compute(): when reduced motion goes on, CSS has already unpinned the stages by the time this runs, so only the stage's range
-      // (rangeOf, read while it was pinned) can say where the reader was in it. The browser may also have clamped the offset or moved
-      // it by scroll anchoring already (it does not always anchor), so the reader's offset is the one the scroll listener last saw
-      // (every scroll event, a plain store). A reader below a stage goes up by how much shorter that stage became; one above it stays.
-      var y = lastY;
-      var inside = null;
-      var below = null; // the last stage that lies wholly above the reader: what comes after it moves by how much shorter it became
-      records.some(function (rec) {
-        var range = armed ? rec.range : null;
-        if (!range) return false;
-        if (y > range[0] && y < range[1]) inside = { rec: rec, p: (y - range[0]) / (range[1] - range[0]) };
-        else if (y >= range[1] && range[2] !== undefined && range[2] !== null) below = { rec: rec, y: y, was: range[2] };
-        return inside !== null;
-      });
-      if (inside) return inside;
-      if (below) return below;
-      var el = doc.elementFromPoint ? doc.elementFromPoint(Math.max(1, (root || html).clientWidth / 2), 1) : null;
-      return { el: el, top: el ? topOf(el) : 0 };
+    // The reader's place, kept as content and never as a scroll offset (an offset goes stale whenever something changes height, and
+    // when reduced motion is switched the browser has already unpinned the stages, and may have moved the offset, before the page hears
+    // of it). It is one of two things: the stage at the window top and how far through it the reader is (0 to 1), or else the first real
+    // block at or below the window top and its distance from it. A cover stage (a deck slide) is the slide the offset is on, at 0 on its
+    // first row. It is read after each scroll frame, after a details toggle, and on refresh and resize, and only while the page is in
+    // step with the media query: once the two disagree (the switch has happened, the layout under the reader has changed) what the
+    // browser does to the offset is not the reader, so nothing is recorded and the last place stands.
+    function inStep() { return !motion || armed !== motion.matches; }
+    function remember() {
+      if (!inStep()) return;
+      var now = placeNow();
+      // a stage that fits the window has no range to say how far through it the reader is: in the same stage, the last place that did say stands
+      if (!(now && now.fits && kept && kept.rec === now.rec)) kept = now;
     }
     // A stage that is not a box once the page is not armed (the layers hero: display contents) has no rectangle of its own: its
     // nearest ancestor with one stands for it.
@@ -281,20 +241,65 @@
       while (n.getClientRects().length === 0 && n.parentElement) n = n.parentElement;
       return n;
     }
+    function holdsStage(n) {
+      return n === html || n === doc.body || n.tagName === 'MAIN' || records.some(function (rec) { return n !== rec.el && n.contains(rec.el); });
+    }
+    function firstBelow(n) {
+      for (var c = n.firstElementChild; c; c = c.nextElementSibling) {
+        var height = c.getBoundingClientRect().height;
+        if (height > 0 && topOf(c) + height > 0) return c;
+      }
+      return null;
+    }
+    function placeNow() {
+      var vh = viewport();
+      var y = scrollTop();
+      var base = root ? root.getBoundingClientRect().top + root.clientTop : 0; // the scrollport's top in the window
+      var end = 0; // where the slide of the cover stage before this one ends
+      for (var i = 0; i < records.length; i++) {
+        var rec = records[i];
+        if (rec.kind === 'cover' && armed && !rec.el.classList.contains('pa-off')) {
+          var flow = flowTopOf(rec); // null for the last slide, which nothing covers
+          var from = flow === null ? end : flow;
+          end = from + vh;
+          if (y >= from && (flow === null || y < end)) return { rec: rec, p: clamp01((y - from) / vh) };
+          continue;
+        }
+        var r = rec.el.getBoundingClientRect();
+        if (r.height === 0) r = boxOf(rec.el).getBoundingClientRect();
+        var top = r.top - base;
+        var height = r.height;
+        if (top > 1 || top + height <= 0) continue; // (a pixel of slack: a restored offset is rounded)
+        // a stage taller than the window that is leaving: the reader is at its end, and what matters is where that end is in the window
+        if (height > vh && top + height < vh) return { rec: rec, p: 1, end: top + height };
+        return { rec: rec, p: height > vh ? clamp01(-top / (height - vh)) : 0, fits: height <= vh };
+      }
+      var n = doc.elementFromPoint ? doc.elementFromPoint(Math.max(1, (root || html).clientWidth / 2), 1) : null;
+      for (var depth = 0; n && depth < 12; depth++) {
+        if (!holdsStage(n)) return { el: n, top: topOf(boxOf(n)) };
+        n = firstBelow(n);
+      }
+      return null;
+    }
     function restore(at) {
-      if (at.was !== undefined) {
-        var next = afterOf(at.rec);
-        if (next) setScroll(Math.round(Math.max(0, at.y - (at.was - (topOf(next) + scrollTop())))));
-      } else if (at.rec) {
-        var host = boxOf(at.rec.el);
-        var box = host.getBoundingClientRect();
-        setScroll(Math.round(topOf(host) + scrollTop() + at.p * Math.max(0, box.height - viewport())));
-      } else if (at.el && at.el.isConnected) {
-        setScroll(Math.round(scrollTop() + topOf(at.el) - at.top));
+      if (!at) return;
+      if (at.rec) {
+        var cover = at.rec.kind === 'cover';
+        if (cover) setScroll(0); // a cover stage sticks, so its own place in the flow is only readable with nothing stuck
+        var box = boxOf(at.rec.el);
+        var height = box.getBoundingClientRect().height;
+        var span = cover ? viewport() : Math.max(0, height - viewport());
+        setScroll(Math.round(topOf(box) + scrollTop() + (at.end === undefined ? at.p * span : height - Math.min(at.end, height))));
+      } else if (at.el.isConnected) {
+        setScroll(Math.round(scrollTop() + topOf(boxOf(at.el)) - at.top));
       }
     }
+
+    // The reader switches reduced motion on or off while the page is open. Reduced motion unpins every stage by CSS at once, so the
+    // engine follows: on, it takes the page out of the armed state (no --p, no steps, no beats; the stages stay mounted); off, it arms
+    // the page again, as the head script would at load. The reader keeps their place (see remember).
     function setArmed(on) {
-      var at = anchor();
+      var at = kept;
       armed = on;
       if (on) {
         html.classList.add('pa-scroll');
@@ -318,6 +323,7 @@
       markAnimated();
       update();
       restore(at);
+      remember();
     }
     function onMotion() {
       if (destroyed || !motion) return;
@@ -345,8 +351,8 @@
     function destroy() {
       if (destroyed) return;
       destroyed = true;
-      scroller.removeEventListener('scroll', request);
-      scroller.removeEventListener('scroll', track);
+      scroller.removeEventListener('scroll', onScroll);
+      doc.removeEventListener('toggle', onScroll, true);
       host.removeEventListener('resize', onResize);
       host.removeEventListener('load', onResize);
       if (motion && motion.removeEventListener) motion.removeEventListener('change', onMotion);
@@ -360,7 +366,8 @@
       if (current && current.records === records) current = null;
     }
 
-    scroller.addEventListener('scroll', track, { passive: true });
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    doc.addEventListener('toggle', onScroll, true);
     host.addEventListener('resize', onResize, { passive: true });
     host.addEventListener('load', onResize, { passive: true });
     if (motion && motion.addEventListener) motion.addEventListener('change', onMotion);
@@ -368,6 +375,7 @@
     markAnimated();
     update();
     listen();
+    remember();
     host.PAScrollReady = true;
     return { stages: records.map(function (rec) { return rec.el; }), refresh: refresh, destroy: destroy };
   }
