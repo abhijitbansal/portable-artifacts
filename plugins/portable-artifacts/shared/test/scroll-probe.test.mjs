@@ -1,7 +1,7 @@
 // shared/scroll/probe.mjs: the pure parts (the in-page probes run in make-explainer's browser tests).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SCROLL_STOPS, newlyHidden, stopProblems, stagesProbe, hiddenTextProbe, stuckProbe, scrollTo } from '../scroll/probe.mjs';
+import { SCROLL_STOPS, newlyHidden, settleReels, unseenCards, reelStops, reelCardsProbe, stopProblems, stagesProbe, hiddenTextProbe, stuckProbe, scrollTo } from '../scroll/probe.mjs';
 
 const samples = (ps, pinTops = [0, 0, 0, 0, 0]) => SCROLL_STOPS.map((stop, i) => ({ stop, p: ps[i], pinTop: pinTops[i] }));
 
@@ -50,4 +50,46 @@ test('stopProblems: a stage stuck at 0 reports both the stall and the wrong end'
 test('stopProblems: a missing --p reads as the finished state, so a page without the engine is a stall, not a crash', () => {
   const found = stopProblems('1280px', 0, samples([Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN]));
   assert.deepEqual(found, ['1280px (motion): stage 1 did not move: --p stayed at 1 across its five stops']);
+});
+
+test('reelStops: one stop per card, p = i / (n - 1), as percent of the stage range', () => {
+  assert.deepEqual(reelStops(3), [0, 50, 100]);
+  assert.deepEqual(reelStops(5), [0, 25, 50, 75, 100]);
+  assert.equal(reelStops(6)[1], 20);
+  assert.equal(reelStops(7)[1], 16.6667, 'rounded to four places');
+  assert.deepEqual(reelStops(1), [], 'one card has nothing to travel');
+  assert.deepEqual(reelStops(0), []);
+});
+
+test('hiddenTextProbe and reelCardsProbe are in-page functions', () => {
+  assert.equal(typeof reelCardsProbe, 'function');
+});
+
+test('settleReels: a clipped card that was whole at some stop is not a problem', () => {
+  const found = [
+    { key: 'a', what: 'h3 A', why: 'clipped by <div.pa-pin>', card: '0:0' },
+    { key: 'b', what: 'p A', why: 'clipped by <div.pa-pin>', card: '0:0' },
+    { key: 'c', what: 'h3 B', why: 'clipped by <div.pa-pin>', card: '0:1' },
+  ];
+  assert.deepEqual(settleReels(found, new Set(['0:0'])), [found[2]], 'the card never seen stays an error');
+  assert.deepEqual(settleReels(found, new Set(['0:0', '0:1'])), []);
+  assert.deepEqual(settleReels(found, new Set()), found);
+  assert.deepEqual(settleReels(found, ['0:1']), found.slice(0, 2), 'an array works as well as a set');
+});
+
+test('settleReels: only a clip is excused, and only on a card', () => {
+  const found = [
+    { key: 'a', what: 'h3 A', why: 'opacity 0', card: '0:0' },
+    { key: 'b', what: 'p B', why: 'clipped by <div.pa-pin>' },
+    { key: 'c', what: 'p C', why: 'display none', card: '0:0' },
+  ];
+  assert.deepEqual(settleReels(found, new Set(['0:0'])), found, 'an element with opacity 0 or display none stays reported even on a seen card, and one outside a card is not settled');
+});
+
+test('unseenCards: the cards of one reel that no stop showed whole', () => {
+  assert.deepEqual(unseenCards(4, ['0:0', '0:1', '0:2', '0:3']), []);
+  assert.deepEqual(unseenCards(4, ['0:0', '0:2']), [1, 3]);
+  assert.deepEqual(unseenCards(3, []), [0, 1, 2], 'no card was ever whole');
+  assert.deepEqual(unseenCards(3, ['1:0', '1:2']), [1], 'keys name their track; only that track counts');
+  assert.deepEqual(unseenCards(3, new Set(['0:1'])), [0, 2], 'a set works as well as an array');
 });

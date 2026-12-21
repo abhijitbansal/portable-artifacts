@@ -196,6 +196,20 @@ test('a pin that fits is not unpinned, and refresh() lifts the pin when its cont
   await context.close();
 });
 
+test('data-pa-flat makes a stage that fits unpin on refresh(), and removing it pins the stage again', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { page, context } = await openPage(writePage(page3, { mount: 'window.mounted = PAScroll.mount();' }), { width: 1280, height: 800, reducedMotion: 'no-preference' });
+  assert.equal((await readStage(page)).off, false);
+  await page.evaluate(() => { document.querySelector('.pa-stage').setAttribute('data-pa-flat', ''); window.mounted.refresh(); });
+  const flat = await readStage(page);
+  assert.equal(flat.off, true, 'flat stage is laid out as a plain block');
+  assert.equal(flat.pinPosition, 'static');
+  assert.equal(flat.p, 1);
+  await page.evaluate(() => { document.querySelector('.pa-stage').removeAttribute('data-pa-flat'); window.mounted.refresh(); });
+  assert.equal((await readStage(page)).off, false, 'pinned again once the stage is no longer flat');
+  await context.close();
+});
+
 for (const [name, init] of MODES) {
   test(`${name}: refresh() and a resize event leave a reader who is mid-stage where they are`, async (t) => {
     if (await skipUnlessBrowser(t)) return;

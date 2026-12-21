@@ -76,13 +76,15 @@
     // The layout only changes when the answer does, so a resize or refresh never moves a reader who is mid-stage.
     // A pinned child is tall when its content overflows it (that counts transformed and positioned layers too, so keep
     // decorative layers inside the pin box); an unpinned or cover stage is tall when its natural height is.
+    // A stage marked data-pa-flat is always laid out as a plain block: a moment that has nothing to scroll through (a reel
+    // whose cards all fit) sets it, then calls refresh(), and removes it again when that stops being true.
     function measure() {
       if (!armed) return;
       var vh = viewport();
       records.forEach(function (rec) {
         var off = rec.el.classList.contains('pa-off');
         var box = rec.pin || rec.el;
-        var tall = !off && rec.pin ? box.scrollHeight > box.clientHeight + 1 : box.offsetHeight > vh + 1;
+        var tall = rec.el.hasAttribute('data-pa-flat') || (!off && rec.pin ? box.scrollHeight > box.clientHeight + 1 : box.offsetHeight > vh + 1);
         if (tall !== off) rec.el.classList.toggle('pa-off', tall);
       });
     }

@@ -17,6 +17,10 @@
 // mid-range or does not end at 1 is a stalled stage, and text still hidden after scrolling to the end fails), no
 // JavaScript at 1280 (text a script reveals, anything sticky or fixed in a stage) and print at 1280 from the middle
 // of the first stage (anything hidden, anything sticky). A page with no stage runs none of them.
+// A stage with a reel (a card list marked data-pa-reel, whose cards slide sideways inside the pin) is also scrolled to
+// one stop per card, and the end-of-scroll rule has one exception: text clipped by that stage's own pin inside a reel card is
+// accepted when the card was wholly inside the pin at one or more of those stops. A card that was never wholly in view is
+// reported by name, and so is anything in a reel that is hidden any other way.
 // --shots <dir> then writes one PNG per viewport (390, 1280) and colour scheme (light, dark) into <dir> through
 // shared/shot.mjs, plus scroll-<width>-<stop>.png at the five stops of a scroll page, and prints each path: open
 // them and look before you report.
@@ -32,7 +36,7 @@ import { tableScrollProbe, diagramCueProbe, tableScrollMessage, diagramCueMessag
 import { startServer } from '../shared/shot.mjs';
 import { warnIfStaleCopy } from '../shared/stale-copy.mjs';
 import { nowrapProblems, overflowProblems } from '../shared/nowrap-probe.mjs';
-import { SCROLL_STOPS, stagesProbe, hiddenTextProbe, stuckProbe, newlyHidden, scrollTo, stopProblems } from '../shared/scroll/probe.mjs';
+import { SCROLL_STOPS, stagesProbe, hiddenTextProbe, stuckProbe, newlyHidden, settleReels, unseenCards, reelStops, reelCardsProbe, scrollTo, stopProblems } from '../shared/scroll/probe.mjs';
 import { ensureOutputFolder, writeFileReplacing } from '../shared/write-file.mjs';
 import { UsageError, parseCli, exitUsage } from '../shared/cli.mjs';
 
@@ -299,20 +303,37 @@ async function scrollBaseline(page, viewport, tally) {
 
 // Scroll each stage to 0, 25, 50, 75 and 100 % of its own range and judge what --p and the pin did. A stage taken out of
 // the pin (pa-off: its content is taller than the viewport) has no range and is not judged.
+// A stage with a reel (a card list marked data-pa-reel, which slides sideways) is also scrolled to one stop per card, and the
+// cards that were wholly inside the pin at any stop are returned as `seen`: a card clipped at the end of the page is only a
+// problem if it was never whole (the reel rule, settleReels in shared/scroll/probe.mjs).
 async function sampleStages(page, label, problems) {
   const stages = await page.evaluate(stagesProbe);
+  const seen = new Set();
   for (const stage of stages) {
     if (stage.off || !stage.range) continue;
     const samples = [];
-    for (const stop of SCROLL_STOPS) {
+    const whole = new Set();
+    const visit = async (stop) => {
       const [from, to] = (await page.evaluate(stagesProbe))[stage.index]?.range ?? stage.range;
       await scrollTo(page, { scroller: stage.scroller, top: Math.round(from + (stop / 100) * (to - from)) });
       const now = (await page.evaluate(stagesProbe))[stage.index];
+      if (stage.reelCards > 0) for (const key of await page.evaluate(reelCardsProbe, stage.index)) whole.add(key);
+      return now;
+    };
+    for (const stop of SCROLL_STOPS) {
+      const now = await visit(stop);
       samples.push({ stop, p: now.p, pinTop: now.pinTop });
     }
+    for (const stop of reelStops(stage.reelCards)) await visit(stop);
     problems.push(...stopProblems(label, stage.index, samples));
+    if (stage.reelCards > 0) {
+      for (const i of unseenCards(stage.reelCards, whole)) {
+        problems.push(`${label} (motion): stage ${stage.index + 1} reel card ${i + 1} of ${stage.reelCards} is never wholly in view`);
+      }
+    }
+    whole.forEach((key) => seen.add(key));
   }
-  return stages;
+  return { stages, seen };
 }
 
 // One PNG of the viewport at each of the five stops of the whole scroller (not of one stage).
@@ -383,10 +404,10 @@ async function motionPass(browser, url, viewport, base, { shotsDir, problems, sh
       problems.push(`${label} (motion): the page never became ready (window.paReady)`);
       return;
     }
-    const stages = await sampleStages(page, label, problems);
+    const { stages, seen } = await sampleStages(page, label, problems);
     const scroller = stages[0]?.scroller ?? null;
     await scrollTo(page, { scroller, top: Number.MAX_SAFE_INTEGER });
-    for (const { what, why } of newlyHidden(await page.evaluate(hiddenTextProbe), base.baseline).slice(0, MAX_SCROLL_REPORTS)) {
+    for (const { what, why } of settleReels(newlyHidden(await page.evaluate(hiddenTextProbe), base.baseline), seen).slice(0, MAX_SCROLL_REPORTS)) {
       problems.push(`${label} (motion): after scrolling to the end ${what} is still hidden (${why})`);
     }
     if (shotsDir) await takeScrollShots(page, scroller, viewport.width, shotsDir, shots);

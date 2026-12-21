@@ -14,6 +14,7 @@ const MOVED_MIN_SPAN = 0.01;
  * `top` and `pinTop` are relative to the stage's scroller (the window, or the nearest scrolling ancestor, named by `scroller`:
  * a selector, null for the window). `p` is the computed --p (1 when the page defines none). `range` is [from, to], the
  * scrollTop values at which the stage starts and ends, or null where the stage has none (a stage taken out of the pin).
+ * `reelCards` is how many cards the stage's shown reel track holds (0 when it has none).
  */
 export const stagesProbe = () => {
   const selectorOf = (el) => (el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : el.tagName.toLowerCase());
@@ -54,6 +55,7 @@ export const stagesProbe = () => {
       scrollTop,
       viewport,
       range,
+      reelCards: [...el.querySelectorAll('[data-pa-reel]')].find((t) => t.getClientRects().length > 0)?.children.length ?? 0,
     };
   });
 };
@@ -89,7 +91,9 @@ export const hiddenTextProbe = () => {
   const inside = (rect, box, axes) => (!axes.x || (rect.right > box.left && rect.left < box.right)) && (!axes.y || (rect.bottom > box.top && rect.top < box.bottom));
   // The ancestor whose clip hides all of the element's boxes. A fixed element escapes every clip; an absolute one only
   // those between it and its containing block.
+  let lastClipper = null; // the element behind the most recent "clipped by", for the reel card note below
   const clippedBy = (el, rects) => {
+    lastClipper = null;
     let skipping = false;
     let own = styleOf(el).position;
     if (own === 'fixed') return null;
@@ -104,7 +108,10 @@ export const hiddenTextProbe = () => {
       const axes = clips(cs);
       if (!axes.x && !axes.y) continue;
       const box = a.getBoundingClientRect();
-      if (!rects.some((r) => inside(r, box, axes))) return describe(a);
+      if (!rects.some((r) => inside(r, box, axes))) {
+        lastClipper = a;
+        return describe(a);
+      }
       if (cs.position === 'absolute') skipping = true;
     }
     return null;
@@ -122,17 +129,74 @@ export const hiddenTextProbe = () => {
     const by = clippedBy(el, rects);
     return by ? `clipped by ${by}` : null;
   };
+  // An element inside a reel card (the card list marked data-pa-reel) that is clipped by that stage's own pin is noted with its
+  // card, "track:card" counted in document order, so the caller can excuse it when the card was whole at some stop.
+  const tracks = [...document.querySelectorAll('[data-pa-reel]')];
+  const cardOf = (el) => {
+    const card = el.closest('[data-pa-reel] > *');
+    if (!card || !lastClipper || !lastClipper.classList.contains('pa-pin') || !lastClipper.contains(card.parentElement)) return null;
+    return `${tracks.indexOf(card.parentElement)}:${[...card.parentElement.children].indexOf(card)}`;
+  };
   const found = [];
   for (const el of document.body.querySelectorAll('*')) {
     if (SKIP.has(el.tagName.toUpperCase())) continue;
     const text = ownText(el);
     if (text === '') continue;
+    lastClipper = null;
     const reason = why(el);
     if (!reason) continue;
-    found.push({ key: `${el.closest('[id]')?.id ?? ''}|${el.tagName.toLowerCase()}|${text.slice(0, 60)}`, what: `${describe(el)} "${text.slice(0, 40)}"`, why: reason });
+    const entry = { key: `${el.closest('[id]')?.id ?? ''}|${el.tagName.toLowerCase()}|${text.slice(0, 60)}`, what: `${describe(el)} "${text.slice(0, 40)}"`, why: reason };
+    const card = reason.startsWith('clipped by') ? cardOf(el) : null;
+    found.push(card === null ? entry : { ...entry, card });
   }
   return found;
 };
+
+/**
+ * Runs in the page. The reel cards that are wholly inside their pin right now, as "track:card" keys (document order; a track
+ * that is not shown, such as the hidden twin of a Simple English pair, has none). A reel card is excused for being clipped
+ * only if it was whole at some stop, so the motion pass collects these at every stop. Pass a stage's 0-based index to look
+ * at that stage's reel only; the track numbers stay those of the whole document.
+ */
+export const reelCardsProbe = (stageIndex) => {
+  const TOLERANCE = 2;
+  const found = [];
+  const stage = stageIndex === undefined ? null : document.querySelectorAll('.pa-stage')[stageIndex];
+  [...document.querySelectorAll('[data-pa-reel]')].forEach((track, t) => {
+    const pin = track.closest('.pa-pin');
+    if (!pin || track.getClientRects().length === 0 || (stage && !stage.contains(track))) return;
+    const box = pin.getBoundingClientRect();
+    [...track.children].forEach((card, c) => {
+      const r = card.getBoundingClientRect();
+      if (r.width > 0 && r.left >= box.left - TOLERANCE && r.right <= box.right + TOLERANCE && r.top >= box.top - TOLERANCE && r.bottom <= box.bottom + TOLERANCE) found.push(`${t}:${c}`);
+    });
+  });
+  return found;
+};
+
+/** Of the `count` cards of one reel, the 0-based indexes that `keys` (reelCardsProbe results for that reel's stage) never list. */
+export function unseenCards(count, keys) {
+  const list = [...keys];
+  const track = list.length > 0 ? list[0].split(':')[0] : null;
+  const whole = new Set(list.filter((key) => key.split(':')[0] === track).map((key) => Number(key.split(':')[1])));
+  return Array.from({ length: count }, (_, i) => i).filter((i) => !whole.has(i));
+}
+
+/** The stops, in percent of a stage's own range, at which each of `count` reel cards is whole: p = i / (n - 1). None for fewer than two. */
+export function reelStops(count) {
+  if (!(count >= 2)) return [];
+  return Array.from({ length: count }, (_, i) => Math.round((i / (count - 1)) * 1e6) / 1e4);
+}
+
+/**
+ * `found` (a hiddenTextProbe result) without the entries clipped inside a reel card that `seen` (an array or Set of
+ * "track:card" keys from reelCardsProbe) says was wholly in view at some stop. A card that was never whole stays reported;
+ * so does anything hidden any other way (opacity, display) and anything clipped outside a card.
+ */
+export function settleReels(found, seen) {
+  const whole = new Set(seen);
+  return found.filter((entry) => !(entry.card !== undefined && entry.why.startsWith('clipped by') && whole.has(entry.card)));
+}
 
 /** The entries of `found` whose key is not in `baseline` (both are hiddenTextProbe results). */
 export function newlyHidden(found, baseline) {
