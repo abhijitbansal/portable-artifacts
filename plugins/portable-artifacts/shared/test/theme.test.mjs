@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { DEFAULT_THEME, TOKENS, listThemes, loadTheme, themeCss, fontPayloadBytes, ThemeError, themeWeights, nearestWeight } from '../theme.mjs';
 
 test('the nine founding themes still ship, the list is sorted, paper is the default', () => {
@@ -80,6 +81,51 @@ test('type systems: Geist for paper/blueprint/ink, serif editorial and brief, mo
   assert.equal(fam('brief', 'display'), 'Newsreader');
   assert.equal(fam('brief', 'body'), 'Atkinson Hyperlegible');
   assert.equal(fam('brief', 'mono'), 'Geist Mono');
+  assert.equal(fam('depot', 'display'), 'Barlow Semi Condensed');
+  assert.equal(fam('depot', 'body'), 'Barlow');
+  assert.equal(fam('depot', 'mono'), 'Courier Prime');
+});
+
+const FOUNDING = ['blueprint', 'brief', 'dusk', 'editorial', 'ink', 'mono', 'paper', 'poster', 'press'];
+const BANNED_FACES = ['Inter', 'Geist', 'Geist Mono', 'Space Grotesk', 'Instrument Serif', 'Fraunces', 'Playfair Display', 'Roboto'];
+
+test('no theme added after the founding nine ships a banned face', () => {
+  const added = listThemes().filter((name) => !FOUNDING.includes(name));
+  assert.ok(added.includes('depot'), 'depot is the first added theme');
+  for (const name of added) {
+    for (const [role, font] of Object.entries(loadTheme(name).fonts)) {
+      assert.ok(!BANNED_FACES.includes(font.family), `${name} ${role} uses the banned face ${font.family}`);
+    }
+  }
+});
+
+const channels = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+
+test('depot keeps coloured grounds: sign yellow in light, transit blue in dark, neither drifting to off-white or near-black', () => {
+  const depot = loadTheme('depot');
+  const [lr, lg, lb] = channels(depot.light.page);
+  assert.ok(lr >= 0xd0 && lg >= 0xb8, `light ground ${depot.light.page} is yellow, not grey`);
+  assert.ok(Math.max(lr, lg) - lb >= 80, `light ground ${depot.light.page} is clearly yellow (chroma ${Math.max(lr, lg) - lb})`);
+  assert.ok(Math.max(lr, lg, lb) <= 0xf0 && Math.min(lr, lg, lb) <= 0xa0, `light ground ${depot.light.page} is not off-white`);
+  const [dr, dg, db] = channels(depot.dark.page);
+  assert.ok(db - dr >= 50 && db >= 0x48, `dark ground ${depot.dark.page} is clearly blue (blue ${db}, red ${dr})`);
+  assert.ok(db - dg >= 25, `dark ground ${depot.dark.page} leans blue, not grey`);
+});
+
+test('depot ships at most 6 font files, OFL licences committed, and a SOURCES.md entry for each', () => {
+  const depot = loadTheme('depot');
+  const files = [...new Set(Object.values(depot.fonts).flatMap((f) => Object.values(f.weights)))];
+  assert.ok(files.length <= 6, `${files.length} files`);
+  const sources = fs.readFileSync(new URL('../fonts/SOURCES.md', import.meta.url), 'utf8');
+  for (const file of files) {
+    assert.ok(fs.existsSync(new URL(`../fonts/${file}`, import.meta.url)), `${file} exists`);
+    const slug = file.replace(/-latin-\d+-normal\.woff2$/, '');
+    assert.ok(sources.includes(`@fontsource/${slug}@`), `${file} has a SOURCES.md entry naming its package and version`);
+  }
+  for (const slug of ['barlow', 'barlow-semi-condensed', 'courier-prime']) {
+    const licence = fs.readFileSync(new URL(`../fonts/LICENSES/${slug}.txt`, import.meta.url), 'utf8');
+    assert.match(licence, /SIL OPEN FONT LICENSE Version 1\.1/, `${slug} licence is the OFL 1.1`);
+  }
 });
 
 test('weights: --display-weight and --strong-weight are declared once, and the value is a weight the theme ships', () => {

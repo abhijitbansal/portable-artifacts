@@ -300,3 +300,16 @@ test('narrowestKpiTile is the minimum over the shipped themes', () => {
   assert.equal(narrowestKpiTile('page'), 240);
   assert.equal(narrowestKpiTile('deck'), 200);
 });
+
+test('depot is a flat sign: poster family, square corners, no shadow, an uppercase heading the display font ships; its tile is wide enough for 16 characters', () => {
+  const depot = loadCharacter('depot');
+  assert.equal(depot.family, 'poster');
+  assert.equal(depot.knobs.radiusCard, '0px');
+  assert.equal(depot.shadow.kind, 'none');
+  assert.equal(depot.knobs.headCase, 'uppercase');
+  assert.ok(depot.kpi.pageTilePx >= 240, `kpi.pageTilePx ${depot.kpi.pageTilePx} keeps KPI_LONG_CHARS at 16`);
+  assert.ok(depot.kpi.deckTilePx >= 200, `kpi.deckTilePx ${depot.kpi.deckTilePx}`);
+  assert.ok(depot.summary.length > 0 && depot.suits.length > 0, 'the docs read summary and suits');
+  // the two card inks are the sign panel: ink on the ground in light, the sign yellow lit in dark
+  assert.deepEqual(depot.cardInk, { light: ['text', 'page'], dark: ['accent', 'page'] });
+});

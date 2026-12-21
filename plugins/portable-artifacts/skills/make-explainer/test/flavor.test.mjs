@@ -19,9 +19,11 @@ test('flavorFor reads the pack family', () => {
   }
 });
 
-test('flavoredThemes() is dusk, press, poster', () => {
-  assert.deepEqual(flavoredThemes(), ['dusk', 'press', 'poster']);
-  for (const name of flavoredThemes()) assert.notEqual(flavorFor(name), CLASSIC, name);
+test('flavoredThemes() starts with dusk, press, poster and holds exactly the themes whose family is not classic', () => {
+  const flavored = flavoredThemes();
+  assert.deepEqual(flavored.slice(0, 3), ['dusk', 'press', 'poster']);
+  for (const name of flavored) assert.notEqual(flavorFor(name), CLASSIC, name);
+  assert.deepEqual([...flavored].sort(), listThemes().filter((name) => flavorFor(name) !== CLASSIC).sort());
 });
 
 // Every flavor still styles the hero (page) and the cover (deck) after the shared pieces moved to their own sheets.

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launchBrowser, haveBrowser, buildFile, buildSpec, exampleFile, scratchDir, servedUrl, closeSharedBrowser, EXAMPLES } from './helpers/browser.mjs';
 import { FLAVORED } from './helpers/themes.mjs';
+import { flavorFor } from '../scripts/lib/flavor.mjs';
 
 let browser;
 after(async () => { await browser?.close(); await closeSharedBrowser(); }); // the second stops the loopback server servedUrl starts
@@ -113,7 +114,7 @@ test('the flavored hero shows the verdict card whole in the first 1280 x 900 vie
         const shown = [...document.querySelectorAll('.hero-art svg')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.getAttribute('class'));
         return { bottom: card.bottom, shown, flavor: document.documentElement.dataset.flavor };
       });
-      assert.equal(m.flavor, theme);
+      assert.equal(m.flavor, flavorFor(theme)); // the family of the pack, which a later theme may share with poster
       assert.ok(m.bottom <= 900, `${theme} ${colorScheme}: verdict ends at ${m.bottom}`);
       assert.deepEqual(m.shown, [`art-${colorScheme}`], `${theme} ${colorScheme}`);
       await context.close();

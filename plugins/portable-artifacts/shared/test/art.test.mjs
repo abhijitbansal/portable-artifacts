@@ -301,3 +301,46 @@ test('artLayers rejects what artSvg rejects', () => {
   assert.throws(() => artLayers({ ...base, width: 8193 }), RangeError);
   assert.throws(() => artLayers(), ThemeError);
 });
+
+// ---- depot: a split-flap board seen close, drawn as rows of flaps, one row caught mid-swap ----
+
+const depotArt = (over = {}) => artSvg({ ...base, theme: 'depot', ...over });
+// the foreshortened flaps: each caught mid-turn is one <g transform="translate(x y) scale(sx sy)"> hung on its hinge
+const flaps = (svg) => [...svg.matchAll(/<g transform="translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.-]+) ([\d.-]+)\)"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), sx: Number(m[3]), sy: Number(m[4]) }));
+
+test('depot draws a board of flaps, not gradients, letters or round objects', () => {
+  for (const mode of MODES) {
+    for (const seed of SEEDS) {
+      const svg = depotArt({ mode, seed });
+      assert.ok(!/<(radialGradient|linearGradient|text|tspan|circle|ellipse|image)\b/.test(svg), `${mode}/${seed}`);
+      assert.ok(!/font-family|font-size/.test(svg), `${mode}/${seed}: nothing is set in a typeface`);
+      assert.ok(/<path\b[^>]*stroke-width=/.test(svg), `${mode}/${seed}: hinge lines and stroke fragments`);
+      assert.ok(Buffer.byteLength(svg) > 6000, `${mode}/${seed}: a board of flaps is many marks, got ${Buffer.byteLength(svg)} bytes`);
+    }
+  }
+});
+
+test('depot catches one row mid-swap: several foreshortened flaps hang on one row, none taller than its half-cell', () => {
+  for (const mode of MODES) {
+    for (const seed of SEEDS) {
+      const hung = flaps(depotArt({ mode, seed }));
+      assert.ok(hung.length >= 3, `${mode}/${seed}: ${hung.length} flaps caught mid-turn`);
+      const rows = new Map();
+      for (const { y } of hung) rows.set(y, (rows.get(y) ?? 0) + 1);
+      assert.ok(Math.max(...rows.values()) >= 3, `${mode}/${seed}: the swap is one row (rows: ${[...rows.values()].join(', ')})`);
+      for (const { sy } of hung) assert.ok(Math.abs(sy) > 0.04 && Math.abs(sy) < 1, `${mode}/${seed}: a flap turning has a height of ${sy}`);
+    }
+  }
+});
+
+test('depot still shows a swap on a thin strip and a thin column', () => {
+  for (const [width, height] of [[1920, 200], [200, 1920], [1100, 176], [390, 844]]) {
+    const hung = flaps(depotArt({ width, height }));
+    assert.ok(hung.length >= 1, `${width}x${height}: ${hung.length} flaps caught mid-turn`);
+  }
+});
+
+test('depot source is deterministic: no Math.random, no Date', () => {
+  const src = fs.readFileSync(new URL('../art/depot.mjs', import.meta.url), 'utf8');
+  assert.ok(!/Math\.random|Date\b/.test(src.replace(/\/\/.*$/gm, '')));
+});
