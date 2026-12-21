@@ -105,10 +105,14 @@ for (const [name, init] of PATHS) {
         for (const at of [0.07, 0.3, 0.5, 0.82, 1, 1.4, 2.5, 3.5, 4.2, SLIDES - 1]) {
           await scrollDeck(page, Math.round(at * H));
           const now = await readDeck(page);
+          // On the timeline path the engine writes nothing inline for a slide the CSS animates (one read pass, no style writes);
+          // its own value is what progressOf() reports.
+          const engine = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((el) => PAScroll.progressOf(el)));
           now.slides.slice(0, -1).forEach((s, i) => {
-            assert.notEqual(s.inline, '', `slide ${i + 1} has an engine value at ${at}`);
+            if (init) assert.notEqual(s.inline, '', `slide ${i + 1} has an engine value at ${at}`);
+            else assert.equal(s.inline, '', `slide ${i + 1} has no inline value on the timeline path`);
             const drawn = s.p;
-            const wrote = parseFloat(s.inline);
+            const wrote = init ? parseFloat(s.inline) : engine[i];
             assert.ok(Math.abs(drawn - wrote) <= 0.05, `${name} ${at} slide ${i + 1}: drawn ${drawn}, engine ${wrote}`);
             if (init) assert.equal(drawn, wrote, 'on the fallback path the inline value is the one drawn');
             seen += 1;

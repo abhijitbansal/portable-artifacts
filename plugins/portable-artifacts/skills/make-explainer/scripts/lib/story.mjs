@@ -74,10 +74,13 @@ export function checkStory(spec, errors, limits = STORY_LIMITS) {
   const deck = spec.mode === 'slides' || spec.preset === 'slides';
   const moments = storyMoments(spec, limits);
   if (!isStory(spec)) {
+    // Slides refuse the story layout, so for a deck the only remedy is to remove the moment.
+    const sectionMessage = deck ? 'scroll is for a story page and this spec renders as slides; remove scroll' : 'scroll needs "layout": "story" at the top level; add it or remove scroll';
+    const heroMessage = deck ? 'hero.scroll is for a story page and this spec renders as slides; remove hero.scroll' : 'hero.scroll needs "layout": "story" at the top level; add it or remove hero.scroll';
     spec.sections.forEach((s, i) => {
-      if (s.scroll) errors.push({ path: pathJoin(pathJoin('sections', i), 'scroll'), message: 'scroll needs "layout": "story" at the top level; add it or remove scroll' });
+      if (s.scroll) errors.push({ path: pathJoin(pathJoin('sections', i), 'scroll'), message: sectionMessage });
     });
-    if (spec.hero?.scroll) errors.push({ path: 'hero', message: 'hero.scroll needs "layout": "story" at the top level; add it or remove hero' });
+    if (spec.hero?.scroll) errors.push({ path: 'hero', message: heroMessage });
     return;
   }
   if (deck) errors.push({ path: 'layout', message: 'layout "story" is a page layout and this spec renders as slides; remove layout' });
@@ -93,6 +96,12 @@ export function checkStory(spec, errors, limits = STORY_LIMITS) {
   if (moments.length > limits.stages) errors.push({ path: 'sections', message: `the page pins ${moments.length} stages; the limit is ${limits.stages}` });
   const total = moments.reduce((sum, m) => sum + m.length, 0);
   if (total > limits.totalSvh) errors.push({ path: 'sections', message: `the stages add up to ${total} svh; the limit is ${limits.totalSvh}` });
+}
+
+/** Warnings for the story layout (the page still builds): a checklist is for ticking steps off as you work. Pushes { path, message }. */
+export function storyWarnings(spec) {
+  if (!isStory(spec) || spec.preset !== 'checklist') return [];
+  return [{ path: 'layout', message: 'preset "checklist" with "layout": "story": the story layout is made for reading a page once, not for ticking steps off as you work; remove layout to keep the checklist as it is' }];
 }
 
 /** The transition a stages deck uses when its spec names none. */

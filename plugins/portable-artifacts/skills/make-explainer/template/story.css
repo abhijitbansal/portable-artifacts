@@ -1,6 +1,7 @@
 /* story layout (layout: "story"). Loaded after shared/scroll/stage.css, which owns pinning and --p. Everything here reads
-   theme tokens, so it follows every theme and both colour modes. Scroll drives transform and opacity only; the haze
-   blur is static and only its opacity changes, by transition. A stage that is not armed (no JS, reduced motion, print,
+   theme tokens, so it follows every theme and both colour modes. Scroll drives transform and opacity, with two declared
+   exceptions: the path's ink (stroke-dashoffset on one path) and a line or area chart's wipe (clip-path on the svg group
+   of marks); the haze blur is static and only its opacity changes, by transition. A stage that is not armed (no JS, reduced motion, print,
    or a stage the engine took out of the pin) is today's section: every rule that moves anything sits under
    `.pa-scroll` and a screen, motion-allowed media query. */
 
@@ -82,6 +83,8 @@ html[data-flavor] .st-trail.st-tl { --st-m: 14px; --st-node-y: 12px; }
   .st-wide .st-trail.st-ready > :is(.steps, .timeline) { margin-left: 0; max-width: none; }
   .st-wide .st-trail.st-ready :is(.step, .tl-item) { padding-bottom: clamp(14px, 4.5svh, 48px); }
   .st-wide .st-trail.st-ready :is(.step, .tl-item):nth-child(odd) { padding-right: var(--side); text-align: right; }
+  /* right-aligned text keeps a bullet at the left edge, far from its words: put the marker in line with them */
+  .st-wide .st-trail.st-ready :is(.step, .tl-item):nth-child(odd) :is(ul, ol) { padding-left: 0; list-style-position: inside; }
   .st-wide .st-trail.st-ready :is(.step, .tl-item):nth-child(even) { padding-left: var(--side); }
   .st-wide .st-trail.st-ready .step:nth-child(odd) .step-head { justify-content: flex-end; }
   .st-wide .st-trail.st-ready :is(.step-title, .tl-title) { font-size: var(--fs-lg); line-height: 1.15; }
@@ -171,12 +174,16 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
   .pa-scroll .st-layers.pa-off > .pa-pin { display: flow-root; }
   .pa-scroll .st-layers .hero-art { position: absolute; inset: 0; z-index: 0; grid-column: auto; height: auto; min-height: 0; margin: 0; border: 0; border-radius: 0; background: var(--page); }
   .pa-scroll .st-layers .hero-art svg { inset: -15% -4%; width: 108%; height: 145%; }
-  .pa-scroll .st-layers .art-layer, .pa-scroll .st-layers .art-blur { transform-origin: 50% 100%; will-change: transform; }
+  .pa-scroll .st-layers .art-layer, .pa-scroll .st-layers .art-blur { transform-origin: 50% 100%; }
+  /* five layers and a blurred twin, each about 108% by 145% of the window: promoted to their own GPU layers only while the stage is
+     armed and within a screen of the window (story.js sets .st-near), not for the whole life of the page */
+  .pa-scroll .st-layers.st-near:not(.pa-off) :is(.art-layer, .art-blur) { will-change: transform; }
   .pa-scroll .st-layers .art-layer[data-role="sky"], .pa-scroll .st-layers .art-blur { transform: translate3d(0, calc(var(--p, 1) * -8%), 0); }
   .pa-scroll .st-layers .art-layer:is([data-role="land"], [data-role="burn"]) { transform: translate3d(0, calc(var(--p, 1) * -11%), 0); }
   .pa-scroll .st-layers .art-layer[data-role="near"] { transform: translate3d(0, calc(var(--p, 1) * -19%), 0) scale(calc(1 + var(--p, 1) * 0.1)); }
   .pa-scroll .st-layers .art-blur { opacity: calc(var(--p, 1) * 0.9); }
-  .pa-scroll .st-layers .art-veil { opacity: calc(var(--p, 1) * 0.6); will-change: opacity; }
+  .pa-scroll .st-layers .art-veil { opacity: calc(var(--p, 1) * 0.6); }
+  .pa-scroll .st-layers.st-near:not(.pa-off) .art-veil { will-change: opacity; }
   /* the title: a plate of the scrim in the sky, in the two inks the scrim is proven for */
   .pa-scroll .st-layers { --hero-gutter: clamp(16px, 4vw, 64px); --hero-top: clamp(56px, 8svh, 96px); }
   .pa-scroll .st-layers .mast-text {
@@ -240,9 +247,16 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
   .pa-scroll .st-story:not(.pa-off) .dg-cue { grid-row: 4; }
   /* the lit edge shows the hop; the dot that runs along it in Play would cross the edge's own label while the reader scrolls */
   .pa-scroll .st-story:not(.pa-off) .dg:not(:has(dialog[open])) .pa-dot { display: none; }
-  .pa-scroll .st-story:not(.pa-off) .st-captions > li { display: none; margin: 0; }
+  /* the other beats are visually hidden, not display: none: they stay in the accessibility tree and in find-in-page, so a reader
+     who moves by virtual cursor meets every beat, and the one that is on shows to the eye */
+  .pa-scroll .st-story:not(.pa-off) .st-captions { position: relative; }
+  .pa-scroll .st-story:not(.pa-off) .st-captions > li {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
   .pa-scroll .st-story:not(.pa-off) .st-captions > li.is-on,
-  .pa-scroll .st-story:not(.pa-off) .st-captions:not(:has(> .is-on)) > li:first-child { display: block; }
+  .pa-scroll .st-story:not(.pa-off) .st-captions:not(:has(> .is-on)) > li:first-child {
+    position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal;
+  }
   .pa-scroll .st-story:not(.pa-off) .st-captions > li::before {
     content: "Beat " attr(data-n) " of " attr(data-of); display: block; margin-bottom: 4px;
     color: var(--text-3); font-size: var(--fs-xs); letter-spacing: var(--track-caps); text-transform: uppercase;

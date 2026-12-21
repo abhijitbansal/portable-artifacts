@@ -12,17 +12,24 @@
 // scrolls vertically inside its frame is a warning (printed, never a failure). One probe that crashes is reported
 // as such and the rest of the viewport still runs.
 // A page with scroll stages (.pa-stage, or a deck with data-scroll="stages") gets three more passes in the same
-// browser, each judged against the text the reduced-motion pass found hidden by design: motion on at 1280 and 390
-// (every stage scrolled to 0, 25, 50, 75 and 100 % of its own range; a stage whose --p never moves, is not pinned
-// mid-range or does not end at 1 is a stalled stage, and text still hidden after scrolling to the end fails), no
-// JavaScript at 1280 (text a script reveals, anything sticky or fixed in a stage) and print at 1280 from the middle
-// of the first stage (anything hidden, anything sticky). A page with no stage runs none of them. A scroll-stages deck
-// (data-scroll="stages") samples its first three covered slides at the five stops, then runs the arrow-key walk again with
-// motion on; a table head or checklist bar that sticks inside a slide is not a stuck element, the slide itself is judged.
-// A stage with a reel (a card list marked data-pa-reel, whose cards slide sideways inside the pin) is also scrolled to
-// one stop per card, and the end-of-scroll rule has one exception: text clipped by that stage's own pin inside a reel card is
-// accepted when the card was wholly inside the pin at one or more of those stops. A card that was never wholly in view is
-// reported by name, and so is anything in a reel that is hidden any other way.
+// browser (lib/check-scroll.mjs), each judged against the text the reduced-motion pass found hidden by design: motion on
+// at 1280 and 390 (the page must be armed, html.pa-scroll; every stage is scrolled to 0, 25, 50, 75 and 100 % of its own
+// range; a stage whose --p never moves, is not pinned mid-range or does not end at 1 is a stalled stage, a stage that is
+// neither taller than the window nor taken out of the pin never pins, and text hidden at any stop, or still hidden after
+// scrolling to the end, fails), no JavaScript at 1280 (text a script reveals, anything sticky or fixed in a stage) and
+// print at 1280 from the middle of the first stage, on a page of its own (anything hidden, anything sticky). A page with
+// no stage runs none of them. A stage taken out of the pin (pa-off) at 1280 is a warning that names it, and the ok line
+// counts the stages that are pinned there. A scroll-stages deck (data-scroll="stages") samples its first three covered
+// slides at the five stops, then runs the arrow-key walk again with motion on; a table head or checklist bar that sticks
+// inside a slide is not a stuck element, the slide itself is judged.
+// Text is counted per word and place, so a word that vanished is not excused by a hidden twin with the same words. The
+// named exceptions each have a test in which a broken page still fails: a reel card clipped by the stage's pin is accepted
+// when the card was wholly inside the pin at one stop or more (a card that was never wholly in view is reported by
+// name); a chart or diagram label that arrives with its mark; a caption of a swapped group (a diagram story) that is
+// current at some stop, and one that never is is reported by name. What covers the text (the story haze, a deck's veil)
+// must have reached opacity 0 by the end.
+// What the check judges is progress and the pin. It does not judge the effect itself (whether a path draws, a reel
+// slides or a veil blurs well): that is judged by looking at the --shots PNGs.
 // --shots <dir> then writes one PNG per viewport (390, 1280) and colour scheme (light, dark) into <dir> through
 // shared/shot.mjs, plus scroll-<width>-<stop>.png at the five stops of a scroll page, and prints each path: open
 // them and look before you report.
@@ -38,37 +45,20 @@ import { tableScrollProbe, diagramCueProbe, tableScrollMessage, diagramCueMessag
 import { startServer } from '../shared/shot.mjs';
 import { warnIfStaleCopy } from '../shared/stale-copy.mjs';
 import { nowrapProblems, overflowProblems } from '../shared/nowrap-probe.mjs';
-import { SCROLL_STOPS, stagesProbe, hiddenTextProbe, stuckProbe, newlyHidden, settleReels, unseenCards, reelStops, reelCardsProbe, scrollTo, stopProblems } from '../shared/scroll/probe.mjs';
-import { ensureOutputFolder, writeFileReplacing } from '../shared/write-file.mjs';
+import { scrollBaseline, checkScroll, SCROLL_EXTRA_MS } from './lib/check-scroll.mjs';
+import { VIEWPORTS, READY_MS, ACTION_MS, SETTLE_MS, CLICK_MS, firstLine, isConsoleProblem, deckState, checkDeck, checkOverlays } from './lib/check-common.mjs';
 import { UsageError, parseCli, exitUsage } from '../shared/cli.mjs';
+
+export { isConsoleProblem };
 
 const USAGE = 'node scripts/check.mjs <page.html> [--json] [--shots <dir>]';
 const OPTIONS = { json: { type: 'boolean' }, shots: { type: 'string' } };
-const VIEWPORTS = [{ width: 1280, height: 900 }, { width: 390, height: 780 }, { width: 1800, height: 1000 }];
-const READY_MS = 5000;
-const ACTION_MS = 5000; // default timeout for every page action and navigation
-const SETTLE_MS = 2000; // a state change the runtime makes at once (slide, overlay)
-const CLICK_MS = 1500; // a button that something else covers is not going to uncover itself
-const PRESENT_CLICK_MS = 5000; // a button that nothing covers may just be slow (a loaded CI machine); inside the watchdog
 const WATCHDOG_MS = 60000; // wall-clock cap for the whole check
-const SCROLL_EXTRA_MS = 30000; // added to the cap for a page with scroll stages: it gets the motion, no-JS and print passes
-const MAX_SCROLL_REPORTS = 5; // hidden or sticky elements named per scroll pass
-const MAX_DECK_STAGES = 3; // covered slides of a scroll-stages deck sampled at the five stops
 const OVERFLOW_TOLERANCE_PX = 1;
 const MAX_WIDE_ELEMENTS = 3;
 const MAX_CLIPPED = 3;
-const MAX_OVERLAYS = 5;
 const MAX_NUMBER_PROBLEMS = 3;
 const TIMED_OUT = Symbol('timed out');
-const firstLine = (e) => String(e?.message ?? e).split('\n')[0];
-// Chromium on a GPU machine reports its own GL driver performance hints ("GPU stall due to ReadPixels") as warnings;
-// they say nothing about the page, so they are the one warning a check lets through.
-const GL_DRIVER_PERFORMANCE_HINT = /^\[\.WebGL-[^\]]*\]GL Driver Message \([^)]*Performance/;
-/** True when a console message of this type is a problem with the page: every error, and every warning except a GL driver performance hint. */
-export function isConsoleProblem(type, text) {
-  if (type === 'error') return true;
-  return type === 'warning' && !GL_DRIVER_PERFORMANCE_HINT.test(text);
-}
 const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 
 // Runs in the page. Two lists of elements that stick out sideways:
@@ -115,28 +105,6 @@ const overflowProbe = ({ tol, max, maxClipped }) => {
 
 const pageFits = () => ({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth });
 
-const deckState = () => {
-  const deck = document.querySelector('[data-deck]');
-  if (!deck) return null;
-  return { total: Number(deck.dataset.total), current: Number(deck.dataset.current) };
-};
-
-// Press next to the end; the last slide must be current and the counter must read "N / N".
-async function checkDeck(page, label, problems, tally) {
-  const { total } = await page.evaluate(deckState);
-  tally.slides = total;
-  for (let i = 1; i < total; i++) await page.keyboard.press('ArrowRight');
-  try {
-    await page.waitForFunction((n) => Number(document.querySelector('[data-deck]').dataset.current) === n, total, { timeout: SETTLE_MS });
-  } catch {
-    const { current } = await page.evaluate(deckState);
-    problems.push(`${label}: the deck stopped at slide ${current} of ${total} after the arrow keys; expected slide ${total} of ${total}`);
-    return;
-  }
-  const counter = await page.evaluate(() => document.querySelector('.deck-count').textContent.replace(/\s+/g, ' ').trim());
-  if (counter !== `${total} / ${total}`) problems.push(`${label}: on the last slide the counter reads "${counter}", expected "${total} / ${total}"`);
-}
-
 // Numbers stay on one line: no number-plus-unit token ("87%", "1,204 ms") may span two lines, and no KPI
 // value may be wider than its tile (nowrap keeps it on one line, so a value that is too long spills instead).
 async function checkNumbers(page, label, problems) {
@@ -155,58 +123,6 @@ async function checkRegions(page, viewport, label, problems, warnings) {
   for (const found of await page.evaluate(diagramCueProbe)) problems.push(diagramCueMessage(found, label));
   if (viewport.width > PHONE_MAX_WIDTH || !await page.evaluate(deckState)) return;
   for (const found of await page.evaluate(tableScrollProbe)) warnings.push(tableScrollMessage(found, label));
-}
-
-// Is the centre of this element's box taken by something that is not the element or part of it?
-const isCovered = (locator) => locator.evaluate((el) => {
-  el.scrollIntoView({ block: 'center', inline: 'center' });
-  const r = el.getBoundingClientRect();
-  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  return top !== null && top !== el && !el.contains(top);
-}).catch(() => false);
-
-// Open each inline diagram's Present overlay and close it with Esc. A figure is judged on its own button and
-// dialog. In a deck the figure's slide is made current first.
-async function checkOverlays(page, label, problems, tally) {
-  const patient = { left: true };
-  const figures = page.locator('[data-diagram]');
-  const count = Math.min(await figures.count(), MAX_OVERLAYS);
-  for (let i = 0; i < count; i++) {
-    const n = i + 1;
-    const figure = figures.nth(i);
-    const button = figure.locator('[data-dg-present]');
-    if (await button.count() === 0 || await button.evaluate((el) => el.hidden)) {
-      problems.push(`${label}: the diagram ${n} viewer did not mount (its Present button is hidden)`);
-      continue;
-    }
-    const slide = await figure.evaluate((el) => el.closest('.slide')?.id ?? null);
-    if (slide) {
-      await page.evaluate((id) => { window.location.hash = `#${id}`; }, slide);
-      await page.waitForFunction((id) => document.getElementById(id) && document.querySelector('[data-deck]').dataset.current === id.replace('slide-', ''), slide, { timeout: SETTLE_MS });
-    }
-    const dialog = figure.locator('[data-dg-dialog]');
-    // Something else at the button's centre: waiting longer will not help, so that wait is short. Nothing there:
-    // the button may only be slow to become actionable, so it gets the longer wait, once per viewport (a page
-    // where every button is stuck must still end well inside the watchdog).
-    const waitMs = patient.left && !await isCovered(button) ? PRESENT_CLICK_MS : CLICK_MS;
-    try {
-      await button.click({ timeout: waitMs });
-    } catch {
-      patient.left = false;
-      problems.push(await isCovered(button)
-        ? `${label}: the Present button of diagram ${n} is covered by another element`
-        : `${label}: the Present button of diagram ${n} did not become clickable within ${waitMs / 1000} s (disabled, hidden or very slow)`);
-      continue;
-    }
-    if (!await dialog.evaluate((d) => d.open)) {
-      problems.push(`${label}: the Present overlay did not open for diagram ${n}`);
-      continue;
-    }
-    await page.keyboard.press('Escape');
-    const closed = await page.waitForFunction((d) => !d.open, await dialog.elementHandle(), { timeout: SETTLE_MS }).then(() => true, () => false);
-    if (closed) tally.presented += 1;
-    else problems.push(`${label}: the Present overlay did not close on Esc for diagram ${n}`);
-  }
 }
 
 // One probe. If it throws it is a problem of its own and the viewport carries on, unless the page itself is gone.
@@ -283,196 +199,6 @@ async function checkViewport(browser, url, viewport, simple = false) {
   }
 }
 
-// ---- scroll stages ----------------------------------------------------------------------------
-// A page with stages is judged against what its reduced-motion pass already found hidden by design (an anchor that shows
-// on hover, a closed <details>, a Simple English twin, the controls print removes), so the baseline is taken here, before
-// any scroll, at the same width: on screen, and at 1280 also with print media emulated.
-const scrollPageProbe = () => ({ stages: document.querySelectorAll('.pa-stage').length, deck: document.querySelector('[data-deck][data-scroll="stages"]') !== null });
-
-async function scrollBaseline(page, viewport, tally) {
-  const found = await page.evaluate(scrollPageProbe);
-  if (found.stages === 0 && !found.deck) return;
-  tally.scroll = true;
-  tally.stages = found.stages;
-  tally.baseline = await page.evaluate(hiddenTextProbe);
-  if (viewport.width !== VIEWPORTS[0].width) return;
-  await page.emulateMedia({ media: 'print' });
-  try {
-    tally.printBaseline = await page.evaluate(hiddenTextProbe);
-  } finally {
-    await page.emulateMedia({ media: null });
-  }
-}
-
-// Scroll each stage to 0, 25, 50, 75 and 100 % of its own range and judge what --p and the pin did. A stage taken out of
-// the pin (pa-off: its content is taller than the viewport) has no range and is not judged.
-// A stage with a reel (a card list marked data-pa-reel, which slides sideways) is also scrolled to one stop per card, and the
-// cards that were wholly inside the pin at any stop are returned as `seen`: a card clipped at the end of the page is only a
-// problem if it was never whole (the reel rule, settleReels in shared/scroll/probe.mjs).
-async function sampleStages(page, label, problems) {
-  const stages = await page.evaluate(stagesProbe);
-  const seen = new Set();
-  let covers = 0;
-  for (const stage of stages) {
-    if (stage.off || !stage.range) continue;
-    // A deck has one covered slide per slide: the first MAX_DECK_STAGES are sampled, the rest run the same rule.
-    if (stage.kind === 'cover' && covers++ >= MAX_DECK_STAGES) continue;
-    const samples = [];
-    const whole = new Set();
-    const visit = async (stop) => {
-      const [from, to] = (await page.evaluate(stagesProbe))[stage.index]?.range ?? stage.range;
-      await scrollTo(page, { scroller: stage.scroller, top: Math.round(from + (stop / 100) * (to - from)) });
-      const now = (await page.evaluate(stagesProbe))[stage.index];
-      if (stage.reelCards > 0) for (const key of await page.evaluate(reelCardsProbe, stage.index)) whole.add(key);
-      return now;
-    };
-    for (const stop of SCROLL_STOPS) {
-      const now = await visit(stop);
-      samples.push({ stop, p: now.p, pinTop: now.pinTop });
-    }
-    for (const stop of reelStops(stage.reelCards)) await visit(stop);
-    problems.push(...stopProblems(label, stage.index, samples));
-    if (stage.reelCards > 0) {
-      for (const i of unseenCards(stage.reelCards, whole)) {
-        problems.push(`${label} (motion): stage ${stage.index + 1} reel card ${i + 1} of ${stage.reelCards} is never wholly in view`);
-      }
-    }
-    whole.forEach((key) => seen.add(key));
-  }
-  return { stages, seen };
-}
-
-// One PNG of the viewport at each of the five stops of the whole scroller (not of one stage).
-async function takeScrollShots(page, scroller, width, dir, shots) {
-  const max = await page.evaluate((selector) => {
-    const el = selector ? document.querySelector(selector) : null;
-    return el ? el.scrollHeight - el.clientHeight : document.documentElement.scrollHeight - window.innerHeight;
-  }, scroller);
-  const folder = ensureOutputFolder(dir);
-  for (const stop of SCROLL_STOPS) {
-    await scrollTo(page, { scroller, top: Math.round((stop / 100) * Math.max(0, max)) });
-    const file = path.join(folder, `scroll-${width}-${stop}.png`);
-    writeFileReplacing(file, await page.screenshot());
-    shots.push(file);
-  }
-}
-
-// The print pass, on a fresh page so nothing below the middle of the first stage has been on screen: load with motion
-// allowed, scroll to the middle of the first stage, then emulate print. Nothing may be hidden or stuck.
-async function printPass(browser, url, viewport, base, problems) {
-  const label = `${viewport.width}px`;
-  const context = await browser.newContext({ viewport, reducedMotion: 'no-preference' });
-  try {
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_MS);
-    page.setDefaultNavigationTimeout(ACTION_MS);
-    page.on('dialog', (d) => d.dismiss());
-    await page.goto(url);
-    try {
-      await page.waitForFunction(() => window.paReady === true, null, { timeout: READY_MS });
-    } catch {
-      problems.push(`${label} (print): the page never became ready (window.paReady)`);
-      return;
-    }
-    const first = (await page.evaluate(stagesProbe)).find((s) => !s.off && s.range);
-    if (first) await scrollTo(page, { scroller: first.scroller, top: Math.round((first.range[0] + first.range[1]) / 2) });
-    await page.emulateMedia({ media: 'print' });
-    for (const { what, why } of newlyHidden(await page.evaluate(hiddenTextProbe), base.printBaseline).slice(0, MAX_SCROLL_REPORTS)) {
-      problems.push(`${label} (print): ${what} is hidden (${why})`);
-    }
-    for (const { what, position } of (await page.evaluate(stuckProbe)).slice(0, MAX_SCROLL_REPORTS)) {
-      problems.push(`${label} (print): ${what} is ${position}; print must not pin`);
-    }
-  } catch (e) {
-    problems.push(`${label} (print): scroll check crashed: ${firstLine(e)}`);
-  } finally {
-    await context.close().catch(() => {});
-  }
-}
-
-// A scroll-stages deck, motion on: back to the first slide, then the same arrow-key walk the plain pass does. The slides are
-// stuck on top of each other here, so the keys, the counter and the deck's own alignment are checked in that arrangement.
-async function walkStagesDeck(page, scroller, label, problems) {
-  await scrollTo(page, { scroller, top: 0 });
-  try {
-    await page.waitForFunction(() => Number(document.querySelector('[data-deck]').dataset.current) === 1, null, { timeout: SETTLE_MS });
-  } catch {
-    problems.push(`${label} (motion): the deck did not return to slide 1 after scrolling to the top`);
-    return;
-  }
-  await checkDeck(page, `${label} (motion)`, problems, { slides: 0 });
-}
-
-// Motion on, one viewport.
-async function motionPass(browser, url, viewport, base, { shotsDir, problems, shots }) {
-  const label = `${viewport.width}px`;
-  const context = await browser.newContext({ viewport, reducedMotion: 'no-preference' });
-  try {
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_MS);
-    page.setDefaultNavigationTimeout(ACTION_MS);
-    page.on('console', (m) => {
-      if (isConsoleProblem(m.type(), m.text())) problems.push(`${label} (motion): console ${m.type()}: ${m.text()}`);
-    });
-    page.on('pageerror', (e) => problems.push(`${label} (motion): page error: ${e.message}`));
-    page.on('dialog', (d) => d.dismiss());
-    await page.goto(url);
-    try {
-      await page.waitForFunction(() => window.paReady === true, null, { timeout: READY_MS });
-    } catch {
-      problems.push(`${label} (motion): the page never became ready (window.paReady)`);
-      return;
-    }
-    const { stages, seen } = await sampleStages(page, label, problems);
-    const scroller = stages[0]?.scroller ?? null;
-    if (await page.evaluate(() => document.querySelector('[data-deck][data-scroll="stages"]') !== null)) await walkStagesDeck(page, scroller, label, problems);
-    await scrollTo(page, { scroller, top: Number.MAX_SAFE_INTEGER });
-    for (const { what, why } of settleReels(newlyHidden(await page.evaluate(hiddenTextProbe), base.baseline), seen).slice(0, MAX_SCROLL_REPORTS)) {
-      problems.push(`${label} (motion): after scrolling to the end ${what} is still hidden (${why})`);
-    }
-    if (shotsDir) await takeScrollShots(page, scroller, viewport.width, shotsDir, shots);
-  } catch (e) {
-    problems.push(`${label} (motion): scroll check crashed: ${firstLine(e)}`);
-  } finally {
-    await context.close().catch(() => {});
-  }
-}
-
-// No JavaScript at 1280: every word is there and nothing pins.
-async function noJsPass(browser, url, base, problems) {
-  const label = `${VIEWPORTS[0].width}px`;
-  const context = await browser.newContext({ viewport: VIEWPORTS[0], reducedMotion: 'no-preference', javaScriptEnabled: false });
-  try {
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_MS);
-    page.setDefaultNavigationTimeout(ACTION_MS);
-    await page.goto(url);
-    for (const { what, why } of newlyHidden(await page.evaluate(hiddenTextProbe), base.baseline).slice(0, MAX_SCROLL_REPORTS)) {
-      problems.push(`${label} (no JS): ${what} is hidden (${why})`);
-    }
-    for (const { what, position } of (await page.evaluate(stuckProbe)).slice(0, MAX_SCROLL_REPORTS)) {
-      problems.push(`${label} (no JS): ${what} is ${position}; nothing may pin without JS`);
-    }
-  } catch (e) {
-    problems.push(`${label} (no JS): scroll check crashed: ${firstLine(e)}`);
-  } finally {
-    await context.close().catch(() => {});
-  }
-}
-
-// The three extra passes of a page with scroll stages, on the browser the viewports already used.
-async function checkScroll(browser, url, results, { shotsDir, isExpired }) {
-  const problems = [];
-  const shots = [];
-  const baseFor = (width) => results.find((r) => r.width === width && !r.simple && r.scroll) ?? { baseline: [], printBaseline: [] };
-  for (const viewport of [VIEWPORTS[0], VIEWPORTS[1]]) {
-    if (!isExpired()) await motionPass(browser, url, viewport, baseFor(viewport.width), { shotsDir, problems, shots });
-  }
-  if (!isExpired()) await noJsPass(browser, url, baseFor(VIEWPORTS[0].width), problems);
-  if (!isExpired()) await printPass(browser, url, VIEWPORTS[0], baseFor(VIEWPORTS[0].width), problems);
-  return { problems, shots };
-}
-
 // The checklist probe: a fresh browser context against the page served over loopback http (file:// storage is not
 // reliable across a reload, so a file:// probe would fail for reasons that say nothing about the page).
 async function checkPersistence(browser, file) {
@@ -536,7 +262,7 @@ export async function checkPage(file, { env = process.env, timeoutMs = WATCHDOG_
         if (normal.hasSimple && !expired) results.push(await checkViewport(browser, url, viewport, true));
       }
       const scrollPage = results.some((r) => r.scroll);
-      let scrolled = { problems: [], shots: [] };
+      let scrolled = { problems: [], shots: [], warnings: [], pinned: 0 };
       if (scrollPage && !expired) {
         extendBudget(SCROLL_EXTRA_MS);
         scrolled = await checkScroll(browser, url, results, { shotsDir, isExpired: () => expired });
@@ -545,11 +271,11 @@ export async function checkPage(file, { env = process.env, timeoutMs = WATCHDOG_
       const problems = [...results.flatMap((r) => r.problems), ...scrolled.problems, ...saving];
       return {
         status: problems.length ? 'failed' : 'ok',
-        warnings: results.flatMap((r) => r.warnings),
+        warnings: [...results.flatMap((r) => r.warnings), ...scrolled.warnings],
         viewports: VIEWPORTS.length,
         slides: Math.max(0, ...results.map((r) => r.slides)),
         presented: Math.max(0, ...results.map((r) => r.presented)),
-        ...(scrollPage ? { stages: Math.max(0, ...results.map((r) => r.stages)), scrollShots: scrolled.shots } : {}),
+        ...(scrollPage ? { stages: Math.max(0, ...results.map((r) => r.stages)), pinned: scrolled.pinned, scrollShots: scrolled.shots } : {}),
         problems,
       };
     } finally {
@@ -572,7 +298,7 @@ export async function checkPage(file, { env = process.env, timeoutMs = WATCHDOG_
 function okLine(result) {
   const parts = [`${result.viewports} viewports`];
   if (result.slides > 0) parts.push(`${result.slides} slides`);
-  if (result.stages > 0) parts.push(`${result.stages} ${result.stages === 1 ? 'stage' : 'stages'}`);
+  if (result.stages > 0) parts.push(`${result.stages} ${result.stages === 1 ? 'stage' : 'stages'}`, `${result.pinned ?? 0} pinned at ${VIEWPORTS[0].width}px`);
   if (result.presented > 0) parts.push(`${result.presented} diagram ${result.presented === 1 ? 'overlay' : 'overlays'}`);
   return `check: ok (${parts.join(', ')})\n`;
 }
@@ -583,7 +309,7 @@ function report(result, json) {
     const errors = result.problems.map((message) => ({ path: '', message }));
     const base = { ok: result.status !== 'failed' };
     const body = result.status === 'skipped' ? { ...base, skipped: true, reason: result.reason, hint: skipHint(result.reason) }
-      : result.status === 'ok' ? { ...base, viewports: result.viewports, slides: result.slides, presented: result.presented, ...(result.stages === undefined ? {} : { stages: result.stages }) }
+      : result.status === 'ok' ? { ...base, viewports: result.viewports, slides: result.slides, presented: result.presented, ...(result.stages === undefined ? {} : { stages: result.stages, pinned: result.pinned }) }
         : { ...base, errors, problems: result.problems };
     const withWarnings = warnings.length > 0 ? { ...body, warnings } : body;
     process.stdout.write(`${JSON.stringify(result.shots ? { ...withWarnings, shots: result.shots, ...(result.shotsError ? { shotsError: result.shotsError } : {}) } : withWarnings)}\n`);

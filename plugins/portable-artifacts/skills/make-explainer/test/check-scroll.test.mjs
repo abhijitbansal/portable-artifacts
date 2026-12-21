@@ -85,8 +85,9 @@ test('text that only JS reveals is reported by the no-JS pass', async (t) => {
   assert.ok(!result.problems.some((p) => p.includes('(motion)') || p.includes('(print)')), 'only the no-JS pass sees it');
 });
 
-// Text that is invisible until --p is nearly 1: a print from the middle of a stage loses it unless print forces --p to 1.
-const RAMP = '#stage-p { opacity: calc((var(--p, 1) - 0.9) * 10); }';
+// Text that is invisible in print until --p is nearly 1: a print from the middle of a stage loses it unless print forces --p to 1.
+// (On screen it stays shown: the motion pass fails text hidden at any stop, so the ramp is scoped to print.)
+const RAMP = '@media print { #stage-p { opacity: calc((var(--p, 1) - 0.9) * 10); } }';
 // Makes CSS.supports refuse animation-timeline before the head script asks, so the page is armed as pa-fallback and the
 // runtime writes --p inline. Only there does `--p: 1 !important` matter: on the CSS path `animation: none` alone restores 1.
 const FALLBACK = "(function(){var o=CSS.supports.bind(CSS);CSS.supports=function(){return String(arguments[0]).indexOf('animation-timeline')>=0?false:o.apply(CSS,arguments)};})();";
@@ -138,10 +139,11 @@ test('the CLI says how many stages it checked, and --json carries it', async (t)
   const env = { ...process.env, EVAL_LOG: '' };
   const plain = spawnSync(process.execPath, [CHECK, file], { encoding: 'utf8', env });
   assert.equal(plain.status, 0, plain.stdout + plain.stderr);
-  assert.equal(plain.stdout, 'check: ok (3 viewports, 1 stage)\n');
+  assert.equal(plain.stdout, 'check: ok (3 viewports, 1 stage, 1 pinned at 1280px)\n');
   const json = JSON.parse(spawnSync(process.execPath, [CHECK, file, '--json'], { encoding: 'utf8', env }).stdout);
   assert.equal(json.ok, true);
   assert.equal(json.stages, 1);
+  assert.equal(json.pinned, 1);
 });
 
 test('the CLI lists the scroll pictures with the others when --shots is given', async (t) => {

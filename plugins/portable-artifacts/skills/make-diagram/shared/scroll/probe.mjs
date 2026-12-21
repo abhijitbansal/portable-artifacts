@@ -10,11 +10,13 @@ const FINAL_TOLERANCE = 0.05;
 const MOVED_MIN_SPAN = 0.01;
 
 /**
- * Runs in the page. One entry per `.pa-stage`: { index, kind, top, height, pinTop, p, off, scroller, scrollTop, viewport, range }.
+ * Runs in the page. One entry per `.pa-stage`: { index, name, kind, top, height, pinTop, p, off, scroller, scrollTop, viewport, range }.
+ * `name` is "#id" of the stage or its closest ancestor with an id, '' when none has one.
  * `top` and `pinTop` are relative to the stage's scroller (the window, or the nearest scrolling ancestor, named by `scroller`:
  * a selector, null for the window). `p` is the computed --p (1 when the page defines none). `range` is [from, to], the
  * scrollTop values at which the stage starts and ends, or null where the stage has none (a stage taken out of the pin).
- * `reelCards` is how many cards the stage's shown reel track holds (0 when it has none).
+ * `reelCards` is how many cards the stage's shown reel track holds (0 when it has none). `swapItems` is how many items the stage's
+ * swap group holds (the captions of a diagram story, of which one shows at a time; 0 when it has none).
  */
 export const stagesProbe = () => {
   const selectorOf = (el) => (el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : el.tagName.toLowerCase());
@@ -45,6 +47,7 @@ export const stagesProbe = () => {
     }
     return {
       index,
+      name: el.id ? `#${el.id}` : (el.closest('[id]')?.id ? `#${el.closest('[id]').id}` : ''),
       kind,
       top: rect.top - base,
       height: rect.height,
@@ -56,6 +59,10 @@ export const stagesProbe = () => {
       viewport,
       range,
       reelCards: [...el.querySelectorAll('[data-pa-reel]')].find((t) => t.getClientRects().length > 0)?.children.length ?? 0,
+      swapItems: (() => {
+        const first = el.querySelector('[data-pa-swap]');
+        return first ? [...first.parentElement.children].filter((c) => c.hasAttribute('data-pa-swap')).length : 0;
+      })(),
     };
   });
 };
@@ -64,14 +71,25 @@ export const stagesProbe = () => {
  * Runs in the page. Every element with text of its own that a reader cannot see: [{ key, what, why }]. Hidden means
  * display none, content-visibility hidden, visibility hidden, opacity 0 through any ancestor, an element that is not
  * rendered (a closed <details>), a zero-size box, or a box wholly outside an ancestor that clips it. `key` is the closest
- * [id], the tag and the first 60 characters of the element's own text, so the same element has the same key in every pass.
- * Text inside a [data-pa-swap] item is not reported while a sibling [data-pa-swap] item shows (a caption list that shows one
- * item at a time). Text inside a closed <dialog>, or inside a [data-pa-cond] element (shown by script only while a condition holds),
- * is not reported at all.
+ * [id], the tag and the first 60 characters of the element's own text; the same element has the same key in every pass, but
+ * a key is not unique (a chart ships a light, a dark and a narrow drawing with the same words), so callers compare how many
+ * entries carry a key (newlyHidden), never only whether it occurs.
+ * Pass a stage's 0-based index to look inside that stage only. The named exceptions, each with a rule that catches a broken page:
+ * - Text inside a [data-pa-swap] item is not reported while a sibling [data-pa-swap] item shows (a caption list that shows one
+ *   item at a time); swapProbe and unseenCards then require that every item showed at some stop.
+ * - Text inside a closed <dialog> is chrome that is out of sight by design; check.mjs opens one overlay with motion on.
+ * - Text inside a [data-pa-cond] element (shown by script only while a condition holds) is not reported; check.mjs judges the
+ *   condition itself (a diagram that scrolls sideways must show its cue).
+ * - Text inside the deck bar is not reported: its counter is rewritten as the deck moves, so no baseline can hold its key.
+ * - An entry carries `arrives: true` when it is inside a [data-st-mark] element (a chart's marks and value labels arrive over
+ *   the scroll) or clipped by the diagram's own svg (the story camera has not brought it into frame yet); settleStop excuses
+ *   them before the last stop only, where the whole chart and the whole diagram show.
+ * - An entry clipped inside a reel card carries `card`; see settleReels.
  */
-export const hiddenTextProbe = () => {
+export const hiddenTextProbe = (stageIndex) => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'HEAD', 'META', 'LINK']);
   const FADED = 0.01;
+  const MIN_SHOWN_PX = 4; // a box smaller than this in either direction is visually hidden, not shown (a screen-reader-only caption)
   const styles = new Map();
   const styleOf = (el) => {
     if (!styles.has(el)) styles.set(el, getComputedStyle(el));
@@ -115,13 +133,21 @@ export const hiddenTextProbe = () => {
       const axes = clips(cs);
       const live = { x: axes.x && !reach.x, y: axes.y && !reach.y };
       const roll = scrolls(cs);
+      // A scroll container reaches what lies after its start, never what lies before it: text moved above or left of the
+      // origin of the container that scrolls it cannot be scrolled to.
+      if (roll.x || roll.y) {
+        const edge = a.getBoundingClientRect();
+        const startY = edge.top + a.clientTop - a.scrollTop;
+        const startX = edge.left + a.clientLeft - a.scrollLeft;
+        if ((roll.y && rects.every((r) => r.bottom <= startY)) || (roll.x && rects.every((r) => r.right <= startX))) return `before the start of ${describe(a)}`;
+      }
       reach.x = reach.x || roll.x;
       reach.y = reach.y || roll.y;
       if (!live.x && !live.y) continue;
       const box = a.getBoundingClientRect();
       if (!rects.some((r) => inside(r, box, live))) {
         lastClipper = a;
-        return describe(a);
+        return `clipped by ${describe(a)}`;
       }
       if (cs.position === 'absolute') skipping = true;
     }
@@ -137,8 +163,7 @@ export const hiddenTextProbe = () => {
     if (cs.display === 'contents') return null;
     const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
     if (rects.length === 0) return 'zero-size box';
-    const by = clippedBy(el, rects);
-    return by ? `clipped by ${by}` : null;
+    return clippedBy(el, rects);
   };
   // An element inside a reel card (the card list marked data-pa-reel) that is clipped by that stage's own pin is noted with its
   // card, "track:card" counted in document order, so the caller can excuse it when the card was whole at some stop.
@@ -152,14 +177,16 @@ export const hiddenTextProbe = () => {
   // text while another item of its group shows. A group with nothing showing is still reported.
   const shownNow = (el) => {
     const up = chainOf(el);
-    return up.blocked === null && styleOf(el).visibility === 'visible' && up.opacity > FADED && el.getClientRects().length > 0;
+    if (up.blocked !== null || styleOf(el).visibility !== 'visible' || up.opacity <= FADED) return false;
+    return [...el.getClientRects()].some((r) => r.width >= MIN_SHOWN_PX && r.height >= MIN_SHOWN_PX);
   };
   const swappedOut = (el) => {
     const item = el.closest('[data-pa-swap]');
     return item !== null && item.parentElement !== null && [...item.parentElement.children].some((s) => s !== item && s.hasAttribute('data-pa-swap') && shownNow(s));
   };
   const found = [];
-  for (const el of document.body.querySelectorAll('*')) {
+  const scope = stageIndex === undefined ? document.body : document.querySelectorAll('.pa-stage')[stageIndex];
+  for (const el of scope ? scope.querySelectorAll('*') : []) {
     if (SKIP.has(el.tagName.toUpperCase())) continue;
     const text = ownText(el);
     if (text === '') continue;
@@ -168,13 +195,61 @@ export const hiddenTextProbe = () => {
     if (el.closest('dialog:not([open])')) continue;
     // [data-pa-cond] marks text that script shows only while a condition holds (a cue for a drawing that scrolls sideways).
     if (el.closest('[data-pa-cond]')) continue;
+    // The deck bar's counter is rewritten as the deck moves, so its text has no stable key.
+    if (el.closest('.deck-bar')) continue;
     lastClipper = null;
     const reason = why(el);
     if (!reason || swappedOut(el)) continue;
     const entry = { key: `${el.closest('[id]')?.id ?? ''}|${el.tagName.toLowerCase()}|${text.slice(0, 60)}`, what: `${describe(el)} "${text.slice(0, 40)}"`, why: reason };
     const card = reason.startsWith('clipped by') ? cardOf(el) : null;
-    found.push(card === null ? entry : { ...entry, card });
+    // Arrives over the scroll: a chart's marks and value labels, and a diagram's text that its camera has not brought into frame yet.
+    const arrives = el.closest('[data-st-mark]') !== null || (lastClipper !== null && lastClipper.matches('svg.pa-diagram'));
+    found.push({ ...entry, ...(card === null ? {} : { card }), ...(arrives ? { arrives } : {}) });
   }
+  return found;
+};
+
+/**
+ * Runs in the page. How a stage's swap group (the [data-pa-swap] captions of a diagram story, shown one at a time) looks right now:
+ * { count, keys }, the number of items in the group and the "0:i" key of each item that shows (a box of at least 4 by 4 px that is
+ * not faded or hidden). { count: 0, keys: [] } for a stage with none. The motion pass unions `keys` over the stops and names the
+ * items that never showed (unseenCards).
+ */
+export const swapProbe = (stageIndex) => {
+  const stage = document.querySelectorAll('.pa-stage')[stageIndex];
+  const items = stage ? [...stage.querySelectorAll('[data-pa-swap]')] : [];
+  if (items.length === 0) return { count: 0, keys: [] };
+  const group = items[0].parentElement;
+  const siblings = items.filter((el) => el.parentElement === group);
+  const shown = (el) => {
+    let opacity = 1;
+    for (let a = el; a && a.nodeType === 1; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.display === 'none' || cs.contentVisibility === 'hidden') return false;
+      opacity *= Number(cs.opacity);
+    }
+    return getComputedStyle(el).visibility === 'visible' && opacity > 0.01 && [...el.getClientRects()].some((r) => r.width >= 4 && r.height >= 4);
+  };
+  return { count: siblings.length, keys: siblings.flatMap((el, i) => (shown(el) ? [`0:${i}`] : [])) };
+};
+
+/**
+ * Runs in the page. What lies over a stage's text that must be clear by now (hit-testing is not attempted): the story haze (the
+ * ::after of every `.sec.in`, opacity 1 until the section's reveal ends, 0 after) and, for the 0-based stage index of a deck
+ * slide at its first stop, that slide's own veil. [{ what, opacity }] for each one still above 0.01.
+ */
+export const veilProbe = (stageIndex) => {
+  const found = [];
+  const describe = (el) => `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : ''}>`;
+  if (document.documentElement.classList.contains('rise-ready')) {
+    for (const sec of document.querySelectorAll('.sec.in')) {
+      const cs = getComputedStyle(sec, '::after');
+      if (cs.content !== 'none' && cs.display !== 'none' && Number(cs.opacity) > 0.01) found.push({ what: `the haze over ${describe(sec)}`, opacity: Number(cs.opacity) });
+    }
+  }
+  const slide = stageIndex === undefined ? null : document.querySelectorAll('.pa-stage')[stageIndex];
+  const veil = slide ? slide.querySelector(':scope > .slide-veil') : null;
+  if (veil && getComputedStyle(veil).display !== 'none' && Number(getComputedStyle(veil).opacity) > 0.01) found.push({ what: `the veil of ${describe(slide)}`, opacity: Number(getComputedStyle(veil).opacity) });
   return found;
 };
 
@@ -192,9 +267,14 @@ export const reelCardsProbe = (stageIndex) => {
     const pin = track.closest('.pa-pin');
     if (!pin || track.getClientRects().length === 0 || (stage && !stage.contains(track))) return;
     const box = pin.getBoundingClientRect();
+    const within = (r) => r.left >= box.left - TOLERANCE && r.right <= box.right + TOLERANCE && r.top >= box.top - TOLERANCE && r.bottom <= box.bottom + TOLERANCE;
+    const hasOwnText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim() !== '');
     [...track.children].forEach((card, c) => {
       const r = card.getBoundingClientRect();
-      if (r.width > 0 && r.left >= box.left - TOLERANCE && r.right <= box.right + TOLERANCE && r.top >= box.top - TOLERANCE && r.bottom <= box.bottom + TOLERANCE) found.push(`${t}:${c}`);
+      if (!(r.width > 0 && within(r))) return;
+      // The card's box is not enough: its text must lie inside the pin too (a card whose paragraphs are moved out of it is not whole).
+      const texts = [card, ...card.querySelectorAll('*')].filter((el) => hasOwnText(el) && el.getClientRects().length > 0);
+      if (texts.every((el) => [...el.getClientRects()].every(within))) found.push(`${t}:${c}`);
     });
   });
   return found;
@@ -224,24 +304,52 @@ export function settleReels(found, seen) {
   return found.filter((entry) => !(entry.card !== undefined && entry.why.startsWith('clipped by') && whole.has(entry.card)));
 }
 
-/** The entries of `found` whose key is not in `baseline` (both are hiddenTextProbe results). */
+/**
+ * The entries of `found` that the baseline does not account for (both are hiddenTextProbe results). A key is the closest id,
+ * the tag and the start of the text, and a page repeats it (a chart's light, dark and narrow drawings carry the same labels, one
+ * shown and the rest hidden), so the baseline excuses only as many entries per key as it holds: with two hidden twins in the
+ * baseline, a third entry with that key is the visible drawing that has just vanished.
+ */
 export function newlyHidden(found, baseline) {
-  const known = new Set(baseline.map((entry) => entry.key));
-  return found.filter((entry) => !known.has(entry.key));
+  const excused = new Map();
+  for (const entry of baseline) excused.set(entry.key, (excused.get(entry.key) ?? 0) + 1);
+  return found.filter((entry) => {
+    const left = excused.get(entry.key) ?? 0;
+    if (left === 0) return true;
+    excused.set(entry.key, left - 1);
+    return false;
+  });
+}
+
+/**
+ * What a hiddenTextProbe result still counts as hidden when the reader is `stop` percent through a stage: marks and value labels
+ * of a chart that arrive over the scroll (`arrives`) may be hidden before the last stop, never at it; then the reel rule
+ * (settleReels) with the cards that were whole at some stop of that stage.
+ */
+export function settleStop(found, stop, seen) {
+  return settleReels(found.filter((entry) => !(entry.arrives === true && stop < 100)), seen);
+}
+
+/** The stops, in percent of a stage's range, that show each of `count` swap items at least once: three per item, so an item that holds a tenth of the range is hit. */
+export function swapStops(count) {
+  if (!(count >= 2)) return [];
+  const n = count * 3;
+  return Array.from({ length: n }, (_, i) => Math.round((i / (n - 1)) * 1e6) / 1e4);
 }
 
 /**
  * Runs in the page. Elements inside a stage or a deck whose computed position is sticky or fixed: [{ what, position }].
  * A deck slide (a cover stage) scrolls inside itself, so a table head or a checklist bar that sticks inside it moves with
- * the slide and pins nothing: only the slide itself is judged, never what it holds. The deck's own chrome (progress bar,
- * counter, outline, theme button) sits beside the deck, not in it.
+ * the slide and pins nothing: a sticky element inside a slide is not reported (the slide itself is). A fixed one is, wherever
+ * it sits: fixed escapes the slide. The deck's own chrome (progress bar, counter, outline, theme button) sits beside the deck, not in it.
  */
 export const stuckProbe = () => {
   const describe = (el) => `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : ''}>`;
   const found = [];
   for (const el of document.querySelectorAll('.pa-stage, .pa-stage *, [data-deck], [data-deck] *')) {
-    if (el.parentElement?.closest('[data-pa-stage="cover"], [data-deck] > .slide')) continue;
     const { position } = getComputedStyle(el);
+    // Only a table head or a bar that sticks is excused inside a slide (it moves with the slide); fixed escapes the slide, so it is judged there too.
+    if (position === 'sticky' && el.parentElement?.closest('[data-pa-stage="cover"], [data-deck] > .slide')) continue;
     if (position === 'sticky' || position === 'fixed') found.push({ what: describe(el), position });
   }
   return found;

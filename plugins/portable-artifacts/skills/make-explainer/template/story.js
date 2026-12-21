@@ -148,10 +148,20 @@
   }
   // A card that takes focus while it is off to the side: scroll the page to where that card is whole. The pin clips with
   // overflow: clip, so the browser's own focus scroll cannot slide the track.
+  // Only keyboard focus moves the page: a mouse or touch press focuses the link under the pointer before the click, and sliding the
+  // card away at that moment would take the link out from under the pointer and lose the click.
+  var pressing = false;
+  function keyboardFocus(el) {
+    if (pressing) return false;
+    try { return el.matches(':focus-visible'); } catch (e) { return true; }
+  }
   function reelFocus(stage) {
+    stage.addEventListener('pointerdown', function () { pressing = true; }, true);
+    window.addEventListener('pointerup', function () { pressing = false; }, true);
+    window.addEventListener('pointercancel', function () { pressing = false; }, true);
     stage.addEventListener('focusin', function (event) {
       var root = document.documentElement;
-      if (!root.classList.contains('pa-scroll') || stage.classList.contains('pa-off')) return;
+      if (!root.classList.contains('pa-scroll') || stage.classList.contains('pa-off') || !keyboardFocus(event.target)) return;
       var card = event.target.closest ? event.target.closest('[data-pa-reel] > *') : null;
       if (!card) return;
       var n = card.parentElement.children.length;
@@ -278,6 +288,35 @@
   reels.forEach(reelFocus);
   if (stories.length > 0 && phone && phone.addEventListener) phone.addEventListener('change', function () { flatten(); handle.refresh(); });
 
+  // The hero's art layers are promoted to GPU layers (story.css, .st-near) only while the stage is within a screen of the window.
+  if (heroes.length > 0 && 'IntersectionObserver' in window) {
+    var near = new window.IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) { entry.target.classList.toggle('st-near', entry.isIntersecting); });
+    }, { rootMargin: '100% 0px' });
+    heroes.forEach(function (stage) { near.observe(stage); });
+  }
+
+  // A plan page's Save as HTML serialises a deep clone of the root (plan.js). The engine and this file leave their state on the page
+  // (html.pa-scroll, pa-off, --p, the path's st-ready, the beat marked on a caption); a copy that carried it would open without
+  // scripts as an armed page, its pin sticky over a stage 2700 px tall. The clone is put back to a fresh page's state here, the way
+  // simple.js does it, so plan.js (inlined in every plan page, story or not) needs no change.
+  var cloneRoot = document.documentElement.cloneNode;
+  document.documentElement.cloneNode = function (deep) {
+    var copy = cloneRoot.call(this, deep);
+    if (deep) freshCopy(copy);
+    return copy;
+  };
+  function freshCopy(copy) {
+    copy.classList.remove('pa-scroll', 'pa-fallback');
+    ['pa-off', 'st-wide', 'st-wide-sec', 'st-ready', 'st-near', 'is-on'].forEach(function (name) {
+      [].forEach.call(copy.querySelectorAll('.' + name), function (el) { el.classList.remove(name); });
+    });
+    ['data-pa-flat', 'data-pa-step', 'data-pa-covered'].forEach(function (name) {
+      [].forEach.call(copy.querySelectorAll('[' + name + ']'), function (el) { el.removeAttribute(name); });
+    });
+    [].forEach.call(copy.querySelectorAll('.pa-stage'), function (el) { el.style.removeProperty('--p'); });
+  }
+
   if (paths.length + reels.length + heroes.length > 0) {
     var again = function () { layout(); window.requestAnimationFrame(function () { handle.refresh(); }); };
     if ('ResizeObserver' in window) {
@@ -298,5 +337,11 @@
       reels.forEach(function (stage) { seenWidth.observe(stage.querySelector('.pa-pin')); });
     }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+    // The Simple English toggle swaps in text of another height (simple.js flips [hidden] and aria-pressed): measure the layout again
+    if (window.MutationObserver) {
+      [].forEach.call(document.querySelectorAll('[data-simple-toggle]'), function (button) {
+        new window.MutationObserver(again).observe(button, { attributes: true, attributeFilter: ['aria-pressed'] });
+      });
+    }
   }
 })();

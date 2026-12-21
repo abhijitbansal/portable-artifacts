@@ -4,8 +4,10 @@
    browser has one, and the engine writes it inline everywhere else (inline loses to an animation, so on the timeline path the
    timeline wins and the two agree within a few hundredths). The covered slide reads --c, which is --p except where a slide cannot
    be covered (the last one, or one taken out of the stack), so those never dim. The slide height, the timeline ranges and the
-   scroll offset of slideTop() are all --deck-h; the deck is one dynamic viewport tall. Only transform and opacity change with the
-   scroll: the blur is a veil that carries a static backdrop-filter, and the veil's opacity is what moves. */
+   scroll offset of slideTop() are all --deck-h; the deck is one dynamic viewport tall. Transform and opacity change with the
+   scroll, with one declared exception: the clip transition animates clip-path on the covered slide (the slide is a full-window
+   layer, so it repaints on each scroll frame; the three declared exceptions are this one, the path ink and the chart wipe in
+   story.css). The blur is a veil that carries a static backdrop-filter, and the veil's opacity is what moves. */
 
 .deck[data-scroll="stages"] { --deck-h: 100vh; }
 @supports (height: 100dvh) {
@@ -48,6 +50,9 @@
     -webkit-backdrop-filter: blur(18px) saturate(0.8); backdrop-filter: blur(18px) saturate(0.8);
     opacity: var(--c);
   }
+  /* a slide that is wholly covered (the engine sets data-pa-covered at --p 1) has nothing left to soften: its veil would keep a
+     full-window backdrop blur over the page behind a solid slide, once per covered slide of the deck */
+  :root.pa-scroll .deck[data-scroll="stages"][data-transition="blur"] > .slide.pa-stage[data-pa-covered] > .slide-veil { display: none; }
 
   /* scale: the covered slide's content steps back and dims inside its frame */
   :root.pa-scroll .deck[data-scroll="stages"][data-transition="scale"] > .slide.pa-stage > .slide-inner {

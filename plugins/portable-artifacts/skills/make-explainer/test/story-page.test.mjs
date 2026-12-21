@@ -72,8 +72,8 @@ test('the story CSS keeps blur out of every keyframe and every scroll-driven rul
   for (const block of html.match(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g) ?? []) assert.ok(!/filter/.test(block), block);
 });
 
-test('the five page goldens are unchanged', () => {
-  // The golden tests own this proof; here the byte comparison of the page parts: a standard page has no story markers left over.
+test('the page template carries the four story markers, none alone on a line (so a standard page leaves none behind)', () => {
+  // This compares no golden; the golden tests own the proof that a standard page is byte for byte as before.
   const template = fs.readFileSync(fileURLToPath(new URL('../template/page.html', import.meta.url)), 'utf8');
   for (const marker of ['LAYOUTATTR', 'SCROLLHEAD', 'STORYCSS', 'STORYJS']) assert.ok(template.includes(`<!--@${marker}-->`), `${marker} marker`);
   assert.ok(!/^<!--@(?:LAYOUTATTR|SCROLLHEAD|STORYCSS|STORYJS)-->$/m.test(template), 'a story marker never sits alone on a line, so an empty one leaves the old bytes');

@@ -52,7 +52,21 @@ test('scroll on a section needs the story layout', async () => {
 
 test('hero.scroll needs the story layout', async () => {
   const errors = await errorsOf({ title: 'T', hero: { scroll: { moment: 'layers' } }, sections: [text()] });
-  assert.deepEqual(at(errors, 'hero'), ['hero.scroll needs "layout": "story" at the top level; add it or remove hero']);
+  assert.deepEqual(at(errors, 'hero'), ['hero.scroll needs "layout": "story" at the top level; add it or remove hero.scroll']);
+});
+
+test('scroll on a slides spec says to remove it, never to add the story layout (which slides refuse)', async () => {
+  const hero = await errorsOf({ title: 'T', mode: 'slides', hero: { scroll: { moment: 'layers' } }, sections: [text()] });
+  assert.deepEqual(at(hero, 'hero'), ['hero.scroll is for a story page and this spec renders as slides; remove hero.scroll']);
+  const section = await errorsOf({ title: 'T', preset: 'slides', sections: [steps({ moment: 'path' })] });
+  assert.deepEqual(at(section, 'sections[0].scroll'), ['scroll is for a story page and this spec renders as slides; remove scroll']);
+});
+
+test('preset checklist with the story layout is a warning, not an error', async () => {
+  const r = await validateSpec(doc([steps({ moment: 'path' }), text()], { preset: 'checklist' }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.warnings.filter((w) => w.path === 'layout').map((w) => w.message), ['preset "checklist" with "layout": "story": the story layout is made for reading a page once, not for ticking steps off as you work; remove layout to keep the checklist as it is']);
+  assert.deepEqual((await validateSpec(doc([text()], { preset: 'plan' }))).warnings.filter((w) => w.path === 'layout'), []);
 });
 
 test('a moment on the wrong section type names the types it works on', async () => {

@@ -41,7 +41,8 @@ async function openPage(url, options) {
 const read = (page) => page.evaluate(() => {
   const rectOf = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
   const opacity = (el) => { let o = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
-  const shown = (el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0;
+  // A caption that is not the current one is visually hidden (a 1px clipped box), not display:none, so it stays in the accessibility tree.
+  const shown = (el) => { const r = el.getBoundingClientRect(); return getComputedStyle(el).display !== 'none' && r.width > 4 && r.height > 4; };
   const stage = document.querySelector('.pa-stage');
   const fig = stage.querySelector('figure.dg');
   const slot = fig.querySelector('[data-dg-slot]');

@@ -1,7 +1,7 @@
 // shared/scroll/probe.mjs: the pure parts (the in-page probes run in make-explainer's browser tests).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SCROLL_STOPS, newlyHidden, settleReels, unseenCards, reelStops, reelCardsProbe, stopProblems, stagesProbe, hiddenTextProbe, stuckProbe, scrollTo } from '../scroll/probe.mjs';
+import { SCROLL_STOPS, newlyHidden, settleReels, settleStop, swapStops, unseenCards, reelStops, reelCardsProbe, stopProblems, stagesProbe, hiddenTextProbe, stuckProbe, swapProbe, veilProbe, scrollTo } from '../scroll/probe.mjs';
 
 const samples = (ps, pinTops = [0, 0, 0, 0, 0]) => SCROLL_STOPS.map((stop, i) => ({ stop, p: ps[i], pinTop: pinTops[i] }));
 
@@ -14,21 +14,11 @@ test('the probes that run in the page are functions, and scrollTo takes a page',
   for (const f of [stagesProbe, hiddenTextProbe, stuckProbe, scrollTo]) assert.equal(typeof f, 'function');
 });
 
-// The behaviour (a hidden caption beside a visible one is not hidden text; a group with none showing still is) runs in a real
-// page: make-explainer's story-diagram-browser.test.mjs. Here only that the in-page function carries the swap rule.
-test('hiddenTextProbe carries the swap-group rule, and it is self-contained so page.evaluate can run it', () => {
-  const source = hiddenTextProbe.toString();
-  assert.match(source, /data-pa-swap/);
-  assert.match(source, /dialog:not\(\[open\]\)/, 'and skips a closed dialog');
-  assert.match(source, /data-pa-cond/, 'and skips text marked as conditional');
-  assert.doesNotMatch(source, /\bimport\b|\brequire\b/);
-});
-
-// Real-page behaviour (a deck's later slides are not "clipped by <body>"; a slide stuck in print is still flagged): make-explainer's
-// check-deck-scroll.test.mjs. Here only that the in-page functions carry the two rules.
-test('hiddenTextProbe lets a scroll container lift an outer clip, and stuckProbe judges a deck slide, not what it holds', () => {
-  assert.match(hiddenTextProbe.toString(), /scrolls = /, 'an ancestor that scrolls an axis ends the clip of those outside it');
-  assert.match(stuckProbe.toString(), /data-pa-stage="cover"/, 'a cover slide scrolls inside itself, so its descendants are skipped');
+// What the in-page probes decide (the swap rule, the closed dialog, the conditional cue, a scroll container's reach, a sticky or
+// fixed element inside a slide) runs in a real page: make-explainer's test/scroll-probe-browser.test.mjs. Here only that a
+// probe is self-contained, because page.evaluate serialises it and a closure over this module would not survive.
+test('the in-page probes hold no import, so page.evaluate can run them', () => {
+  for (const f of [stagesProbe, hiddenTextProbe, stuckProbe, swapProbe, veilProbe, reelCardsProbe]) assert.doesNotMatch(f.toString(), /\bimport\b|\brequire\b/);
 });
 
 test('newlyHidden returns only what the baseline did not hide', () => {
@@ -36,6 +26,35 @@ test('newlyHidden returns only what the baseline did not hide', () => {
   assert.deepEqual(newlyHidden(found, [{ key: 'a' }]), [found[1]]);
   assert.deepEqual(newlyHidden(found, []), found);
   assert.deepEqual(newlyHidden([], found), []);
+});
+
+test('newlyHidden counts entries per key: a baseline of two twins excuses two, not three', () => {
+  const entry = (what) => ({ key: 'bugs|text|Core', what, why: 'opacity 0' });
+  const baseline = [entry('light twin'), entry('dark twin')];
+  const found = [entry('dark twin'), entry('light twin'), entry('the visible one')];
+  assert.deepEqual(newlyHidden(found, baseline), [found[2]]);
+  assert.deepEqual(newlyHidden(found.slice(0, 2), baseline), [], 'the same two hidden twins are still not new');
+  assert.deepEqual(newlyHidden([entry('only one')], [entry('a'), entry('b')]), [], 'fewer than the baseline is fine');
+});
+
+test('settleStop: an arriving entry is excused before the last stop only, the rest is left as it was', () => {
+  const found = [{ key: 'a', what: 'label', why: 'opacity 0', arrives: true }, { key: 'b', what: 'title', why: 'opacity 0' }];
+  assert.deepEqual(settleStop(found, 0, new Set()), [found[1]]);
+  assert.deepEqual(settleStop(found, 75, new Set()), [found[1]]);
+  assert.deepEqual(settleStop(found, 100, new Set()), found, 'at the last stop everything has arrived');
+  const card = { key: 'c', what: 'p', why: 'clipped by <div.pa-pin>', card: '0:1' };
+  assert.deepEqual(settleStop([card], 50, new Set(['0:1'])), [], 'a card that was whole at some stop');
+  assert.deepEqual(settleStop([card], 50, new Set()), [card]);
+});
+
+test('swapStops: three stops per item, from 0 to 100, none for a group that cannot swap', () => {
+  assert.deepEqual(swapStops(0), []);
+  assert.deepEqual(swapStops(1), []);
+  const six = swapStops(6);
+  assert.equal(six.length, 18);
+  assert.equal(six[0], 0);
+  assert.equal(six.at(-1), 100);
+  assert.ok(six.every((v, i) => i === 0 || v > six[i - 1]), 'increasing');
 });
 
 test('stopProblems: a stage that moves, stays pinned and ends at 1 has no problem', () => {
