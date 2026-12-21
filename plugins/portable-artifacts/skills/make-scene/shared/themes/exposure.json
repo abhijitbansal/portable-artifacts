@@ -1,0 +1,106 @@
+{
+  "name": "exposure",
+  "label": "Exposure",
+  "fonts": {
+    "display": {
+      "family": "IBM Plex Sans",
+      "fallback": "-apple-system, 'Segoe UI', sans-serif",
+      "weights": {
+        "600": "ibm-plex-sans-latin-600-normal.woff2"
+      }
+    },
+    "body": {
+      "family": "IBM Plex Sans",
+      "fallback": "-apple-system, 'Segoe UI', sans-serif",
+      "weights": {
+        "400": "ibm-plex-sans-latin-400-normal.woff2",
+        "600": "ibm-plex-sans-latin-600-normal.woff2"
+      }
+    },
+    "mono": {
+      "family": "Share Tech Mono",
+      "fallback": "ui-monospace, Menlo, Consolas, monospace",
+      "weights": {
+        "400": "share-tech-mono-latin-400-normal.woff2"
+      }
+    }
+  },
+  "light": {
+    "page": "#d4d6d8",
+    "surface": "#f6f7f7",
+    "surface2": "#e6e8ea",
+    "surface3": "#d9dcde",
+    "shadow": "#14181b",
+    "text": "#101417",
+    "text2": "#1d2327",
+    "text3": "#485056",
+    "line": "#8a9196",
+    "grid": "#d0d3d5",
+    "accent": "#00505a",
+    "accentSoft": "#d3e4e6",
+    "warn": "#6e3f00",
+    "good": "#1a5a2a",
+    "bad": "#8f1a10",
+    "cat1": "#00606c",
+    "cat2": "#a3200f",
+    "cat3": "#7a4a00",
+    "cat4": "#8a2a68",
+    "cat5": "#2a4a9a",
+    "cat6": "#2c6a2e",
+    "cat7": "#5a3a9a",
+    "cat8": "#5a3a22",
+    "seq1": "#d6dfe0",
+    "seq2": "#b4ced2",
+    "seq3": "#8ab9c2",
+    "seq4": "#4f9ba8",
+    "seq5": "#1f7d8e",
+    "seq6": "#0b5d6e",
+    "seq7": "#063f4c",
+    "kindPerson": "#8f1a10",
+    "kindService": "#00505a",
+    "kindData": "#6a2a8a",
+    "kindQueue": "#1f5a2a",
+    "kindExternal": "#454b50",
+    "kindDecision": "#2a4a9a",
+    "glow": "#7ae6f2"
+  },
+  "dark": {
+    "page": "#3a1c0e",
+    "surface": "#46240f",
+    "surface2": "#552d15",
+    "surface3": "#62361a",
+    "shadow": "#1a0a03",
+    "text": "#f6e6d2",
+    "text2": "#ead6c0",
+    "text3": "#c9ab94",
+    "line": "#7a4a2c",
+    "grid": "#4a2813",
+    "accent": "#3fd6e0",
+    "accentSoft": "#3a3a34",
+    "warn": "#ffb54a",
+    "good": "#7be0a4",
+    "bad": "#ff8272",
+    "cat1": "#3fd6e0",
+    "cat2": "#ff7a66",
+    "cat3": "#ffb54a",
+    "cat4": "#ff94c8",
+    "cat5": "#8fb4ff",
+    "cat6": "#7be08a",
+    "cat7": "#c0a8ff",
+    "cat8": "#d6b48a",
+    "seq1": "#6a4631",
+    "seq2": "#7f6a55",
+    "seq3": "#6f8c88",
+    "seq4": "#4fb0b4",
+    "seq5": "#6fd0d6",
+    "seq6": "#a6e6e8",
+    "seq7": "#daf6f4",
+    "kindPerson": "#ff9a7a",
+    "kindService": "#6fd8e8",
+    "kindData": "#d9a4ff",
+    "kindQueue": "#8fe0a0",
+    "kindExternal": "#c8b8a8",
+    "kindDecision": "#a9b4ff",
+    "glow": "#7ae6f2"
+  }
+}

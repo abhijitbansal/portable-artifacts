@@ -1,0 +1,13 @@
+{
+  "summary": "A bus-depot destination sign: dulled sign yellow with navy ink, transit blue with lit yellow at night; sturdy caps, typewriter labels, split-flap art.",
+  "suits": "Timetables, status boards, release trains, runbooks, rollouts and anything with a departure.",
+  "family": "poster",
+  "knobs": { "radiusCard": "0px", "radiusBig": "0px", "ruleWidth": "1px", "headWeight": 800, "headCase": "uppercase", "headTrack": "0.01em", "heroLeading": 0.92, "displayScale": 1.05, "grain": 0.04 },
+  "phone": { "heroTop": "64px", "heroSize": "clamp(36px, 11vw, 50px)" },
+  "cardInk": { "light": ["text", "page"], "dark": ["accent", "page"] },
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "none" },
+  "numeral": "outline-left",
+  "kpi": { "pageTilePx": 288, "deckTilePx": 200 },
+  "deckArt": "bleed"
+}

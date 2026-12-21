@@ -1,0 +1,13 @@
+{
+  "summary": "A colour negative and its print: a neutral grey card with cyan-teal ink and a safelight red; the orange-brown film mask with lit cyan at night; edge-print labels and a long-exposure trace.",
+  "suits": "Photography and lab notes, experiments and measurements, test runs, benchmarks and anything timed or exposed.",
+  "family": "classic",
+  "knobs": { "radiusCard": "6px", "radiusBig": "6px", "ruleWidth": "1px", "headWeight": 600, "headCase": "none", "headTrack": "0em", "heroLeading": 1.02, "displayScale": 0.96, "grain": 0.04 },
+  "phone": null,
+  "cardInk": null,
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "none" },
+  "numeral": "none",
+  "kpi": { "pageTilePx": 246, "deckTilePx": 246 },
+  "deckArt": "card"
+}
