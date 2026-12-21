@@ -436,12 +436,21 @@ test('the layers hero title is fitted to the small viewport height, not window.i
   const spec = fixture('story-layers');
   spec.title = 'The evening release and the long road home for everybody who waited';
   const { url } = pageOf('place-hero', () => spec);
-  for (const [width, height] of [[360, 560], [375, 553]]) {
-    const { page, context } = await openPage(url, { width, height, ...MOTION });
+  for (const width of [360, 375]) {
+    const { page, context } = await openPage(url, { width, height: 800, ...MOTION });
     await settle(page);
     const fit = () => page.evaluate(() => document.querySelector('.st-layers h1').style.getPropertyValue('--fit'));
-    const before = await fit();
-    assert.notEqual(before, '', `${width}x${height}: the title is stepped down, so the test can see a change`);
+    // How tall the title is depends on the machine's fonts, so look for a height at which 80 px more would give another fit.
+    const fits = new Map();
+    let height = 0;
+    for (let h = 800; h >= 400 && !height; h -= 20) {
+      await page.setViewportSize({ width, height: h });
+      await settle(page);
+      fits.set(h, await fit());
+      if (fits.has(h + 80) && fits.get(h + 80) !== fits.get(h)) height = h;
+    }
+    assert.ok(height, `${width}: no height from 400 to 720 px where 80 px changes the fit, so the test could not see a fault: ${JSON.stringify([...fits])}`);
+    const before = fits.get(height);
     await page.evaluate(() => {
       const real = window.innerHeight;
       Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => real + 80 });

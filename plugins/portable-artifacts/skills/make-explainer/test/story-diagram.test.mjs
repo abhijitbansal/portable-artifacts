@@ -50,7 +50,7 @@ test('a beat with no caption is a title alone', async () => {
 test('beat text is escaped', async () => {
   const stories = [{ id: 's', title: 'S', beats: [{ title: 'A <b>bold</b> & "quoted" beat', from: 'shopper', to: 'app', caption: '1 < 2 && <script>x()</script>' }, { title: 'Next', from: 'app', to: 'gateway' }] }];
   const list = captionList(await html(withSpec({ stories })));
-  assert.doesNotMatch(list, /<b>|<script>/);
+  assert.doesNotMatch(list, /<b>|<script/i);
   assert.match(list, /A &lt;b&gt;bold&lt;\/b&gt; &amp; &quot;quoted&quot; beat/);
   assert.match(list, /1 &lt; 2 &amp;&amp; &lt;script&gt;x\(\)&lt;\/script&gt;/);
 });
