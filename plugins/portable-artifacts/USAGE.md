@@ -204,7 +204,7 @@ from your project folder):
 - **Chart kinds:** bar, stacked-bar, grouped-bar, line, area, scatter, bubble, heatmap, histogram, boxplot and donut. The agent names the columns and the build writes the chart. Raw Vega-Lite still works for anything else. Reference: `make-dashboard/references/kinds.md`.
 - **Views:** each card can switch between alternate views (sorted, share, 100%, area, boxplot, …) and a sortable Table view; `pair: true` shows two side by side.
 - **Export:** every card has an Export menu for PNG, SVG and CSV.
-- **Themes:** <!-- pa:themes:list -->`blueprint`, `brief`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default (see the [README](README.md#themes-and-art)). Ask for one, or pass `--theme <name>` to `build.mjs`. The page also has an icon toggle that cycles Auto, Light and Dark.
+- **Themes:** <!-- pa:themes:list -->`blueprint`, `brief`, `copper`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default (see the [README](README.md#themes-and-art)). Ask for one, or pass `--theme <name>` to `build.mjs`. The page also has an icon toggle that cycles Auto, Light and Dark.
 - **Live reload:** see below.
 
 **Open the result:** double-click `dist/index.html` (it is one
@@ -275,7 +275,7 @@ your project folder):
    page, never written through, and in a git repository a symlink on the folder's path that leads outside it is refused
    (pass the folder's real path). Add `.scratch/` to `.gitignore`
    (the build prints a note when it is not ignored). `--theme <name>` overrides the spec's
-   theme: one of <!-- pa:themes:list -->`blueprint`, `brief`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `blueprint` is the default. `--format svg --out diagram.svg` writes one standalone SVG
+   theme: one of <!-- pa:themes:list -->`blueprint`, `brief`, `copper`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `blueprint` is the default. `--format svg --out diagram.svg` writes one standalone SVG
    instead, in the theme's light palette, with no browser.
 5. `check.mjs <page>` opens the page at 1440 and 390 px and reports overflow,
    console errors, text that leaves its box, a node under the legend
@@ -374,7 +374,7 @@ your project folder):
    `--out ./<name>.html`. `--out file.html` or `--out dir` overrides all of these. `--strict` is the same as
    in validate. `--md` also writes the markdown twin of the checklist sections (`<name>.md`) next to
    the page and is an error when the spec has no checklist. `--theme <name>` overrides the spec's
-   theme: one of <!-- pa:themes:list -->`blueprint`, `brief`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `dusk` is the default (see [Choosing a theme](#choosing-a-theme)); `--model`, `--effort` and `--agent` set the
+   theme: one of <!-- pa:themes:list -->`blueprint`, `brief`, `copper`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `dusk` is the default (see [Choosing a theme](#choosing-a-theme)); `--model`, `--effort` and `--agent` set the
    provenance stamp (see [section 8](#8-what-every-page-carries)). A video or an interactive chart adds a
    `<name>.assets/` folder beside the page: keep them together.
    `--image-api <https-endpoint>` is an optional extra described
@@ -509,6 +509,7 @@ Every theme, and what it suits:
 <!-- pa:themes:guide -->
 - `blueprint`: When you name it; make-diagram's default.
 - `brief`: Decision briefs and sign-off pages.
+- `copper`: Plans, reviews and walkthroughs that want a sturdy, material look; anything physical, built or weathered.
 - `depot`: Timetables, status boards, release trains, runbooks, rollouts and anything with a departure.
 - `dusk`: Anything; the default for make-explainer.
 - `editorial`: When you name it.

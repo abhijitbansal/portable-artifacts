@@ -314,6 +314,26 @@ test('depot is a flat sign: poster family, square corners, no shadow, an upperca
   assert.deepEqual(depot.cardInk, { light: ['text', 'page'], dark: ['accent', 'page'] });
 });
 
+test('copper is a cut sheet on the dusk family: small radii, its own numeral, its own shadow, so it does not read as a recoloured dusk', () => {
+  const copper = loadCharacter('copper');
+  const dusk = loadCharacter('dusk');
+  assert.equal(copper.family, 'dusk', 'dusk\'s hero art and large shapes suit sheet metal');
+  assert.equal(copper.deckArt, 'bleed');
+  assert.ok(parseFloat(copper.knobs.radiusCard) <= 6 && parseFloat(copper.knobs.radiusBig) <= 12, `corners ${copper.knobs.radiusCard}/${copper.knobs.radiusBig} are cut, not soft`);
+  assert.notEqual(copper.numeral, dusk.numeral, 'its own numeral');
+  assert.notEqual(copper.numeral, 'none');
+  assert.equal(copper.shadow.kind, 'hard');
+  assert.ok(copper.shadow.x < dusk.shadow.x && copper.shadow.y < dusk.shadow.y, 'a short drop, not the dusk offset');
+  assert.ok(parseFloat(copper.knobs.ruleWidth) > parseFloat(dusk.knobs.ruleWidth), 'a heavier rule than dusk');
+  assert.ok(copper.kpi.pageTilePx >= 240, `kpi.pageTilePx ${copper.kpi.pageTilePx} keeps KPI_LONG_CHARS at 16`);
+  assert.ok(copper.kpi.deckTilePx >= 200, `kpi.deckTilePx ${copper.kpi.deckTilePx}`);
+  assert.ok(copper.summary.length > 0 && copper.suits.length > 0, 'the docs read summary and suits');
+  const sig = (c) => JSON.stringify([c.knobs.radiusCard, c.knobs.radiusBig, c.knobs.ruleWidth, c.knobs.headCase, c.knobs.headTrack, c.shadow.kind, c.shadow.x, c.shadow.y, c.numeral]);
+  for (const name of listThemes().filter((n) => n !== 'copper' && loadCharacter(n).family === 'dusk')) {
+    assert.notEqual(sig(loadCharacter(name)), sig(copper), `copper's knobs read as a recoloured ${name}`);
+  }
+});
+
 test('exposure is a classic print with its own knobs: no other classic pack shares its corner, rule, head and shadow settings', () => {
   const exposure = loadCharacter('exposure');
   assert.equal(exposure.family, CLASSIC, 'depot took poster; exposure stays on the classic sheet');

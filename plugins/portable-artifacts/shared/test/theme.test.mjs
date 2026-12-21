@@ -87,6 +87,18 @@ test('type systems: Geist for paper/blueprint/ink, serif editorial and brief, mo
   assert.equal(fam('exposure', 'display'), 'IBM Plex Sans');
   assert.equal(fam('exposure', 'body'), 'IBM Plex Sans');
   assert.equal(fam('exposure', 'mono'), 'Share Tech Mono');
+  assert.equal(fam('copper', 'display'), 'Zilla Slab');
+  assert.equal(fam('copper', 'body'), 'Work Sans');
+  assert.equal(fam('copper', 'mono'), 'Red Hat Mono');
+});
+
+test('copper uses faces no other theme ships, and none with a high-contrast serif', () => {
+  const own = new Set(Object.values(loadTheme('copper').fonts).map((f) => f.family));
+  assert.equal(own.size, 3, 'three distinct families');
+  for (const name of listThemes().filter((n) => n !== 'copper')) {
+    for (const font of Object.values(loadTheme(name).fonts)) assert.ok(!own.has(font.family), `${name} already ships ${font.family}`);
+  }
+  assert.ok(!own.has('Newsreader') && !own.has('Young Serif') && !own.has('Instrument Serif'), 'a sturdy slab, not a high-contrast serif');
 });
 
 const FOUNDING = ['blueprint', 'brief', 'dusk', 'editorial', 'ink', 'mono', 'paper', 'poster', 'press'];
@@ -94,7 +106,7 @@ const BANNED_FACES = ['Inter', 'Geist', 'Geist Mono', 'Space Grotesk', 'Instrume
 
 test('no theme added after the founding nine ships a banned face', () => {
   const added = listThemes().filter((name) => !FOUNDING.includes(name));
-  assert.ok(added.includes('depot') && added.includes('exposure'), 'depot and exposure are added themes');
+  assert.ok(added.includes('depot') && added.includes('exposure') && added.includes('copper'), 'depot, exposure and copper are added themes');
   for (const name of added) {
     for (const [role, font] of Object.entries(loadTheme(name).fonts)) {
       assert.ok(!BANNED_FACES.includes(font.family), `${name} ${role} uses the banned face ${font.family}`);
@@ -141,6 +153,19 @@ test('exposure keeps coloured grounds: a mid-light neutral grey card in light, t
   assert.ok(dr - db >= 0x20 && dr - dg >= 0x14 && dg >= db, `dark ground ${exposure.dark.page} is the orange-brown of a film base (red ${dr}, green ${dg}, blue ${db})`);
 });
 
+// Revision: the light page is a print lying on a grey card, so the raised surfaces are print white and lift off the card.
+const luminance = (hex) => { const [r, g, b] = channels(hex).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+
+test('exposure revision: light cards are print white on the grey card, clearly lifted, with a visible edge', () => {
+  const { light } = loadTheme('exposure');
+  const [r, g, b] = channels(light.surface);
+  assert.ok(r >= 0xf0 && Math.max(r, g, b) - Math.min(r, g, b) <= 0x06, `surface ${light.surface} is cool print white (red ${r})`);
+  assert.ok(ratio(light.surface, light.page) >= 1.35, `surface ${light.surface} lifts off the page ${light.page}: ${ratio(light.surface, light.page).toFixed(2)}:1`);
+  assert.ok(ratio(light.line, light.surface) >= 2, `the edge ${light.line} shows on the surface: ${ratio(light.line, light.surface).toFixed(2)}:1`);
+  assert.ok(ratio(light.surface2, light.surface) >= 1.04 && ratio(light.surface3, light.surface2) >= 1.04, 'raised steps still go darker');
+});
+
 test('exposure ships at most 6 font files, OFL licences committed, and a SOURCES.md entry for each', () => {
   const exposure = loadTheme('exposure');
   const files = [...new Set(Object.values(exposure.fonts).flatMap((f) => Object.values(f.weights)))];
@@ -157,6 +182,40 @@ test('exposure ships at most 6 font files, OFL licences committed, and a SOURCES
   for (const slug of ['ibm-plex-sans', 'share-tech-mono']) {
     const licence = fs.readFileSync(new URL(`../fonts/LICENSES/${slug}.txt`, import.meta.url), 'utf8');
     assert.match(licence, /SIL Open Font License, Version 1\.1/i, `${slug} licence is the OFL 1.1`);
+  }
+});
+
+test('copper keeps coloured grounds: pale verdigris in light with lighter cards, oxidised deep green in dark, neither grey, white nor near-black', () => {
+  const copper = loadTheme('copper');
+  const [lr, lg, lb] = channels(copper.light.page);
+  assert.ok(lg - lr >= 0x0e && lg >= lb, `light ground ${copper.light.page} is clearly green (green ${lg}, red ${lr})`);
+  assert.ok(lr >= 0xc0 && lr <= 0xd8, `light ground ${copper.light.page} is pale verdigris, mid-light (red ${lr})`);
+  assert.ok(ratio(copper.light.surface, copper.light.page) >= 1.15 && luminance(copper.light.surface) > luminance(copper.light.page), `light cards ${copper.light.surface} are lighter than the page ${copper.light.page}`);
+  assert.ok(ratio(copper.light.line, copper.light.surface) >= 2, 'the card edge shows');
+  const [ar, ag, ab] = channels(copper.light.accent);
+  assert.ok(ar - ag >= 0x40 && ag >= ab, `light accent ${copper.light.accent} is copper brown-red`);
+  const [dr, dg, db] = channels(copper.dark.page);
+  assert.ok(dg - dr >= 0x14 && dg >= 0x20 && dg >= db, `dark ground ${copper.dark.page} is clearly green, not near-black (red ${dr}, green ${dg}, blue ${db})`);
+  const [br, bg, bb] = channels(copper.dark.accent);
+  assert.ok(br >= 0xe0 && br - bb >= 0x60 && br > bg, `dark accent ${copper.dark.accent} is bright copper`);
+});
+
+test('copper ships at most 6 font files, OFL licences committed, and a SOURCES.md entry for each', () => {
+  const copper = loadTheme('copper');
+  const files = [...new Set(Object.values(copper.fonts).flatMap((f) => Object.values(f.weights)))];
+  assert.ok(files.length <= 6, `${files.length} files`);
+  const sources = fs.readFileSync(new URL('../fonts/SOURCES.md', import.meta.url), 'utf8');
+  let total = 0;
+  for (const file of files) {
+    assert.ok(fs.existsSync(new URL(`../fonts/${file}`, import.meta.url)), `${file} exists`);
+    total += fs.statSync(new URL(`../fonts/${file}`, import.meta.url)).size;
+    const slug = file.replace(/-latin-\d+-normal\.woff2$/, '');
+    assert.ok(sources.includes(`@fontsource/${slug}@`), `${file} has a SOURCES.md entry naming its package and version`);
+  }
+  assert.ok(total <= 200 * 1024, `${total} bytes of fonts, over 200 KiB`);
+  for (const slug of ['zilla-slab', 'work-sans', 'red-hat-mono']) {
+    const licence = fs.readFileSync(new URL(`../fonts/LICENSES/${slug}.txt`, import.meta.url), 'utf8');
+    assert.match(licence, /SIL Open Font License,? Version 1\.1/i, `${slug} licence is the OFL 1.1`);
   }
 });
 

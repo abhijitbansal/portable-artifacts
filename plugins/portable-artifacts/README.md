@@ -113,6 +113,7 @@ colours. Every skill accepts every theme by name (the spec's `theme` field or
 |---|---|---|---|
 | `blueprint` | Geist / Geist / Geist Mono | Geist and Geist Mono on a drafting-sheet page: square 2px corners and hairline rules; make-diagram's default. | When you name it; make-diagram's default. |
 | `brief` | Newsreader / Atkinson Hyperlegible / Geist Mono | Executive: warm white page, deep burgundy accent, high contrast, calm; no art on a page, folder-tab art on a deck's title and closing slides. | Decision briefs and sign-off pages. |
+| `copper` | Zilla Slab / Work Sans / Red Hat Mono | Pale verdigris and folded sheet copper, oxidised green with bright copper at night; slab headings, hard-edged cards. | Plans, reviews and walkthroughs that want a sturdy, material look; anything physical, built or weathered. |
 | `depot` | Barlow Semi Condensed / Barlow / Courier Prime | A bus-depot destination sign: dulled sign yellow with navy ink, transit blue with lit yellow at night; sturdy caps, typewriter labels, split-flap art. | Timetables, status boards, release trains, runbooks, rollouts and anything with a departure. |
 | `dusk` | Funnel Display / Host Grotesk / Commit Mono | Aubergine to peach, coral and mint, film grain, tilted cards. | Anything; the default for make-explainer. |
 | `editorial` | Newsreader / Atkinson Hyperlegible / Geist Mono | Newsreader headings with an Atkinson Hyperlegible body: square print columns, a 2px rule, no shadows. | When you name it. |
