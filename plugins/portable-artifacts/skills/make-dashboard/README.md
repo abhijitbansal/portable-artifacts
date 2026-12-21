@@ -26,7 +26,8 @@ page makes no requests.
   share, 100%, area/line, ...), a sortable Table view and PNG, SVG and CSV
   export. Raw Vega-Lite still works for anything else.
 - **Themes**: <!-- pa:themes:list -->`blueprint`, `brief`, `copper`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default.
-  The page also toggles Auto, Light and Dark.
+  Each theme sets corner radius, rule width, heading style, film grain and shadow for the page chrome as well as
+  colour and type. The page also toggles Auto, Light and Dark.
 - **Live reload**: `serve.mjs --watch dashboard.json` rebuilds when you save the
   spec or the data and reloads the page.
 - **Refresh is a rebuild**: rerun `build.mjs` (from cron, launchd or by hand).

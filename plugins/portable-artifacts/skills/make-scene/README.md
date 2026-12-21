@@ -21,6 +21,8 @@ with any agent that can run shell commands. Nothing leaves your machine.
   (`SOURCE_DATE_EPOCH` pins the build day). The layout uses no `Math.random`; the same spec gives the same bytes.
 - **Light on the machine**: instanced geometry, rendering pauses off-screen,
   in a hidden tab and when idle; reduced motion turns off orbit and sway.
+- **Themed**: every shared theme is available (`dusk` by default). The page chrome (toolbar, panels, title) takes the
+  theme's corners, heading style, rule width and shadow; the 3D canvas stays clean, with no grain over it.
 - **Embeddable**: make-explainer pages take a `scene` section (up to 4 per
   page).
 

@@ -799,7 +799,8 @@ Grotesk and JetBrains Mono; `poster` Big Shoulders Display, Familjen Grotesk
 and Martian Mono; `paper` and `blueprint` Geist and Geist Mono; `ink` Bricolage
 Grotesque headings over Geist; `editorial` Newsreader headings and an Atkinson
 Hyperlegible body; `mono` JetBrains Mono throughout, in regular weight only (no bold face: headings, labels and numbers are drawn in regular weight, and any other bold text is synthesized by the browser); `brief` Newsreader headings,
-an Atkinson Hyperlegible body and Geist Mono. A make-motion film uses the fonts of its look, bundled with the skill. Links in running text are underlined; buttons,
+an Atkinson Hyperlegible body and Geist Mono; `depot` Barlow Semi Condensed headings, Barlow and Courier Prime;
+`exposure` IBM Plex Sans and Share Tech Mono; `copper` Zilla Slab headings, Work Sans and Red Hat Mono. A make-motion film uses the fonts of its look, bundled with the skill. Links in running text are underlined; buttons,
 navigation and cards are not.
 
 ## 9. Asking for changes
