@@ -60,6 +60,22 @@ test('a sequence mounts the same way', async (t) => {
   await page.close();
 });
 
+test('the controller exposes setProgress(t): a progress picks the beat and leaves Present showing it', async (t) => {
+  if (!(await haveBrowser())) return t.skip('no browser');
+  const { page, problems, out } = await embedPage(example('architecture'));
+  const n = out.steps.length;
+  assert.ok(n >= 2, 'the example has a story to scrub');
+  await page.evaluate(() => window.ctl.setProgress(0));
+  assert.deepEqual(await page.evaluate(() => { const s = window.ctl.state(); return [s.presenting, s.step]; }), [true, 0]);
+  await page.evaluate(() => window.ctl.setProgress(0.5));
+  assert.equal(await page.evaluate(() => window.ctl.state().step), Math.floor(0.5 * n));
+  await page.evaluate(() => window.ctl.setProgress(1));
+  assert.equal(await page.evaluate(() => window.ctl.state().step), n - 1);
+  assert.equal(await page.evaluate(() => window.ctl.state().playing), false);
+  assert.deepEqual(problems, []);
+  await page.close();
+});
+
 test('the viewer forwards the story hold hooks to the transport: hold(ms) on play, holdEnd() on pause', async (t) => {
   if (!(await haveBrowser())) return t.skip('no browser');
   // A spy wraps the transport's real hold/holdEnd: the log proves the viewer forwards the hooks and the originals still run (this embed passes no caption, so no ring shows).

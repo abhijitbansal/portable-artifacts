@@ -471,3 +471,67 @@ test('reduced motion: stepping by hand with the story paused arms no timer beyon
   h.story.goTo(1);
   assert.deepEqual(h.timers.map((t) => t.ms), [1800, 1800]);
 });
+
+// ---- setProgress(t): a scroll position picks the beat (make-explainer's story moment) ------------------------
+// Beat i of n owns [i / n, (i + 1) / n): 4 beats put 0 on the first, 0.5 on the third and 1 on the last.
+
+test('setProgress(t) shows beat floor(t * n), 1 on the last', () => {
+  const h = captionHarness(STEPS4);
+  const at = (t) => { h.story.setProgress(t); return h.story.index(); };
+  assert.equal(at(0), 0);
+  assert.equal(h.story.isPresenting(), true, 'the story is presenting from the first call');
+  assert.equal(at(0.24), 0);
+  assert.equal(at(0.25), 1);
+  assert.equal(at(0.5), 2);
+  assert.equal(at(0.99), 3);
+  assert.equal(at(1), 3);
+  assert.equal(at(0.3), 1, 'back up again');
+});
+
+test('setProgress clamps a number and reads anything that is not a finite number as 0: NaN, Infinity, undefined, null, a string and below 0 give the first beat, above 1 the last', () => {
+  const h = captionHarness(STEPS4);
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, undefined, null, 'half', -3]) {
+    h.story.setProgress(0.9);
+    h.story.setProgress(bad);
+    assert.equal(h.story.index(), 0, `${String(bad)} -> beat 0`);
+  }
+  h.story.setProgress(7);
+  assert.equal(h.story.index(), 3);
+});
+
+test('setProgress to the beat it is already on does nothing: one goTo, so the camera is not restarted', () => {
+  const h = captionHarness(STEPS4);
+  h.story.setProgress(0.5);
+  const before = { steps: h.order.filter((e) => e === 'step').length, moves: h.moves.length, timers: h.timers.length };
+  h.story.setProgress(0.5);
+  h.story.setProgress(0.6);
+  assert.equal(h.order.filter((e) => e === 'step').length, before.steps, 'no second onStep');
+  assert.equal(h.moves.length, before.moves, 'no second camera move');
+  assert.equal(h.timers.length, before.timers, 'no second timer');
+});
+
+test('setProgress stops a playing story and nothing advances it afterwards, however long it waits', () => {
+  const h = captionHarness(STEPS4);
+  h.story.play();
+  assert.equal(h.story.isPlaying(), true);
+  h.story.setProgress(0.5);
+  assert.equal(h.story.isPlaying(), false);
+  assert.equal(h.story.index(), 2);
+  // let every timer the beat armed run, the longest hold included, and let the camera land
+  for (let guard = 0; guard < 20 && h.timers.length > 0; guard++) { h.timers.shift().fn(); h.lands(); }
+  assert.equal(h.story.index(), 2, 'no timer moved the story on');
+  assert.equal(h.story.isPlaying(), false);
+  assert.equal(h.timers.length, 0, 'and no hold is left waiting to advance it');
+});
+
+test('setProgress paints the beat at once: the caption is on it, not waiting for the camera', () => {
+  const h = captionHarness(STEPS4);
+  h.story.setProgress(0.75);
+  assert.equal(h.story.shown(), 3);
+});
+
+test('setProgress on a story with no beats does nothing', () => {
+  const h = load({ ...STEPS, beats: [], chapters: [] });
+  h.story.setProgress(0.5);
+  assert.equal(h.story.isPresenting(), false);
+});

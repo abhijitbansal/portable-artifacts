@@ -296,6 +296,15 @@
       show(beat, seen, waiting);
     }
     function present(i) { goTo(i || 0); }
+    // A scroll position picks the beat (the story moment of make-explainer): t 0 to 1 over n beats, beat i owning
+    // [i / n, (i + 1) / n), and 1 on the last. A playing story stops first, so no hold advances it afterwards. The beat the
+    // story is already presenting is left alone, so a scroll that stays inside one beat never restarts its camera.
+    function setProgress(t) {
+      if (!beats.length) return;
+      pause();
+      var i = Math.min(beats.length - 1, Math.floor(clamp(finite(t, 0), 0, 1) * beats.length));
+      if (!presenting || i !== stepIndex) goTo(i);
+    }
     function next() { if (presenting) goTo(stepIndex + 1); }
     function prev() { if (presenting) goTo(stepIndex - 1); }
     function first() { if (presenting) goTo(0); }
@@ -376,7 +385,7 @@
       loop: function () { return loop; },
       play: play, pause: pause, togglePlay: togglePlay,
       setSpeed: setSpeed, cycleSpeed: cycleSpeed, setLoop: setLoop, toggleLoop: toggleLoop,
-      goTo: goTo, present: present, next: next, prev: prev, first: first, last: last,
+      goTo: goTo, setProgress: setProgress, present: present, next: next, prev: prev, first: first, last: last,
       nextChapter: nextChapter, prevChapter: prevChapter, exit: exit, togglePresent: togglePresent,
       reframe: reframe,
     };
