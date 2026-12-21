@@ -53,11 +53,14 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // last figure plus about 3 percent. The detail lives in references/brief.md (the intake options, the audience table, the
 // length tiers, the story rules, the about: block) and references/writing.md (the word rules); SKILL.md keeps one line per step
 // with a pointer.
+// make-explainer (the story layout) adds one Writing-rules bullet on when a story fits and the one-moment rule, with the fields in
+// references/schema.md. The file measured 24,434 bytes and 151 lines (`wc -c -l`) with it, 23,991 and 150 before; the budget is
+// raised to the new figure plus about 0.7 percent, and to 151 lines.
 const BUDGETS = {
   'make-dashboard': { bytes: 17300, lines: 145 },
   'make-demo': { bytes: 19100, lines: 116 },
   'make-diagram': { bytes: 17000, lines: 145 },
-  'make-explainer': { bytes: 24150, lines: 150 },
+  'make-explainer': { bytes: 24600, lines: 151 },
   'make-motion': { bytes: 22400, lines: 129 },
   'make-scene': { bytes: 13400, lines: 110 },
 };

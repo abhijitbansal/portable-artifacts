@@ -1,0 +1,198 @@
+// Story layout: lays out each moment's geometry, then starts the scroll engine (shared/scroll/runtime.js, inlined just
+// before this file) on every stage of the page. The look is story.css. Nothing here listens for wheel or touch input; the
+// page scrolls natively and the engine only reads where it is. The one time it moves the reader is a reel card that takes
+// keyboard focus while off to the side.
+(function () {
+  var PAScroll = window.PAScroll;
+  if (!PAScroll) return;
+  var NS = 'http://www.w3.org/2000/svg';
+  var handle = null;
+
+  // ---- moment "path" -----------------------------------------------------------------------------
+  // The svg line runs through the measured centre of each item's marker, as a curve with vertical tangents. Each item's --k is
+  // how far along the line it sits, so its marker lights exactly when the ink gets there, whatever the item heights; --kn is
+  // where the next item sits, so the CSS can single out the item the ink has just reached.
+  // The geometry is worked out here, in px, and handed to the CSS as --st-x1, --st-x2, --st-gutter and --st-swing, so the
+  // rings clear the text and stay inside the page at every width. Below WIDE_MIN the list is one column with the spine
+  // wandering in a gutter on its left. From WIDE_MIN up the stage takes the page width and the items alternate either side of
+  // a spine that swings across the middle (class st-wide on the stage); if that does not fit the window's height it is not
+  // used, so the engine never has to unpin a stage because of it.
+  var WIDE_MIN = 960;
+  var RING = 5; // the ring stands this far outside the marker (story.css)
+  var CLEAR = 14; // the gap kept between a ring and its item's text, a little over the 12px the check asks for
+  function cssPx(el, name) { return parseFloat(window.getComputedStyle(el).getPropertyValue(name)) || 0; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function curve(a, b) {
+    var mid = (a.y + b.y) / 2;
+    return ' C ' + a.x + ' ' + mid + ' ' + b.x + ' ' + mid + ' ' + b.x + ' ' + b.y;
+  }
+  function setWide(stage, on) {
+    stage.classList.toggle('st-wide', on);
+    var sec = stage.closest('.sec');
+    if (sec) sec.classList.toggle('st-wide-sec', on);
+  }
+  // does the wide layout fit the window? Heading top to the end of the list, against the pin's height
+  function fitsWindow(wrap) {
+    var pin = wrap.closest('.pa-pin');
+    if (!pin) return true;
+    var first = [].slice.call(pin.children).filter(function (el) { return el.getClientRects().length > 0; })[0];
+    if (!first) return true;
+    return wrap.getBoundingClientRect().bottom - first.getBoundingClientRect().top <= window.innerHeight - 48;
+  }
+  function place(wrap, wide) {
+    var m = cssPx(wrap, '--st-m');
+    var width = wrap.getBoundingClientRect().width;
+    var x1;
+    var x2;
+    var gutter = 0;
+    var swing = 0;
+    if (wide) {
+      swing = Math.round(clamp(width * 0.12, 48, 160));
+      x1 = width / 2 - swing;
+      x2 = width / 2 + swing;
+    } else {
+      x1 = m / 2 + RING + 3;
+      x2 = x1 + Math.round(clamp(width * 0.07, 16, 36));
+      gutter = Math.ceil(x2 + m / 2 + RING + CLEAR);
+    }
+    wrap.style.setProperty('--st-swing', swing + 'px');
+    wrap.style.setProperty('--st-x1', x1 + 'px');
+    wrap.style.setProperty('--st-x2', x2 + 'px');
+    wrap.style.setProperty('--st-gutter', gutter + 'px');
+  }
+  function buildPath(wrap) {
+    var svg = wrap.querySelector('.st-path-svg');
+    var items = [].slice.call(wrap.querySelectorAll('.steps > li, .timeline > li'));
+    if (!svg || items.length === 0) return;
+    wrap.classList.add('st-ready');
+    if (wrap.getBoundingClientRect().width < 1) return; // the hidden twin of a Simple English pair: measured when it shows
+    var stage = wrap.closest('.pa-stage');
+    var wide = !!stage && window.innerWidth >= WIDE_MIN;
+    if (stage) setWide(stage, wide);
+    place(wrap, wide);
+    if (wide && document.documentElement.classList.contains('pa-scroll') && !fitsWindow(wrap)) {
+      setWide(stage, false);
+      place(wrap, false);
+    }
+    drawPath(wrap, svg, items);
+  }
+  function drawPath(wrap, svg, items) {
+    var box = wrap.getBoundingClientRect();
+    if (box.height < 1) return;
+    var x1 = cssPx(wrap, '--st-x1');
+    var x2 = cssPx(wrap, '--st-x2');
+    var nodeY = cssPx(wrap, '--st-node-y');
+    var nodes = items.map(function (li, i) { return { x: i % 2 === 0 ? x1 : x2, y: li.getBoundingClientRect().top - box.top + nodeY }; });
+    var all = nodes.concat([{ x: (x1 + x2) / 2, y: Math.max(box.height, nodes[nodes.length - 1].y + 1) }]);
+    var probe = document.createElementNS(NS, 'path');
+    svg.appendChild(probe);
+    var d = 'M ' + all[0].x + ' ' + all[0].y;
+    var at = [0];
+    var along = 0;
+    for (var i = 1; i < all.length; i++) {
+      var segment = curve(all[i - 1], all[i]);
+      probe.setAttribute('d', 'M ' + all[i - 1].x + ' ' + all[i - 1].y + segment);
+      along += probe.getTotalLength();
+      at.push(along);
+      d += segment;
+    }
+    svg.removeChild(probe);
+    svg.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
+    [].forEach.call(svg.querySelectorAll('path'), function (p) { p.setAttribute('d', d); });
+    var ks = at.map(function (len) { return Math.round((len / along) * 10000) / 10000; });
+    items.forEach(function (li, k) {
+      li.style.setProperty('--k', String(ks[k]));
+      li.style.setProperty('--kn', String(k + 1 < items.length ? ks[k + 1] : 2)); // the last item has no next: it stays singled out
+    });
+  }
+
+  // ---- moment "reel" -----------------------------------------------------------------------------
+  // The track is a row of equal cards, each no wider than the pin, that story.css slides left by --p * --reel-travel. The
+  // travel is arithmetic, not a measured overflow: every card's width and the gap come from two hidden probes that read the
+  // same custom properties the cards use, so it is right whether or not the stage is pinned at the moment. Card i is whole
+  // inside the pin at p = i / (n - 1). A reel whose cards all fit has nothing to travel: it asks the engine to lay the stage
+  // out as a plain block (data-pa-flat) and asks again, with the attribute removed, when the window narrows.
+  function probe(pin, cls) {
+    var el = pin.querySelector('.' + cls);
+    if (el) return el;
+    el = document.createElement('span');
+    el.className = cls;
+    el.setAttribute('aria-hidden', 'true');
+    pin.appendChild(el);
+    return el;
+  }
+  function measureReel(stage) {
+    var pin = stage.querySelector('.pa-pin');
+    // every track gets its travel, the hidden Simple English twin too: the pin's width is the same when it is swapped in
+    var tracks = [].slice.call(stage.querySelectorAll('[data-pa-reel]'));
+    var shown = tracks.filter(function (t) { return t.getClientRects().length > 0; });
+    if (!pin || shown.length === 0) return;
+    var w = probe(pin, 'st-reel-w').getBoundingClientRect().width;
+    var gap = probe(pin, 'st-reel-g').getBoundingClientRect().width;
+    var view = pin.clientWidth;
+    if (!(w > 0) || !(view > 0)) return; // the reel rules are off here (print, reduced motion): nothing to travel
+    var box = pin.getBoundingClientRect();
+    // let the cards run to the window's edge only where both sides of the pin have the same margin; an offset column
+    // (the press theme) keeps a hard clip at the pin so the cut does not fall at an arbitrary x
+    var left = box.left;
+    var right = document.documentElement.clientWidth - box.right;
+    pin.style.setProperty('--reel-bleed', (Math.abs(left - right) <= 1 ? Math.max(0, Math.floor(left)) : 0) + 'px');
+    var fits = true;
+    tracks.forEach(function (track) {
+      var n = track.children.length;
+      var travel = n * w + (n - 1) * gap - view;
+      track.style.setProperty('--reel-travel', Math.max(0, Math.round(travel * 100) / 100) + 'px');
+      if (travel > 0.5 && shown.indexOf(track) >= 0) fits = false;
+    });
+    stage.toggleAttribute('data-pa-flat', fits);
+  }
+  // A card that takes focus while it is off to the side: scroll the page to where that card is whole. The pin clips with
+  // overflow: clip, so the browser's own focus scroll cannot slide the track.
+  function reelFocus(stage) {
+    stage.addEventListener('focusin', function (event) {
+      var root = document.documentElement;
+      if (!root.classList.contains('pa-scroll') || stage.classList.contains('pa-off')) return;
+      var card = event.target.closest ? event.target.closest('[data-pa-reel] > *') : null;
+      if (!card) return;
+      var n = card.parentElement.children.length;
+      var at = [].indexOf.call(card.parentElement.children, card);
+      var r = card.getBoundingClientRect();
+      var pin = stage.querySelector('.pa-pin').getBoundingClientRect();
+      if (n < 2 || (r.left >= pin.left - 1 && r.right <= pin.right + 1)) return;
+      PAScroll.scrollToProgress(stage, at / (n - 1));
+    });
+  }
+
+  var paths = [].slice.call(document.querySelectorAll('.st-trail'));
+  var reels = [].slice.call(document.querySelectorAll('.st-reel'));
+  function layout() {
+    paths.forEach(buildPath);
+    reels.forEach(measureReel);
+  }
+  layout(); // before mount, so the engine measures the final layout
+
+  handle = PAScroll.mount();
+  window.PAStory = { stage: handle };
+  reels.forEach(reelFocus);
+
+  if (paths.length + reels.length > 0) {
+    var again = function () { layout(); window.requestAnimationFrame(function () { handle.refresh(); }); };
+    if ('ResizeObserver' in window) {
+      var seen = new window.ResizeObserver(again);
+      paths.forEach(function (wrap) { seen.observe(wrap); });
+      // a reel's travel depends on the pin's width only; its height changes whenever the engine pins or unpins it
+      var widths = new window.WeakMap();
+      var seenWidth = new window.ResizeObserver(function (entries) {
+        var moved = entries.filter(function (entry) {
+          var w = Math.round(entry.contentRect.width);
+          var was = widths.get(entry.target);
+          widths.set(entry.target, w);
+          return was !== undefined && was !== w;
+        });
+        if (moved.length > 0) again();
+      });
+      reels.forEach(function (stage) { seenWidth.observe(stage.querySelector('.pa-pin')); });
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+  }
+})();

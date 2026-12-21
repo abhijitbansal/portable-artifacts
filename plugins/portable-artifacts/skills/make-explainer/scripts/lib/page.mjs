@@ -30,6 +30,8 @@ import { saveBlock } from './render/plan-ui.mjs';
 import { hasSimple, hasSimpleText, withSimple } from './simple.mjs';
 import { dualText, titleHtml, simpleToggle, simpleHead } from './simple-view.mjs';
 import { inlineCode } from './inline-code.mjs';
+import { SCROLL_CSS, SCROLL_JS, SCROLL_HEAD_JS } from '../../shared/scroll/index.mjs';
+import { STORY_LIMITS, isStory, stageHtml, stageSteps } from './story.mjs';
 
 const TEMPLATES = { page: new URL('../../template/page.html', import.meta.url), slides: new URL('../../template/slides.html', import.meta.url) };
 const BASE_CSS = new URL('../../template/base.css', import.meta.url);
@@ -41,6 +43,8 @@ const ART = { width: 1280, height: 720 };
 const SLIDES_JS = new URL('../../template/slides.js', import.meta.url);
 const PA_LIB = new URL('../../template/pa-lib.js', import.meta.url);
 const RUNTIME = new URL('../../template/runtime.js', import.meta.url);
+const STORY_CSS = new URL('../../template/story.css', import.meta.url);
+const STORY_JS = new URL('../../template/story.js', import.meta.url);
 const TOC_MIN = 4;
 const MAX_ID = 40;
 
@@ -149,17 +153,24 @@ const simpleView = (section) => (hasSimpleText(section) ? withSimple(section) : 
 // media group, which is the band, so it takes no band of its own and no numeral. Width and numeral classes follow the
 // older ones: `sec-wide` / `sec-full` from the registry's width, `sec-num` on a titled wide or full section (the
 // numeral rules in flavors.css key on it, so a page numbers its chapters, not every heading).
+// A story page's section with a scroll moment (story.mjs) pins its heading with its body: the heading sits under
+// .pa-pin, so the section draws no numeral and never sits on a surface band (the pin is the stage).
 function renderSection(section, i, id, titleId, def, ctx, alt = false, grouped = false) {
   const view = simpleView(section);
   const body = renderBodies(section, view, i, def, ctx);
+  const staged = ctx.story === true && section.scroll !== undefined;
   const hasHeading = section.title !== undefined && !def.ownHeading;
   const widthClass = def.width === 'text' ? '' : ` sec-${def.width}${def.width === 'full' ? ' sec-band' : ''}`;
-  const numClass = hasHeading && def.width !== 'text' && !grouped ? ' sec-num' : '';
+  const numClass = hasHeading && def.width !== 'text' && !grouped && !staged ? ' sec-num' : '';
   const heading = hasHeading
     ? `${eyebrow(section)}<h2 class="sec-title" id="${esc(titleId)}">${titleHtml(section, view)}<a class="anchor" href="#${esc(id)}" aria-label="Link to this section: ${plain(section.title)}">#</a></h2>\n`
     : '';
   const labelled = hasHeading ? ` aria-labelledby="${esc(titleId)}"` : '';
-  return `<section class="sec sec-${section.type}${alt ? ' sec-alt' : ''}${widthClass}${numClass}" id="${esc(id)}"${labelled}>\n${heading}${body}\n</section>`;
+  const classes = `sec sec-${section.type}${alt && !staged ? ' sec-alt' : ''}${widthClass}${numClass}${staged ? ' sec-staged' : ''}`;
+  const inner = staged
+    ? stageHtml({ moment: section.scroll.moment, length: section.scroll.length ?? STORY_LIMITS.defaultLengthSvh, steps: stageSteps(section), inner: `${heading}${body}` })
+    : `${heading}${body}`;
+  return `<section class="${classes}" id="${esc(id)}"${labelled}>\n${inner}\n</section>`;
 }
 
 // A leading tldr is the hero's card: same body, the section id kept for deep links, the tone on the card.
@@ -348,6 +359,18 @@ function themeWithCharacter(themeData, character) {
   return block === '' ? themeCss(themeData) : `${themeCss(themeData)}\n${block}`;
 }
 
+// What a story page adds (story.mjs): the layout attribute, the head script that arms scrolling before first paint, the
+// stage and story stylesheets, and the engine with the story script that mounts it. A standard page gets four empty strings.
+function storyParts(spec) {
+  if (!isStory(spec)) return { LAYOUTATTR: '', SCROLLHEAD: '', STORYCSS: '', STORYJS: '' };
+  return {
+    LAYOUTATTR: ' data-layout="story"',
+    SCROLLHEAD: `<script>${inlineCode(SCROLL_HEAD_JS)}</script>`,
+    STORYCSS: `<style>\n${SCROLL_CSS}\n${readCss(STORY_CSS)}\n</style>`,
+    STORYJS: `<script>\n${inlineCode(SCROLL_JS)}\n</script>\n<script>\n${inlineCode(fs.readFileSync(STORY_JS, 'utf8'))}\n</script>\n`,
+  };
+}
+
 /**
  * The finished page for a validated spec.
  * `dir` is the spec's folder (file references resolve against it), `theme`
@@ -381,6 +404,7 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
     footer,
     deckFooter: colophonHtml('make-explainer', spec.generatedBy, buildDate(env), themeData.name),
     targets: linkTargets(spec.sections),
+    story: !slides && isStory(spec),
   };
 
   const assets = [];
@@ -413,6 +437,7 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
     SIMPLETOGGLE: hasSimple(spec) ? simpleToggle() : '',
     HEROART: flavored && !slides ? heroArt(spec, themeData, typeof heroImage === 'function' ? undefined : heroImage) : '',
     ...layout,
+    ...(ctx.story ? storyParts(spec) : {}),
     ...sectionPageParts(spec, ctx),
     PALIB: inlineCode(fs.readFileSync(PA_LIB, 'utf8')),
     SLIDESJS: slides ? inlineCode(fs.readFileSync(SLIDES_JS, 'utf8')) : '',

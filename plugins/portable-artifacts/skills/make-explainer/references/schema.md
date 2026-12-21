@@ -5,6 +5,7 @@ Every section type and its fields: [sections.md](sections.md). Banned phrases: [
 **Contents**
 
 - [Top level](#top-level)
+- [Story layout](#story-layout)
 - [Limits](#limits)
 - [Text](#text)
 - [Simple English](#simple-english)
@@ -24,12 +25,28 @@ Every section type and its fields: [sections.md](sections.md). Banned phrases: [
 | `preset` | `recap` `checklist` `concept` `slides` `plan` `none` | Default `none`. Mostly a label: it selects slides mode (`slides`), turns on the checklist `intro` warning (`checklist`), and for `plan` requires `key`, at least one `decision`, `approval` or `question`, and makes `mono` the default theme. |
 | `key` | string | The plan's name for its saved and exported answers: `^[a-z0-9][a-z0-9._-]*$`, at most 80 characters. Required with `preset: "plan"` and whenever the spec has a `decision`, `approval` or `question`; optional otherwise. `scaffold.mjs plan` sets it from the title. |
 | `mode` | `page` `slides` | Default `page`; `preset: "slides"` implies slides. `preset: "slides"` with `mode: "page"` is an error. |
+| `layout` | `standard` `story` | Default `standard`. `story` is the opt-in scroll layout (see [Story layout](#story-layout)); it is a page layout, so with slides it is an error. |
+| `hero` | object | Only `scroll`: `{ "moment": "layers" }` on a story page (see [Story layout](#story-layout)). |
 | `theme` | <!-- pa:themes:list -->`blueprint`, `brief`, `dusk`, `editorial`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list --> | Default `dusk` (`mono` for `preset: "plan"`). `SKILL.md` ("Choosing a theme", "Plan mode") says which to pick. Each has light and dark variants; the page follows the reader's setting and has a Theme toggle. |
 | `generatedBy` | object | Keys `model`, `effort`, `agent`; each 1-60 characters of letters, digits, spaces and `. _ : / ( ) + [ ] -`. Shown in the page footer and a `<meta name="generator">` tag; a missing field reads "not reported". The `--model`, `--effort` and `--agent` flags of `build.mjs` override it. |
 | `meta` | object | Keys `date`, `branch`, `repo`, `author`, `version`, `status`; each value at most 60 characters. Shown as chips under the title. |
 | `sections` | array, required | 1 to 40 sections, see below. |
 
 Every section has `type` (required), an optional `id` (`^[a-z][a-z0-9-]*$`, unique; the deep link `#<id>` on a page, and on a deck it opens that slide (the outline links use it; `#slide-<n>` keeps working); not `content`, `outline-title`, `slide-<n>`, `slide-<n>-title` or anything starting `ch<n>-`, which the page uses itself), an optional `title` (at most 90 characters) and an optional `label` (a short name, at most 4 words, for the contents list and the small eyebrow above the heading; without it the contents list shows the `title`). A `label` shows on every section that renders a heading (any section with a `title`, except a `callout`) and on a leading tldr's hero card even without a title. A `callout` draws its own heading and never shows a label; a section without a `title` shows no label and is not listed in the contents.
+
+## Story layout
+
+`"layout": "story"` makes a narrative page read top to bottom with one scroll moment. Every section rises in once as it arrives (a haze lifts off it; nothing loops). A section, or the hero, may carry `"scroll": { "moment": "<name>", "length": <svh> }` and pins for `length` (120 to 600 svh, default 300) while the reader scrolls through it. The page's own scrolling is never taken over, and without JavaScript, under reduced motion and in print a staged section is the ordinary section.
+
+| `moment` | Works on | Effect |
+|---|---|---|
+| `path` | `steps`, `timeline` | A line draws itself through the items and each marker lights as the reader reaches it. Too many or too long items for one screen leave the section an ordinary list. |
+| `reel` | `cards` (3 or more) | The cards travel sideways while the page scrolls down, each wholly in view at its own point; a counter numeral and a progress rule are drawn for it. Where all the cards already fit on screen the section stays an ordinary grid. |
+| `build` | `chart` | Reserved: the stage pins; the chart is shown whole. |
+| `story` | `diagram` | Reserved: the stage pins; the diagram is shown whole. |
+| `layers` | the hero (`hero.scroll`) only | Reserved: the stage pins; the hero art is shown whole. |
+
+Rules (errors): a story page has at most one `scroll` field in all (the hero's or one section's); `length` is 120 to 600; the moment must fit the section type; `reel` needs 3 or more cards; `scroll` and `hero.scroll` need `"layout": "story"`. A staged section draws no numeral and never sits on the alternating band. The engine caps a page at 3 stages and 1500 svh in all.
 
 ## Limits
 

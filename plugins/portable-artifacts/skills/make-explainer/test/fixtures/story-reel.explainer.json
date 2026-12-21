@@ -1,0 +1,32 @@
+{
+  "title": "Six checks every release passes",
+  "subtitle": "What the pipeline looks at before a change goes live",
+  "layout": "story",
+  "theme": "dusk",
+  "sections": [
+    {
+      "type": "text",
+      "title": "One list, run every time",
+      "text": "The same six checks run on every merge, in the same order, whoever wrote the change."
+    },
+    {
+      "type": "cards",
+      "title": "The six checks",
+      "id": "checks",
+      "items": [
+        { "title": "Manifests", "tag": "fast", "text": "Both plugin manifests are valid and their descriptions match word for word." },
+        { "title": "Shared copies", "text": "Every skill's shared folder is a byte-for-byte copy of the one source." },
+        { "title": "Unit tests", "tone": "good", "text": "Each skill's own tests run on a clean checkout with its dependencies installed from the lockfile." },
+        { "title": "Browser suites", "text": "A real browser opens the built pages at phone and desktop width and scrolls them." },
+        { "title": "Trailers", "text": "Every commit carries exactly the one attribution line and no other." },
+        { "title": "Version guard", "tone": "accent", "text": "A change to the plugin must bump its version. See the [release notes](https://example.com/notes) for the rule." }
+      ],
+      "scroll": { "moment": "reel", "length": 300 }
+    },
+    {
+      "type": "text",
+      "title": "When one fails",
+      "text": "The merge button stays grey until the failing check is fixed."
+    }
+  ]
+}
