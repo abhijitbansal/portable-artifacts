@@ -1,4 +1,5 @@
 // The section registry: type -> { render(section, ctx) -> string, ownHeading?, band? (a visual section that alternates onto the surface band),
+// width ('text' by default: the text column; 'wide': the whole content column; 'full': the whole column on a band of its own),
 // assets?(section, ctx) -> Promise<({ from, to } | { content, to })[]>, prepare?(section, ctx, i) -> Promise<void>, page?(ctx) -> { css, js: string[] }, check? }.
 // `page` is called once when the type is present and its css/scripts are shipped once for the whole page (types that
 // return the same css or script, such as the four answerable plan types, share one copy). A type
@@ -37,5 +38,5 @@ const MODULES = {
 };
 
 export const SECTIONS = Object.freeze(Object.fromEntries(
-  Object.entries(MODULES).map(([type, m]) => [type, Object.freeze({ render: m.render, ownHeading: m.ownHeading === true, band: m.band === true, assets: m.assets, prepare: m.prepare, page: m.page, check: m.check })]),
+  Object.entries(MODULES).map(([type, m]) => [type, Object.freeze({ render: m.render, ownHeading: m.ownHeading === true, band: m.band === true, width: m.width ?? 'text', assets: m.assets, prepare: m.prepare, page: m.page, check: m.check })]),
 ));

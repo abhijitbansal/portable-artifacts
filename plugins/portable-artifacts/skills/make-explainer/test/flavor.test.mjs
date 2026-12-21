@@ -40,9 +40,12 @@ test('flavors.css declares no knob and no literal shadow: the pack owns them', (
   assert.ok(!css.includes('0 var(--text)'), 'no hard shadow in ink');
   assert.ok(!css.includes('0 var(--accent)'), 'no hard shadow in accent');
   assert.ok(!css.includes(':root[data-flavor="dusk"] .sec:has(> .sec-title)::before'), 'the dusk numeral is keyed on data-numeral');
-  assert.ok(css.includes(':root[data-numeral="outline-float"] .sec:has(> .sec-title)::before'));
-  assert.ok(css.includes(':root[data-numeral="margin"] .sec:has(> .sec-title)::before'));
-  assert.ok(css.includes(':root[data-numeral="outline-left"] .sec:has(> .sec-title)::before'));
+  // a page numbers its chapters (class sec-num: a titled wide or full section outside a media group), not every heading
+  assert.ok(!css.includes('.sec:has(> .sec-title)'), 'no numeral or counter rule is keyed on every titled section');
+  assert.ok(css.includes(':root[data-numeral="outline-float"] .sec-num::before'));
+  assert.ok(css.includes(':root[data-numeral="margin"] .sec-num::before'));
+  assert.ok(css.includes(':root[data-numeral="outline-left"] .sec-num::before'));
+  assert.ok(css.includes('html[data-flavor] .sec-num { counter-increment: sec; }'));
   assert.ok(css.includes('box-shadow: var(--card-shadow)'));
 });
 

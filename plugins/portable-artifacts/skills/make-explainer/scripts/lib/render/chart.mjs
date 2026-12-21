@@ -68,6 +68,7 @@ async function buildInteractive(source, section, ctx) {
 
 // A visual section: every second one on a page sits on the surface band.
 export const band = true;
+export const width = 'wide';
 
 export async function prepare(section, ctx, i) {
   const source = await loadChartSource(section, ctx.dir);

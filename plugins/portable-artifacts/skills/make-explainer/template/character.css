@@ -14,7 +14,7 @@
 :root[data-flavor="classic"] .hero-tldr .tldr { border-radius: 0; }
 @media (min-width: 641px) {
   :root[data-flavor="classic"] .hero-tldr { border-radius: 0 var(--r-card) var(--r-card) 0; }
-  :root[data-flavor="classic"] .sec-alt { border-radius: var(--r-big); }
+  :root[data-flavor="classic"] :is(.sec-alt, .sec-band) { border-radius: var(--r-big); }
 }
 
 /* rules: the border width of the tiles and the footer; a toned card keeps its own top rule */
@@ -24,6 +24,6 @@
 
 /* the shadow: soft is the elevation the page already draws, none is flat; print stays flat either way */
 @media screen {
-  :root[data-flavor="classic"] :is(.tldr, .kpi, .card, .cmp-col, .files, .det, .sec-alt) { box-shadow: var(--card-shadow, var(--elev-1)); }
+  :root[data-flavor="classic"] :is(.tldr, .kpi, .card, .cmp-col, .files, .det, .sec-alt, .sec-band) { box-shadow: var(--card-shadow, var(--elev-1)); }
   :root[data-flavor="classic"] .hero-tldr .tldr { box-shadow: none; }
 }

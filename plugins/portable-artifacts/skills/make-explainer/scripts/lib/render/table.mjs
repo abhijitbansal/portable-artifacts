@@ -16,6 +16,8 @@ function alignments(section) {
 
 const cell = (v) => (typeof v === 'number' ? esc(String(v)) : inline(v));
 
+export const width = 'wide';
+
 export function render(section) {
   const align = alignments(section);
   const head = section.columns.map((c, i) => `<th scope="col" class="a-${align[i]}">${inline(c)}</th>`).join('');

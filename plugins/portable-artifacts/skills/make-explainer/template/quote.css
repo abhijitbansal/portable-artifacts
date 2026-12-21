@@ -9,6 +9,15 @@
 .quote blockquote::after { content: "\201D"; content: "\201D" / ""; color: var(--qc); }
 .quote-by { margin: var(--sp-4) 0 0; color: var(--text-2); overflow-wrap: anywhere; }
 
+/* on a page the quote is a full section on an inverted band (base.css .sec-full: text on page): the rule and the marks
+   take the band's own ink (--page), because the tone colour was proven against the page, not against the text colour;
+   the tone still names itself in the words around it. A larger measure and size: it is the page's loudest line. */
+.sec-full figure.quote { --qc: var(--page); max-width: 52rem; }
+.sec-full .quote-by { color: inherit; }
+@media (min-width: 641px) {
+  .sec-full .quote blockquote { font-size: var(--fs-d2); line-height: 1.15; }
+}
+
 /* in a deck the quote is the slide: projection size, wider measure; a closing quote is centred */
 .slide .quote { max-width: 52rem; padding-top: var(--sp-5); }
 .slide .quote blockquote { font-size: clamp(1.9rem, 1.1rem + 2.8vw, 3.4rem); line-height: 1.15; }

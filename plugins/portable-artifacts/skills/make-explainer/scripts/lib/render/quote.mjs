@@ -5,6 +5,8 @@ import { inline, toneClass } from './ui.mjs';
 
 const CSS = new URL('../../../template/quote.css', import.meta.url);
 
+export const width = 'full';
+
 /** The quote stylesheet; the page (and the deck) includes it once, only when it has a quote. */
 export function page() {
   return { css: fs.readFileSync(CSS, 'utf8').replace(/\n$/, ''), js: [] };

@@ -1,5 +1,7 @@
 import { chip, inline, SEVERITY, lookup } from './ui.mjs';
 
+export const width = 'wide';
+
 // Severity is a shape + a word; the stacked small-screen layout labels each cell.
 export function render(section) {
   const hasOwner = section.items.some((r) => r.owner !== undefined);

@@ -145,16 +145,21 @@ function renderBodies(section, view, i, def, ctx) {
 }
 const simpleView = (section) => (hasSimpleText(section) ? withSimple(section) : null);
 
-// `alt`: the section sits on the alternating surface band (every second visual section).
-function renderSection(section, i, id, titleId, def, ctx, alt = false) {
+// `alt`: the section sits on the alternating surface band (every second visual section). `grouped`: it sits inside a
+// media group, which is the band, so it takes no band of its own and no numeral. Width and numeral classes follow the
+// older ones: `sec-wide` / `sec-full` from the registry's width, `sec-num` on a titled wide or full section (the
+// numeral rules in flavors.css key on it, so a page numbers its chapters, not every heading).
+function renderSection(section, i, id, titleId, def, ctx, alt = false, grouped = false) {
   const view = simpleView(section);
   const body = renderBodies(section, view, i, def, ctx);
   const hasHeading = section.title !== undefined && !def.ownHeading;
+  const widthClass = def.width === 'text' ? '' : ` sec-${def.width}${def.width === 'full' ? ' sec-band' : ''}`;
+  const numClass = hasHeading && def.width !== 'text' && !grouped ? ' sec-num' : '';
   const heading = hasHeading
     ? `${eyebrow(section)}<h2 class="sec-title" id="${esc(titleId)}">${titleHtml(section, view)}<a class="anchor" href="#${esc(id)}" aria-label="Link to this section: ${plain(section.title)}">#</a></h2>\n`
     : '';
   const labelled = hasHeading ? ` aria-labelledby="${esc(titleId)}"` : '';
-  return `<section class="sec sec-${section.type}${alt ? ' sec-alt' : ''}" id="${esc(id)}"${labelled}>\n${heading}${body}\n</section>`;
+  return `<section class="sec sec-${section.type}${alt ? ' sec-alt' : ''}${widthClass}${numClass}" id="${esc(id)}"${labelled}>\n${heading}${body}\n</section>`;
 }
 
 // A leading tldr is the hero's card: same body, the section id kept for deep links, the tone on the card.
@@ -235,9 +240,37 @@ function unsupported(spec) {
 }
 
 // Visual sections (a registry `band` flag) alternate onto a surface band, starting with the first: 1st, 3rd, ...
+// A section that is a band already (a full quote, a media group) is never one of them: those types carry no `band` flag.
 function altFlags(sections) {
   let visual = 0;
   return sections.map((s) => SECTIONS[s.type].band && visual++ % 2 === 0);
+}
+
+const MEDIA_TYPES = new Set(['image', 'motion']);
+/** Runs of two or more consecutive image or motion sections (mixed runs count): [{ start, end }], end exclusive. */
+export function mediaRuns(sections) {
+  const runs = [];
+  for (let i = 0; i < sections.length;) {
+    if (!MEDIA_TYPES.has(sections[i].type)) { i++; continue; }
+    let end = i + 1;
+    while (end < sections.length && MEDIA_TYPES.has(sections[end].type)) end++;
+    if (end - i >= 2) runs.push({ start: i, end });
+    i = end;
+  }
+  return runs;
+}
+
+// A media run becomes one band with the sections inside it, so look-alike clips read as one gallery, not five blocks.
+function groupMedia(sections, rendered) {
+  const runs = new Map(mediaRuns(sections).map((r) => [r.start, r.end]));
+  const out = [];
+  for (let i = 0; i < rendered.length; i++) {
+    const end = runs.get(i);
+    if (end === undefined) { out.push(rendered[i]); continue; }
+    out.push(`<div class="sec-group sec-band" data-count="${end - i}">\n${rendered.slice(i, end).join('\n')}\n</div>`);
+    i = end - 1;
+  }
+  return out;
 }
 
 // Procedural art for one slot: one drawing per colour mode, the stylesheet shows the one that matches.
@@ -259,9 +292,10 @@ function pageParts(spec, ctx, ids) {
   // A tldr that is the only section stays in <main>: the skip link then still lands on content.
   const heroTldr = spec.sections[0].type === 'tldr' && spec.sections.length > 1;
   const alt = altFlags(spec.sections);
+  const grouped = new Set(mediaRuns(spec.sections).flatMap(({ start, end }) => Array.from({ length: end - start }, (_, k) => start + k)));
   const rendered = spec.sections.map((section, i) => (heroTldr && i === 0
     ? ''
-    : renderSection(section, i, ids[i], titleIds[i], SECTIONS[section.type], ctx, alt[i])));
+    : renderSection(section, i, ids[i], titleIds[i], SECTIONS[section.type], ctx, alt[i], grouped.has(i))));
   const tocEntries = spec.sections
     .map((s, i) => ({ id: ids[i], title: s.title, label: s.label, own: SECTIONS[s.type].ownHeading }))
     .filter((e) => e.title !== undefined && !e.own);
@@ -275,7 +309,7 @@ function pageParts(spec, ctx, ids) {
     HEROTLDR: heroTldr ? renderHeroTldr(spec.sections[0], ids[0], titleIds[0], ctx) : '',
     // No contents list to sit in: the Save button stands alone (fixed to the corner by CSS).
     TOC: toc || (answerable ? saveBlock({ solo: true }) : ''),
-    SECTIONS: rendered.filter(Boolean).join('\n'),
+    SECTIONS: groupMedia(spec.sections, rendered).filter(Boolean).join('\n'),
   };
 }
 

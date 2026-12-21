@@ -29,6 +29,7 @@ function icon(ref, icons, ctx) {
 
 // A visual section: every second one on a page sits on the surface band.
 export const band = true;
+export const width = 'wide';
 
 export function render(section, ctx) {
   const cols = COLUMNS.includes(section.columns) ? ` cols-${section.columns}` : '';

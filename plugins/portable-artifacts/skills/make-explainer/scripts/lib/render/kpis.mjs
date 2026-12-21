@@ -32,6 +32,7 @@ export const KPI_LONG_CHARS = Math.floor(narrowestKpiTile('page') / KPI_CHAR_PX)
 
 // A visual section: every second one on a page sits on the surface band.
 export const band = true;
+export const width = 'wide';
 
 export function render(section) {
   const measured = section.items.map((k) => {
