@@ -10,6 +10,7 @@ import { build } from '../scripts/build.mjs';
 import { validateSpec } from '../scripts/lib/spec.mjs';
 import { heroStage } from '../scripts/lib/story.mjs';
 import { LAYERED_ART } from '../../../shared/art.mjs';
+import { listThemes } from '../../../shared/theme.mjs';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const OUT = path.join(FIXTURES, '..', '.unused', 'story-layers.html');
@@ -72,8 +73,20 @@ test('a theme that draws one art layer throws a BuildError at hero.scroll, namin
       && e.errors.length === 1 && e.errors[0].path === 'hero.scroll'
       && e.errors[0].message === `theme "${theme}" draws one art layer; the layers moment needs layered art (dusk)`);
   }
-  // --theme overrides the spec, so the check cannot live in validateSpec
+  // --theme overrides the spec, so the build keeps its own check (validateSpec judges the theme the spec itself names, below)
   await assert.rejects(build_(FIXTURE, { theme: 'press' }), (e) => e instanceof BuildError && e.errors[0].path === 'hero.scroll');
+});
+
+test('H9: validate refuses a layers hero on every theme without layered art when the spec names that theme, with the build\'s own message', async () => {
+  for (const theme of listThemes().filter((name) => !LAYERED_ART.includes(name))) {
+    const { ok, errors } = await validateSpec({ ...FIXTURE, theme }, { dir: FIXTURES });
+    assert.equal(ok, false, theme);
+    assert.deepEqual(errors, [{ path: 'hero.scroll', message: `theme "${theme}" draws one art layer; the layers moment needs layered art (dusk)` }], theme);
+  }
+  assert.deepEqual((await validateSpec({ ...FIXTURE, theme: 'dusk' }, { dir: FIXTURES })).errors, [], 'dusk is layered');
+  const { theme, ...unthemed } = FIXTURE;
+  assert.equal(theme, 'dusk');
+  assert.deepEqual((await validateSpec(unthemed, { dir: FIXTURES })).errors, [], 'a spec that names no theme is judged at build (--theme or the default)');
 });
 
 test('--image-api with hero.scroll is refused before any request', async () => {

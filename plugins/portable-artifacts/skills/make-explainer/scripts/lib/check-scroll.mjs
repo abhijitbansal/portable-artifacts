@@ -1,8 +1,8 @@
-// The scroll passes of check.mjs, for a page with stages (.pa-stage, or a deck with data-scroll="stages"): the baseline taken
+// The scroll passes of check.mjs, for a page with stages (.pa-stage, or a deck with data-scroll="stages") or a story page (data-layout="story"): the baseline taken
 // by the reduced-motion pass, then motion on at two widths, no JavaScript, and print. check.mjs holds the contract (its header
 // comment); the in-page probes are shared/scroll/probe.mjs.
 import path from 'node:path';
-import { SCROLL_STOPS, stagesProbe, hiddenTextProbe, stuckProbe, swapProbe, veilProbe, newlyHidden, settleReels, settleStop, unseenCards, reelStops, swapStops, reelCardsProbe, scrollTo, stopProblems } from '../../shared/scroll/probe.mjs';
+import { SCROLL_STOPS, stagesProbe, hiddenTextProbe, stuckProbe, swapProbe, veilProbe, coverProbe, newlyHidden, settleReels, settleStop, unseenCards, reelStops, swapStops, reelCardsProbe, scrollTo, stopProblems } from '../../shared/scroll/probe.mjs';
 import { ensureOutputFolder, writeFileReplacing } from '../../shared/write-file.mjs';
 import { diagramCueProbe, diagramCueMessage } from './viewport-probes.mjs';
 import { VIEWPORTS, READY_MS, ACTION_MS, SETTLE_MS, firstLine, isConsoleProblem, checkDeck, checkOverlays } from './check-common.mjs';
@@ -15,11 +15,16 @@ const MAX_DECK_STAGES = 3; // covered slides of a scroll-stages deck sampled at 
 // A page with stages is judged against what its reduced-motion pass already found hidden by design (an anchor that shows
 // on hover, a closed <details>, a Simple English twin, the controls print removes), so the baseline is taken here, before
 // any scroll, at the same width.
-const scrollPageProbe = () => ({ stages: document.querySelectorAll('.pa-stage').length, deck: document.querySelector('[data-deck][data-scroll="stages"]') !== null });
+// A story page ("layout": "story") is judged with or without a moment: its sections rise in behind a haze whether or not one pins.
+const scrollPageProbe = () => ({
+  stages: document.querySelectorAll('.pa-stage').length,
+  deck: document.querySelector('[data-deck][data-scroll="stages"]') !== null,
+  story: document.documentElement.getAttribute('data-layout') === 'story',
+});
 
 export async function scrollBaseline(page, viewport, tally) {
   const found = await page.evaluate(scrollPageProbe);
-  if (found.stages === 0 && !found.deck) return;
+  if (found.stages === 0 && !found.deck && !found.story) return;
   tally.scroll = true;
   tally.stages = found.stages;
   tally.baseline = await page.evaluate(hiddenTextProbe);
@@ -45,8 +50,10 @@ async function printBaselineOf(browser, url) {
 
 // A section that has not risen yet (base.css: opacity 0 until the reader gets to it, then half a second) is not text hidden by
 // the stage, so each stop waits for the stage's own sections. A section that never rises is reported by the probe that follows.
+// With no index it waits for every section the reader has reached (.sec.in), at the end of the scroll.
 async function waitForRise(page, index) {
   await page.waitForFunction((i) => {
+    if (i === undefined) return [...document.querySelectorAll('.sec.in')].every((s) => Number(getComputedStyle(s).opacity) >= 0.99);
     for (let a = document.querySelectorAll('.pa-stage')[i]; a; a = a.parentElement) if (a.classList.contains('sec') && Number(getComputedStyle(a).opacity) < 0.99) return false;
     return true;
   }, index, { timeout: SETTLE_MS }).catch(() => {});
@@ -78,6 +85,7 @@ async function sampleStages(page, label, problems, base) {
     const whole = new Set();
     const shown = new Set();
     const hiddenAt = [];
+    const coveredAt = [];
     let swapCount = 0;
     const visit = async (stop) => {
       const [from, to] = (await page.evaluate(stagesProbe))[stage.index]?.range ?? stage.range;
@@ -95,6 +103,11 @@ async function sampleStages(page, label, problems, base) {
         found = newlyHidden(await page.evaluate(hiddenTextProbe, stage.index), base.baseline);
       }
       hiddenAt.push({ stop, found });
+      // What takes the click at the centre of the stage's heading must be the heading. A slide is covered by the next one at its last
+      // stop by design, so only a pin stage is hit-tested.
+      if (stage.kind === 'pin') {
+        for (const { what, by } of await page.evaluate(coverProbe, stage.index)) coveredAt.push({ stop, what, by });
+      }
       if (stop === 0 && stage.kind === 'cover') {
         for (const { what, opacity } of await page.evaluate(veilProbe, stage.index)) problems.push(`${label} (motion): at 0% of stage ${n} ${what} is at opacity ${shown3(opacity)}, so it covers the text`);
       }
@@ -122,6 +135,12 @@ async function sampleStages(page, label, problems, base) {
         said.add(what + why);
         problems.push(`${label} (motion): at ${stop}% of stage ${n} ${what} is hidden (${why})`);
       }
+    }
+    const coverSaid = new Set();
+    for (const { stop, what, by } of coveredAt) {
+      if (coverSaid.has(what + by) || coverSaid.size >= MAX_SCROLL_REPORTS) continue;
+      coverSaid.add(what + by);
+      problems.push(`${label} (motion): at ${stop}% of stage ${n} ${what} is covered by ${by}`);
     }
     whole.forEach((key) => seen.add(key));
   }
@@ -240,6 +259,7 @@ async function motionPass(browser, url, viewport, base, { shotsDir, problems, sh
     const scroller = stages[0]?.scroller ?? null;
     if (await page.evaluate(() => document.querySelector('[data-deck][data-scroll="stages"]') !== null)) await walkStagesDeck(page, scroller, label, problems);
     await scrollTo(page, { scroller, top: Number.MAX_SAFE_INTEGER });
+    await waitForRise(page);
     for (const { what, why } of settleReels(newlyHidden(await page.evaluate(hiddenTextProbe), base.baseline), seen).slice(0, MAX_SCROLL_REPORTS)) {
       problems.push(`${label} (motion): after scrolling to the end ${what} is still hidden (${why})`);
     }

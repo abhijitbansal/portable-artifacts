@@ -88,6 +88,13 @@ test('stopProblems: a missing --p reads as the finished state, so a page without
   assert.deepEqual(found, ['1280px (motion): stage 1 did not move: --p stayed at 1 across its five stops']);
 });
 
+test('stopProblems: a stage that starts at 0.6 is named, and so is one whose --p falls on the way', () => {
+  assert.deepEqual(stopProblems('1280px', 0, samples([0.6, 0.7, 0.8, 0.9, 1])), ['1280px (motion): stage 1 starts at --p 0.6, expected 0']);
+  assert.deepEqual(stopProblems('1280px', 1, samples([0, 0.5, 0.3, 0.8, 1])), ['1280px (motion): stage 2 --p falls from 0.5 at 25% to 0.3 at 50% of its range']);
+  assert.deepEqual(stopProblems('1280px', 0, samples([0.04, 0.25, 0.5, 0.75, 1])), [], 'a start within 0.05 of 0 is a start');
+  assert.deepEqual(stopProblems('1280px', 0, samples([0, 0.25, 0.24, 0.75, 1])), [], 'a dip of a hundredth is rounding, not a fall');
+});
+
 test('reelStops: one stop per card, p = i / (n - 1), as percent of the stage range', () => {
   assert.deepEqual(reelStops(3), [0, 50, 100]);
   assert.deepEqual(reelStops(5), [0, 25, 50, 75, 100]);

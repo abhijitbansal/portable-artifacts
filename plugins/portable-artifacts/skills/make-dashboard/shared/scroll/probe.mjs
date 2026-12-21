@@ -6,8 +6,9 @@
 export const SCROLL_STOPS = Object.freeze([0, 25, 50, 75, 100]);
 
 const PINNED_TOLERANCE_PX = 2;
-const FINAL_TOLERANCE = 0.05;
+const FINAL_TOLERANCE = 0.05; // how near 1 the last sample must be, and how near 0 the first
 const MOVED_MIN_SPAN = 0.01;
+const FALL_TOLERANCE = 0.02; // --p only rises as the reader scrolls down; a sample this much under the one before is a fall
 
 /**
  * Runs in the page. One entry per `.pa-stage`: { index, name, kind, top, height, pinTop, p, off, scroller, scrollTop, viewport, range }.
@@ -89,6 +90,9 @@ export const stagesProbe = () => {
 export const hiddenTextProbe = (stageIndex) => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'HEAD', 'META', 'LINK']);
   const FADED = 0.01;
+  // Text at a stop is meant to be fully opaque. A reading a little under 1 is a fade caught in its last frames (the runs wait for
+  // a section's rise to reach 0.99), so 0.95 is the line: text drawn at less than that is reported as faded.
+  const MIN_OPACITY = 0.95;
   const MIN_SHOWN_PX = 4; // a box smaller than this in either direction is visually hidden, not shown (a screen-reader-only caption)
   const styles = new Map();
   const styleOf = (el) => {
@@ -159,6 +163,11 @@ export const hiddenTextProbe = (stageIndex) => {
     const cs = styleOf(el);
     if (cs.visibility === 'hidden' || cs.visibility === 'collapse') return 'visibility hidden';
     if (up.opacity <= FADED) return 'opacity 0';
+    // A diagram dims the nodes and edges that are not on the beat it is showing (its player's own design), so its labels may be
+    // drawn under MIN_OPACITY; text of a diagram that is not drawn at all (up to FADED) is still reported above. A deck slide that
+    // the next one is covering recedes by design (the `scale` transition dims it to 0.7 and then 0.4), so the slides of a stages deck
+    // are the other exception; one that is not drawn at all is still reported.
+    if (up.opacity < MIN_OPACITY && !el.closest('svg.pa-diagram, [data-pa-stage="cover"]')) return `opacity ${Number(up.opacity.toFixed(2))}`;
     if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) return 'not rendered';
     if (cs.display === 'contents') return null;
     const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
@@ -251,6 +260,31 @@ export const veilProbe = (stageIndex) => {
   const veil = slide ? slide.querySelector(':scope > .slide-veil') : null;
   if (veil && getComputedStyle(veil).display !== 'none' && Number(getComputedStyle(veil).opacity) > 0.01) found.push({ what: `the veil of ${describe(slide)}`, opacity: Number(getComputedStyle(veil).opacity) });
   return found;
+};
+
+/**
+ * Runs in the page. What lies over the heading of the 0-based stage `stageIndex` right now: [{ what, by }], empty when the first heading
+ * (h1, h2 or h3) that shows is what the browser's hit test finds at its centre, or one of its own children. One point per heading, so
+ * this is a smoke test for a layer drawn over the text and not a proof that all the text can be read. It sees only what takes pointer
+ * events: a cover with `pointer-events: none` (the story haze, a decorative wash) is invisible to it, and veilProbe names the ones the
+ * page itself draws. A heading whose centre is outside the window is skipped.
+ */
+export const coverProbe = (stageIndex) => {
+  const stage = document.querySelectorAll('.pa-stage')[stageIndex];
+  if (!stage) return [];
+  const describe = (el) => `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : ''}>`;
+  const heading = [...stage.querySelectorAll('h1, h2, h3')].find((h) => {
+    const r = h.getBoundingClientRect();
+    return h.getClientRects().length > 0 && r.width > 4 && r.height > 4 && getComputedStyle(h).visibility === 'visible' && Number(getComputedStyle(h).opacity) > 0.01;
+  });
+  if (!heading) return [];
+  const r = heading.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return [];
+  const top = document.elementFromPoint(x, y);
+  if (top === null || heading.contains(top)) return [];
+  return [{ what: describe(heading), by: describe(top) }];
 };
 
 /**
@@ -387,13 +421,17 @@ export function stopProblems(label, index, samples) {
   const n = index + 1;
   const found = [];
   const values = samples.map((s) => (Number.isFinite(s.p) ? s.p : 1));
-  if (values.length > 0 && Math.max(...values) - Math.min(...values) < MOVED_MIN_SPAN) {
-    found.push(`${label} (motion): stage ${n} did not move: --p stayed at ${shown(values[0])} across its five stops`);
-  }
+  const stalled = values.length > 0 && Math.max(...values) - Math.min(...values) < MOVED_MIN_SPAN;
+  if (stalled) found.push(`${label} (motion): stage ${n} did not move: --p stayed at ${shown(values[0])} across its five stops`);
   for (const s of samples) {
     if (s.stop > 0 && s.stop < 100 && Number.isFinite(s.pinTop) && Math.abs(s.pinTop) > PINNED_TOLERANCE_PX) {
       found.push(`${label} (motion): stage ${n} is not pinned at ${s.stop}% of its range`);
     }
+  }
+  // A stage that stalled has said so; one that moves must start at 0 and only rise (the stall already covers a stage stuck at one value).
+  if (!stalled && values[0] !== undefined && Math.abs(values[0]) > FINAL_TOLERANCE) found.push(`${label} (motion): stage ${n} starts at --p ${shown(values[0])}, expected 0`);
+  for (let i = 1; !stalled && i < samples.length; i++) {
+    if (values[i] < values[i - 1] - FALL_TOLERANCE) found.push(`${label} (motion): stage ${n} --p falls from ${shown(values[i - 1])} at ${samples[i - 1].stop}% to ${shown(values[i])} at ${samples[i].stop}% of its range`);
   }
   const last = values.at(-1);
   if (last !== undefined && Math.abs(last - 1) > FINAL_TOLERANCE) found.push(`${label} (motion): stage ${n} ends at --p ${shown(last)}, expected 1`);

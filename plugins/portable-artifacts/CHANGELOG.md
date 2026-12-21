@@ -76,12 +76,22 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
 - **make-diagram: `setProgress(t)`.** The story player and the mounted controller can be set to a share of the story (0 to 1): it
   pauses a playing story and shows the beat at that share, with no timers. A page can drive a diagram story from scroll, as the
   `story` moment does.
-- **`check.mjs` for scroll pages.** On a story page or a stages deck, `check.mjs` also scrolls each pinned stage at 1280 and 390 px
-  with motion on (five stops: it fails a page that never arms, a stage that stalls or has no height, and text, a caption, a link or
-  a button that is hidden or out of reach at a stop), loads the page with JavaScript off (every word must show, nothing may stick)
-  and prints it (nothing may pin). `--shots` adds `scroll-<width>-<stop>.png`. These passes judge the progress and the pin. They
-  do not judge the effect itself: whether a path draws, a reel slides or a veil blurs well is for you to see in the PNGs. A page
-  without scroll stages pays one extra probe per width.
+- **`check.mjs` for scroll pages.** On any story page (with a scroll moment or without one) or a stages deck, `check.mjs` also
+  scrolls each pinned stage at 1280 and 390 px with motion on (five stops: it fails a page that never arms, a stage that stalls,
+  has no height or whose progress does not start near 0, and text, a caption, a link or a button that is hidden, faded below 95 %
+  opacity (a diagram's dimmed labels and the slides of a stages deck, which dims a covered slide, are the exceptions) or out
+  of reach at a stop, or a stage heading with another element over it), loads the page with JavaScript off (every
+  word must show, nothing may stick) and prints it (nothing may pin). A story page with no moment has no stage to scroll, so
+  these passes judge its sections and its haze. `--shots` adds `scroll-<width>-<stop>.png`. These passes judge the progress and
+  the pin. They do not judge the effect itself: whether a path draws, a reel slides or a veil blurs well is for you to see in
+  the PNGs. The cover test looks at one point per heading and sees only what takes pointer events, so a decorative layer with
+  `pointer-events: none` over the text is not caught. A page that is not a story page and has no stages pays one extra probe per
+  width; a story page runs all the passes, so its check takes longer (the time cap grows by 30 s for it).
+- **Reduced motion can be switched while a page is open.** A story page that is open when you turn the system setting
+  on or off changes at once, keeps your place and measures its layout again for the window it is in. A page opened with
+  reduced motion and then switched to motion ends in the same layout as one that loaded with motion, and so does the reverse.
+- **`validate.mjs` refuses a layers hero on a flat-art theme.** A spec that names a theme other than `dusk` and sets
+  `hero.scroll` fails validation with the same message the build gives, so you hear it before you build.
 - **`bin/sync-theme-docs.mjs`.** `node bin/sync-theme-docs.mjs` rewrites the theme lists in the plugin and skill docs from the
   theme files (`--check` only reports), so a new theme touches data, not prose.
 

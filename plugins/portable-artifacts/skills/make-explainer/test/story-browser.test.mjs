@@ -132,7 +132,7 @@ for (const theme of ['dusk', 'paper']) {
   });
 }
 
-test('check.mjs is ok with one stage on a staged page, and has no stages key on a story page with no moment', async (t) => {
+test('check.mjs is ok with one stage on a staged page, and counts no stages on a story page with no moment', async (t) => {
   if (await skipUnlessBrowser(t)) return;
   const staged = await checkPage(pageFor('dusk', true).file);
   assert.deepEqual(staged.problems, []);
@@ -141,5 +141,5 @@ test('check.mjs is ok with one stage on a staged page, and has no stages key on 
   const plain = await checkPage(pageFor('dusk', false).file);
   assert.deepEqual(plain.problems, []);
   assert.equal(plain.status, 'ok');
-  assert.ok(!('stages' in plain), 'a story page with no moment runs no scroll pass');
+  assert.equal(plain.stages, 0, 'a story page with no moment runs the scroll passes (H3) and has no stage to count');
 });

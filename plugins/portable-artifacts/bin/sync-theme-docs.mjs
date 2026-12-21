@@ -6,6 +6,7 @@
 // Kinds: list (inline: `a`, `b`), table (a whole markdown table), guide (one bullet per theme: what it suits).
 //   node bin/sync-theme-docs.mjs            rewrite every stale block
 //   node bin/sync-theme-docs.mjs --check    list stale files and exit 1 when there are any (CI)
+// Any other argument is a usage error (exit 2) and nothing is written.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,15 +80,28 @@ export function syncThemeDocs({ check = false, files = DOC_FILES } = {}) {
   return { changed };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const check = process.argv.includes('--check');
-  const { changed } = syncThemeDocs({ check });
-  if (changed.length === 0) console.log('theme docs are in sync');
-  else {
-    for (const file of changed) console.log(`${check ? 'stale' : 'updated'}: ${path.relative(PLUGIN, file)}`);
-    if (check) {
-      console.error('run: node plugins/portable-artifacts/bin/sync-theme-docs.mjs');
-      process.exit(1);
-    }
+const USAGE = 'usage: node plugins/portable-artifacts/bin/sync-theme-docs.mjs [--check]';
+
+/** The command line. Returns the exit code: 0 in sync or synced, 1 stale under --check, 2 for an argument it does not know (nothing is written). */
+export function run(argv, { files = DOC_FILES, log = console.log, error = console.error } = {}) {
+  const unknown = argv.filter((arg) => arg !== '--check');
+  if (unknown.length > 0) {
+    error(`unknown argument${unknown.length > 1 ? 's' : ''}: ${unknown.join(' ')}`);
+    error(USAGE);
+    return 2;
   }
+  const check = argv.includes('--check');
+  const { changed } = syncThemeDocs({ check, files });
+  if (changed.length === 0) {
+    log('theme docs are in sync');
+    return 0;
+  }
+  for (const file of changed) log(`${check ? 'stale' : 'updated'}: ${files === DOC_FILES ? path.relative(PLUGIN, file) : file}`);
+  if (!check) return 0;
+  error('run: node plugins/portable-artifacts/bin/sync-theme-docs.mjs');
+  return 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = run(process.argv.slice(2));
 }

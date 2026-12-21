@@ -385,11 +385,14 @@ your project folder):
    reach its last slide with the arrow keys, a number and its unit that wrap across two lines,
    a KPI value wider than its tile, a checklist whose ticks are not saved, or a diagram Present overlay that
    will not close on Esc. A page with a Simple English toggle is measured again with the toggle
-   pressed, and those problems say "(simple)". A story page or a stages deck gets three more
+   pressed, and those problems say "(simple)". Any story page (with a scroll moment or without
+   one) or stages deck gets three more
    passes: a motion pass that scrolls each pinned stage at five stops (1280 and 390 px) and fails
-   a page that never arms, a stage that stalls, or text, a caption, a link or a button that is
-   hidden or out of reach at a stop; a pass with JavaScript off, where every word must show and
-   nothing may stick; and a print pass, where nothing may pin. They judge the progress and the
+   a page that never arms, a stage that stalls, a progress value that does not start near 0,
+   or text, a caption, a link or a button that is hidden, faded or out of reach at a stop, or
+   a heading with another element over it; a pass with JavaScript off, where every word must show and
+   nothing may stick; and a print pass, where nothing may pin. A story page with no moment has
+   no stage to scroll, so these passes judge its sections and its haze. They judge the progress and the
    pin, not the effect: whether a path draws, a reel slides or a veil blurs well is for you to
    see in the `--shots` PNGs, which add one `scroll-<width>-<stop>.png` per stop.
    `--shots <dir>` writes one PNG per width (390, 1280)

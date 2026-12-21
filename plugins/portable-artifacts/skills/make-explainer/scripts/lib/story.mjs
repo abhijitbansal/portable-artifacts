@@ -3,7 +3,7 @@
 // The engine (pinning, --p) is shared/scroll; the look is template/story.css and its behaviour template/story.js.
 import { pathJoin } from '../../shared/errors.mjs';
 import { STAGE_LIMITS } from '../../shared/scroll/index.mjs';
-import { artLayers } from '../../shared/art.mjs';
+import { artLayers, LAYERED_ART } from '../../shared/art.mjs';
 import { MOMENT_TYPES } from './schema.mjs';
 
 /** One moment per page, and the engine's own caps (stages, total svh, length range, default length). */
@@ -12,6 +12,12 @@ export const STORY_LIMITS = Object.freeze({ moments: 1, ...STAGE_LIMITS });
 export const isStory = (spec) => spec.layout === 'story';
 
 const HERO_MOMENT = 'layers';
+
+/** The refusal for a theme that draws one flat art layer: the build says it for the theme in use (--theme counts), validate for the theme the spec names. */
+export function flatThemeMessage(themeName) {
+  const names = LAYERED_ART.length > 1 ? `${LAYERED_ART.slice(0, -1).join(', ')} or ${LAYERED_ART.at(-1)}` : LAYERED_ART.join('');
+  return `theme "${themeName}" draws one art layer; the layers moment needs layered art (${names})`;
+}
 
 /** Every scroll moment a spec carries, the hero first: [{ at: 'hero' | 'sections[i]', index: number | null, moment, length }]. */
 export function storyMoments(spec, limits = STORY_LIMITS) {
@@ -84,6 +90,10 @@ export function checkStory(spec, errors, limits = STORY_LIMITS) {
     return;
   }
   if (deck) errors.push({ path: 'layout', message: 'layout "story" is a page layout and this spec renders as slides; remove layout' });
+  // The theme the spec names; --theme can still override it, so the build checks the theme in use as well.
+  if (spec.hero?.scroll && typeof spec.theme === 'string' && !LAYERED_ART.includes(spec.theme)) {
+    errors.push({ path: 'hero.scroll', message: flatThemeMessage(spec.theme) });
+  }
   moments.forEach((found, n) => {
     checkMomentType(spec, found, errors);
     checkReelCards(spec, found, errors);

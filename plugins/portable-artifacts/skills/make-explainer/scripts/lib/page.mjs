@@ -31,7 +31,7 @@ import { hasSimple, hasSimpleText, withSimple } from './simple.mjs';
 import { dualText, titleHtml, simpleToggle, simpleHead } from './simple-view.mjs';
 import { inlineCode } from './inline-code.mjs';
 import { SCROLL_CSS, SCROLL_JS, SCROLL_HEAD_JS } from '../../shared/scroll/index.mjs';
-import { STORY_LIMITS, HERO_IMAGE_REFUSAL, DEFAULT_DECK_TRANSITION, isStory, isStagesDeck, stageHtml, stageSteps, heroStage, layersArt } from './story.mjs';
+import { STORY_LIMITS, HERO_IMAGE_REFUSAL, DEFAULT_DECK_TRANSITION, isStory, isStagesDeck, stageHtml, stageSteps, heroStage, layersArt, flatThemeMessage } from './story.mjs';
 
 const TEMPLATES = { page: new URL('../../template/page.html', import.meta.url), slides: new URL('../../template/slides.html', import.meta.url) };
 const BASE_CSS = new URL('../../template/base.css', import.meta.url);
@@ -303,10 +303,7 @@ function heroArt(spec, theme, image, layered) {
 // so this is checked here and not in validateSpec. A hero image from --image-api would replace the layers.
 function checkHeroLayers(spec, themeName, heroImage) {
   if (!isStory(spec) || !spec.hero?.scroll) return;
-  if (!LAYERED_ART.includes(themeName)) {
-    const names = LAYERED_ART.length > 1 ? `${LAYERED_ART.slice(0, -1).join(', ')} or ${LAYERED_ART.at(-1)}` : LAYERED_ART.join('');
-    throw new BuildError([{ path: 'hero.scroll', message: `theme "${themeName}" draws one art layer; the layers moment needs layered art (${names})` }]);
-  }
+  if (!LAYERED_ART.includes(themeName)) throw new BuildError([{ path: 'hero.scroll', message: flatThemeMessage(themeName) }]);
   if (heroImage) throw new BuildError([{ path: 'hero.scroll', message: HERO_IMAGE_REFUSAL }]);
 }
 

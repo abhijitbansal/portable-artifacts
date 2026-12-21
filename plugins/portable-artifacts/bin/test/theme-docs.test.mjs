@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { renderBlock, syncThemeDocs, DOC_FILES, BLOCK_KINDS } from '../sync-theme-docs.mjs';
+import { renderBlock, syncThemeDocs, run, DOC_FILES, BLOCK_KINDS } from '../sync-theme-docs.mjs';
 import { listThemes, loadTheme } from '../../shared/theme.mjs';
 import { loadCharacter } from '../../shared/character.mjs';
 
@@ -24,6 +24,30 @@ test('a stale block is reported, and syncing rewrites it', () => {
     assert.deepEqual(syncThemeDocs({ files: [file] }).changed, [file]);
     assert.equal(fs.readFileSync(file, 'utf8'), fresh);
     assert.deepEqual(syncThemeDocs({ check: true, files: [file] }).changed, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// H14: a misspelt --check (--chek) ran as a plain sync and rewrote the docs. An unknown argument is a usage error and writes nothing.
+test('an unknown argument exits 2 with a usage line and writes nothing, on a stale doc', () => {
+  const dir = tmp();
+  try {
+    const file = path.join(dir, 'doc.md');
+    const stale = `Themes: <!-- pa:themes:list -->\`old\`<!-- /pa:themes:list -->.\n`;
+    fs.writeFileSync(file, stale);
+    for (const argv of [['--chek'], ['--check', '--fix'], ['sync']]) {
+      const out = { log: [], error: [] };
+      assert.equal(run(argv, { files: [file], log: (m) => out.log.push(m), error: (m) => out.error.push(m) }), 2, argv.join(' '));
+      assert.match(out.error.join('\n'), /^usage: node .*sync-theme-docs\.mjs \[--check\]/m, argv.join(' '));
+      assert.match(out.error.join('\n'), new RegExp(`unknown argument.*${argv.find((a) => a !== '--check').replace('-', '\\-')}`), argv.join(' '));
+      assert.deepEqual(out.log, [], 'it said nothing on stdout');
+      assert.equal(fs.readFileSync(file, 'utf8'), stale, `${argv.join(' ')} wrote nothing`);
+    }
+    const out = { log: [], error: [] };
+    assert.equal(run(['--check'], { files: [file], log: (m) => out.log.push(m), error: (m) => out.error.push(m) }), 1, '--check on a stale doc exits 1');
+    assert.equal(run([], { files: [file], log: () => {}, error: () => {} }), 0, 'no argument syncs');
+    assert.notEqual(fs.readFileSync(file, 'utf8'), stale, 'and rewrites');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -11,14 +11,17 @@
 // pa-checklist:<key>, do not survive a reload, or are not cleared by Reset. At 390 px a deck slide whose table
 // scrolls vertically inside its frame is a warning (printed, never a failure). One probe that crashes is reported
 // as such and the rest of the viewport still runs.
-// A page with scroll stages (.pa-stage, or a deck with data-scroll="stages") gets three more passes in the same
+// A page with scroll stages (.pa-stage, or a deck with data-scroll="stages") or a story page ("layout": "story", with or
+// without a moment) gets three more passes in the same
 // browser (lib/check-scroll.mjs), each judged against the text the reduced-motion pass found hidden by design: motion on
 // at 1280 and 390 (the page must be armed, html.pa-scroll; every stage is scrolled to 0, 25, 50, 75 and 100 % of its own
 // range; a stage whose --p never moves, is not pinned mid-range or does not end at 1 is a stalled stage, a stage that is
-// neither taller than the window nor taken out of the pin never pins, and text hidden at any stop, or still hidden after
-// scrolling to the end, fails), no JavaScript at 1280 (text a script reveals, anything sticky or fixed in a stage) and
+// neither taller than the window nor taken out of the pin never pins, and text hidden or drawn under 95 % opacity at any
+// stop (a diagram's dimmed labels and a stages deck's covered slides excepted), a stage heading with another element over it at the heading's centre, or text
+// still hidden after scrolling to the end, fails), no JavaScript at 1280 (text a script reveals, anything sticky or fixed in a stage) and
 // print at 1280 from the middle of the first stage, on a page of its own (anything hidden, anything sticky). A page with
-// no stage runs none of them. A stage taken out of the pin (pa-off) at 1280 is a warning that names it, and the ok line
+// no stage that is not a story page runs none of them; a story page with no moment runs them with no stage to scroll, so
+// they judge its sections and its haze. A stage taken out of the pin (pa-off) at 1280 is a warning that names it, and the ok line
 // counts the stages that are pinned there. A scroll-stages deck (data-scroll="stages") samples its first three covered
 // slides at the five stops, then runs the arrow-key walk again with motion on; a table head or checklist bar that sticks
 // inside a slide is not a stuck element, the slide itself is judged.

@@ -1,6 +1,6 @@
 // The deck's art for its title and closing slides. shared/art.mjs draws one landscape picture per theme; the deck
 // builds on it and changes these things (each has a test in test/deck-art.test.mjs or test/deck-polish.test.mjs):
-//  - the six classic themes also get a portrait picture, shown on a phone (a 16:9 drawing under `slice` shows a
+//  - the classic-family themes (CLASSIC_ART_THEMES below) also get a portrait picture, shown on a phone (a 16:9 drawing under `slice` shows a
 //    narrow strip of its middle, so its shapes are cropped mid-stroke);
 //  - paper's pen ticks are placed on an even column instead of at random, so two never overlap; its dark crease is a
 //    shadow, not a glowing band;
@@ -17,8 +17,9 @@ import { TAU, f, fi, assertHex, seedFrom, mulberry32, grain, bounded, ring } fro
 
 export const WIDE = Object.freeze({ width: 1920, height: 1080 });
 export const TALL = Object.freeze({ width: 1080, height: 1920 });
-// The six themes whose deck draws on the classic layout (no flavor stylesheet): their title card is feathered and
-// they get the portrait picture. dusk, press and poster keep their own cards and their one picture.
+// The themes whose deck draws on the classic layout (no flavor stylesheet): their title card is feathered and
+// they get the portrait picture. The themes of the other families (flavored decks, or deckArt other than "card") keep
+// their own cards and their one picture.
 // Read from the packs (deckArt: "card"), so a new theme joins by naming its treatment, not by editing this list.
 export const CLASSIC_ART_THEMES = Object.freeze(listThemes().filter((name) => loadCharacter(name).deckArt === 'card'));
 const MODES = ['light', 'dark'];

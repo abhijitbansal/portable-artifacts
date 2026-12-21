@@ -159,6 +159,8 @@
     stage.addEventListener('pointerdown', function () { pressing = true; }, true);
     window.addEventListener('pointerup', function () { pressing = false; }, true);
     window.addEventListener('pointercancel', function () { pressing = false; }, true);
+    // a release the page never hears (the pointer left the window, the tab lost focus) must not block the keyboard for good
+    window.addEventListener('keydown', function () { pressing = false; }, true);
     stage.addEventListener('focusin', function (event) {
       var root = document.documentElement;
       if (!root.classList.contains('pa-scroll') || stage.classList.contains('pa-off') || !keyboardFocus(event.target)) return;
@@ -283,7 +285,10 @@
   }
   layout(); // before mount, so the engine measures the final layout
 
-  handle = PAScroll.mount();
+  // The engine calls this before it measures when it arms or disarms the page (the reader switched reduced motion) and on a window
+  // resize while armed. Everything below depends on the window and on whether the page is armed: a reel's travel is not measured
+  // while its rules are off, the wide path layout and the hero title are only judged against the window while armed.
+  handle = PAScroll.mount({ layout: function () { flatten(); layout(); } });
   window.PAStory = { stage: handle };
   reels.forEach(reelFocus);
   if (stories.length > 0 && phone && phone.addEventListener) phone.addEventListener('change', function () { flatten(); handle.refresh(); });
@@ -315,7 +320,15 @@
       [].forEach.call(copy.querySelectorAll('[' + name + ']'), function (el) { el.removeAttribute(name); });
     });
     [].forEach.call(copy.querySelectorAll('.pa-stage'), function (el) { el.style.removeProperty('--p'); });
+    // what layout() measured: the path's geometry and --kn, a reel's travel, bleed and two probes, the hero title's fit and hug
+    [].forEach.call(copy.querySelectorAll('.st-reel-w, .st-reel-g'), function (el) { el.parentNode.removeChild(el); });
+    [].forEach.call(copy.querySelectorAll('[style]'), function (el) {
+      MEASURED.forEach(function (name) { el.style.removeProperty(name); });
+      if (el.nodeName === 'H1' && el.closest('.st-layers')) el.style.removeProperty('overflow-wrap');
+      if (el.getAttribute('style') === '') el.removeAttribute('style');
+    });
   }
+  var MEASURED = ['--kn', '--st-x1', '--st-x2', '--st-gutter', '--st-swing', '--reel-travel', '--reel-bleed', '--fit', '--hug', '--hug-sub'];
 
   if (paths.length + reels.length + heroes.length > 0) {
     var again = function () { layout(); window.requestAnimationFrame(function () { handle.refresh(); }); };
