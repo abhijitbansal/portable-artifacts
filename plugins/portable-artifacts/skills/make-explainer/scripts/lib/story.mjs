@@ -95,6 +95,25 @@ export function checkStory(spec, errors, limits = STORY_LIMITS) {
   if (total > limits.totalSvh) errors.push({ path: 'sections', message: `the stages add up to ${total} svh; the limit is ${limits.totalSvh}` });
 }
 
+/** The transition a stages deck uses when its spec names none. */
+export const DEFAULT_DECK_TRANSITION = 'blur';
+
+/** True when a slides spec asks for the scroll-stages deck (the snap deck is the default and has no field). */
+export const isStagesDeck = (spec) => spec.deck?.scroll === 'stages';
+
+/** The lint rows for `deck`. Named for what it checks: check.mjs already has a function called checkDeck. Pushes { path, message }. */
+export function checkDeckScroll(spec, errors) {
+  if (spec.deck === undefined) return;
+  const slides = spec.mode === 'slides' || spec.preset === 'slides';
+  if (!slides) {
+    errors.push({ path: 'deck', message: 'deck applies to slides; set "mode": "slides" or remove deck' });
+    return;
+  }
+  if (spec.deck.transition !== undefined && !isStagesDeck(spec)) {
+    errors.push({ path: 'deck.transition', message: 'transition needs "scroll": "stages"' });
+  }
+}
+
 /** How many steps a stage reports (data-pa-steps): the items of a `path` section, which marks each as the reader reaches it; none for the rest. */
 export const stageSteps = (section) => (section.scroll?.moment === 'path' ? section.items?.length ?? 0 : 0);
 

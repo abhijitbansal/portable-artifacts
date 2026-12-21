@@ -64,8 +64,16 @@
     try { window.history.replaceState(null, '', '#' + (ids[n - 1] || 'slide-' + n)); } catch (e) { /* the address bar stays as it was */ }
   }
 
+  // Where slide n sits in the deck's scroll. In the scroll-stages deck, once the engine has armed the page, every slide is
+  // stuck at the top and the next one slides over it, so offsetTop reports the stuck position: slide n is n - 1 deck heights
+  // down, and the deck's own height is the one measure the CSS uses for the slides and the timeline too.
+  function slideTop(n) {
+    var staged = deck.getAttribute('data-scroll') === 'stages' && document.documentElement.classList.contains('pa-scroll');
+    return staged ? (n - 1) * deck.clientHeight : slides[n - 1].offsetTop;
+  }
+
   function align(n, smooth) {
-    deck.scrollTo({ top: slides[n - 1].offsetTop, behavior: smooth ? behavior() : 'auto' });
+    deck.scrollTo({ top: slideTop(n), behavior: smooth ? behavior() : 'auto' });
   }
 
   // Focus rests on the current slide so the arrow keys scroll it when it is tall.
@@ -113,6 +121,9 @@
   align(start, false);
   focusSlide(start); // a screen reader starts at the slide; no scroll, so a deep link keeps its place
   if (linked !== null) setHash(start);
+  // The scroll-stages deck: the engine reports how far the next slide has come over each one (--p). It mounts after the
+  // first alignment so the first reading is from the saved or linked slide.
+  if (deck.getAttribute('data-scroll') === 'stages' && window.PAScroll) window.PAScroll.mount({ root: deck });
 
   // ---- outline ---------------------------------------------------------------
   var opener = null;

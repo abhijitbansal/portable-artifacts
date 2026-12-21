@@ -91,9 +91,12 @@ export const hiddenTextProbe = () => {
   const describe = (el) => `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : ''}>`;
   const ownText = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(' ').replace(/\s+/g, ' ').trim();
   const clips = (cs) => ({ x: cs.overflowX === 'hidden' || cs.overflowX === 'clip', y: cs.overflowY === 'hidden' || cs.overflowY === 'clip' });
+  const scrolls = (cs) => ({ x: cs.overflowX === 'auto' || cs.overflowX === 'scroll', y: cs.overflowY === 'auto' || cs.overflowY === 'scroll' });
   const inside = (rect, box, axes) => (!axes.x || (rect.right > box.left && rect.left < box.right)) && (!axes.y || (rect.bottom > box.top && rect.top < box.bottom));
   // The ancestor whose clip hides all of the element's boxes. A fixed element escapes every clip; an absolute one only
-  // those between it and its containing block.
+  // those between it and its containing block. On an axis where a scroll container (overflow auto or scroll) sits between
+  // the element and a clipping ancestor, the reader scrolls the element into view: that clip hides nothing, so a deck's
+  // later slides are not "clipped by <body>" just because the deck is scrolled to its first slide.
   let lastClipper = null; // the element behind the most recent "clipped by", for the reel card note below
   const clippedBy = (el, rects) => {
     lastClipper = null;
@@ -101,6 +104,7 @@ export const hiddenTextProbe = () => {
     let own = styleOf(el).position;
     if (own === 'fixed') return null;
     skipping = own === 'absolute';
+    const reach = { x: false, y: false };
     for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
       const cs = styleOf(a);
       if (skipping) {
@@ -109,9 +113,13 @@ export const hiddenTextProbe = () => {
       }
       if (cs.position === 'fixed') return null;
       const axes = clips(cs);
-      if (!axes.x && !axes.y) continue;
+      const live = { x: axes.x && !reach.x, y: axes.y && !reach.y };
+      const roll = scrolls(cs);
+      reach.x = reach.x || roll.x;
+      reach.y = reach.y || roll.y;
+      if (!live.x && !live.y) continue;
       const box = a.getBoundingClientRect();
-      if (!rects.some((r) => inside(r, box, axes))) {
+      if (!rects.some((r) => inside(r, box, live))) {
         lastClipper = a;
         return describe(a);
       }
@@ -222,11 +230,17 @@ export function newlyHidden(found, baseline) {
   return found.filter((entry) => !known.has(entry.key));
 }
 
-/** Runs in the page. Elements inside a stage or a deck whose computed position is sticky or fixed: [{ what, position }]. */
+/**
+ * Runs in the page. Elements inside a stage or a deck whose computed position is sticky or fixed: [{ what, position }].
+ * A deck slide (a cover stage) scrolls inside itself, so a table head or a checklist bar that sticks inside it moves with
+ * the slide and pins nothing: only the slide itself is judged, never what it holds. The deck's own chrome (progress bar,
+ * counter, outline, theme button) sits beside the deck, not in it.
+ */
 export const stuckProbe = () => {
   const describe = (el) => `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : ''}>`;
   const found = [];
   for (const el of document.querySelectorAll('.pa-stage, .pa-stage *, [data-deck], [data-deck] *')) {
+    if (el.parentElement?.closest('[data-pa-stage="cover"], [data-deck] > .slide')) continue;
     const { position } = getComputedStyle(el);
     if (position === 'sticky' || position === 'fixed') found.push({ what: describe(el), position });
   }

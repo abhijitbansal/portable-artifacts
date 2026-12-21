@@ -31,7 +31,7 @@ import { hasSimple, hasSimpleText, withSimple } from './simple.mjs';
 import { dualText, titleHtml, simpleToggle, simpleHead } from './simple-view.mjs';
 import { inlineCode } from './inline-code.mjs';
 import { SCROLL_CSS, SCROLL_JS, SCROLL_HEAD_JS } from '../../shared/scroll/index.mjs';
-import { STORY_LIMITS, HERO_IMAGE_REFUSAL, isStory, stageHtml, stageSteps, heroStage, layersArt } from './story.mjs';
+import { STORY_LIMITS, HERO_IMAGE_REFUSAL, DEFAULT_DECK_TRANSITION, isStory, isStagesDeck, stageHtml, stageSteps, heroStage, layersArt } from './story.mjs';
 
 const TEMPLATES = { page: new URL('../../template/page.html', import.meta.url), slides: new URL('../../template/slides.html', import.meta.url) };
 const BASE_CSS = new URL('../../template/base.css', import.meta.url);
@@ -45,6 +45,7 @@ const PA_LIB = new URL('../../template/pa-lib.js', import.meta.url);
 const RUNTIME = new URL('../../template/runtime.js', import.meta.url);
 const STORY_CSS = new URL('../../template/story.css', import.meta.url);
 const STORY_JS = new URL('../../template/story.js', import.meta.url);
+const DECK_SCROLL_CSS = new URL('../../template/deck-scroll.css', import.meta.url);
 const TOC_MIN = 4;
 const MAX_ID = 40;
 
@@ -345,7 +346,20 @@ function deckParts(spec, ctx) {
     return { section, ownHeading: def.ownHeading, body: renderBody(section, i, def, ctx), simple: view === null ? undefined : { view, body: renderBody(view, i, def, ctx) } };
   });
   const artFor = (n) => deckArtPair(ctx.theme.name, `${spec.title}${n}`);
-  return { DECK: renderDeck({ spec, rendered, metaHtml: renderMeta(spec.meta), slug: ctx.slug, footerHtml: ctx.deckFooter, artFor }) };
+  const transition = isStagesDeck(spec) ? spec.deck.transition ?? DEFAULT_DECK_TRANSITION : undefined;
+  return { DECK: renderDeck({ spec, rendered, metaHtml: renderMeta(spec.meta), slug: ctx.slug, footerHtml: ctx.deckFooter, artFor, transition }) };
+}
+
+// What the scroll-stages deck adds (story.mjs isStagesDeck): the head script that arms scrolling before first paint, the
+// stage and deck stylesheets, and the engine, defined before the slides script that mounts it on the deck. A snap deck gets
+// three empty strings, so it keeps its bytes.
+function deckScrollParts(spec) {
+  if (!isStagesDeck(spec)) return { SCROLLHEAD: '', DECKSCROLLCSS: '', DECKSCROLLJS: '' };
+  return {
+    SCROLLHEAD: `<script>${inlineCode(SCROLL_HEAD_JS)}</script>`,
+    DECKSCROLLCSS: `<style>\n${SCROLL_CSS}\n${readCss(DECK_SCROLL_CSS)}\n</style>`,
+    DECKSCROLLJS: `<script>\n${inlineCode(SCROLL_JS)}\n</script>\n`,
+  };
 }
 
 const readCss = (url) => fs.readFileSync(url, 'utf8').replace(/\n$/, '');
@@ -457,6 +471,7 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
     HEROSTAGECLOSE: heroStageParts.close,
     ...layout,
     ...(ctx.story ? storyParts(spec, character) : {}),
+    ...(slides ? deckScrollParts(spec) : {}),
     ...sectionPageParts(spec, ctx),
     PALIB: inlineCode(fs.readFileSync(PA_LIB, 'utf8')),
     SLIDESJS: slides ? inlineCode(fs.readFileSync(SLIDES_JS, 'utf8')) : '',

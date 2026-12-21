@@ -16,7 +16,9 @@
 // (every stage scrolled to 0, 25, 50, 75 and 100 % of its own range; a stage whose --p never moves, is not pinned
 // mid-range or does not end at 1 is a stalled stage, and text still hidden after scrolling to the end fails), no
 // JavaScript at 1280 (text a script reveals, anything sticky or fixed in a stage) and print at 1280 from the middle
-// of the first stage (anything hidden, anything sticky). A page with no stage runs none of them.
+// of the first stage (anything hidden, anything sticky). A page with no stage runs none of them. A scroll-stages deck
+// (data-scroll="stages") samples its first three covered slides at the five stops, then runs the arrow-key walk again with
+// motion on; a table head or checklist bar that sticks inside a slide is not a stuck element, the slide itself is judged.
 // A stage with a reel (a card list marked data-pa-reel, whose cards slide sideways inside the pin) is also scrolled to
 // one stop per card, and the end-of-scroll rule has one exception: text clipped by that stage's own pin inside a reel card is
 // accepted when the card was wholly inside the pin at one or more of those stops. A card that was never wholly in view is
@@ -51,6 +53,7 @@ const PRESENT_CLICK_MS = 5000; // a button that nothing covers may just be slow 
 const WATCHDOG_MS = 60000; // wall-clock cap for the whole check
 const SCROLL_EXTRA_MS = 30000; // added to the cap for a page with scroll stages: it gets the motion, no-JS and print passes
 const MAX_SCROLL_REPORTS = 5; // hidden or sticky elements named per scroll pass
+const MAX_DECK_STAGES = 3; // covered slides of a scroll-stages deck sampled at the five stops
 const OVERFLOW_TOLERANCE_PX = 1;
 const MAX_WIDE_ELEMENTS = 3;
 const MAX_CLIPPED = 3;
@@ -309,8 +312,11 @@ async function scrollBaseline(page, viewport, tally) {
 async function sampleStages(page, label, problems) {
   const stages = await page.evaluate(stagesProbe);
   const seen = new Set();
+  let covers = 0;
   for (const stage of stages) {
     if (stage.off || !stage.range) continue;
+    // A deck has one covered slide per slide: the first MAX_DECK_STAGES are sampled, the rest run the same rule.
+    if (stage.kind === 'cover' && covers++ >= MAX_DECK_STAGES) continue;
     const samples = [];
     const whole = new Set();
     const visit = async (stop) => {
@@ -384,6 +390,19 @@ async function printPass(browser, url, viewport, base, problems) {
   }
 }
 
+// A scroll-stages deck, motion on: back to the first slide, then the same arrow-key walk the plain pass does. The slides are
+// stuck on top of each other here, so the keys, the counter and the deck's own alignment are checked in that arrangement.
+async function walkStagesDeck(page, scroller, label, problems) {
+  await scrollTo(page, { scroller, top: 0 });
+  try {
+    await page.waitForFunction(() => Number(document.querySelector('[data-deck]').dataset.current) === 1, null, { timeout: SETTLE_MS });
+  } catch {
+    problems.push(`${label} (motion): the deck did not return to slide 1 after scrolling to the top`);
+    return;
+  }
+  await checkDeck(page, `${label} (motion)`, problems, { slides: 0 });
+}
+
 // Motion on, one viewport.
 async function motionPass(browser, url, viewport, base, { shotsDir, problems, shots }) {
   const label = `${viewport.width}px`;
@@ -406,6 +425,7 @@ async function motionPass(browser, url, viewport, base, { shotsDir, problems, sh
     }
     const { stages, seen } = await sampleStages(page, label, problems);
     const scroller = stages[0]?.scroller ?? null;
+    if (await page.evaluate(() => document.querySelector('[data-deck][data-scroll="stages"]') !== null)) await walkStagesDeck(page, scroller, label, problems);
     await scrollTo(page, { scroller, top: Number.MAX_SAFE_INTEGER });
     for (const { what, why } of settleReels(newlyHidden(await page.evaluate(hiddenTextProbe), base.baseline), seen).slice(0, MAX_SCROLL_REPORTS)) {
       problems.push(`${label} (motion): after scrolling to the end ${what} is still hidden (${why})`);

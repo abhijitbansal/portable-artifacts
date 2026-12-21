@@ -11,6 +11,9 @@ export const KEY_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 export const PRESETS = ['recap', 'checklist', 'concept', 'slides', 'plan', 'none'];
 export const MODES = ['page', 'slides'];
 export const LAYOUTS = ['standard', 'story'];
+// A deck's scroll mode and, in `stages`, how a covered slide gives way to the next one (story.mjs checkDeckScroll).
+export const DECK_SCROLLS = ['snap', 'stages'];
+export const DECK_TRANSITIONS = ['blur', 'scale', 'clip'];
 // The scroll moments of a story page (story.mjs) and the section types each works on. `layers` draws the hero art, so no section takes it.
 export const MOMENT_TYPES = Object.freeze({
   path: ['steps', 'timeline'], reel: ['cards'], build: ['chart'], story: ['diagram'], layers: [],
@@ -213,6 +216,7 @@ export const ROOT_SCHEMA = object(['title', 'sections'], {
   mode: { enum: MODES },
   layout: { enum: LAYOUTS },
   hero: object([], { scroll: SCROLL_SCHEMA }),
+  deck: object([], { scroll: { enum: DECK_SCROLLS }, transition: { enum: DECK_TRANSITIONS } }),
   theme: text,
   generatedBy: GENERATED_BY_SCHEMA,
   meta: object([], Object.fromEntries(META_KEYS.map((k) => [k, text]))),

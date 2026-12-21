@@ -106,26 +106,32 @@ export const slideTitle = (section) => (section.title === undefined ? typeLabel(
 // `art` is a decorative full-bleed drawing (every theme, first and last slide only), '' for none.
 // `simpleTitle` is the slide's title in the simple view when it differs: it becomes data-simple-label, the slide's
 // name while the toggle is on.
-function slide(n, total, title, classes, inner, sid, footer = '', art = '', simpleTitle = undefined) {
+// `transition` (the scroll-stages deck, or '' for a snap deck) makes the slide a cover stage of the scroll engine: the next
+// slide slides over it, and `--i` is its place in the stack. A blur deck's slide also holds the veil that softens it once it is
+// covered; the veil is an element and not a pseudo-element because the poster look already draws its crop marks on ::after.
+// A snap deck's slide has none of these additions.
+function slide(n, total, title, classes, inner, sid, footer = '', art = '', simpleTitle = undefined, transition = '') {
   const link = sid === undefined ? '' : ` data-sid="${esc(sid)}"`;
   const simpleName = simpleTitle === undefined ? '' : ` data-simple-label="Slide ${n} of ${total}: ${simpleTitle}"`;
   const cls = art ? `${classes} slide-has-art` : classes;
+  const stage = transition ? ` data-pa-stage="cover" style="--i:${n - 1}"` : '';
   const layer = art ? `\n<div class="slide-art" aria-hidden="true">${art}</div>` : '';
-  return `<section class="slide ${cls}" id="slide-${n}"${link}${simpleName} tabindex="-1" aria-label="Slide ${n} of ${total}: ${title}">${layer}
+  const veil = transition === 'blur' ? '\n<div class="slide-veil" aria-hidden="true"></div>' : '';
+  return `<section class="slide ${transition ? 'pa-stage ' : ''}${cls}" id="slide-${n}"${stage}${link}${simpleName} tabindex="-1" aria-label="Slide ${n} of ${total}: ${title}">${layer}
 <div class="slide-inner">
 ${inner}
-</div>${footer}
+</div>${footer}${veil}
 </section>`;
 }
 
-function cover(spec, total, metaHtml, art) {
+function cover(spec, total, metaHtml, art, transition) {
   const subtitle = spec.subtitle === undefined ? '' : `\n<p class="subtitle">${inline(spec.subtitle)}</p>`;
-  return slide(1, total, plain(spec.title), 'slide-cover', `<h1>${inline(spec.title)}</h1>${subtitle}${metaHtml ? `\n${metaHtml}` : ''}`, undefined, '', art);
+  return slide(1, total, plain(spec.title), 'slide-cover', `<h1>${inline(spec.title)}</h1>${subtitle}${metaHtml ? `\n${metaHtml}` : ''}`, undefined, '', art, undefined, transition);
 }
 
 // `simple` = { view, body } is the section as the simple view shows it (withSimple) and its rendered body; present
 // only for a section with simple text.
-function sectionSlide({ section, body, simple, ownHeading }, n, total, footer = '', art = '', closing = false) {
+function sectionSlide({ section, body, simple, ownHeading }, n, total, footer = '', art = '', closing = false, transition = '') {
   const view = simple === undefined ? null : simple.view;
   const hasHeading = section.title !== undefined && !ownHeading;
   const eyebrow = hasHeading && section.label !== undefined ? `<p class="slide-eyebrow pa-label">${plain(section.label)}</p>\n` : '';
@@ -133,7 +139,7 @@ function sectionSlide({ section, body, simple, ownHeading }, n, total, footer = 
   const text = view === null ? body : dualText(body, simple.body);
   const simpleTitle = hasHeading && view !== null && view.title !== undefined && view.title !== section.title ? slideTitle(view) : undefined;
   const classes = closing && CLOSING_TYPES.has(section.type) ? `slide-${section.type} slide-close` : `slide-${section.type}`;
-  return slide(n, total, slideTitle(section), classes, `${heading}${text}`, section.id, footer, art, simpleTitle);
+  return slide(n, total, slideTitle(section), classes, `${heading}${text}`, section.id, footer, art, simpleTitle, transition);
 }
 
 function outline(titles, sids) {
@@ -163,17 +169,20 @@ function chrome(total, withToggle) {
  * `rendered` = [{ section, body, ownHeading, simple? }] in order (bodies already rendered; `simple` = { view, body } for a section with simple text),
  * `metaHtml` = the title slide's meta list ('' when none), `slug` keys the saved position.
  * `artFor(n)` = the decorative drawing for slide n (only asked for the first and the last slide); omit it for no art.
+ * `transition` ('blur', 'scale' or 'clip') makes it the scroll-stages deck: each slide is a cover stage and the next one slides over it.
  */
-export function renderDeck({ spec, rendered, metaHtml, slug, footerHtml = '', artFor = () => '' }) {
+export function renderDeck({ spec, rendered, metaHtml, slug, footerHtml = '', artFor = () => '', transition = undefined }) {
   const total = rendered.length + 1;
   const last = (i) => i === rendered.length - 1;
+  const stages = transition !== undefined;
   const slides = [
-    cover(spec, total, metaHtml, artFor(1)),
-    ...rendered.map((r, i) => sectionSlide(r, i + 2, total, last(i) ? `\n${footerHtml}` : '', last(i) ? artFor(total) : '', last(i))),
+    cover(spec, total, metaHtml, artFor(1), transition),
+    ...rendered.map((r, i) => sectionSlide(r, i + 2, total, last(i) ? `\n${footerHtml}` : '', last(i) ? artFor(total) : '', last(i), transition)),
   ];
   const titles = [plain(spec.title), ...rendered.map((r) => slideTitle(r.section))];
   const sids = [undefined, ...rendered.map((r) => r.section.id)];
-  return `<main id="content" class="deck" data-deck data-slug="${esc(slug)}" data-total="${total}" data-current="1">
+  const mode = stages ? ` data-scroll="stages" data-transition="${esc(transition)}"` : '';
+  return `<main id="content" class="deck" data-deck${mode} data-slug="${esc(slug)}" data-total="${total}" data-current="1">
 ${slides.join('\n')}
 </main>
 ${chrome(total, rendered.some((r) => r.simple !== undefined))}

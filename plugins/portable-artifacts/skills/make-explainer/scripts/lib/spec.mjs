@@ -14,7 +14,7 @@ import { warnBudget, capWarnings } from './budget.mjs';
 import { slideBudget, slideSimpleWarnings } from './slides.mjs';
 import { checksFor } from './checks.mjs';
 import { simpleErrors, simpleWarnings } from './simple.mjs';
-import { checkStory } from './story.mjs';
+import { checkStory, checkDeckScroll } from './story.mjs';
 
 export { UsageError, JsonSyntaxError, exitSpecUsage };
 
@@ -145,6 +145,7 @@ export async function validateSpec(spec, { dir = process.cwd(), strict = false }
   checkIds(spec, errors);
   checkSections(spec, errors);
   checkStory(spec, errors);
+  checkDeckScroll(spec, errors);
   const lint = lintSpec(spec);
   errors.push(...lint.errors);
   errors.push(...simpleErrors(spec));

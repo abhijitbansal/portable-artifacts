@@ -24,6 +24,13 @@ test('hiddenTextProbe carries the swap-group rule, and it is self-contained so p
   assert.doesNotMatch(source, /\bimport\b|\brequire\b/);
 });
 
+// Real-page behaviour (a deck's later slides are not "clipped by <body>"; a slide stuck in print is still flagged): make-explainer's
+// check-deck-scroll.test.mjs. Here only that the in-page functions carry the two rules.
+test('hiddenTextProbe lets a scroll container lift an outer clip, and stuckProbe judges a deck slide, not what it holds', () => {
+  assert.match(hiddenTextProbe.toString(), /scrolls = /, 'an ancestor that scrolls an axis ends the clip of those outside it');
+  assert.match(stuckProbe.toString(), /data-pa-stage="cover"/, 'a cover slide scrolls inside itself, so its descendants are skipped');
+});
+
 test('newlyHidden returns only what the baseline did not hide', () => {
   const found = [{ key: 'a', what: 'A', why: 'x' }, { key: 'b', what: 'B', why: 'y' }];
   assert.deepEqual(newlyHidden(found, [{ key: 'a' }]), [found[1]]);
