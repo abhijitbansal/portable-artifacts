@@ -56,7 +56,7 @@ test('a good page passes where WebGL is missing: the scene shows its table, and 
 
 // (a scene in a box that is not displayed never starts, so there it is the table that is reported)
 for (const rule of ['visibility: hidden', 'opacity: 0', 'display: none']) {
-  test(`a running scene that the reader cannot see (${rule} while the page is armed) is reported`, async (t) => {
+  test(`a scene that the reader cannot see (${rule} while the page is armed) is reported`, async (t) => {
     if (await skipUnlessBrowser(t)) return;
     const result = await checkPage(variant(storyPage(), { head: `<style>@media screen { html.pa-scroll .sc-frame { ${rule} !important; } }</style>` }));
     assert.equal(result.status, 'failed');

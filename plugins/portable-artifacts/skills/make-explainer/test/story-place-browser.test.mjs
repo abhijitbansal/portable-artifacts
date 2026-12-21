@@ -172,6 +172,55 @@ for (const [moment, name] of [['path', 'story-path'], ['reel', 'story-reel'], ['
   });
 }
 
+// Reading on and then back up in the plain page: what counts is where the reader is when motion goes on, not how far they had been.
+const STAGED = [['path', 'story-path'], ['reel', 'story-reel'], ['build', 'story-build'], ['story', 'story-diagram']];
+const past = (g, share) => Math.round(g.top + share * g.height);
+for (const [moment, name] of STAGED) {
+  test(`${moment}: a reader who read on and scrolled back up in the reduced page is not sent to the end of the stage (1280)`, async (t) => {
+    if (await skipUnlessBrowser(t)) return;
+    const { url } = pageOf(`place-${moment}`, () => richSpec(name));
+    // loaded reduced: past the stage or most of it, then back to 10 % past its top: the start of the pinned stage
+    for (const far of [0.7, 1.5]) {
+      const { page, context } = await openPage(url, { width: 1280, height: 800, reducedMotion: 'reduce' });
+      await settle(page);
+      const g = await geometry(page);
+      await toY(page, past(g, far));
+      await toY(page, past(g, 0.1));
+      await switchTo(page, false);
+      const { stage } = await read(page);
+      assert.ok(Math.abs(stage[0]) <= MOVED, `been ${far} of the way through, back at 0.1: the stage starts at ${Math.round(stage[0])}px`);
+      await context.close();
+    }
+    // loaded with motion, 30 % in, reduced, down to 70 % past, back up: the 30 % they had
+    const { page, context } = await openPage(url, { width: 1280, height: 800, ...MOTION });
+    await settle(page);
+    await toY(page, Math.round(POSITIONS.inside(await geometry(page))));
+    const before = await read(page);
+    await switchTo(page, true);
+    const g = await geometry(page);
+    await toY(page, past(g, 0.7));
+    await toY(page, past(g, 0.1));
+    await switchTo(page, false);
+    const after = await read(page);
+    assert.ok(Math.abs(after.stage[0] - before.stage[0]) <= MOVED, `the pinned stage started at ${Math.round(before.stage[0])}px and now starts at ${Math.round(after.stage[0])}px`);
+    await context.close();
+  });
+}
+
+test('layers: a reader who read down the reduced page and is back at its top stays at the top when motion goes on (1280 and 390)', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { url } = pageOf('place-layers', () => fixture('story-layers'));
+  for (const width of [1280, 390]) {
+    const { page, context } = await openPage(url, { width, height: 800, reducedMotion: 'reduce' });
+    await settle(page);
+    const g = await geometry(page);
+    for (const y of [past(g, 0.7), 0]) await toY(page, y);
+    await switchTo(page, false);
+    assert.equal(await page.evaluate(() => window.scrollY), 0, `${width}`);
+    await context.close();
+  }
+});
+
 // The seam: the last pixels of the stage and the first ones after it, where the stage no longer counts and no block has begun yet.
 for (const [moment, name] of [['path', 'story-path'], ['reel', 'story-reel'], ['build', 'story-build'], ['layers', 'story-layers']]) {
   test(`${moment}: a reader within a few pixels of the end of the stage keeps their place at both switches (1280)`, async (t) => {

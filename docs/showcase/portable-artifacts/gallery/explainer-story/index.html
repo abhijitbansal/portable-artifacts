@@ -1411,6 +1411,7 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
     var framed = false;
     var resizeQueued = false;
     var kept = null; // where the reader is, as content (see placeNow)
+    var pinned = null; // where they last were in the stage they are in, while it was pinned
     var destroyed = false;
     var scroller = root || host;
     // The page's own layout (geometry it measures and writes as custom properties or classes, such as a reel's travel or a hero
@@ -1590,14 +1591,18 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
     // of it). It is one of three things: the stage at the window top and how far through it the reader is (0 to 1); a stage the reader is
     // leaving and how far down the window its end is; or else the first real block at or below the window top and its distance from it.
     // A cover stage (a deck slide) is the slide the offset is on, at 0 on its first row. It is read after each scroll frame, after a
-    // details toggle, and on refresh and resize, and only while the page is in step with the media query: once the two disagree (the switch has happened, the layout under the reader has changed) what the
-    // browser does to the offset is not the reader, so nothing is recorded and the last place stands.
+    // details toggle, and on refresh and resize, and only while the page is in step with the media query: once the two disagree
+    // (the switch has happened, the layout under the reader has changed) what the browser does to the offset is not the reader,
+    // so nothing is recorded and the last place stands.
     function inStep() { return !motion || armed !== motion.matches; }
     function remember() {
       if (!inStep()) return;
       var now = placeNow();
-      // a stage that fits the window has no range to say how far through it the reader is: in the same stage, the last place that did say stands
-      if (!(now && now.fits && kept && kept.rec === now.rec)) kept = now;
+      // A stage that fits the window has no range to say how far through it the reader is, so the last place in it while it was
+      // pinned stands. That place is forgotten once the reader is out of the stage, and nothing read from the plain page replaces it.
+      if (pinned && !(now && now.rec === pinned.rec)) pinned = null;
+      if (armed && now && now.rec && !now.fits) pinned = now;
+      kept = now && now.fits && pinned ? pinned : now;
     }
     // A stage that is not a box once the page is not armed (the layers hero: display contents) has no rectangle of its own: its
     // nearest ancestor with one stands for it.
