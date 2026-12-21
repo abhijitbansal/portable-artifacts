@@ -36,6 +36,9 @@ main .pa-scene { position: absolute; inset: 0; width: auto; height: auto; min-he
 /* the scene's own chrome on this page takes the theme's radius, capped so a button stays a button (the embedded scene in an explainer keeps its own) */
 main .sc-btn, main .sc-tip, main .sc-status { border-radius: min(var(--r-card, 8px), 12px); }
 main .sc-legend, main .sc-explore, main .sc-tour { border-radius: min(var(--r-card, 10px), 12px); }
+/* the card-level panels take the pack's shadow (none removes it) and the legend's hairline its rule width */
+main .sc-legend, main .sc-tour { box-shadow: var(--card-shadow, var(--elev-1)); }
+main .sc-legend { border-width: var(--rule-w, 1px); }
 .foot { flex: none; padding: 4px 16px; background: var(--surface); border-top: 1px solid var(--line); }
 .pa-provenance { margin: 0; color: var(--text-3); font-size: var(--fs-xs); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media print { body { display: block; height: auto; overflow: visible; } main { position: static; } main .pa-scene { position: static; } .tools { display: none; } }

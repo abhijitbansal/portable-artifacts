@@ -111,13 +111,13 @@ colours. Every skill accepts every theme by name (the spec's `theme` field or
 <!-- pa:themes:table -->
 | Theme | Display / body / mono | Look | Suits |
 |---|---|---|---|
-| `blueprint` | Geist / Geist / Geist Mono | Geist and Geist Mono on a drafting-sheet page; the earlier look. | When you name it; make-diagram's default. |
+| `blueprint` | Geist / Geist / Geist Mono | Geist and Geist Mono on a drafting-sheet page: square 2px corners and hairline rules; make-diagram's default. | When you name it; make-diagram's default. |
 | `brief` | Newsreader / Atkinson Hyperlegible / Geist Mono | Executive: warm white page, deep burgundy accent, high contrast, calm; no art on a page, folder-tab art on a deck's title and closing slides. | Decision briefs and sign-off pages. |
 | `dusk` | Funnel Display / Host Grotesk / Commit Mono | Aubergine to peach, coral and mint, film grain, tilted cards. | Anything; the default for make-explainer. |
-| `editorial` | Newsreader / Atkinson Hyperlegible / Geist Mono | Newsreader headings with an Atkinson Hyperlegible body; the earlier look. | When you name it. |
-| `ink` | Bricolage Grotesque / Geist / Geist Mono | Geist body with Bricolage Grotesque headings; the earlier look. | When you name it. |
+| `editorial` | Newsreader / Atkinson Hyperlegible / Geist Mono | Newsreader headings with an Atkinson Hyperlegible body: square print columns, a 2px rule, no shadows. | When you name it. |
+| `ink` | Bricolage Grotesque / Geist / Geist Mono | Geist body with Bricolage Grotesque headings: round 14px cards, tight headings, a hint of film grain. | When you name it. |
 | `mono` | JetBrains Mono / JetBrains Mono / JetBrains Mono | Terminal and engineering console: near-black page, one cyan accent, cool grey lines in dark mode; a clean light mode; regular weight only; no art on a page, dot-matrix art on a deck's title and closing slides. | Technical pages and plans. |
-| `paper` | Geist / Geist / Geist Mono | Geist on a clean neutral page; the earlier look, and make-dashboard's default. | When you name it; dashboards. |
+| `paper` | Geist / Geist / Geist Mono | Geist on a clean neutral page: soft 10px corners, a light shadow, no grain; make-dashboard's default. | When you name it; dashboards. |
 | `poster` | Big Shoulders Display / Familjen Grotesk / Martian Mono | Near-black, acid lime and orange, condensed caps, halftone. | Launch decks, pitches, demos, energetic clips. |
 | `press` | Young Serif / Schibsted Grotesk / JetBrains Mono | Bone paper, ink and vermilion, marginal numerals. | Dense docs, long reads, changelogs, branch recaps. |
 <!-- /pa:themes:table -->

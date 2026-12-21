@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DIAGRAM_THEME, themeFor } from '../scripts/lib/theme.mjs';
-import { loadTheme, DEFAULT_THEME, ThemeError } from '../shared/theme.mjs';
+import { loadTheme, listThemes, DEFAULT_THEME, ThemeError } from '../shared/theme.mjs';
 import { loadCharacter } from '../shared/character.mjs';
 import { buildDiagram } from '../scripts/lib/api.mjs';
 import { renderViewer } from '../scripts/lib/viewer.mjs';
@@ -35,10 +35,27 @@ test('the viewer carries the character block for blueprint and the chrome reads 
   assert.ok(html.includes('font-weight: var(--head-weight, var(--display-weight))'));
 });
 
-test('a theme with grain gets the grain layer, on the body and never on the stage', async () => {
-  const { html } = await page(loadTheme('brief'));
-  assert.ok(html.includes('body::before {'), 'brief has grain');
-  assert.ok(html.includes('pointer-events: none'));
+test('the diagram page carries no film grain for any theme: a fixed layer would lie over every node and label', async () => {
+  // F2: the grain is a fixed overlay (z-index 60) over the whole page. A diagram is data on a stage, so it emits none,
+  // even for the themes whose pack has grain; the grain knob stays in --grain-op for a skin that wants it.
+  for (const name of listThemes()) {
+    const { html } = await page(loadTheme(name));
+    assert.ok(!html.includes('body::before'), `${name}: no grain layer`);
+    assert.ok(!html.includes('feTurbulence'), `${name}: no noise mask`);
+  }
+  assert.ok(loadCharacter('brief').knobs.grain > 0 && loadCharacter('dusk').knobs.grain > 0, 'the test covers themes that do carry grain');
+});
+
+test('rule width and the shadow knob reach the diagram chrome borders (F1, F11)', async () => {
+  const { html } = await page(loadTheme('editorial'));
+  // regex.test keeps a failure message short (assert.match would print the whole page)
+  assert.ok(/\.legend \{[^}]*border: var\(--rule-w, 1px\) solid var\(--line\)/.test(html), '.legend border width');
+  assert.ok(/\.panel \{[^}]*border-top: var\(--rule-w, 1px\) solid var\(--line\)/.test(html), 'phone .panel border width');
+  assert.ok(/\.lg-toggle \{[^}]*border-radius: min\(var\(--r-card, 10px\), 12px\)/.test(html), '.lg-toggle radius');
+  assert.ok(html.includes('--card-shadow:none'), 'editorial says shadow none');
+  assert.ok(html.includes('--float-shadow:none'), 'so its popovers are flat too');
+  assert.ok(/\.tip \{[^}]*box-shadow: var\(--float-shadow, var\(--elev-2\)\)/.test(html), 'the tooltip reads the popover shadow');
+  assert.ok(!/\.panel-title \{[^}]*--head-case/.test(html), 'a node title is a label: the case knob stays on the h1');
 });
 
 test('svg export carries no character', async () => {

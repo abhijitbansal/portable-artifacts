@@ -38,7 +38,7 @@ unless you opt in with `--image-api` (see below).
   on the page swaps it in for the normal text; a field left out of `simple` keeps its normal text. Validation
   warns, never fails, on a plain version that breaks those rules. `check.mjs` measures the page in both views.
   The rules are in `references/simple-english.md`.
-- **A page worth opening**: themed (nine themes, light and dark; `dusk` by default, `mono` for a plan), a
+- **A page worth opening**: themed (every shipped theme, light and dark, each with its own corners, rules, heading treatment and shadow; `dusk` by default, `mono` for a plan), a
   contents list from four sections up, copy buttons on code, print styles,
   reduced motion respected, no network at build or view time
   (unless you opt in with `--image-api`, see below).

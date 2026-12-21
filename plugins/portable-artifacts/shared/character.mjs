@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listThemes, ThemeError } from './theme.mjs';
+import { listThemes, loadTheme, ThemeError } from './theme.mjs';
 import { contrastRatio, mixHex } from './contrast.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -43,10 +43,21 @@ export const DEFAULT_CHARACTER = deepFreeze({
   deckArt: 'card',
 });
 
+/** A pack that fails validation: the message names the pack and each field, `problems` lists them. */
+export class CharacterError extends Error {
+  constructor(name, problems) {
+    super(`character pack "${name}" is invalid:\n  ${problems.join('\n  ')}`);
+    this.name = 'CharacterError';
+    this.problems = problems;
+  }
+}
+
 /**
- * The pack of a shipped theme, merged over DEFAULT_CHARACTER. An unknown theme name throws ThemeError (like loadTheme);
- * a shipped theme with no pack file (a user-added theme, a stale copy) is plain classic: DEFAULT_CHARACTER.
- * `read` is injectable so the missing-file case is testable.
+ * The pack of a shipped theme, merged over DEFAULT_CHARACTER and validated (schema, enums, ranges and the family, numeral
+ * and shadow combinations the CSS can draw), so a bad pack stops here with a CharacterError instead of writing
+ * `undefined` or NaN into a page. An unknown theme name throws ThemeError (like loadTheme); a shipped theme with no pack
+ * file (a user-added theme, a stale copy) is plain classic: DEFAULT_CHARACTER. `read` is injectable so the missing-file
+ * case is testable.
  */
 export function loadCharacter(name, { read = fs.readFileSync } = {}) {
   const available = listThemes();
@@ -58,7 +69,16 @@ export function loadCharacter(name, { read = fs.readFileSync } = {}) {
     if (err?.code === 'ENOENT') return DEFAULT_CHARACTER;
     throw err;
   }
-  return deepFreeze({ ...DEFAULT_CHARACTER, ...JSON.parse(raw) });
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new CharacterError(name, [`${name}: the pack file is not valid JSON (${err.message})`]);
+  }
+  const character = { ...DEFAULT_CHARACTER, ...(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}) };
+  const problems = schemaProblems(name, character, loadTheme(name));
+  if (problems.length > 0) throw new CharacterError(name, problems);
+  return deepFreeze(character);
 }
 
 /** The character of a loaded theme object; DEFAULT_CHARACTER when the name is missing or not shipped. Never throws on a name. */
@@ -82,15 +102,22 @@ const inkPair = ([bg, fg]) => `--card-bg:${inkVar(bg)};--card-fg:${inkVar(fg)}`;
  * The pack's custom properties, one block per line: the knobs (and the card shadow) at `scope`, the phone step-down in a
  * max-width 640px media query, then the card inks on the same selectors themeCss() uses for its modes.
  * '' when knobs and cardInk are both null (a pack with no character, DEFAULT_CHARACTER).
+ * `elevation: true` is for skills that draw soft elevation only (dashboard, diagram, scene): a hard shadow is written as
+ * the card level (`var(--elev-1)`) and the phone step-down is left out; `none` still removes the shadow. It also writes
+ * `--float-shadow` (the popover level, `var(--elev-2)`, or `none`) for floating panels that carry a border of their own.
  */
-export function characterCss(character, { scope = ':root' } = {}) {
+export function characterCss(character, { scope = ':root', elevation = false } = {}) {
   const { knobs, phone, cardInk, shadow } = character;
   const lines = [];
   if (knobs) {
     const display = knobs.displayScale === 1 ? 'var(--fs-display)' : `calc(var(--fs-display) * ${knobs.displayScale})`;
-    lines.push(`${scope}{--r-card:${knobs.radiusCard};--r-big:${knobs.radiusBig};--rule-w:${knobs.ruleWidth};--head-weight:${knobs.headWeight};--head-case:${knobs.headCase};--head-track:${knobs.headTrack};--lh-hero:${knobs.heroLeading};--display:${display};--grain-op:${knobs.grain};--card-shadow:${shadowValue(shadow)}}`);
+    const cardShadow = elevation && shadow.kind === 'hard' ? 'var(--elev-1)' : shadowValue(shadow);
+    const floatShadow = elevation ? `;--float-shadow:${shadow.kind === 'none' ? 'none' : 'var(--elev-2)'}` : '';
+    // a hard shadow also gives the one-step-smaller one that small tags use (a sheet reads it instead of a literal)
+    const smallShadow = !elevation && shadow.kind === 'hard' ? `;--card-shadow-sm:${shadow.x - 1}px ${shadow.y - 1}px 0 ${inkVar(shadow.ink)}` : '';
+    lines.push(`${scope}{--r-card:${knobs.radiusCard};--r-big:${knobs.radiusBig};--rule-w:${knobs.ruleWidth};--head-weight:${knobs.headWeight};--head-case:${knobs.headCase};--head-track:${knobs.headTrack};--lh-hero:${knobs.heroLeading};--display:${display};--grain-op:${knobs.grain};--card-shadow:${cardShadow}${smallShadow}${floatShadow}}`);
     if (phone) {
-      const step = shadow.kind === 'hard' && shadow.phone ? `;--card-shadow:${shadow.phone.x}px ${shadow.phone.y}px 0 ${inkVar(shadow.ink)}` : '';
+      const step = !elevation && shadow.kind === 'hard' && shadow.phone ? `;--card-shadow:${shadow.phone.x}px ${shadow.phone.y}px 0 ${inkVar(shadow.ink)}` : '';
       lines.push(`@media (max-width: 640px){${scope}{--hero-top:${phone.heroTop};--fs-hero-phone:${phone.heroSize}${step}}}`);
     }
   }
@@ -105,13 +132,15 @@ export function characterCss(character, { scope = ':root' } = {}) {
 }
 
 // Film grain: a noise tile used as a mask over the text colour, so the grain is a token, not a literal. It never takes
-// pointer events and sits under dialogs (z-index 60).
+// pointer events and sits under dialogs (z-index 60). It lies over the whole page, so only a skin whose content is text
+// and cards takes it (explainer, dashboard); a skin that draws data on a stage (diagram, scene) emits none.
 const GRAIN_MASK = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -.45'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
 
 /**
- * The grain layer as CSS, on `<target>::before`, with the rules that hide it under prefers-reduced-transparency and in
- * print. The same text for every theme; the opacity is the pack's `--grain-op`, so the caller emits it only for a pack
- * with `knobs.grain > 0`.
+ * The grain layer as CSS, on `<target>::before`, with the rules that hide it under prefers-reduced-transparency, under
+ * prefers-contrast: more and forced-colors (Firefox and Safari have no reduced-transparency), and in print. The same
+ * text for every theme; the opacity is the pack's `--grain-op`, so the caller emits it only for a pack with
+ * `knobs.grain > 0`.
  */
 export function grainCss(target = 'body') {
   return [
@@ -122,6 +151,7 @@ export function grainCss(target = 'body') {
     `  -webkit-mask-size: 220px 220px; mask-size: 220px 220px;`,
     `}`,
     `@media (prefers-reduced-transparency: reduce) { ${target}::before { display: none; } }`,
+    `@media (prefers-contrast: more), (forced-colors: active) { ${target}::before { display: none; } }`,
     `@media print { ${target}::before { display: none !important; } }`,
   ].join('\n');
 }
@@ -208,12 +238,23 @@ function shadowProblems(name, shadow) {
   return out;
 }
 
+// Combinations the explainer CSS cannot draw (skipped while the field is not a known value; that has its own message).
+function comboProblems(name, c) {
+  const out = [];
+  const family = [...FAMILIES, CLASSIC].includes(c.family) ? c.family : null;
+  if (family === CLASSIC && NUMERALS.includes(c.numeral) && c.numeral !== 'none') out.push(`${name}: numeral ${JSON.stringify(c.numeral)} is not drawn on a classic page (flavors.css is not loaded there); a classic pack uses "none"`);
+  else if (family && c.numeral === 'margin' && family !== 'press') out.push(`${name}: numeral "margin" needs the press family (the room for it is the press section padding), not ${family}`);
+  if (family === 'poster' && c.shadow?.kind === 'hard') out.push(`${name}: shadow.kind "hard" is not drawn by the poster family (it draws a border); use "none" or "soft"`);
+  return out;
+}
+
 function schemaProblems(name, c, theme) {
   const out = [];
   if (![...FAMILIES, CLASSIC].includes(c.family)) out.push(`${name}: family ${JSON.stringify(c.family)} is not one of ${[...FAMILIES, CLASSIC].join(', ')}`);
   if (!NUMERALS.includes(c.numeral)) out.push(`${name}: numeral ${JSON.stringify(c.numeral)} is not one of ${NUMERALS.join(', ')}`);
   if (!DECK_ART.includes(c.deckArt)) out.push(`${name}: deckArt ${JSON.stringify(c.deckArt)} is not one of ${DECK_ART.join(', ')}`);
   if (typeof c.summary !== 'string' || typeof c.suits !== 'string') out.push(`${name}: summary and suits must be strings`);
+  out.push(...comboProblems(name, c));
   if (c.knobs !== null) out.push(...knobProblems(name, c.knobs, theme));
   if (c.phone !== null && (!PX.test(String(c.phone.heroTop)) || !CSS_SAFE.test(String(c.phone.heroSize)))) out.push(`${name}: phone.heroTop or phone.heroSize is not a plain CSS length`);
   out.push(...shadowProblems(name, c.shadow));

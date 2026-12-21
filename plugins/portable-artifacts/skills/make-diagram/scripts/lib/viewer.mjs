@@ -4,7 +4,7 @@
 // No network, no LLM. Every string from the spec goes through esc().
 import fs from 'node:fs';
 import { themeCss } from '../../shared/theme.mjs';
-import { characterFor, characterCss, grainCss } from '../../shared/character.mjs';
+import { characterFor, characterCss } from '../../shared/character.mjs';
 import { esc } from './svg.mjs';
 import { runtimeSource } from './runtime.mjs';
 import { legendItems, TONE_WORD } from './legend.mjs';
@@ -137,9 +137,9 @@ function buildMeta(build, theme) {
 // name is not shipped, which builds with the template's own fallbacks.
 function themeStyle(theme) {
   const character = characterFor(theme);
-  const parts = [themeCss(theme), characterCss(character)];
-  if (character.knobs?.grain > 0) parts.push(grainCss('body'));
-  return parts.filter((p) => p !== '').join('\n');
+  // No film grain here: a fixed overlay would lie over every node and edge label, and the stage is opaque on top of
+  // anything behind it. The diagram takes the character of its chrome (radius, rule, weight, shadow) only.
+  return [themeCss(theme), characterCss(character, { elevation: true })].filter((p) => p !== '').join('\n');
 }
 
 /**

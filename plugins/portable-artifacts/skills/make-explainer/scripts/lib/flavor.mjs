@@ -2,8 +2,8 @@
 // layout and type treatment its theme was drawn with: dusk (soft, tilted card,
 // outlined numerals), press (print: drop caps, marginal numerals), poster
 // (condensed caps, hard rules, registration marks). The other themes are
-// `classic`: they get no flavor stylesheet and keep the earlier look (the page still carries
-// data-flavor="classic" and the footer theme line).
+// `classic`: they get no flavor stylesheet but their own character (template/character.css reads the pack's radius,
+// rule width, heading case and shadow); the page still carries data-flavor="classic" and the footer theme line.
 // The family of a theme is read from its character pack (shared/character/<theme>.json); the knobs, card inks and
 // scrim live there too (shared/character.mjs). This file is the explainer's adapter over the packs.
 // The deck (slides.html) uses the same function so both layouts agree.

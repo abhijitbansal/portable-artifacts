@@ -1,5 +1,5 @@
 {
-  "summary": "Geist body with Bricolage Grotesque headings; the earlier look.",
+  "summary": "Geist body with Bricolage Grotesque headings: round 14px cards, tight headings, a hint of film grain.",
   "suits": "When you name it.",
   "family": "classic",
   "knobs": { "radiusCard": "14px", "radiusBig": "28px", "ruleWidth": "1px", "headWeight": 600, "headCase": "none", "headTrack": "-0.03em", "heroLeading": 1.05, "displayScale": 1, "grain": 0.02 },

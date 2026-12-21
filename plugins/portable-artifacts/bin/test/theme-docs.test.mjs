@@ -76,6 +76,29 @@ test('every DOC_FILES entry exists and has at least one block', () => {
   }
 });
 
+// F4: the explainer README said "nine themes" and sat outside DOC_FILES, so nothing saw it. Every markdown file of the
+// plugin is scanned (CHANGELOG.md is history, node_modules is not ours, and make-motion's migration notes and examples
+// quote the nine themes of its Version 1 on purpose).
+test('no markdown file of the plugin counts the themes in words, and no pack summary calls a theme "the earlier look"', () => {
+  const plugin = path.resolve(path.dirname(DOC_FILES[0]), '../..');
+  const files = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name === '.git' || (e.name === 'references' && dir.endsWith('make-motion'))) continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.md') && e.name !== 'CHANGELOG.md') files.push(p);
+    }
+  };
+  walk(plugin);
+  assert.ok(files.length > 20, `${files.length} markdown files scanned`);
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    assert.ok(!/\b(nine|ten|eleven|twelve) (shared )?themes\b/i.test(text), `${file} counts the themes in words`);
+  }
+  for (const name of listThemes()) assert.ok(!/earlier look/i.test(loadCharacter(name).summary), `${name}'s summary says "the earlier look"`);
+});
+
 test('no doc in DOC_FILES counts the themes in words', () => {
   for (const file of DOC_FILES) {
     const text = fs.readFileSync(file, 'utf8');

@@ -61,6 +61,20 @@ test('a theme with grain gets the grain rule, one without gets none, and every t
   assert.match(html, /font-weight: var\(--head-weight, var\(--display-weight\)\)/);
 });
 
+test('the shadow knob: tiles and cards read --card-shadow; none removes it, a hard shadow stays at the card level, and the title case is not on chart titles', () => {
+  const mono = buildProject({ ...base, theme: 'mono' }).html;
+  assert.ok(mono.includes('--card-shadow:none'), 'mono says shadow none');
+  assert.match(mono, /\.kpi \{[^}]*box-shadow: var\(--card-shadow, var\(--elev-1\)\)/);
+  assert.match(mono, /\.card \{[^}]*box-shadow: var\(--card-shadow, var\(--elev-1\)\)/);
+  assert.ok(mono.includes('--float-shadow:none'), 'mono popovers are flat too');
+  assert.ok(/\.export \.menu \{[^}]*box-shadow: var\(--float-shadow, var\(--elev-2\)\)/.test(mono), 'the export menu reads the popover shadow');
+  const dusk = buildProject({ ...base, theme: 'dusk' }).html;
+  assert.ok(dusk.includes('--card-shadow:var(--elev-1)'), 'a hard pack shadow is written as the card level here');
+  assert.ok(!/--card-shadow:\d+px/.test(dusk), 'no hard offset shadow in a dashboard');
+  assert.ok(!/\.card h2 \{[^}]*--head-case/.test(mono), 'a chart title is a sentence: the case knob stays on the h1');
+  assert.match(mono, /h1 \{[^}]*text-transform: var\(--head-case, none\)/);
+});
+
 test('page font payload stays within 200 KB', () => {
   const { html } = buildProject(base);
   const bytes = [...html.matchAll(/base64,([A-Za-z0-9+/=]+)\)/g)].reduce((n, m) => n + Buffer.from(m[1], 'base64').length, 0);

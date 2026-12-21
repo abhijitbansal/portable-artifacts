@@ -46,6 +46,15 @@ test('flavors.css declares no knob and no literal shadow: the pack owns them', (
   assert.ok(css.includes('box-shadow: var(--card-shadow)'));
 });
 
+// F14: the dusk cover's subtitle tag had a literal 7px 9px shadow, so a dusk-family pack could not change it.
+test('deck-flavors.css draws the dusk cover tag from the pack variable, not a literal offset shadow in the dusk rules', () => {
+  const css = read('deck-flavors.css');
+  const rule = css.split('\n').find((l) => l.includes('[data-flavor="dusk"] .slide-cover .subtitle::before'));
+  assert.ok(rule, 'the rule exists');
+  assert.ok(rule.includes('box-shadow: var(--card-shadow-sm)'), rule);
+  assert.ok(!/box-shadow: \d+px \d+px 0 var\(--text\)/.test(rule), 'no literal offset shadow');
+});
+
 test('every flavor still styles the deck cover: deck-art.css and deck-flavors.css between them', () => {
   const css = `${read('deck-art.css')}\n${read('deck-flavors.css')}`;
   assert.ok(css.includes('.slide-cover h1'), 'the cover title');

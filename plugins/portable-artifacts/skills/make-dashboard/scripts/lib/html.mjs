@@ -140,7 +140,7 @@ const stampDate = (env, now) => (/^\d+$/.test(env.SOURCE_DATE_EPOCH ?? '') ? bui
 // layer. characterFor never throws: a theme file with no pack builds with the template's own fallbacks.
 function themeStyle(theme) {
   const character = characterFor(theme);
-  const parts = [themeCss(theme), numeralCss(theme.fonts), characterCss(character)];
+  const parts = [themeCss(theme), numeralCss(theme.fonts), characterCss(character, { elevation: true })];
   if (character.knobs?.grain > 0) parts.push(grainCss('body'));
   return parts.filter((p) => p !== '').join('\n');
 }

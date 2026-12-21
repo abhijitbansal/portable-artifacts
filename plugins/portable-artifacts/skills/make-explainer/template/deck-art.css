@@ -1,8 +1,8 @@
 /* deck art */
 /* Every deck, whatever its theme: full-bleed art under the title slide and the closing slide (shared/art draws one
    style per theme, in a light and a dark drawing). Colours are theme tokens; the title slide's text sits on the
-   scrim (--scrim, defined with this sheet) in the proven inks only (flavor.mjs SCRIM, checked for all nine themes
-   by test/flavor.test.mjs). The closing slide sets its content on solid --page, because any section type can close
+   scrim (--scrim, defined with this sheet) in the proven inks only (each pack's `scrim`, checked for every shipped theme
+   by shared/character.mjs scrimProblems and shared/test/character.test.mjs). The closing slide sets its content on solid --page, because any section type can close
    a deck, and its layout is a single statement. The flavored decks' own looks are in deck-flavors.css, loaded after. */
 
 /* the art: full-bleed under the slide's content, one drawing per mode; a classic theme also has a portrait drawing

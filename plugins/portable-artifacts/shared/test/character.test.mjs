@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   FAMILIES, CLASSIC, NUMERALS, SHADOW_KINDS, DECK_ART, DEFAULT_CHARACTER,
   loadCharacter, characterFor, characterCss, grainCss, scrimCss, rootAttrs,
-  characterProblems, cardInkProblems, scrimProblems, narrowestKpiTile,
+  characterProblems, cardInkProblems, scrimProblems, narrowestKpiTile, CharacterError,
 } from '../character.mjs';
 import { listThemes, loadTheme, ThemeError } from '../theme.mjs';
 import { contrastRatio, mixHex } from '../contrast.mjs';
@@ -37,7 +37,7 @@ test('the constants name the families, numerals, shadow kinds and deck art', () 
 });
 
 const DUSK_CSS = [
-  ':root[data-flavor]{--r-card:22px;--r-big:40px;--rule-w:1px;--head-weight:700;--head-case:none;--head-track:-0.035em;--lh-hero:0.95;--display:var(--fs-display);--grain-op:0.09;--card-shadow:8px 10px 0 var(--text)}',
+  ':root[data-flavor]{--r-card:22px;--r-big:40px;--rule-w:1px;--head-weight:700;--head-case:none;--head-track:-0.035em;--lh-hero:0.95;--display:var(--fs-display);--grain-op:0.09;--card-shadow:8px 10px 0 var(--text);--card-shadow-sm:7px 9px 0 var(--text)}',
   '@media (max-width: 640px){:root[data-flavor]{--hero-top:64px;--fs-hero-phone:clamp(34px, 9.5vw, 44px);--card-shadow:5px 6px 0 var(--text)}}',
   ':root{--card-bg:var(--accent);--card-fg:var(--page)}',
   '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--card-bg:var(--accent);--card-fg:var(--page)}}',
@@ -52,6 +52,9 @@ test('characterCss pins the dusk, press and poster values', () => {
   assert.ok(press[0].includes('--display:calc(var(--fs-display) * 0.92)'), press[0]);
   assert.ok(press[0].includes('--card-shadow:6px 6px 0 var(--accent)'), press[0]);
   assert.ok(press[1].includes('--card-shadow:4px 4px 0 var(--accent)'), press[1]);
+  // F14: the one-step-smaller shadow (the dusk deck cover's subtitle tag), derived from the pack, not a literal in a sheet
+  assert.ok(press[0].includes('--card-shadow-sm:5px 5px 0 var(--accent)'), press[0]);
+  assert.ok(!characterCss(loadCharacter('poster')).includes('--card-shadow-sm'), 'a pack with no hard shadow has no small one');
 
   const poster = characterCss(loadCharacter('poster'), { scope: ':root[data-flavor]' });
   const lines = poster.split('\n');
@@ -232,6 +235,65 @@ test('the default character is frozen and classic', () => {
 test('the six classic packs are classic and the three flavored packs name their own family', () => {
   for (const name of ['paper', 'ink', 'blueprint', 'editorial', 'mono', 'brief']) assert.equal(loadCharacter(name).family, CLASSIC, name);
   for (const name of FAMILIES) assert.equal(loadCharacter(name).family, name, name);
+});
+
+// ---- F5: the grain steps aside for readers who ask for more contrast --------------------------------------------
+test('grainCss hides the layer under prefers-contrast: more and forced-colors', () => {
+  const css = grainCss('body');
+  assert.match(css, /@media \(prefers-contrast: more\), \(forced-colors: active\)\s*\{\s*body::before\s*\{\s*display: none/);
+});
+
+// ---- F1: the shadow knob in skills that draw soft elevation ---------------------------------------------------
+test('elevation mode: a hard shadow becomes the card level, none stays none, and the phone step-down is dropped', () => {
+  const css = (name) => characterCss(loadCharacter(name), { elevation: true });
+  assert.ok(css('dusk').split('\n')[0].includes('--card-shadow:var(--elev-1);'), css('dusk'));
+  assert.ok(!/\d+px \d+px 0/.test(css('dusk')), 'no hard shadow offsets');
+  assert.ok(!/@media \(max-width: 640px\)\{[^}]*--card-shadow/.test(css('press')), 'no phone shadow step');
+  assert.ok(css('mono').split('\n')[0].includes('--card-shadow:none;'));
+  assert.ok(css('paper').split('\n')[0].includes('--card-shadow:var(--elev-1);'));
+  assert.ok(characterCss(loadCharacter('dusk')).includes('8px 10px 0 var(--text)'), 'the default mode keeps the hard shadow');
+  // floating panels with their own border (popovers, menus) take --float-shadow: the popover level, or none
+  assert.ok(css('mono').split('\n')[0].includes('--float-shadow:none'));
+  assert.ok(css('paper').split('\n')[0].includes('--float-shadow:var(--elev-2)'));
+  assert.ok(css('dusk').split('\n')[0].includes('--float-shadow:var(--elev-2)'));
+  assert.ok(!characterCss(loadCharacter('paper')).includes('--float-shadow'), 'the default mode does not write it');
+});
+
+// ---- F6 + F8: packs are validated when they load -----------------------------------------------------------------
+const packText = (name, edit) => {
+  const pack = copy(JSON.parse(fs.readFileSync(`${CHARACTER_DIR}${name}.json`, 'utf8')));
+  edit(pack);
+  return () => JSON.stringify(pack);
+};
+
+test('loadCharacter throws a CharacterError naming the pack and the field, and never returns a half pack', () => {
+  const bad = (name, edit) => () => loadCharacter(name, { read: packText(name, edit) });
+  assert.throws(bad('paper', (p) => { delete p.knobs.radiusCard; }), (e) => e instanceof CharacterError && /paper: knobs\.radiusCard/.test(e.message) && Array.isArray(e.problems));
+  assert.throws(bad('paper', (p) => { p.knobs.radiusCard = '0px}body{display:none'; }), /paper: knobs\.radiusCard/);
+  assert.throws(bad('paper', (p) => { p.knobs = { radiusCard: '4px' }; }), /paper: knobs\./);
+  assert.throws(bad('paper', (p) => { p.kpi = { pageTilePx: 200 }; }), /paper: kpi\./);
+  assert.throws(bad('paper', (p) => { p.shadow = {}; }), /paper: shadow\.kind/);
+  assert.throws(bad('paper', (p) => { p.knobs.grain = 'lots'; }), /paper: knobs\.grain/);
+  assert.throws(() => loadCharacter('paper', { read: () => '{not json' }), /paper: .*JSON/);
+});
+
+test('every shipped pack loads through the validation', () => {
+  for (const name of listThemes()) assert.doesNotThrow(() => loadCharacter(name), name);
+});
+
+test('the schema refuses family, numeral and shadow combinations the CSS does not draw', () => {
+  const problemsFor = (name, edit) => {
+    const c = copy(loadCharacter(name));
+    edit(c);
+    return characterProblems(name, c, loadTheme(name));
+  };
+  // a classic page never loads flavors.css, so a numeral on it would be silently ignored
+  assert.match(problemsFor('paper', (c) => { c.numeral = 'margin'; }).join('|'), /paper: numeral .* classic/);
+  // the margin numeral needs the press section padding, which is keyed on the press family
+  assert.match(problemsFor('dusk', (c) => { c.numeral = 'margin'; }).join('|'), /dusk: numeral "margin" .* press/);
+  // poster draws a border where dusk and press draw the hard shadow
+  assert.match(problemsFor('poster', (c) => { c.shadow = { kind: 'hard', x: 4, y: 4, ink: 'text' }; }).join('|'), /poster: shadow\.kind "hard" .* poster/);
+  assert.deepEqual(problemsFor('press', () => {}), []);
 });
 
 test('narrowestKpiTile is the minimum over the shipped themes', () => {

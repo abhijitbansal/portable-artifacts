@@ -1,7 +1,8 @@
 // The page's own stylesheet: labels use the shared type tokens, panels sit on a surface step with elevation.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadTheme } from '../shared/theme.mjs';
+import { loadTheme, listThemes } from '../shared/theme.mjs';
+import { loadCharacter } from '../shared/character.mjs';
 import { buildScene } from '../scripts/lib/api.mjs';
 import { renderPage } from '../scripts/lib/page.mjs';
 import { PINNED_ENV, citySpec } from './helpers/scene-fixtures.mjs';
@@ -60,13 +61,31 @@ test('a dusk scene page carries --r-card:22px and --head-weight:700, and the chr
   assert.match(page, /font-weight: var\(--head-weight, 600\)/);
 });
 
-test('the grain layer is on the body for a theme with grain, and a blueprint scene has none', async () => {
-  assert.ok((await html()).includes('body::before {'), 'dusk has grain');
-  const blueprint = loadTheme('blueprint');
+async function pageFor(name) {
+  const t = loadTheme(name);
   const spec = citySpec();
-  const plain = renderPage(spec, await buildScene(spec, { dir: process.cwd(), theme: blueprint }), { theme: blueprint, env: PINNED_ENV });
-  assert.ok(!plain.includes('body::before'), 'blueprint has grain 0');
-  assert.ok(plain.includes('--r-card:2px'));
+  return renderPage(spec, await buildScene(spec, { dir: process.cwd(), theme: t }), { theme: t, env: PINNED_ENV });
+}
+
+test('the scene page carries no film grain for any theme: a fixed layer would lie over the 3D canvas', async () => {
+  // F2: the default scene theme is dusk, whose pack has grain .09. The layer is a fixed overlay at z-index 60, above
+  // the canvas, and it would put noise over the world. The scene takes its chrome character only.
+  assert.ok(loadCharacter('dusk').knobs.grain > 0, 'dusk does carry grain');
+  for (const name of listThemes()) {
+    const page = await pageFor(name);
+    assert.ok(!page.includes('body::before'), `${name}: no grain layer`);
+    assert.ok(!page.includes('feTurbulence'), `${name}: no noise mask`);
+  }
+  assert.ok((await pageFor('blueprint')).includes('--r-card:2px'));
+});
+
+test('the shadow knob and the rule width reach the scene panels (F1)', async () => {
+  const mono = await pageFor('mono');
+  assert.ok(mono.includes('--card-shadow:none'), 'mono says shadow none');
+  assert.ok(/main \.sc-legend, main \.sc-tour \{[^}]*box-shadow: var\(--card-shadow, var\(--elev-1\)\)/.test(mono), 'the legend and the tour card read the card shadow');
+  assert.ok(/main \.sc-legend \{[^}]*border-width: var\(--rule-w, 1px\)/.test(mono), 'the legend border takes the rule width');
+  const dusk = await pageFor('dusk');
+  assert.ok(dusk.includes('--card-shadow:var(--elev-1)') && !/--card-shadow:\d+px/.test(dusk), 'a hard pack shadow is the card level here');
 });
 
 test('a theme object with an unshipped name builds, with no character block and the fallbacks in the chrome', async () => {
