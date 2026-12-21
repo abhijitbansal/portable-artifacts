@@ -1,0 +1,197 @@
+// Browser checks for scroll stages, run against a Playwright page (see scripts/check.mjs in make-explainer). Like
+// nowrap-probe.mjs this module imports no browser library: callers pass the page. A function exported as a
+// `...Probe` runs in the page through page.evaluate, so it holds no closure over this file.
+
+/** The stops, in percent of a stage's own range, that the motion pass samples. */
+export const SCROLL_STOPS = Object.freeze([0, 25, 50, 75, 100]);
+
+const PINNED_TOLERANCE_PX = 2;
+const FINAL_TOLERANCE = 0.05;
+const MOVED_MIN_SPAN = 0.01;
+
+/**
+ * Runs in the page. One entry per `.pa-stage`: { index, kind, top, height, pinTop, p, off, scroller, scrollTop, viewport, range }.
+ * `top` and `pinTop` are relative to the stage's scroller (the window, or the nearest scrolling ancestor, named by `scroller`:
+ * a selector, null for the window). `p` is the computed --p (1 when the page defines none). `range` is [from, to], the
+ * scrollTop values at which the stage starts and ends, or null where the stage has none (a stage taken out of the pin).
+ */
+export const stagesProbe = () => {
+  const selectorOf = (el) => (el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : el.tagName.toLowerCase());
+  const scrollerOf = (el) => {
+    for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      const overflow = getComputedStyle(a).overflowY;
+      if ((overflow === 'auto' || overflow === 'scroll') && a.scrollHeight > a.clientHeight + 1) return a;
+    }
+    return null;
+  };
+  return [...document.querySelectorAll('.pa-stage')].map((el, index) => {
+    const kind = el.getAttribute('data-pa-stage') || 'pin';
+    const pin = el.querySelector('.pa-pin');
+    const scroller = scrollerOf(el);
+    const base = scroller ? scroller.getBoundingClientRect().top + scroller.clientTop : 0;
+    const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+    const viewport = scroller ? scroller.clientHeight : window.innerHeight;
+    const rect = el.getBoundingClientRect();
+    const raw = parseFloat(getComputedStyle(el).getPropertyValue('--p'));
+    const off = el.classList.contains('pa-off');
+    let range = null;
+    if (!off && kind === 'pin') {
+      const from = rect.top - base + scrollTop;
+      range = rect.height > viewport ? [from, from + rect.height - viewport] : null;
+    } else if (!off && kind === 'cover' && el.nextElementSibling) {
+      const from = el.nextElementSibling.getBoundingClientRect().top - base + scrollTop - viewport;
+      range = [from, from + viewport];
+    }
+    return {
+      index,
+      kind,
+      top: rect.top - base,
+      height: rect.height,
+      pinTop: (pin ?? el).getBoundingClientRect().top - base,
+      p: Number.isFinite(raw) ? raw : 1,
+      off,
+      scroller: scroller ? selectorOf(scroller) : null,
+      scrollTop,
+      viewport,
+      range,
+    };
+  });
+};
+
+/**
+ * Runs in the page. Every element with text of its own that a reader cannot see: [{ key, what, why }]. Hidden means
+ * display none, content-visibility hidden, visibility hidden, opacity 0 through any ancestor, an element that is not
+ * rendered (a closed <details>), a zero-size box, or a box wholly outside an ancestor that clips it. `key` is the closest
+ * [id], the tag and the first 60 characters of the element's own text, so the same element has the same key in every pass.
+ */
+export const hiddenTextProbe = () => {
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'HEAD', 'META', 'LINK']);
+  const FADED = 0.01;
+  const styles = new Map();
+  const styleOf = (el) => {
+    if (!styles.has(el)) styles.set(el, getComputedStyle(el));
+    return styles.get(el);
+  };
+  const chain = new Map(); // element -> { opacity, blocked } from the element and every ancestor
+  const chainOf = (el) => {
+    if (!el || el.nodeType !== 1) return { opacity: 1, blocked: null };
+    if (chain.has(el)) return chain.get(el);
+    const up = chainOf(el.parentElement);
+    const cs = styleOf(el);
+    const blocked = up.blocked ?? (cs.display === 'none' ? 'display none' : cs.contentVisibility === 'hidden' ? 'content-visibility hidden' : null);
+    const value = { opacity: up.opacity * Number(cs.opacity), blocked };
+    chain.set(el, value);
+    return value;
+  };
+  const describe = (el) => `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : ''}>`;
+  const ownText = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(' ').replace(/\s+/g, ' ').trim();
+  const clips = (cs) => ({ x: cs.overflowX === 'hidden' || cs.overflowX === 'clip', y: cs.overflowY === 'hidden' || cs.overflowY === 'clip' });
+  const inside = (rect, box, axes) => (!axes.x || (rect.right > box.left && rect.left < box.right)) && (!axes.y || (rect.bottom > box.top && rect.top < box.bottom));
+  // The ancestor whose clip hides all of the element's boxes. A fixed element escapes every clip; an absolute one only
+  // those between it and its containing block.
+  const clippedBy = (el, rects) => {
+    let skipping = false;
+    let own = styleOf(el).position;
+    if (own === 'fixed') return null;
+    skipping = own === 'absolute';
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const cs = styleOf(a);
+      if (skipping) {
+        if (cs.position !== 'static') skipping = false;
+        else continue;
+      }
+      if (cs.position === 'fixed') return null;
+      const axes = clips(cs);
+      if (!axes.x && !axes.y) continue;
+      const box = a.getBoundingClientRect();
+      if (!rects.some((r) => inside(r, box, axes))) return describe(a);
+      if (cs.position === 'absolute') skipping = true;
+    }
+    return null;
+  };
+  const why = (el) => {
+    const up = chainOf(el);
+    if (up.blocked) return up.blocked;
+    const cs = styleOf(el);
+    if (cs.visibility === 'hidden' || cs.visibility === 'collapse') return 'visibility hidden';
+    if (up.opacity <= FADED) return 'opacity 0';
+    if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) return 'not rendered';
+    if (cs.display === 'contents') return null;
+    const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    if (rects.length === 0) return 'zero-size box';
+    const by = clippedBy(el, rects);
+    return by ? `clipped by ${by}` : null;
+  };
+  const found = [];
+  for (const el of document.body.querySelectorAll('*')) {
+    if (SKIP.has(el.tagName.toUpperCase())) continue;
+    const text = ownText(el);
+    if (text === '') continue;
+    const reason = why(el);
+    if (!reason) continue;
+    found.push({ key: `${el.closest('[id]')?.id ?? ''}|${el.tagName.toLowerCase()}|${text.slice(0, 60)}`, what: `${describe(el)} "${text.slice(0, 40)}"`, why: reason });
+  }
+  return found;
+};
+
+/** The entries of `found` whose key is not in `baseline` (both are hiddenTextProbe results). */
+export function newlyHidden(found, baseline) {
+  const known = new Set(baseline.map((entry) => entry.key));
+  return found.filter((entry) => !known.has(entry.key));
+}
+
+/** Runs in the page. Elements inside a stage or a deck whose computed position is sticky or fixed: [{ what, position }]. */
+export const stuckProbe = () => {
+  const describe = (el) => `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : ''}>`;
+  const found = [];
+  for (const el of document.querySelectorAll('.pa-stage, .pa-stage *, [data-deck], [data-deck] *')) {
+    const { position } = getComputedStyle(el);
+    if (position === 'sticky' || position === 'fixed') found.push({ what: describe(el), position });
+  }
+  return found;
+};
+
+/**
+ * Scroll to `top` (px) in half-viewport steps, two animation frames per step, so code that reacts to scrolling sees the
+ * positions between. `scroller` is a selector, or null for the window. It stops early when the scroller cannot move further.
+ */
+export async function scrollTo(page, { scroller = null, top }) {
+  await page.evaluate(async ({ scroller: selector, top: target }) => {
+    const el = selector ? document.querySelector(selector) : null;
+    const at = () => (el ? el.scrollTop : window.scrollY);
+    const height = el ? el.clientHeight : window.innerHeight;
+    const set = (y) => (el ? el.scrollTo({ top: y, behavior: 'instant' }) : window.scrollTo({ top: y, behavior: 'instant' }));
+    const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    for (let guard = 0; guard < 600 && Math.abs(at() - target) > 1; guard++) {
+      const before = at();
+      const distance = target - before;
+      set(Math.abs(distance) <= height / 2 ? target : before + Math.sign(distance) * (height / 2));
+      await frames();
+      if (at() === before) break; // the end of the scroller
+    }
+    await frames();
+  }, { scroller, top });
+}
+
+const shown = (v) => String(Number(v.toFixed(2)));
+
+/**
+ * Problems for one stage from its samples at the five stops: [{ stop, p, pinTop }]. `index` is the stage's 0-based index;
+ * messages say stage index + 1. A stage taken out of the pin (pa-off) is not passed in.
+ */
+export function stopProblems(label, index, samples) {
+  const n = index + 1;
+  const found = [];
+  const values = samples.map((s) => (Number.isFinite(s.p) ? s.p : 1));
+  if (values.length > 0 && Math.max(...values) - Math.min(...values) < MOVED_MIN_SPAN) {
+    found.push(`${label} (motion): stage ${n} did not move: --p stayed at ${shown(values[0])} across its five stops`);
+  }
+  for (const s of samples) {
+    if (s.stop > 0 && s.stop < 100 && Number.isFinite(s.pinTop) && Math.abs(s.pinTop) > PINNED_TOLERANCE_PX) {
+      found.push(`${label} (motion): stage ${n} is not pinned at ${s.stop}% of its range`);
+    }
+  }
+  const last = values.at(-1);
+  if (last !== undefined && Math.abs(last - 1) > FINAL_TOLERANCE) found.push(`${label} (motion): stage ${n} ends at --p ${shown(last)}, expected 1`);
+  return found;
+}
