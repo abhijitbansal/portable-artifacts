@@ -14,6 +14,7 @@
 // Present button.
 (function () {
   var PAD = window.PADiagram;
+  var REST_AT = 0.9; // a story stage: the beats run to here, the rest of the scroll shows the whole diagram
 
   function setup(figure) {
     var stage = figure.querySelector('[data-dg-stage]');
@@ -35,6 +36,7 @@
     try { data = JSON.parse(figure.querySelector('script[data-dg-data]').textContent); } catch (e) { return; }
     var isOpen = false;
     var controller = null;
+    var followScroll = null; // set below on a story-moment stage; restore() runs it once the overlay has closed
 
     // Capture phase on the figure, before the viewer's own listeners on the stage run. This also hides
     // wheel and pointermove over a figure from any listener further up the page (none exists today; the
@@ -150,6 +152,7 @@
       controller.reset();
       syncRegion();
       slot.scrollLeft = sideways; // an empty slot scrolled back to 0; the reader's place is restored
+      if (followScroll) followScroll(); // reset() left the story, so a pinned stage picks its beat up again
     }
     function closeOverlay() {
       restore();
@@ -161,6 +164,41 @@
     });
     presentButton.addEventListener('click', openOverlay);
     closeButton.addEventListener('click', closeOverlay);
+
+    // The story moment (a figure on a .st-story stage, story.js): while the stage is pinned, the scroll is the story's clock.
+    // The viewer is handed the stage's progress (setProgress picks the beat and lights it) and the caption of that beat is
+    // marked .is-on (story.css shows only that one). A stage that is not armed or not pinned (the engine reports p = 1 for
+    // it, and a phone is never pinned) leaves the story and the caption list shows every beat. The engine tells subscribers
+    // only when the progress changes and story.js has mounted already, so this runs once now; the stage's class is watched
+    // too, because a stage that is taken out of the pin at progress 1 changes nothing else. The overlay owns the story while it is open.
+    var stageEl = figure.closest ? figure.closest('.st-story') : null;
+    var PS = window.PAScroll;
+    if (stageEl && PS) {
+      var captions = [].slice.call(figure.querySelectorAll('.st-captions > li'));
+      followScroll = function () {
+        if (isOpen) return;
+        var pinned = document.documentElement.classList.contains('pa-scroll') && !stageEl.classList.contains('pa-off');
+        if (!pinned) {
+          captions.forEach(function (li) { li.classList.remove('is-on'); });
+          if (controller.state().presenting) controller.exit();
+          return;
+        }
+        // the beats take the first REST_AT of the scroll; the rest holds the last caption over the whole diagram, so a reader
+        // who leaves the stage leaves it with the whole picture, not a close-up of its last hop
+        var p = PS.progressOf(stageEl);
+        var t = Math.min(1, p / REST_AT);
+        var at = PS.stepAt(t, captions.length);
+        captions.forEach(function (li, i) { li.classList.toggle('is-on', i === at); });
+        if (p >= REST_AT) { if (controller.state().presenting) controller.exit(); } else controller.setProgress(t);
+      };
+      try {
+        PS.onProgress(stageEl, followScroll); // throws when the engine did not mount this stage: then the page stays a plain figure
+        if (window.MutationObserver) new window.MutationObserver(followScroll).observe(stageEl, { attributes: true, attributeFilter: ['class'] });
+        followScroll();
+      } catch (e) {
+        followScroll = null;
+      }
+    }
   }
 
   [].forEach.call(document.querySelectorAll('[data-diagram]'), setup);

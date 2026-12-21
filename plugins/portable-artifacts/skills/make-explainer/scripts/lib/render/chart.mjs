@@ -14,6 +14,7 @@ import { loadSibling } from '../siblings.mjs';
 import { loadChartSource } from '../chart-source.mjs';
 import { SectionErrors } from '../section-errors.mjs';
 import { repath } from '../diagram-source.mjs';
+import { isBuildSection, buildMode } from '../story.mjs';
 import { esc, inline, plain } from './ui.mjs';
 
 const CSS = new URL('../../../template/chart.css', import.meta.url);
@@ -145,7 +146,9 @@ export function render(section, ctx) {
   // A titled chart is named by its section heading and a captioned one by its figcaption; only a chart with neither
   // is named by the figure's label, and the image label never repeats a name.
   const figureName = section.title === undefined && section.caption === undefined ? ` aria-label="${name}"` : '';
-  return `<figure class="ch"${figureName}>
+  // The build moment (story layout) tells story.js how the marks arrive; the chart's own markup is not touched.
+  const build = isBuildSection(section, ctx) ? ` data-build="${buildMode(source)}"` : '';
+  return `<figure class="ch"${figureName}${build}>
 <div class="ch-card" role="img" aria-label="${esc(describe(source))}. The plotted values are in the data table below.">
 ${variants('light')}
 ${variants('dark')}

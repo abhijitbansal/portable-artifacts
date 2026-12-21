@@ -3,6 +3,7 @@
 // The engine (pinning, --p) is shared/scroll; the look is template/story.css and its behaviour template/story.js.
 import { pathJoin } from '../../shared/errors.mjs';
 import { STAGE_LIMITS } from '../../shared/scroll/index.mjs';
+import { artLayers } from '../../shared/art.mjs';
 import { MOMENT_TYPES } from './schema.mjs';
 
 /** One moment per page, and the engine's own caps (stages, total svh, length range, default length). */
@@ -53,6 +54,14 @@ function checkReelCards(spec, found, errors) {
   }
 }
 
+/** A built chart is a picture drawn once: the interactive dashboard behind a link is not part of the stage. */
+function checkBuildStatic(spec, found, errors) {
+  if (found.moment !== 'build' || found.index === null) return;
+  if (spec.sections[found.index].interactive === true) {
+    errors.push({ path: pathJoin(found.at, 'scroll'), message: 'moment "build" works on a static chart; remove interactive or remove scroll' });
+  }
+}
+
 function checkLength(found, errors, limits) {
   const [min, max] = limits.lengthSvh;
   if (found.length < min || found.length > max) {
@@ -75,6 +84,7 @@ export function checkStory(spec, errors, limits = STORY_LIMITS) {
   moments.forEach((found, n) => {
     checkMomentType(spec, found, errors);
     checkReelCards(spec, found, errors);
+    checkBuildStatic(spec, found, errors);
     checkLength(found, errors, limits);
     if (n >= limits.moments) {
       errors.push({ path: pathJoin(found.at, 'scroll'), message: `a story page has one scroll moment and ${moments[0].at} already has it; remove this one` });
@@ -135,4 +145,82 @@ export const REEL_ATTR = ' data-pa-reel';
 export function stageHtml({ moment, length, steps = 0, inner }) {
   const count = steps > 0 ? ` data-pa-steps="${steps}"` : '';
   return `<div class="pa-stage st-${moment}" data-pa-stage="pin"${count} style="--stage-len:${length}"><div class="pa-pin">${inner}</div></div>`;
+}
+
+// ---- moment "build" -----------------------------------------------------------------------------
+/** True when this section is drawn as a build: a story page and the `build` moment (on a chart). */
+export const isBuildSection = (section, ctx) => ctx?.story === true && section.scroll?.moment === 'build';
+
+// How a chart's marks arrive, by what they are: bars grow from the baseline (transform), a line or an area is wiped in from
+// the left (clip-path), anything else (dots, cells, arcs) fades in one by one. A bar below the baseline cannot grow from
+// it, so a bar chart with a negative value is wiped instead. story.js orders the marks; story.css moves them.
+const GROW_KINDS = ['Bar', 'Stacked', 'Grouped', 'Histogram'];
+const WIPE_KINDS = ['Line', 'Area'];
+
+/** 'grow', 'wipe' or 'fade' for a loaded chart source ({ label, plotRows, roles }, see chart-source.mjs). */
+export function buildMode({ label, plotRows = [], roles = {} }) {
+  if (WIPE_KINDS.includes(label)) return 'wipe';
+  if (!GROW_KINDS.includes(label)) return 'fade';
+  const below = roles.y !== undefined && plotRows.some((row) => Number(row[roles.y]) < 0);
+  return below ? 'wipe' : 'grow';
+}
+
+// ---- moment "story" -----------------------------------------------------------------------------
+/** True when this section is drawn as a story: a story page and the `story` moment (on a diagram). */
+export const isStorySection = (section, ctx) => ctx?.story === true && section.scroll?.moment === 'story';
+
+/** The scroll picks a beat, so the diagram needs at least two to have anything to scroll through. */
+export const STORY_MIN_BEATS = 2;
+
+// ---- moment "layers" ----------------------------------------------------------------------------
+// The hero is the stage: the title block and the art sit together under one pin, so the markup opens right after
+// <header class="hero"> and closes before the verdict card (the two markers in template/page.html). Without
+// hero.scroll both are empty strings and the page is today's.
+const HERO_SPLIT = '\u0000';
+
+/** The refusal when --image-api would replace the layered art (build-run.mjs before any request, page.mjs when called directly). */
+export const HERO_IMAGE_REFUSAL = '--image-api replaces the hero art; remove hero.scroll or drop the flag';
+
+/** { open, close } around the hero's title block and art, or two empty strings when the spec has no hero.scroll. */
+export function heroStage(scroll) {
+  if (!scroll) return { open: '', close: '' };
+  const [open, close] = stageHtml({ moment: scroll.moment, length: scroll.length ?? STORY_LIMITS.defaultLengthSvh, inner: HERO_SPLIT }).split(HERO_SPLIT);
+  return { open, close };
+}
+
+// The drawing is made taller and wider than the window needs (the layer elements are laid out 15% above the pin, 30%
+// below it and 4% to each side, story.css), so a layer that rises never uncovers a bare strip. One drawing is cut to every
+// window by the art's own slice crop.
+export const LAYERS_ART_SIZE = Object.freeze({ width: 1500, height: 1000 });
+
+// What each layer of a layered theme does, far to near. `still` stays where it is (the paper), `sky` drifts up a little and
+// softens, `land` and `burn` (the burning horizon) rise together to take half the stage, `near` (the ember strokes and the
+// tooth) travels furthest and grows. The veil that deepens the evening sits just above the first `land` layer, so the burn
+// and the near strokes stay bright over it.
+const LAYER_ROLES = Object.freeze({ dusk: ['still', 'sky', 'land', 'burn', 'near'] });
+const rolesFor = (theme, count) => LAYER_ROLES[theme] ?? Array.from({ length: count }, () => 'still');
+
+const round3 = (n) => Math.round(n * 1000) / 1000;
+
+/**
+ * The hero art of a layers stage: for each colour mode (the stylesheet shows the one that matches) one standalone
+ * <svg> per layer, far to near, each with its role and its --depth, and one blurred copy of the sky layer that
+ * crossfades in by opacity. -> the inner markup of <div class="hero-art">.
+ */
+export function layersArt({ theme, seed }) {
+  const modes = ['light', 'dark'].map((mode) => {
+    const layers = artLayers({ theme, seed, ...LAYERS_ART_SIZE, mode });
+    const roles = rolesFor(theme, layers.length);
+    const last = Math.max(1, layers.length - 1);
+    const veilAfter = roles.indexOf('land');
+    return layers.map((svg, i) => {
+      const depth = round3(i / last);
+      const layer = svg.replace(/^<svg /, `<svg class="art-layer art-${mode}" data-role="${roles[i]}" `).replace('style="isolation:isolate">', `style="isolation:isolate;--depth:${depth}">`);
+      const veil = i === veilAfter ? `<div class="art-veil art-${mode}"></div>` : '';
+      if (roles[i] !== 'sky') return `${layer}${veil}`;
+      const twin = svg.replace(/^<svg /, `<svg class="art-blur art-${mode}" `).replace(/ data-art-layer="\d+"/, '');
+      return `${layer}${twin}`;
+    }).join('');
+  });
+  return modes.join('');
 }

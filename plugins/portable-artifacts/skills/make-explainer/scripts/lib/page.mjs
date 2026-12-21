@@ -21,7 +21,7 @@ import { toggleIcons, TOGGLE_CSS, TOGGLE_JS } from '../../shared/theme-toggle.mj
 import { esc, inline, headingInline, plain, rawText, toneClass } from './render/ui.mjs';
 import { CLASSIC } from './flavor.mjs';
 import { loadCharacter, characterCss, grainCss, scrimCss, rootAttrs } from '../../shared/character.mjs';
-import { artSvg } from '../../shared/art.mjs';
+import { artSvg, LAYERED_ART } from '../../shared/art.mjs';
 import { deckArtPair } from './deck-art.mjs';
 import { colophonHtml } from './colophon.mjs';
 import { dataUri } from './image.mjs';
@@ -31,7 +31,7 @@ import { hasSimple, hasSimpleText, withSimple } from './simple.mjs';
 import { dualText, titleHtml, simpleToggle, simpleHead } from './simple-view.mjs';
 import { inlineCode } from './inline-code.mjs';
 import { SCROLL_CSS, SCROLL_JS, SCROLL_HEAD_JS } from '../../shared/scroll/index.mjs';
-import { STORY_LIMITS, isStory, stageHtml, stageSteps } from './story.mjs';
+import { STORY_LIMITS, HERO_IMAGE_REFUSAL, isStory, stageHtml, stageSteps, heroStage, layersArt } from './story.mjs';
 
 const TEMPLATES = { page: new URL('../../template/page.html', import.meta.url), slides: new URL('../../template/slides.html', import.meta.url) };
 const BASE_CSS = new URL('../../template/base.css', import.meta.url);
@@ -292,9 +292,21 @@ function artPair(theme, seed, size) {
 
 // The hero's art, seeded from the title. Decorative, so hidden from assistive tech.
 // With a returned image (build.mjs --image-api) it replaces the procedural pair.
-function heroArt(spec, theme, image) {
+function heroArt(spec, theme, image, layered) {
+  if (layered) return `<div class="hero-art art-layers" aria-hidden="true">${layersArt({ theme: theme.name, seed: spec.title })}</div>`;
   const inner = image ? `<img src="${dataUri(image)}" alt="" role="presentation">` : artPair(theme, spec.title, ART);
   return `<div class="hero-art" aria-hidden="true">${inner}</div>`;
+}
+
+// The layers moment (story.mjs) needs art that is drawn in layers, and the theme can be overridden at build time,
+// so this is checked here and not in validateSpec. A hero image from --image-api would replace the layers.
+function checkHeroLayers(spec, themeName, heroImage) {
+  if (!isStory(spec) || !spec.hero?.scroll) return;
+  if (!LAYERED_ART.includes(themeName)) {
+    const names = LAYERED_ART.length > 1 ? `${LAYERED_ART.slice(0, -1).join(', ')} or ${LAYERED_ART.at(-1)}` : LAYERED_ART.join('');
+    throw new BuildError([{ path: 'hero.scroll', message: `theme "${themeName}" draws one art layer; the layers moment needs layered art (${names})` }]);
+  }
+  if (heroImage) throw new BuildError([{ path: 'hero.scroll', message: HERO_IMAGE_REFUSAL }]);
 }
 
 // The page layout: hero pieces, the contents list and the sections.
@@ -361,12 +373,14 @@ function themeWithCharacter(themeData, character) {
 
 // What a story page adds (story.mjs): the layout attribute, the head script that arms scrolling before first paint, the
 // stage and story stylesheets, and the engine with the story script that mounts it. A standard page gets four empty strings.
-function storyParts(spec) {
+// A layers hero also gets the deck's scrim (the plate the title sits on), the one place a page uses it.
+function storyParts(spec, character) {
   if (!isStory(spec)) return { LAYOUTATTR: '', SCROLLHEAD: '', STORYCSS: '', STORYJS: '' };
+  const scrim = spec.hero?.scroll ? `${scrimCss(character)}\n` : '';
   return {
     LAYOUTATTR: ' data-layout="story"',
     SCROLLHEAD: `<script>${inlineCode(SCROLL_HEAD_JS)}</script>`,
-    STORYCSS: `<style>\n${SCROLL_CSS}\n${readCss(STORY_CSS)}\n</style>`,
+    STORYCSS: `<style>\n${SCROLL_CSS}\n${scrim}${readCss(STORY_CSS)}\n</style>`,
     STORYJS: `<script>\n${inlineCode(SCROLL_JS)}\n</script>\n<script>\n${inlineCode(fs.readFileSync(STORY_JS, 'utf8'))}\n</script>\n`,
   };
 }
@@ -384,6 +398,7 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
   const problems = unsupported(spec);
   if (problems.length > 0) throw new BuildError(problems);
   const themeData = loadTheme(theme ?? specTheme(spec));
+  if (!isSlides(spec)) checkHeroLayers(spec, themeData.name, heroImage);
   const target = resolveOutput({ out, title: spec.title, env });
   const slug = pageSlug(target);
   const slides = isSlides(spec);
@@ -415,6 +430,8 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
   }
   const flavored = flavor !== CLASSIC;
   const layout = slides ? deckParts(spec, ctx) : pageParts(spec, ctx, ids);
+  const heroLayers = ctx.story && spec.hero?.scroll !== undefined;
+  const heroStageParts = heroStage(heroLayers ? spec.hero.scroll : undefined);
 
   const parts = {
     CSP: esc(contentSecurityPolicy(spec)),
@@ -435,9 +452,11 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
     FLAVORCSS: flavorSheets(flavor, slides, character),
     SIMPLEHEAD: hasSimple(spec) ? simpleHead() : '',
     SIMPLETOGGLE: hasSimple(spec) ? simpleToggle() : '',
-    HEROART: flavored && !slides ? heroArt(spec, themeData, typeof heroImage === 'function' ? undefined : heroImage) : '',
+    HEROART: flavored && !slides ? heroArt(spec, themeData, typeof heroImage === 'function' ? undefined : heroImage, heroLayers) : '',
+    HEROSTAGEOPEN: heroStageParts.open,
+    HEROSTAGECLOSE: heroStageParts.close,
     ...layout,
-    ...(ctx.story ? storyParts(spec) : {}),
+    ...(ctx.story ? storyParts(spec, character) : {}),
     ...sectionPageParts(spec, ctx),
     PALIB: inlineCode(fs.readFileSync(PA_LIB, 'utf8')),
     SLIDESJS: slides ? inlineCode(fs.readFileSync(SLIDES_JS, 'utf8')) : '',

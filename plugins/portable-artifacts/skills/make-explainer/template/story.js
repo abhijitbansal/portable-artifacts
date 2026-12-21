@@ -163,23 +163,127 @@
     });
   }
 
+  // ---- moment "layers" ---------------------------------------------------------------------------
+  // The hero title is set very large (story.css). A word that is wider than the title box is never split mid-word, and a long
+  // title never fills the window: the type steps down (--fit, a factor on the size) until every word fits and the whole title
+  // block takes no more than FIT_HEIGHT of the window, down to half size; past that the browser may break a word.
+  var FIT_STEP = 0.04;
+  var FIT_FLOOR = 0.5;
+  var FIT_HEIGHT = 0.62;
+  function fitTitle(stage) {
+    var h1 = stage.querySelector('h1');
+    var block = stage.querySelector('.mast-text');
+    if (!h1 || !block || !document.documentElement.classList.contains('pa-scroll')) return;
+    var fit = 1;
+    var wide = function () { return h1.scrollWidth > h1.clientWidth + 1; };
+    var tall = function () { return block.offsetHeight > window.innerHeight * FIT_HEIGHT; };
+    h1.style.removeProperty('--fit');
+    h1.style.removeProperty('overflow-wrap');
+    h1.style.removeProperty('--hug');
+    while ((wide() || tall()) && fit > FIT_FLOOR) {
+      fit = Math.round((fit - FIT_STEP) * 100) / 100;
+      h1.style.setProperty('--fit', String(fit));
+    }
+    if (wide()) h1.style.setProperty('overflow-wrap', 'anywhere');
+    // The plate hugs its text: a wrapped title keeps the full width of its box, so shrink the box to its widest line, and let
+    // the subtitle wrap at that width (never narrower than 18em), so the plate is as wide as the title and no wider.
+    // (story.css reads the two widths from --hug and --hug-sub, inside the screen rules only, so print is untouched.)
+    var sub = block.querySelector('.subtitle');
+    if (sub) sub.style.removeProperty('--hug-sub');
+    var range = document.createRange();
+    range.selectNodeContents(h1);
+    var lines = range.getClientRects();
+    var widest = 0;
+    for (var i = 0; i < lines.length; i++) widest = Math.max(widest, lines[i].width);
+    if (widest > 0 && widest < h1.clientWidth) h1.style.setProperty('--hug', Math.ceil(widest) + 1 + 'px');
+    if (sub && widest > 0) sub.style.setProperty('--hug-sub', Math.max(Math.ceil(widest) + 1, 18 * parseFloat(window.getComputedStyle(sub).fontSize)) + 'px');
+  }
+
+  // ---- moment "build" ----------------------------------------------------------------------------
+  // The chart is a static svg drawn by Vega. Here each mark that arrives on its own gets data-st-mark and --s, the point of
+  // the scroll (0 to 0.7) where it starts; story.css takes it from there (a mark takes 0.3 of the scroll to arrive, so the
+  // last one is in before the end and the whole chart rests there). Bars are ordered by where they stand, not by their place in
+  // the svg (a stacked chart lists its segments by series): the x of a mark is the sum of the translate() on it and above it
+  // plus where its path starts, which needs no layout and so works on the svgs that are not shown. A bar column is one unit
+  // (its segments grow together); a chart with one group of bars (a histogram) is ordered bar by bar. Dots, cells and arcs
+  // arrive in the order they are drawn. A line is wiped in by story.css alone.
+  var SPREAD = 0.7;
+  function markX(el) {
+    var x = 0;
+    for (var n = el; n && n.nodeName !== 'svg'; n = n.parentNode) {
+      var t = n.getAttribute && n.getAttribute('transform');
+      var m = t && /translate\(\s*(-?[\d.]+(?:e-?\d+)?)/.exec(t);
+      if (m) x += parseFloat(m[1]);
+    }
+    var d = el.nodeName === 'path' && el.getAttribute('d');
+    var s = d && /^M\s*(-?[\d.]+(?:e-?\d+)?)/.exec(d);
+    return s ? x + parseFloat(s[1]) : x;
+  }
+  function arrive(units, order) {
+    var xs = units.map(order);
+    var ranks = xs.filter(function (x, i) { return xs.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
+    units.forEach(function (unit, i) {
+      var rank = ranks.indexOf(xs[i]);
+      unit.setAttribute('data-st-mark', '');
+      unit.style.setProperty('--s', String(Math.round((rank / Math.max(1, ranks.length)) * SPREAD * 1000) / 1000));
+    });
+  }
+  function orderBuild(stage) {
+    var fig = stage.querySelector('figure.ch[data-build]');
+    var mode = fig && fig.getAttribute('data-build');
+    if (mode !== 'grow' && mode !== 'fade') return;
+    [].slice.call(fig.querySelectorAll('.ch-svg svg')).forEach(function (svg) {
+      var marks = [].slice.call(svg.querySelectorAll('g.role-mark'));
+      if (mode === 'fade') {
+        var kids = marks.reduce(function (all, g) { return all.concat([].slice.call(g.children)); }, []);
+        arrive(kids, function (el) { return kids.indexOf(el); });
+        return;
+      }
+      var bars = marks.filter(function (g) { return g.classList.contains('mark-rect'); });
+      var units = bars.length > 1 ? bars : bars.reduce(function (all, g) { return all.concat([].slice.call(g.children)); }, []);
+      arrive(units, function (el) { return Math.round(markX(el.nodeName === 'g' ? el.firstElementChild : el) * 2) / 2; });
+      var labels = marks.filter(function (g) { return g.classList.contains('mark-text'); }).reduce(function (all, g) { return all.concat([].slice.call(g.children)); }, []);
+      arrive(labels, function (el) { return Math.round(markX(el) * 2) / 2; });
+    });
+  }
+
   var paths = [].slice.call(document.querySelectorAll('.st-trail'));
   var reels = [].slice.call(document.querySelectorAll('.st-reel'));
+  var heroes = [].slice.call(document.querySelectorAll('.st-layers'));
+  var builds = [].slice.call(document.querySelectorAll('.st-build'));
+  builds.forEach(orderBuild); // once: the order is in the svg, not in the layout
+
+  // ---- moment "story" ----------------------------------------------------------------------------
+  // On a phone the diagram would be too small to follow beat by beat, so the stage is not pinned there (data-pa-flat: the engine
+  // lays it out as an ordinary section, where the caption list shows every beat). The attribute is set before mount, so the first
+  // measure sees it, and follows the window across 640px. diagram.js (which runs after this file) follows the stage's progress.
+  var stories = [].slice.call(document.querySelectorAll('.st-story'));
+  var phone = window.matchMedia ? window.matchMedia('(max-width: 640px)') : null;
+  function flatten() {
+    stories.forEach(function (stage) {
+      if (phone && phone.matches) stage.setAttribute('data-pa-flat', '');
+      else stage.removeAttribute('data-pa-flat');
+    });
+  }
+  flatten();
   function layout() {
     paths.forEach(buildPath);
     reels.forEach(measureReel);
+    heroes.forEach(fitTitle);
   }
   layout(); // before mount, so the engine measures the final layout
 
   handle = PAScroll.mount();
   window.PAStory = { stage: handle };
   reels.forEach(reelFocus);
+  if (stories.length > 0 && phone && phone.addEventListener) phone.addEventListener('change', function () { flatten(); handle.refresh(); });
 
-  if (paths.length + reels.length > 0) {
+  if (paths.length + reels.length + heroes.length > 0) {
     var again = function () { layout(); window.requestAnimationFrame(function () { handle.refresh(); }); };
     if ('ResizeObserver' in window) {
       var seen = new window.ResizeObserver(again);
       paths.forEach(function (wrap) { seen.observe(wrap); });
+      heroes.forEach(function (stage) { seen.observe(stage.querySelector('.mast-text')); });
       // a reel's travel depends on the pin's width only; its height changes whenever the engine pins or unpins it
       var widths = new window.WeakMap();
       var seenWidth = new window.ResizeObserver(function (entries) {

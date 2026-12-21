@@ -1,0 +1,41 @@
+{
+  "title": "Where the release hours go",
+  "subtitle": "Open bugs by team before the last freeze",
+  "layout": "story",
+  "theme": "dusk",
+  "sections": [
+    {
+      "type": "text",
+      "title": "Before the freeze",
+      "text": "Every team closes what it can before the freeze. What is left shows where the release hours go."
+    },
+    {
+      "type": "chart",
+      "title": "Open bugs by team",
+      "id": "bugs",
+      "kind": "stacked-bar",
+      "x": "team",
+      "y": "bugs",
+      "color": "severity",
+      "caption": "Most of what is left sits with Core and Web; Tools is nearly clear.",
+      "data": [
+        { "team": "Core", "severity": "High", "bugs": 5 },
+        { "team": "Core", "severity": "Low", "bugs": 7 },
+        { "team": "Web", "severity": "High", "bugs": 3 },
+        { "team": "Web", "severity": "Low", "bugs": 4 },
+        { "team": "Infra", "severity": "High", "bugs": 1 },
+        { "team": "Infra", "severity": "Low", "bugs": 3 },
+        { "team": "Docs", "severity": "High", "bugs": 2 },
+        { "team": "Docs", "severity": "Low", "bugs": 7 },
+        { "team": "Tools", "severity": "High", "bugs": 0 },
+        { "team": "Tools", "severity": "Low", "bugs": 2 }
+      ],
+      "scroll": { "moment": "build", "length": 300 }
+    },
+    {
+      "type": "text",
+      "title": "After the freeze",
+      "text": "The numbers are read again the morning after."
+    }
+  ]
+}

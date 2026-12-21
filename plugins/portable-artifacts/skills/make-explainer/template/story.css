@@ -136,3 +136,117 @@ html[data-flavor] .st-trail.st-tl { --st-m: 14px; --st-node-y: 12px; }
   .pa-scroll .st-reel:not(.pa-off) > .pa-pin::before { order: 98; background: color-mix(in srgb, var(--text) 18%, transparent); }
   .pa-scroll .st-reel:not(.pa-off) > .pa-pin::after { order: 99; margin-top: -2px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--p, 1)); }
 }
+
+/* ---- moment "layers": the dusk hero is the stage ----
+   One crayon dusk in five layers (paper, sky, ground, burn, tooth and embers) under one pin that owns the whole window. At
+   the start the evening is wide open: the horizon stands two thirds down, the sky takes two thirds of the stage. Over the
+   scroll the land rises until it takes half: sky, ground and the burning horizon rise together (ground and burn further than
+   the sky, so the ground always overlaps the sky's lower edge), the tooth and ember strokes, nearest to the reader, travel
+   furthest and grow. The evening deepens under a veil in the theme's deep token (an opacity) laid over paper, sky and ground
+   but under the burn and the embers, so the burning horizon is the last bright thing. Layers are laid out 15% above the pin,
+   30% below it and 4% at each side (the art box is 145% tall), so the furthest travel never uncovers a bare strip; the art box
+   clips them, so they never count as content that makes the engine unpin the stage. The title sits on the scrim, above every
+   layer, and never moves or fades. Scroll drives only transform and opacity: the sky's softness is a blurred copy of it
+   (static blur, moving with the sky) that fades in by opacity. The layers are the flat drawing without its grain: the grain
+   blends (soft-light) with what is under it, and on a layer of its own it has nothing to blend with and shows as grey noise.
+   Not armed (no JS, print, a page that disarmed): the stage and its pin are boxes that do not exist, so the title block, the
+   toggle and the art are the hero's own grid items and the hero is today's dusk hero, the layers stacked and still.
+   Armed and taken out of the pin (taller than the window): the same composition as a block that scrolls, in its final state. */
+html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { display: contents; }
+@media print { .st-layers, .st-layers > .pa-pin { display: contents; } }
+.art-layers .art-blur { opacity: 0; filter: blur(5px); }
+.art-layers .art-veil { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.art-layers .art-veil.art-light { background: color-mix(in srgb, var(--text) 72%, var(--accent)); }
+.art-layers .art-veil.art-dark { background: var(--page); }
+/* the phone hero's own rule for the toggle (base.css, flavors.css) names it as the hero's child; here the stage sits between */
+@media (max-width: 640px) {
+  .hero > .st-layers > .pa-pin > .theme-toggle { position: absolute; top: 16px; right: 16px; width: var(--toggle-size); height: var(--toggle-size); }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .pa-scroll .hero:has(> .st-layers) { display: block; max-width: none; margin: 0; padding: 0; overflow-x: visible; }
+  .pa-scroll .hero:has(> .st-layers) > .hero-tldr { margin-inline: auto; width: min(70rem, calc(100% - 32px)); }
+  .pa-scroll .st-layers > .pa-pin { position: relative; min-height: min(100svh, 34rem); isolation: isolate; background: var(--page); }
+  .pa-scroll .st-layers:not(.pa-off) > .pa-pin { align-items: flex-start; justify-content: flex-start; }
+  .pa-scroll .st-layers.pa-off > .pa-pin { display: flow-root; }
+  .pa-scroll .st-layers .hero-art { position: absolute; inset: 0; z-index: 0; grid-column: auto; height: auto; min-height: 0; margin: 0; border: 0; border-radius: 0; background: var(--page); }
+  .pa-scroll .st-layers .hero-art svg { inset: -15% -4%; width: 108%; height: 145%; }
+  .pa-scroll .st-layers .art-layer, .pa-scroll .st-layers .art-blur { transform-origin: 50% 100%; will-change: transform; }
+  .pa-scroll .st-layers .art-layer[data-role="sky"], .pa-scroll .st-layers .art-blur { transform: translate3d(0, calc(var(--p, 1) * -8%), 0); }
+  .pa-scroll .st-layers .art-layer:is([data-role="land"], [data-role="burn"]) { transform: translate3d(0, calc(var(--p, 1) * -11%), 0); }
+  .pa-scroll .st-layers .art-layer[data-role="near"] { transform: translate3d(0, calc(var(--p, 1) * -19%), 0) scale(calc(1 + var(--p, 1) * 0.1)); }
+  .pa-scroll .st-layers .art-blur { opacity: calc(var(--p, 1) * 0.9); }
+  .pa-scroll .st-layers .art-veil { opacity: calc(var(--p, 1) * 0.6); will-change: opacity; }
+  /* the title: a plate of the scrim in the sky, in the two inks the scrim is proven for */
+  .pa-scroll .st-layers { --hero-gutter: clamp(16px, 4vw, 64px); --hero-top: clamp(56px, 8svh, 96px); }
+  .pa-scroll .st-layers .mast-text {
+    position: relative; z-index: 2; align-self: flex-start; box-sizing: border-box;
+    width: fit-content; max-width: calc(100% - 2 * var(--hero-gutter)); margin: var(--hero-top) var(--hero-gutter);
+    padding: clamp(14px, 2.2vw, 32px); background: var(--scrim); color: var(--text); border-radius: var(--r-card, 0);
+  }
+  .pa-scroll .st-layers h1 { width: var(--hug, auto); max-width: 62rem; font-size: calc(clamp(2.4rem, 11vw, 7rem) * var(--fit, 1)); line-height: 0.98; overflow-wrap: normal; text-wrap: balance; }
+  .pa-scroll .st-layers .subtitle { color: var(--text-2); max-width: var(--hug-sub, 34em); font-size: clamp(var(--fs-base), 0.85rem + 0.6vw, var(--fs-lg)); text-wrap: balance; }
+  .pa-scroll .st-layers .meta :is(dt, dd) { color: var(--text-2); }
+  .pa-scroll .st-layers .theme-toggle { position: absolute; top: 16px; right: 16px; z-index: 3; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .art-layers .art-blur { display: none !important; }
+}
+
+/* ---- moment "build": a static chart whose marks arrive in reading order ----
+   The chart stays on its stage as large as the window allows, with its axes, legend, heading and caption there from the first
+   stop; only the marks arrive. story.js gives each mark that arrives on its own data-st-mark and --s (where in the scroll it
+   starts); each takes 0.3 of the scroll, so the last is in before the end and the whole chart rests. Bars grow from their
+   baseline (scaleY about the bottom of the bar, a transform), a line or an area is wiped in from the left (clip-path, the one
+   exception to transform and opacity, drawn on the svg group), dots, cells and arcs and the value labels fade in by opacity.
+   Not armed, or a stage the engine took out of the pin: no rule below applies and the chart is whole. */
+.pa-stage .ch-data thead th { position: static; } /* nothing in a stage pins (the base table head is sticky) */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .pa-scroll .st-build:not(.pa-off) .ch-svg svg { max-height: max(calc(100svh - 21rem), 12rem); }
+  /* the data table opens over the chart, so opening it never changes the height of the stage */
+  .pa-scroll .st-build:not(.pa-off) .ch-data { position: relative; }
+  .pa-scroll .st-build:not(.pa-off) .ch-data .tablewrap {
+    position: absolute; left: 0; right: 0; bottom: 100%; z-index: 4; max-height: 60svh; overflow: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .pa-scroll .st-build:not(.pa-off) [data-st-mark] { --q: clamp(0, calc((var(--p, 1) - var(--s, 0)) / 0.3), 1); }
+  .pa-scroll .st-build:not(.pa-off) [data-build="grow"] :is(g, path)[data-st-mark] { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--q)); }
+  .pa-scroll .st-build:not(.pa-off) [data-build="grow"] text[data-st-mark],
+  .pa-scroll .st-build:not(.pa-off) [data-build="fade"] [data-st-mark] { opacity: var(--q); }
+  .pa-scroll .st-build:not(.pa-off) [data-build="wipe"] g.role-mark {
+    --q: clamp(0, calc(var(--p, 1) / 0.85), 1);
+    clip-path: inset(-6px calc((1 - var(--q)) * 100% - var(--q) * 6px) -6px -6px);
+  }
+}
+
+/* ---- moment "story": the diagram's own story follows the scroll ----
+   The diagram stays large on its stage and make-diagram's player runs inline: diagram.js hands it the scroll as a progress
+   (setProgress), so each beat lights its hop and the camera moves to it, and marks the caption of the beat (.is-on). One
+   caption shows at a time, under the diagram, so it never sits over a node. The last tenth of the stage rests on the whole
+   diagram (diagram.js leaves the story) with the last caption. Not armed (no JS, reduced motion, print, a phone, or a stage the
+   engine took out of the pin): the list is every beat, a numbered list under the figure, and the diagram is the ordinary figure. */
+.st-captions { margin: 14px 0 0; padding-left: 1.4em; max-width: 66ch; color: var(--text-2); }
+.st-captions > li + li { margin-top: 10px; }
+.st-cap-title { color: var(--text); }
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* the card is as wide as the column and as tall as the window leaves room for, whatever shape the diagram is: the viewer fits
+     the whole drawing in it and each beat's camera move brings its hop close, so there is no sideways scroll */
+  .pa-scroll .st-story:not(.pa-off) .dg { width: 100%; }
+  .pa-scroll .st-story:not(.pa-off) .dg-slot { grid-row: 1; width: 100%; overflow: hidden; }
+  .pa-scroll .st-story:not(.pa-off) .dg-stage { width: 100%; aspect-ratio: auto; height: max(calc(100svh - 23rem), 14rem); }
+  .pa-scroll .st-story:not(.pa-off) .st-captions { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; padding: 0; list-style: none; max-width: none; }
+  .pa-scroll .st-story:not(.pa-off) .dg figcaption { grid-row: 3; }
+  .pa-scroll .st-story:not(.pa-off) .dg-present { grid-row: 3; }
+  .pa-scroll .st-story:not(.pa-off) .dg-cue { grid-row: 4; }
+  /* the lit edge shows the hop; the dot that runs along it in Play would cross the edge's own label while the reader scrolls */
+  .pa-scroll .st-story:not(.pa-off) .dg:not(:has(dialog[open])) .pa-dot { display: none; }
+  .pa-scroll .st-story:not(.pa-off) .st-captions > li { display: none; margin: 0; }
+  .pa-scroll .st-story:not(.pa-off) .st-captions > li.is-on,
+  .pa-scroll .st-story:not(.pa-off) .st-captions:not(:has(> .is-on)) > li:first-child { display: block; }
+  .pa-scroll .st-story:not(.pa-off) .st-captions > li::before {
+    content: "Beat " attr(data-n) " of " attr(data-of); display: block; margin-bottom: 4px;
+    color: var(--text-3); font-size: var(--fs-xs); letter-spacing: var(--track-caps); text-transform: uppercase;
+  }
+  .pa-scroll .st-story:not(.pa-off) .st-cap-title { display: block; font: var(--display-weight) clamp(var(--fs-lg), 1.2vw + 0.9rem, var(--fs-xl))/1.15 var(--font-display); }
+  .pa-scroll .st-story:not(.pa-off) .st-cap-text { display: block; margin-top: 6px; color: var(--text-2); font-size: var(--fs-base); }
+}

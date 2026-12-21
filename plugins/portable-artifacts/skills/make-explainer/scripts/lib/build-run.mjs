@@ -8,6 +8,7 @@ import { resolveOutput, assetsFolder } from './output.mjs';
 import { syncAssets, assetConflicts, specInputs, WriteError } from './assets.mjs';
 import { SiblingError } from './siblings.mjs';
 import { isSlides } from './slides.mjs';
+import { HERO_IMAGE_REFUSAL } from './story.mjs';
 import { flavorFor, flavoredThemes, CLASSIC } from './flavor.mjs';
 import { specTheme } from './default-theme.mjs';
 import { fetchHeroImage, heroPrompt, parseEndpoint, requireKey, ImageHookError, KEY_ENV } from './image-hook.mjs';
@@ -74,6 +75,7 @@ export async function build(file, { out, theme, model, effort, agent, imageApi, 
 // Refusals that need no network: a deck, a classic theme, a bad endpoint or a missing key. Throws ImageHookError.
 function checkImageApi(spec, imageApi, env) {
   if (isSlides(spec)) throw new ImageHookError('--image-api only applies to explainer pages, not slide decks; drop the flag or build a page');
+  if (spec.layout === 'story' && spec.hero?.scroll) throw new ImageHookError(HERO_IMAGE_REFUSAL);
   const theme = specTheme(spec);
   if (flavorFor(theme) === CLASSIC) {
     const names = flavoredThemes();
