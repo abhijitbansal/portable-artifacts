@@ -8,6 +8,7 @@ import { buildPage, BuildError, contentSecurityPolicy, sectionIds, headingIds } 
 import { SECTIONS } from '../scripts/lib/sections.mjs';
 import { TYPES } from '../scripts/lib/schema.mjs';
 import { themeCss, loadTheme } from '../shared/theme.mjs';
+import { loadCharacter, characterCss } from '../shared/character.mjs';
 import { FLAVORED, CLASSIC_THEMES, familyOf } from './helpers/themes.mjs';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -301,10 +302,11 @@ test('a dusk page carries the pack block and the numeral attribute', async () =>
   assert.match(html, /<html [^>]*data-numeral="outline-float"/);
 });
 
-test('a paper page is byte-identical in its THEME block to themeCss(paper) and carries data-numeral="none"', async () => {
+test('a paper page carries its pack block after the theme tokens and data-numeral="none"', async () => {
   const { html } = await build(CONCEPT, { dir: EXAMPLES, theme: 'paper' });
-  assert.ok(html.includes(`<style>\n${themeCss(loadTheme('paper'))}\n</style>`), 'the theme style is themeCss(paper) alone');
-  assert.ok(!html.includes('--r-card:'), 'no character CSS for a classic theme in phase 1');
+  const block = characterCss(loadCharacter('paper'), { scope: ':root[data-flavor]' });
+  assert.ok(block.includes('--r-card:'), 'paper has a pack block');
+  assert.ok(html.includes(`<style>\n${themeCss(loadTheme('paper'))}\n${block}\n</style>`), 'the theme style is themeCss(paper), then the pack block');
   assert.match(html, /<html [^>]*data-numeral="none"/);
 });
 

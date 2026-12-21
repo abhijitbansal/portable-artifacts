@@ -2,7 +2,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFile, exampleFile, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
-import { FLAVORED as FLAVORS } from './helpers/themes.mjs';
+import { FLAVORED as FLAVORS, CLASSIC_THEMES } from './helpers/themes.mjs';
+import { loadCharacter } from '../shared/character.mjs';
 import { grainContrast } from './helpers/grain.mjs';
 
 after(closeSharedBrowser);
@@ -65,6 +66,31 @@ test(`text on a flat ground reads >= ${TEXT_MIN} + ${HEADROOM}:1 under the grain
         for (const r of results) if (r.ratio < TEXT_MIN + HEADROOM) problems.push(`${theme} ${example} ${mode}: ${r.what} ${r.ratio.toFixed(2)}:1`);
       }
       assert.equal(inks.size, 2, `${theme} ${example}: light and dark drew different pages`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+// The classic themes whose pack carries grain (the same rule, moved to shared/character.mjs): the same measurement,
+// without the verdict card (a classic page has none). The classic tone chips ship close to the 4.5 floor (the
+// editorial warn chip is 4.52:1 with no grain at all), so the bar here is the floor plus 0.05, and a pack's grain is
+// the most that bar leaves: paper and editorial carry none, ink 0.02, brief 0.05 (measured with the grain probe,
+// .scratch/theme-scroll-plan/gate2/grain-probe.mjs).
+const CLASSIC_HEADROOM = 0.05;
+test(`text on a flat ground reads >= ${TEXT_MIN} + ${CLASSIC_HEADROOM}:1 under the grain in every classic theme that has grain`, async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const grained = CLASSIC_THEMES.filter((theme) => loadCharacter(theme).knobs.grain > 0);
+  assert.ok(grained.length >= 1, `classic themes with grain: ${grained.join(', ')}`);
+  const problems = [];
+  for (const theme of grained) {
+    for (const example of ['recap', 'concept']) {
+      const { url } = buildFile(exampleFile(example), { theme, name: `grain-classic-${example}-${theme}` });
+      for (const mode of MODES) {
+        const { results, skipped } = await grainContrast(url, { colorScheme: mode });
+        assert.ok(results.length > 20, `${theme} ${example} ${mode}: ${results.length} text boxes measured`);
+        assert.ok(skipped <= MAX_SKIPPED, `${theme} ${example} ${mode}: ${skipped} text boxes skipped (cap ${MAX_SKIPPED})`);
+        for (const r of results) if (r.ratio < TEXT_MIN + CLASSIC_HEADROOM) problems.push(`${theme} ${example} ${mode}: ${r.what} ${r.ratio.toFixed(2)}:1`);
+      }
     }
   }
   assert.deepEqual(problems, []);

@@ -2,7 +2,7 @@
   "summary": "Geist body with Bricolage Grotesque headings; the earlier look.",
   "suits": "When you name it.",
   "family": "classic",
-  "knobs": null,
+  "knobs": { "radiusCard": "14px", "radiusBig": "28px", "ruleWidth": "1px", "headWeight": 600, "headCase": "none", "headTrack": "-0.03em", "heroLeading": 1.05, "displayScale": 1, "grain": 0.02 },
   "phone": null,
   "cardInk": null,
   "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },

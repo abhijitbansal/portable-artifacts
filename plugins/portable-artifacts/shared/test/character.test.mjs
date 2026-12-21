@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   FAMILIES, CLASSIC, NUMERALS, SHADOW_KINDS, DECK_ART, DEFAULT_CHARACTER,
-  loadCharacter, characterFor, characterCss, scrimCss, rootAttrs,
+  loadCharacter, characterFor, characterCss, grainCss, scrimCss, rootAttrs,
   characterProblems, cardInkProblems, scrimProblems, narrowestKpiTile,
 } from '../character.mjs';
 import { listThemes, loadTheme, ThemeError } from '../theme.mjs';
@@ -64,18 +64,65 @@ test('characterCss pins the dusk, press and poster values', () => {
   assert.ok(lines[2].includes('--card-bg:var(--glow);--card-fg:var(--text)'), lines[2]);
 });
 
-test('a classic pack emits no CSS in phase 1', () => {
-  assert.equal(characterCss(loadCharacter('paper')), '');
+test('every theme has knobs', () => {
+  for (const name of listThemes()) assert.notEqual(loadCharacter(name).knobs, null, `${name} has knobs`);
+});
+
+test('paper emits its knobs at :root', () => {
+  const paper = loadCharacter('paper');
+  const first = characterCss(paper).split('\n')[0];
+  assert.ok(first.startsWith(':root{'), first);
+  assert.ok(first.includes(`--r-card:${paper.knobs.radiusCard}`), first);
+  assert.ok(first.includes(`--r-big:${paper.knobs.radiusBig}`), first);
+  assert.ok(first.includes(`--head-weight:${paper.knobs.headWeight}`), first);
+  assert.ok(first.includes(`--grain-op:${paper.knobs.grain}`), first);
+  assert.ok(first.includes('--card-shadow:var(--elev-1)'), 'a soft shadow is the page card shadow');
+  assert.equal(characterCss(paper).split('\n').length, 1, 'no phone line and no card inks for a classic pack');
+});
+
+test('a pack with no knobs and no card inks emits nothing', () => {
   assert.equal(characterCss(DEFAULT_CHARACTER), '');
+});
+
+test('the classic packs keep their identity: the display font ships the weight, the shadow kind and grain follow the table', () => {
+  const kinds = { paper: 'soft', ink: 'soft', blueprint: 'soft', editorial: 'none', mono: 'none', brief: 'soft' };
+  for (const [name, kind] of Object.entries(kinds)) {
+    const c = loadCharacter(name);
+    assert.equal(c.family, 'classic', name);
+    assert.equal(c.shadow.kind, kind, name);
+  }
+  assert.equal(loadCharacter('mono').knobs.headCase, 'uppercase');
+  assert.equal(loadCharacter('blueprint').knobs.grain, 0);
+  assert.equal(loadCharacter('mono').knobs.grain, 0);
+  assert.equal(loadCharacter('editorial').knobs.ruleWidth, '2px');
+});
+
+// The classic tone chips ship near the 4.5:1 floor (editorial's warn chip is 4.52:1 with no grain), so a classic
+// pack's grain is a budget the contrast probe measured (.scratch/theme-scroll-plan/gate2/grain-probe.mjs, and
+// make-explainer's effects-browser test). Raising one means re-running that test; it fails when the text slips.
+test('classic grain stays inside the measured contrast budget', () => {
+  const budget = { paper: 0, editorial: 0, blueprint: 0, mono: 0, ink: 0.02, brief: 0.05 };
+  for (const [name, max] of Object.entries(budget)) assert.ok(loadCharacter(name).knobs.grain <= max, `${name} grain is at most ${max}`);
+});
+
+test('grainCss names its target and hides in print and under reduced transparency', () => {
+  const css = grainCss('html[data-flavor] body');
+  assert.ok(css.includes('html[data-flavor] body::before{') || css.includes('html[data-flavor] body::before {'), 'the target carries the layer');
+  assert.ok(css.includes('opacity: var(--grain-op)'), 'the opacity is the --grain-op property');
+  assert.ok(css.includes('pointer-events: none'), 'the grain never takes pointer events');
+  assert.match(css, /@media \(prefers-reduced-transparency: reduce\)\s*\{\s*html\[data-flavor\] body::before\s*\{\s*display: none/);
+  assert.match(css, /@media print\s*\{\s*html\[data-flavor\] body::before\s*\{\s*display: none/);
+  assert.ok(grainCss().startsWith('body::before'), 'the target defaults to body');
+  assert.ok(!/url\(\s*["']?https?:/.test(css), 'a data-uri mask, no network url');
 });
 
 test('scope defaults to :root', () => {
   assert.ok(characterCss(loadCharacter('dusk')).startsWith(':root{--r-card:22px'));
 });
 
-test('a soft shadow reads the elevation scale', () => {
+test('a soft shadow reads the elevation scale at the level the page cards already use', () => {
   const soft = { ...loadCharacter('dusk'), shadow: { kind: 'soft' }, phone: null };
-  assert.ok(characterCss(soft).split('\n')[0].endsWith('--card-shadow:var(--elev-2)}'));
+  assert.ok(characterCss(soft).split('\n')[0].endsWith('--card-shadow:var(--elev-1)}'));
 });
 
 test('scrimCss is one declaration for any theme', () => {

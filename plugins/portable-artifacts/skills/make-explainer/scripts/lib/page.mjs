@@ -20,7 +20,7 @@ import { generatorMeta, provenanceHtml, buildDate } from '../../shared/provenanc
 import { toggleIcons, TOGGLE_CSS, TOGGLE_JS } from '../../shared/theme-toggle.mjs';
 import { esc, inline, headingInline, plain, rawText, toneClass } from './render/ui.mjs';
 import { CLASSIC } from './flavor.mjs';
-import { loadCharacter, characterCss, scrimCss, rootAttrs } from '../../shared/character.mjs';
+import { loadCharacter, characterCss, grainCss, scrimCss, rootAttrs } from '../../shared/character.mjs';
 import { artSvg } from '../../shared/art.mjs';
 import { deckArtPair } from './deck-art.mjs';
 import { colophonHtml } from './colophon.mjs';
@@ -34,6 +34,7 @@ import { inlineCode } from './inline-code.mjs';
 const TEMPLATES = { page: new URL('../../template/page.html', import.meta.url), slides: new URL('../../template/slides.html', import.meta.url) };
 const BASE_CSS = new URL('../../template/base.css', import.meta.url);
 const FLAVOR_CSS = new URL('../../template/flavors.css', import.meta.url);
+const CHARACTER_CSS = new URL('../../template/character.css', import.meta.url);
 const DECK_FLAVOR_CSS = new URL('../../template/deck-flavors.css', import.meta.url);
 const DECK_ART_CSS = new URL('../../template/deck-art.css', import.meta.url);
 const ART = { width: 1280, height: 720 };
@@ -294,12 +295,16 @@ const readCss = (url) => fs.readFileSync(url, 'utf8').replace(/\n$/, '');
 
 // Stylesheets after the template's own. Every deck gets the art sheet (title and closing slides) and the scrim, so
 // every theme draws art; a flavored page gets the flavor sheet, and a flavored deck gets it too (its section
-// treatments are shared) plus the deck flavor sheet. A classic page gets nothing.
+// treatments are shared) plus the deck flavor sheet. A classic page or deck gets the classic character sheet when its
+// pack has knobs. The film grain is the shared rule, for every family whose pack asks for it.
 function flavorSheets(flavor, slides, character) {
   const flavored = flavor !== CLASSIC;
-  if (!slides) return flavored ? `<style>\n${readCss(FLAVOR_CSS)}\n</style>` : '';
-  const sheets = [...(flavored ? [readCss(FLAVOR_CSS)] : []), scrimCss(character), readCss(DECK_ART_CSS), ...(flavored ? [readCss(DECK_FLAVOR_CSS)] : [])];
-  return `<style>\n${sheets.join('\n')}\n</style>`;
+  const sheets = [];
+  if (flavored) sheets.push(readCss(FLAVOR_CSS));
+  else if (character.knobs) sheets.push(readCss(CHARACTER_CSS));
+  if (character.knobs?.grain > 0) sheets.push(grainCss('html[data-flavor] body'));
+  if (slides) sheets.push(scrimCss(character), readCss(DECK_ART_CSS), ...(flavored ? [readCss(DECK_FLAVOR_CSS)] : []));
+  return sheets.length === 0 ? '' : `<style>\n${sheets.join('\n')}\n</style>`;
 }
 
 // The theme tokens, then the pack's own block (knobs, phone step-down, card inks) when it has one. The knobs sit on

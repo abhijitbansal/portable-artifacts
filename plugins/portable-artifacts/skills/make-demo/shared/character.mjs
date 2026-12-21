@@ -72,7 +72,7 @@ const inkVar = (ink) => `var(${CSS_NAME[ink]})`;
 
 function shadowValue(shadow) {
   if (shadow.kind === 'none') return 'none';
-  if (shadow.kind === 'soft') return 'var(--elev-2)';
+  if (shadow.kind === 'soft') return 'var(--elev-1)'; // the level the page's cards already carry: soft is the classic look
   return `${shadow.x}px ${shadow.y}px 0 ${inkVar(shadow.ink)}`;
 }
 
@@ -81,7 +81,7 @@ const inkPair = ([bg, fg]) => `--card-bg:${inkVar(bg)};--card-fg:${inkVar(fg)}`;
 /**
  * The pack's custom properties, one block per line: the knobs (and the card shadow) at `scope`, the phone step-down in a
  * max-width 640px media query, then the card inks on the same selectors themeCss() uses for its modes.
- * '' when knobs and cardInk are both null (a classic pack in phase 1).
+ * '' when knobs and cardInk are both null (a pack with no character, DEFAULT_CHARACTER).
  */
 export function characterCss(character, { scope = ':root' } = {}) {
   const { knobs, phone, cardInk, shadow } = character;
@@ -102,6 +102,28 @@ export function characterCss(character, { scope = ':root' } = {}) {
     );
   }
   return lines.join('\n');
+}
+
+// Film grain: a noise tile used as a mask over the text colour, so the grain is a token, not a literal. It never takes
+// pointer events and sits under dialogs (z-index 60).
+const GRAIN_MASK = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -.45'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
+
+/**
+ * The grain layer as CSS, on `<target>::before`, with the rules that hide it under prefers-reduced-transparency and in
+ * print. The same text for every theme; the opacity is the pack's `--grain-op`, so the caller emits it only for a pack
+ * with `knobs.grain > 0`.
+ */
+export function grainCss(target = 'body') {
+  return [
+    `${target}::before {`,
+    `  content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none; background: var(--text); opacity: var(--grain-op);`,
+    `  -webkit-mask-image: ${GRAIN_MASK};`,
+    `  mask-image: ${GRAIN_MASK};`,
+    `  -webkit-mask-size: 220px 220px; mask-size: 220px 220px;`,
+    `}`,
+    `@media (prefers-reduced-transparency: reduce) { ${target}::before { display: none; } }`,
+    `@media print { ${target}::before { display: none !important; } }`,
+  ].join('\n');
 }
 
 /** The deck's scrim as one custom property: color-mix keeps it a token, so it follows the mode. */

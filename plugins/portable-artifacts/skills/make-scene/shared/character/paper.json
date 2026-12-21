@@ -2,7 +2,7 @@
   "summary": "Geist on a clean neutral page; the earlier look, and make-dashboard's default.",
   "suits": "When you name it; dashboards.",
   "family": "classic",
-  "knobs": null,
+  "knobs": { "radiusCard": "10px", "radiusBig": "16px", "ruleWidth": "1px", "headWeight": 600, "headCase": "none", "headTrack": "-0.02em", "heroLeading": 1.05, "displayScale": 1, "grain": 0 },
   "phone": null,
   "cardInk": null,
   "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
