@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { artSvg, seedFrom, assertHex, ART_STYLES } from '../art.mjs';
+import { artSvg, artLayers, LAYERED_ART, seedFrom, assertHex, ART_STYLES } from '../art.mjs';
 import { ThemeError, listThemes, loadTheme } from '../theme.mjs';
 
 const THEMES = listThemes();
@@ -122,7 +122,7 @@ test('no two themes give the same bytes for the same seed, in either mode', () =
   }
 });
 
-test('the three original styles keep their bytes (pinned at HEAD before the move into shared/art/)', () => {
+test('press and poster keep their pinned bytes; dusk is pinned to the method drawing', () => {
   assert.equal(Object.keys(PINS).length, 90);
   for (const [key, sha] of Object.entries(PINS)) {
     const [theme, mode, size, seed] = key.split('|');
@@ -187,4 +187,103 @@ test('seed text is never interpolated into the SVG', () => {
     const svg = artSvg({ ...base, theme, seed });
     for (const bad of ['<script', 'alert', '"x"', "'", '&', '\u{1F305}']) assert.ok(!svg.includes(bad), `${theme} leaks ${bad}`);
   }
+});
+
+// ---- dusk: a children's crayon drawing (antialgorithm seed method), drawn in layers ----
+
+const SEEDS = ['Launch review', 'Q3 roadmap', 'Design refresh'];
+const LAYER_SIZES = [[1280, 720], [1920, 1080], [1920, 200], [200, 1920], [3000, 100], [100, 3000], [8192, 16], [16, 8192], [16, 16], [8192, 8192]];
+// the SVG between the root tag and the closing tag, split into its <defs> content and the drawing that follows
+const parts = (svg) => {
+  const m = /^<svg[^>]*><defs>(.*?)<\/defs>(.*)<\/svg>$/s.exec(svg);
+  assert.ok(m, 'svg has the shape <svg ...><defs>...</defs>...</svg>');
+  return { defs: m[1], body: m[2] };
+};
+
+test('dusk draws in wax, not in gradients: no radial gradient, at most one linear one, gaps in the strokes', () => {
+  for (const mode of MODES) {
+    for (const seed of SEEDS) {
+      const svg = artSvg({ ...base, theme: 'dusk', mode, seed });
+      assert.ok(!svg.includes('<radialGradient'), `${mode}/${seed} has a radial gradient`);
+      assert.ok((svg.match(/<linearGradient/g) || []).length <= 1, `${mode}/${seed} has more than one linear gradient`);
+      assert.ok(svg.includes('stroke-dasharray'), `${mode}/${seed}: wax strokes break where the paper shows through`);
+      assert.ok(!/<circle|<ellipse/.test(svg), `${mode}/${seed}: a field of light has no round object`);
+    }
+  }
+});
+
+test('dusk paints only its own warm tokens, in both modes and at every size', () => {
+  for (const mode of MODES) {
+    const tokens = new Set(Object.values(loadTheme('dusk')[mode]).map((v) => v.toLowerCase()));
+    for (const [width, height] of [[1280, 720], [16, 16], [8192, 16]]) {
+      const svg = artSvg({ ...base, theme: 'dusk', mode, width, height });
+      const colours = [...svg.matchAll(/(?:fill|stroke|stop-color|flood-color)="([^"]+)"/g)].map((m) => m[1]).filter((c) => !c.startsWith('url(') && c !== 'none');
+      assert.ok(colours.length > 0, `dusk/${mode}`);
+      for (const c of colours) assert.ok(tokens.has(c), `dusk/${mode} ${width}x${height}: ${c} is not a ${mode} token`);
+    }
+  }
+});
+
+test('dusk source is deterministic: no Math.random, no Date', () => {
+  const src = fs.readFileSync(new URL('../art/dusk.mjs', import.meta.url), 'utf8');
+  assert.ok(!/Math\.random|Date\b/.test(src.replace(/\/\/.*$/gm, '')));
+});
+
+test('artLayers: 3 to 5 standalone layers, each under 60 KB, ids unique across the set, only the last has the filter', () => {
+  for (const mode of MODES) {
+    for (const seed of SEEDS) {
+      for (const [width, height] of LAYER_SIZES) {
+        const label = `${mode} ${width}x${height} ${seed}`;
+        const set = artLayers({ ...base, theme: 'dusk', mode, seed, width, height });
+        assert.ok(set.length >= 3 && set.length <= 5, `${label}: ${set.length} layers`);
+        const allIds = [];
+        set.forEach((svg, i) => {
+          assert.ok(Buffer.byteLength(svg) < 60 * 1024, `${label} layer ${i} is ${Buffer.byteLength(svg)} bytes`);
+          assert.equal(svg.split(XMLNS).length, 2, `${label} layer ${i} has exactly one xmlns`);
+          assert.match(svg, new RegExp(`viewBox="0 0 ${width} ${height}"`), `${label} layer ${i} viewBox`);
+          assert.match(svg, /preserveAspectRatio="xMidYMid slice"/, `${label} layer ${i} crops like artSvg`);
+          assert.match(svg, new RegExp(`data-art-layer="${i}"`), `${label} layer ${i} counts from 0`);
+          assert.ok(!/NaN|Infinity|undefined/.test(svg), `${label} layer ${i}`);
+          const own = ids(svg);
+          for (const r of refs(svg)) assert.ok(own.includes(r), `${label} layer ${i}: dangling url(#${r})`);
+          assert.equal((svg.match(/<filter\b/g) || []).length, i === set.length - 1 ? 1 : 0, `${label} layer ${i} filter count`);
+          allIds.push(...own);
+        });
+        assert.equal(new Set(allIds).size, allIds.length, `${label}: ids shared between layers`);
+      }
+    }
+  }
+});
+
+test('artLayers: the layers are the flat drawing in order, ground first and grain last', () => {
+  for (const mode of MODES) {
+    const args = { ...base, theme: 'dusk', mode, seed: 'Launch review' };
+    const flat = parts(artSvg(args));
+    const set = artLayers(args).map(parts);
+    assert.equal(set.map((l) => l.defs).join(''), flat.defs, `${mode}: defs`);
+    assert.equal(set.map((l) => l.body).join(''), flat.body, `${mode}: body`);
+    assert.ok(set[0].body.includes(`<rect width="1280" height="720" fill="${loadTheme('dusk')[mode].page}"/>`), `${mode}: the first layer holds the paper`);
+    assert.ok(set.slice(1).every((l) => !l.body.includes(`fill="${loadTheme('dusk')[mode].page}"/>`) || !l.body.startsWith('<rect')), `${mode}: only the first layer is ground`);
+    assert.ok(set.at(-1).body.includes('mix-blend-mode:soft-light'), `${mode}: the grain is on the last layer`);
+  }
+});
+
+test('artLayers: a style without layers gives its one flat drawing; LAYERED_ART names the layered themes', () => {
+  for (const theme of ['press', 'poster']) {
+    const args = { ...base, theme };
+    assert.deepEqual(artLayers(args), [artSvg(args)], theme);
+  }
+  assert.ok(Object.isFrozen(LAYERED_ART));
+  assert.ok(LAYERED_ART.includes('dusk'));
+  for (const theme of LAYERED_ART) assert.ok(THEMES.includes(theme), `${theme} is a shipped theme`);
+  for (const theme of THEMES) {
+    assert.equal(artLayers({ ...base, theme }).length > 1, LAYERED_ART.includes(theme), `${theme}: layered exactly when named`);
+  }
+});
+
+test('artLayers rejects what artSvg rejects', () => {
+  assert.throws(() => artLayers({ ...base, theme: 'nope' }), ThemeError);
+  assert.throws(() => artLayers({ ...base, mode: 'dim' }), TypeError);
+  assert.throws(() => artLayers({ ...base, width: 8193 }), RangeError);
+  assert.throws(() => artLayers(), ThemeError);
 });

@@ -132,7 +132,8 @@ three; if it cannot ask, it uses `dusk`. The older themes are used only when
 you name them. `mono` and `brief` are likewise used only when you name them; they are meant for the `plan` preset (see [USAGE.md](USAGE.md#4-explainers-with-make-explainer)), which defaults to `mono`.
 
 **Art.** `dusk`, `press` and `poster` draw procedural SVG art seeded from the
-title: blobs and orbs with grain in
+title: a crayon drawing in warm wax
+(a hatched sky, a burning horizon, dark land in long strokes, paper showing through) in
 `dusk`, halftone and contour lines in `press`, halftone grids and registration
 marks in `poster`. The same seed always gives the same picture, and nothing is
 fetched. It fills the explainer page hero and a deck's title and closing slides.
