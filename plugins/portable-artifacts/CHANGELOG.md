@@ -116,8 +116,9 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
   browsers that have them, with a small script for the others; where the browser lacks `overflow-clip-margin`, a reel's card edge
   clips hard (not tested).
 - When reduced motion is switched, a stage that fits the window in its plain form has no length to say how far through it you
-  are. You go back to the share you had when the stage was last pinned, or to its start if you had none. If more than half of it
-  had gone past the top of the window, you land at the end of the pinned stage, with what follows it where it was.
+  are. You go back to the share you had when the stage was last pinned, or to its start if you had none or had left the stage
+  since. If more than half of it had gone past the top of the window, you land at the end of the pinned stage, with what
+  follows it where it was.
 - In the middle of a `story` beat the diagram's camera frames the lit hop and can crop neighbouring nodes and the legend at the card
   edge.
 

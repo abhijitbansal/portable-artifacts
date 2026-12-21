@@ -1755,7 +1755,7 @@ html[data-flavor] body::before {
       // A stage that fits the window has no range to say how far through it the reader is, so the last place in it while it was
       // pinned stands. That place is forgotten once the reader is out of the stage, and nothing read from the plain page replaces it.
       if (pinned && !(now && now.rec === pinned.rec)) pinned = null;
-      if (armed && now && now.rec && !now.fits) pinned = now;
+      if (armed && now && now.rec && !now.fits && !now.rec.el.classList.contains('pa-off')) pinned = now;
       kept = now && now.fits && pinned ? pinned : now;
     }
     // A stage that is not a box once the page is not armed (the layers hero: display contents) has no rectangle of its own: its
@@ -1810,8 +1810,8 @@ html[data-flavor] body::before {
         if (rec.kind === 'cover') return { rec: rec, p: 0, fits: true }; // a slide in the plain deck: the reader is on it
         // a stage that is leaving: the reader is at its end, and what matters is where that end is in the window (a stage that fits the
         // window is leaving once more of it is past the window top than is left)
-        if (fits ? -top > height / 2 : top + height < vh) return { rec: rec, p: 1, end: top + height };
-        return { rec: rec, p: fits ? 0 : clamp01(-top / (height - vh)), fits: fits };
+        if (fits ? -top > height / 2 : top + height < vh) return { rec: rec, p: 1, end: top + height, top: top, height: height };
+        return { rec: rec, p: fits ? 0 : clamp01(-top / (height - vh)), fits: fits, top: top, height: height };
       }
       var hits = doc.elementsFromPoint ? doc.elementsFromPoint(Math.max(1, (root || html).clientWidth / 2), 1) : [];
       var n = null;
@@ -1828,6 +1828,7 @@ html[data-flavor] body::before {
         var height = box.getBoundingClientRect().height;
         var span = cover ? viewport() : Math.max(0, height - viewport());
         var to = topOf(box) + scrollTop() + (at.end === undefined ? at.p * span : height - Math.min(at.end, height));
+        if (!cover && Math.abs(height - at.height) <= 1) to = topOf(box) + scrollTop() - at.top; // the switch did not change this stage: nothing moves
         setScroll(cover ? to : Math.round(to)); // a slide's own offset exactly: rounded past it, a deck snaps to the next one
       } else if (at.el.isConnected) {
         setScroll(Math.round(scrollTop() + topOf(boxOf(at.el)) - at.top));

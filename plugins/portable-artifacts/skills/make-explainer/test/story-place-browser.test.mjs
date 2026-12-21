@@ -221,6 +221,29 @@ test('layers: a reader who read down the reduced page and is back at its top sta
   }
 });
 
+// On a phone the diagram story is not pinned, so the page looks the same with motion and without it: a switch must move nothing.
+test('story: a stage that is not pinned (a phone) moves nothing at a switch, wherever the reader is in it and wherever they have been', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { url } = pageOf('place-story', () => richSpec('story-diagram'));
+  for (const [width, height] of [[390, 932], [390, 800]]) {
+    const { page, context } = await openPage(url, { width, height, ...MOTION });
+    await settle(page);
+    assert.ok(await page.evaluate(() => document.querySelector('.pa-stage').classList.contains('pa-off')), 'the stage is not pinned');
+    const g = await geometry(page);
+    for (const share of [0.1, 0.4, 0.7]) {
+      await toY(page, past(g, 0.7));
+      await toY(page, past(g, share));
+      const before = await read(page);
+      for (const reduced of [true, false]) {
+        await switchTo(page, reduced);
+        const now = await read(page);
+        assert.ok(Math.abs(now.stage[0] - before.stage[0]) <= MOVED, `${width}x${height}, ${share} past, ${reduced ? 'reduced' : 'motion'}: the stage started at ${Math.round(before.stage[0])}px and now starts at ${Math.round(now.stage[0])}px`);
+      }
+    }
+    await context.close();
+  }
+});
+
 // The seam: the last pixels of the stage and the first ones after it, where the stage no longer counts and no block has begun yet.
 for (const [moment, name] of [['path', 'story-path'], ['reel', 'story-reel'], ['build', 'story-build'], ['layers', 'story-layers']]) {
   test(`${moment}: a reader within a few pixels of the end of the stage keeps their place at both switches (1280)`, async (t) => {
