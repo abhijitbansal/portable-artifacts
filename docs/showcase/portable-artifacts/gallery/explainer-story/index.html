@@ -1587,10 +1587,10 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
 
     // The reader's place, kept as content and never as a scroll offset (an offset goes stale whenever something changes height, and
     // when reduced motion is switched the browser has already unpinned the stages, and may have moved the offset, before the page hears
-    // of it). It is one of two things: the stage at the window top and how far through it the reader is (0 to 1), or else the first real
-    // block at or below the window top and its distance from it. A cover stage (a deck slide) is the slide the offset is on, at 0 on its
-    // first row. It is read after each scroll frame, after a details toggle, and on refresh and resize, and only while the page is in
-    // step with the media query: once the two disagree (the switch has happened, the layout under the reader has changed) what the
+    // of it). It is one of three things: the stage at the window top and how far through it the reader is (0 to 1); a stage the reader is
+    // leaving and how far down the window its end is; or else the first real block at or below the window top and its distance from it.
+    // A cover stage (a deck slide) is the slide the offset is on, at 0 on its first row. It is read after each scroll frame, after a
+    // details toggle, and on refresh and resize, and only while the page is in step with the media query: once the two disagree (the switch has happened, the layout under the reader has changed) what the
     // browser does to the offset is not the reader, so nothing is recorded and the last place stands.
     function inStep() { return !motion || armed !== motion.matches; }
     function remember() {
@@ -1609,10 +1609,21 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
     function holdsStage(n) {
       return n === html || n === doc.body || n.tagName === 'MAIN' || records.some(function (rec) { return n !== rec.el && n.contains(rec.el); });
     }
-    function firstBelow(n) {
+    // What sticks to the window or floats over the page (a checklist's bar, an open dialog) does not say where the reader is in it.
+    function floats(n) {
+      for (; n && n !== doc.body && n !== html; n = n.parentElement) {
+        var position = host.getComputedStyle(n).position;
+        if (position === 'sticky' || position === 'fixed') return true;
+      }
+      return false;
+    }
+    // The first block in the page's flow that ends below the window top and holds no stage, looking inside the ones that do.
+    function firstBelow(n, depth) {
       for (var c = n.firstElementChild; c; c = c.nextElementSibling) {
         var height = c.getBoundingClientRect().height;
-        if (height > 0 && topOf(c) + height > 0) return c;
+        if (height === 0 || topOf(c) + height <= 1 || floats(c)) continue;
+        var found = !holdsStage(c) ? c : depth > 0 ? firstBelow(c, depth - 1) : null;
+        if (found) return found;
       }
       return null;
     }
@@ -1634,17 +1645,20 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
         if (r.height === 0) r = boxOf(rec.el).getBoundingClientRect();
         var top = r.top - base;
         var height = r.height;
-        if (top > 1 || top + height <= 0) continue; // (a pixel of slack: a restored offset is rounded)
-        // a stage taller than the window that is leaving: the reader is at its end, and what matters is where that end is in the window
-        if (height > vh && top + height < vh) return { rec: rec, p: 1, end: top + height };
-        return { rec: rec, p: height > vh ? clamp01(-top / (height - vh)) : 0, fits: height <= vh };
+        // a pixel of slack at both edges and in the height: a restored offset is rounded, and a zoomed window has fractions of a pixel
+        if (top > 1 || top + height <= 1) continue;
+        var fits = height <= vh + 1;
+        if (rec.kind === 'cover') return { rec: rec, p: 0, fits: true }; // a slide in the plain deck: the reader is on it
+        // a stage that is leaving: the reader is at its end, and what matters is where that end is in the window (a stage that fits the
+        // window is leaving once more of it is past the window top than is left)
+        if (fits ? -top > height / 2 : top + height < vh) return { rec: rec, p: 1, end: top + height };
+        return { rec: rec, p: fits ? 0 : clamp01(-top / (height - vh)), fits: fits };
       }
-      var n = doc.elementFromPoint ? doc.elementFromPoint(Math.max(1, (root || html).clientWidth / 2), 1) : null;
-      for (var depth = 0; n && depth < 12; depth++) {
-        if (!holdsStage(n)) return { el: n, top: topOf(boxOf(n)) };
-        n = firstBelow(n);
-      }
-      return null;
+      var hits = doc.elementsFromPoint ? doc.elementsFromPoint(Math.max(1, (root || html).clientWidth / 2), 1) : [];
+      var n = null;
+      hits.some(function (hit) { n = floats(hit) ? null : hit; return n !== null; });
+      if (!n || holdsStage(n)) n = firstBelow(root || doc.body, 12);
+      return n ? { el: n, top: topOf(boxOf(n)) } : null;
     }
     function restore(at) {
       if (!at) return;
@@ -1654,7 +1668,8 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
         var box = boxOf(at.rec.el);
         var height = box.getBoundingClientRect().height;
         var span = cover ? viewport() : Math.max(0, height - viewport());
-        setScroll(Math.round(topOf(box) + scrollTop() + (at.end === undefined ? at.p * span : height - Math.min(at.end, height))));
+        var to = topOf(box) + scrollTop() + (at.end === undefined ? at.p * span : height - Math.min(at.end, height));
+        setScroll(cover ? to : Math.round(to)); // a slide's own offset exactly: rounded past it, a deck snaps to the next one
       } else if (at.el.isConnected) {
         setScroll(Math.round(scrollTop() + topOf(boxOf(at.el)) - at.top));
       }

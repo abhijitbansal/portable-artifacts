@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSpec, haveBrowser, closeSharedBrowser, scratchDir } from './helpers/browser.mjs';
+import { buildSpec, haveBrowser, closeSharedBrowser } from './helpers/browser.mjs';
 import { checkPage } from '../scripts/check.mjs';
 
 after(closeSharedBrowser);
@@ -24,7 +24,7 @@ let counter = 0;
 function variant(page, { head = '' }) {
   const html = page.html.replace('</head>', `${head}</head>`);
   assert.notEqual(html, page.html, 'the variant changed the page');
-  const file = path.join(scratchDir(), `check-scene-${process.pid}-${counter++}.html`);
+  const file = path.join(path.dirname(page.file), `check-scene-${process.pid}-${counter++}.html`); // beside the page: its clip is a file next to it
   fs.writeFileSync(file, html);
   return file;
 }
@@ -44,3 +44,22 @@ test('a scene that did not start and whose text table is hidden once the page is
   assert.equal(result.status, 'failed');
   assert.ok(result.problems.some((p) => /^1280px \(motion\): after scrolling to the end <\w+> ".*" is still hidden \(display none\)$/.test(p)), result.problems.join('\n'));
 });
+
+const NO_WEBGL = '<script>HTMLCanvasElement.prototype.getContext = function () { return null; };</script>';
+
+test('a good page passes where WebGL is missing: the scene shows its table, and the controls it takes away are not text the reader lost', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const result = await checkPage(variant(storyPage(), { head: NO_WEBGL }));
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.status, 'ok');
+});
+
+// (a scene in a box that is not displayed never starts, so there it is the table that is reported)
+for (const rule of ['visibility: hidden', 'opacity: 0', 'display: none']) {
+  test(`a running scene that the reader cannot see (${rule} while the page is armed) is reported`, async (t) => {
+    if (await skipUnlessBrowser(t)) return;
+    const result = await checkPage(variant(storyPage(), { head: `<style>@media screen { html.pa-scroll .sc-frame { ${rule} !important; } }</style>` }));
+    assert.equal(result.status, 'failed');
+    assert.ok(result.problems.some((p) => /\(motion\): .*"(3D view|Commits as a table)" is still hidden/.test(p)), result.problems.join('\n'));
+  });
+}

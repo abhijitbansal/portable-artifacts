@@ -17,7 +17,7 @@
 // at 1280 and 390 (the page must be armed, html.pa-scroll; every stage is scrolled to 0, 25, 50, 75 and 100 % of its own
 // range; a stage whose --p never moves, is not pinned mid-range or does not end at 1 is a stalled stage, a stage that is
 // neither taller than the window nor taken out of the pin never pins, and text hidden or drawn under 95 % opacity at any
-// stop (a diagram's dimmed labels and a stages deck's covered slides excepted), a stage heading with another element over it at the heading's centre, or text
+// stop (a diagram's dimmed labels excepted, and a stages deck's slide above its own 0 % stop), a stage heading with another element over it at the heading's centre, or text
 // still hidden after scrolling to the end, fails), no JavaScript at 1280 (text a script reveals, anything sticky or fixed in a stage) and
 // print at 1280 from the middle of the first stage, on a page of its own (anything hidden, anything sticky). A page with
 // no stage that is not a story page runs none of them; a story page with no moment runs them with no stage to scroll, so
@@ -29,7 +29,8 @@
 // named exceptions each have a test in which a broken page still fails: a reel card clipped by the stage's pin is accepted
 // when the card was wholly inside the pin at one stop or more (a card that was never wholly in view is reported by
 // name); a chart or diagram label that arrives with its mark; a caption of a swapped group (a diagram story) that is
-// current at some stop, and one that never is is reported by name. What covers the text (the story haze, a deck's veil)
+// current at some stop, and one that never is is reported by name; a running 3D scene's own chrome and hidden table, while
+// its view shows; the controls of a scene that fell back to its table. What covers the text (the story haze, a deck's veil)
 // must have reached opacity 0 by the end.
 // What the check judges is progress and the pin. It does not judge the effect itself (whether a path draws, a reel
 // slides or a veil blurs well): that is judged by looking at the --shots PNGs.

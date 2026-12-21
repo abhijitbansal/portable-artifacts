@@ -83,9 +83,10 @@ export const stagesProbe = () => {
  * - Text inside a [data-pa-cond] element (shown by script only while a condition holds) is not reported; check.mjs judges the
  *   condition itself (a diagram that scrolls sideways must show its cue).
  * - Text inside the deck bar is not reported: its counter is rewritten as the deck moves, so no baseline can hold its key.
- * - Text inside a scene whose host says data-scene-state="ready" (the 3D view runs) is not reported: the runtime hides the text
- *   table and closes its explore panel by design. A scene that is still loading or fell back is judged like any other text, so a
- *   table hidden on a scene that never started is reported.
+ * - A scene whose host says data-scene-state="ready" (the 3D view runs) is judged as one thing, since the runtime draws its text
+ *   table out of sight and closes its explore panel by design: its canvas must show, or else its table (print), and a scene with
+ *   neither is reported as "3D view". One that says "fallback" (no WebGL) has its controls taken away by the runtime, so text in
+ *   [data-scene-controls] is not reported there; its table is judged like any text, and so is a scene in any other state.
  * - An entry carries `arrives: true` when it is inside a [data-st-mark] element (a chart's marks and value labels arrive over
  *   the scroll) or clipped by the diagram's own svg (the story camera has not brought it into frame yet); settleStop excuses
  *   them before the last stop only, where the whole chart and the whole diagram show.
@@ -215,9 +216,9 @@ export const hiddenTextProbe = (which) => {
     if (el.closest('[data-pa-cond]')) continue;
     // The deck bar's counter is rewritten as the deck moves, so its text has no stable key.
     if (el.closest('.deck-bar')) continue;
-    // A scene whose 3D view runs owns its chrome: its text table is kept for assistive technology and drawn out of sight, its explore
-    // panel is closed, and none of that exists before the view starts (so no baseline holds it).
-    if (el.closest('[data-pa-scene][data-scene-state="ready"]')) continue;
+    // A scene's chrome does not exist before the view starts, so no baseline holds it. A running scene is judged as a whole below.
+    const sceneState = el.closest('[data-pa-scene]')?.getAttribute('data-scene-state');
+    if (sceneState === 'ready' || (sceneState === 'fallback' && el.closest('[data-scene-controls]'))) continue;
     lastClipper = null;
     const reason = why(el);
     if (!reason || swappedOut(el)) continue;
@@ -226,6 +227,11 @@ export const hiddenTextProbe = (which) => {
     // Arrives over the scroll: a chart's marks and value labels, and a diagram's text that its camera has not brought into frame yet.
     const arrives = el.closest('[data-st-mark]') !== null || (lastClipper !== null && lastClipper.matches('svg.pa-diagram'));
     found.push({ ...entry, ...(card === null ? {} : { card }), ...(arrives ? { arrives } : {}) });
+  }
+  for (const host of scope ? scope.querySelectorAll('[data-pa-scene][data-scene-state="ready"]') : []) {
+    const reason = why(host.querySelector('canvas') ?? host);
+    const table = host.querySelector('[data-scene-fallback]');
+    if (reason && !(table && shownNow(table))) found.push({ key: `${host.id}|scene|3D view`, what: `${describe(host)} "3D view"`, why: reason });
   }
   return found;
 };

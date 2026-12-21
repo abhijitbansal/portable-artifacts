@@ -135,6 +135,26 @@ test('a scene whose 3D view runs owns its chrome; one that is loading or fell ba
   }
 });
 
+test('a scene is judged as one thing: the running view must show, or its table must; a scene that fell back may only lose its controls', async (t) => {
+  if (skipUnlessBrowser(t)) return;
+  const scene = (state, { frame = '', canvas = '', table = '' } = {}) => `<div style="${frame}"><div data-pa-scene data-scene-state="${state}"><div data-scene-canvas style="${canvas}"><canvas width="40" height="40"></canvas></div><div data-scene-fallback style="${table}"><table><caption>Commits</caption></table></div><div data-scene-controls style="display:none"><button>Explore</button></div></div></div>`;
+  const SR = 'position:absolute;width:1px;height:1px;overflow:hidden';
+  const cases = [
+    ['a running view', scene('ready', { table: SR }), []],
+    ['a running view that is not visible', scene('ready', { table: SR, frame: 'visibility:hidden' }), ['<div> "3D view"']],
+    ['a running view that is faded out', scene('ready', { table: SR, frame: 'opacity:0' }), ['<div> "3D view"']],
+    ['a printed scene: no view, the table shows', scene('ready', { canvas: 'display:none' }), []],
+    ['a printed scene with neither', scene('ready', { canvas: 'display:none', table: SR }), ['<div> "3D view"']],
+    ['a scene that fell back: the table shows, the controls are gone', scene('fallback', { canvas: 'display:none' }), []],
+    ['a scene that fell back and hides its table', scene('fallback', { canvas: 'display:none', table: 'visibility:hidden' }), ['<caption> "Commits"']],
+  ];
+  for (const [name, html, expected] of cases) {
+    const { page, close } = await open(html);
+    assert.deepEqual(whats(await page.evaluate(hiddenTextProbe)), expected, name);
+    await close();
+  }
+});
+
 test('a reel card is whole only when its text is inside the pin as well', async (t) => {
   if (skipUnlessBrowser(t)) return;
   const css = '.pa-pin{width:300px;height:200px;position:relative;overflow:hidden}[data-pa-reel]{display:flex}.card{flex:0 0 300px;height:150px}';

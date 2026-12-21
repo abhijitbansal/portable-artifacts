@@ -7,7 +7,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildSpec, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
 
 after(closeSharedBrowser);
@@ -172,6 +172,33 @@ for (const [moment, name] of [['path', 'story-path'], ['reel', 'story-reel'], ['
   });
 }
 
+// The seam: the last pixels of the stage and the first ones after it, where the stage no longer counts and no block has begun yet.
+for (const [moment, name] of [['path', 'story-path'], ['reel', 'story-reel'], ['build', 'story-build'], ['layers', 'story-layers']]) {
+  test(`${moment}: a reader within a few pixels of the end of the stage keeps their place at both switches (1280)`, async (t) => {
+    if (await skipUnlessBrowser(t)) return;
+    const { url } = moment === 'layers' ? pageOf('place-layers', () => fixture(name)) : pageOf(`place-${moment}`, () => richSpec(name));
+    const below = (page) => page.evaluate(() => {
+      const stage = document.querySelector('.pa-stage');
+      return [...document.querySelectorAll('main .sec')].find((s) => !s.contains(stage) && (stage.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)).getBoundingClientRect().top;
+    });
+    const { page, context } = await openPage(url, { width: 1280, height: 800, ...MOTION });
+    await page.addStyleTag({ content: 'html, body, body * { overflow-anchor: none !important; }' });
+    const lost = [];
+    for (const reduced of [true, false]) {
+      for (const d of [-20, -5, -2, -1, 0, 1, 2, 5, 20, 45]) {
+        await switchTo(page, !reduced);
+        await toY(page, Math.round((await geometry(page)).bottom + d));
+        const before = await below(page);
+        await switchTo(page, reduced);
+        const now = await below(page);
+        if (Math.abs(now - before) > MOVED) lost.push(`${reduced ? 'to reduced' : 'to motion'}, ${d}px: ${Math.round(before)} -> ${Math.round(now)}`);
+      }
+    }
+    assert.deepEqual(lost, []);
+    await context.close();
+  });
+}
+
 // ---- a stages deck reached by wheel or by a jump (F4) -----------------------------------------------------------------------------
 const deckState = (page) => page.evaluate(() => {
   const d = document.querySelector('[data-deck]');
@@ -212,6 +239,119 @@ for (const how of ['wheel', 'scrollTo']) {
       await same('reduced motion off again');
       await context.close();
     }
+  });
+}
+
+// Browser zoom gives a slide a height that is not a whole number of pixels (forced here with CSS: headless Chromium has no zoom).
+test('a stages deck whose slides are a fraction of a pixel high keeps its slide when reduced motion goes off, on and off', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { file } = pageOf('place-deck', () => ({ ...fixture('deck-scroll'), theme: 'dusk' }));
+  for (const height of [799.6, 818.18, 800.4]) {
+    const css = `<style>html .deck[data-scroll="stages"]{--deck-h:${height}px !important;height:${height}px !important}</style>`;
+    const zoomed = path.join(path.dirname(file), `place-deck-${height}.html`);
+    fs.writeFileSync(zoomed, fs.readFileSync(file, 'utf8').replace('</head>', `${css}</head>`));
+    for (const slide of [2, 3, 5, 6, 7]) {
+      const { page, context } = await openPage(pathToFileURL(zoomed).href, { width: 1280, height: Math.ceil(height), reducedMotion: 'reduce' });
+      await settle(page);
+      for (let i = 1; i < slide; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100); }
+      await settle(page);
+      assert.equal((await deckState(page)).current, String(slide), `${height}: the keys reached slide ${slide}`);
+      for (const reduced of [false, true, false]) {
+        await switchTo(page, reduced);
+        await page.waitForTimeout(250);
+        const now = await deckState(page);
+        assert.ok(now.current === String(slide) && Math.abs(now.at - (slide - 1)) <= 0.02, `${height}, slide ${slide}, ${reduced ? 'reduced' : 'motion'}: ${JSON.stringify(now)}`);
+      }
+      await context.close();
+    }
+  }
+});
+
+// ---- something that sticks or floats at the window top ------------------------------------------------------------------------------
+// A checklist's bar sticks to the window top, and an open Present overlay covers it: neither says where the reader is in the page.
+// Chromium's own scroll anchoring can hide a wrong answer, so it is off here, as in a browser that has none.
+const NO_ANCHORING = 'html, body, body * { overflow-anchor: none !important; }';
+test('a reader in a checklist, with its bar stuck to the window top, keeps their place at every switch', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const items = Array.from({ length: 30 }, (_, i) => ({ text: `Item ${i}: walk to the next gate and look back` }));
+  const { url } = pageOf('place-checklist', () => {
+    const spec = richSpec('story-build');
+    spec.sections.push({ type: 'checklist', title: 'Before you go', key: 'place-checklist', intro: 'All of it.', groups: [{ title: 'All', items }] }, text(10), text(11));
+    return spec;
+  });
+  for (const first of ['no-preference', 'reduce']) {
+    const { page, context } = await openPage(url, { width: 1280, height: 800, reducedMotion: first });
+    await page.addStyleTag({ content: NO_ANCHORING });
+    await settle(page);
+    const item = () => page.evaluate(() => { const l = document.querySelector('.cl-bar').parentElement.querySelectorAll('li'); return l[Math.floor(l.length / 2)].getBoundingClientRect().top; });
+    await toY(page, Math.round(await page.evaluate(() => window.scrollY) + await item() - 300));
+    const before = await item();
+    const bar = await page.evaluate(() => { const b = document.querySelector('.cl-bar'); return { top: b.getBoundingClientRect().top, position: getComputedStyle(b).position, list: b.parentElement.getBoundingClientRect().top }; });
+    assert.ok(bar.top >= -1 && bar.top <= 12 && bar.list < -100, `the bar is stuck to the window top: ${JSON.stringify(bar)}`);
+    for (const reduced of [first !== 'reduce', first === 'reduce', first !== 'reduce']) {
+      await switchTo(page, reduced);
+      const now = await item();
+      assert.ok(Math.abs(now - before) <= MOVED, `from ${first}, ${reduced ? 'reduced' : 'motion'}: the item was ${Math.round(before)}px from the top and is now ${Math.round(now)}px`);
+    }
+    await context.close();
+  }
+});
+
+test('a reader who switches while a diagram is open in its Present overlay is where they were when it closes', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { url } = pageOf('place-present', () => {
+    const spec = richSpec('story-build');
+    const { scroll, ...diagram } = fixture('story-diagram').sections.find((s) => s.type === 'diagram');
+    assert.ok(scroll, 'the fixture diagram carries the moment that is taken off here');
+    spec.sections.push(diagram, text(10), text(11), text(12));
+    return spec;
+  });
+  const { page, context } = await openPage(url, { width: 1280, height: 800, ...MOTION });
+  await page.addStyleTag({ content: NO_ANCHORING });
+  await settle(page);
+  const top = () => page.evaluate(() => document.querySelector('.dg').getBoundingClientRect().top);
+  await toY(page, Math.round(await page.evaluate(() => window.scrollY) + await top() - 200));
+  await page.click('.dg-present');
+  await page.waitForTimeout(300);
+  const before = await top(); // opening it can scroll the page itself (the button is brought into view)
+  await switchTo(page, true);
+  await page.keyboard.press('Escape');
+  await settle(page);
+  assert.ok(Math.abs(await top() - before) <= MOVED, `the diagram was ${Math.round(before)}px from the top and is now ${Math.round(await top())}px`);
+  await context.close();
+});
+
+// ---- a page that loaded with reduced motion, the reader at the end of a plain stage ----------------------------------------------------
+for (const [moment, name] of [['path', 'story-path'], ['reel', 'story-reel'], ['build', 'story-build']]) {
+  test(`${moment}: opened with reduced motion, a reader who is leaving the plain stage keeps their place when motion goes on`, async (t) => {
+    if (await skipUnlessBrowser(t)) return;
+    const { url } = pageOf(`place-${moment}`, () => richSpec(name));
+    for (const left of [10, 60, 0.4]) { // px, or the share of the stage that is left (under half: it is leaving)
+      const { page, context } = await openPage(url, { width: 1280, height: 800, reducedMotion: 'reduce' });
+      await settle(page);
+      await toY(page, Math.round((await geometry(page)).bottom - (left < 1 ? left * (await geometry(page)).height : left)));
+      const before = await read(page);
+      await switchTo(page, false);
+      assertKept('below', before, await read(page), `${moment}, ${left < 1 ? `${left * 100} %` : `${left}px`} of the stage left`);
+      await context.close();
+    }
+  });
+}
+
+for (const [moment, name] of [['reel', 'story-reel'], ['build', 'story-build']]) {
+  test(`${moment}: a reader part way through the stage who scrolls a few pixels while motion is reduced goes back to that part, not to the end`, async (t) => {
+    if (await skipUnlessBrowser(t)) return;
+    const { url } = pageOf(`place-${moment}`, () => richSpec(name));
+    const { page, context } = await openPage(url, { width: 1280, height: 800, ...MOTION });
+    await settle(page);
+    await toY(page, Math.round(POSITIONS.inside(await geometry(page))));
+    const before = await read(page);
+    await switchTo(page, true);
+    await toY(page, await page.evaluate(() => window.scrollY + 8));
+    await switchTo(page, false);
+    const after = await read(page);
+    assert.ok(Math.abs(after.stage[0] - before.stage[0]) <= MOVED, `the pinned stage started at ${Math.round(before.stage[0])}px and now starts at ${Math.round(after.stage[0])}px`);
+    await context.close();
   });
 }
 

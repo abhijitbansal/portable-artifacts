@@ -79,11 +79,12 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
 - **`check.mjs` for scroll pages.** On any story page (with a scroll moment or without one) or a stages deck, `check.mjs` also
   scrolls each pinned stage at 1280 and 390 px with motion on (five stops: it fails a page that never arms, a stage that stalls,
   has no height or whose progress does not start near 0, and text, a caption, a link or a button that is hidden, faded below 95 %
-  opacity (a diagram's dimmed labels, a slide of a stages deck that the next slide is covering, and the text of a scene whose 3D
-  view is running are the exceptions; a slide at its own 0 % stop, and a scene that did not start, are judged) or out
+  opacity (a diagram's dimmed labels and a slide of a stages deck that the next slide is covering are the exceptions; the first
+  three slides are also judged at their own 0 % stop) or out
   of reach at a stop, or a stage heading with another element over it), loads the page with JavaScript off (every
   word must show, nothing may stick) and prints it (nothing may pin). A story page with no moment has no stage to scroll, so
-  these passes judge its sections and its haze. `--shots` adds `scroll-<width>-<stop>.png`. These passes judge the progress and
+  these passes judge its sections and its haze. A 3D scene that runs is judged as one thing (the view must show, or its table), and
+  a scene that fell back to its table is judged by that table. `--shots` adds `scroll-<width>-<stop>.png`. These passes judge the progress and
   the pin. They do not judge the effect itself: whether a path draws, a reel slides or a veil blurs well is for you to see in
   the PNGs. The cover test looks at one point per heading and sees only what takes pointer events, so a decorative layer with
   `pointer-events: none` over the text is not caught. A page that is not a story page and has no stages pays one extra probe per
@@ -115,8 +116,8 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
   browsers that have them, with a small script for the others; where the browser lacks `overflow-clip-margin`, a reel's card edge
   clips hard (not tested).
 - When reduced motion is switched, a stage that fits the window in its plain form has no length to say how far through it you
-  are. Inside it you go back to the share you had when the stage was last pinned, so scrolling within that stage while motion was
-  reduced is not carried over.
+  are. You go back to the share you had when the stage was last pinned. If more than half of it had gone past the top of the
+  window, you land at the end of the pinned stage, with what follows it where it was.
 - In the middle of a `story` beat the diagram's camera frames the lit hop and can crop neighbouring nodes and the legend at the card
   edge.
 
