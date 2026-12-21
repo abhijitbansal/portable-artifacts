@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { MAX_ROWS_DEFAULT } from './spec.mjs';
 import { themeCss } from '../../shared/theme.mjs';
+import { characterFor, characterCss, grainCss } from '../../shared/character.mjs';
 import { formatValue } from './format.mjs';
 import { vegaConfig } from './vega-config.mjs';
 import { sparklineSvg, trendValues } from './sparkline.mjs';
@@ -135,6 +136,15 @@ function card(chart, expanded, results, maxRows) {
 // so it agrees with the refresh time beside it.
 const stampDate = (env, now) => (/^\d+$/.test(env.SOURCE_DATE_EPOCH ?? '') ? buildDate(env) : now);
 
+// The theme tokens and numerals, then the theme's character (radius, heading treatment, rules, card shadow) and its grain
+// layer. characterFor never throws: a theme file with no pack builds with the template's own fallbacks.
+function themeStyle(theme) {
+  const character = characterFor(theme);
+  const parts = [themeCss(theme), numeralCss(theme.fonts), characterCss(character)];
+  if (character.knobs?.grain > 0) parts.push(grainCss('body'));
+  return parts.filter((p) => p !== '').join('\n');
+}
+
 // vendor: { vega, vegaLite, vegaEmbed } source strings; theme: a loaded shared/ theme;
 // charts: expandCharts(...).charts.
 export function renderPage(spec, results, { vendor, theme, charts, env = process.env, now = new Date() }) {
@@ -166,7 +176,7 @@ export function renderPage(spec, results, { vendor, theme, charts, env = process
     KPIS: kpis,
     CARDS: cards,
     DATA: jsonForScript(data),
-    THEME: `${themeCss(theme)}\n${numeralCss(theme.fonts)}`,
+    THEME: themeStyle(theme),
     VENDOR: [vendor.vega, vendor.vegaLite, vendor.vegaEmbed].map(inlineScript).join('\n'),
     RUNTIME: [fs.readFileSync(PA_LIB, 'utf8'), vegaConfigScript(), fs.readFileSync(RUNTIME, 'utf8')].map(inlineScript).join('\n'),
   };
