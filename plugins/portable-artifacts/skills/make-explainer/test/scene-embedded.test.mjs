@@ -47,10 +47,13 @@ test('F14: in full screen an embedded scene takes the wheel for zoom and the pag
   const ctx = await openScene(t);
   if (!ctx) return;
   const { page } = ctx;
+  const touch = () => page.evaluate(() => getComputedStyle(document.querySelector('.sc-frame canvas')).touchAction);
+  // Full screen starts and ends when the browser says so, which is late on a busy CI runner: wait for the change, then assert it.
+  const settled = (value) => page.waitForFunction((v) => getComputedStyle(document.querySelector('.sc-frame canvas')).touchAction === v, value, { timeout: 10000 }).catch(() => {});
   await page.focus('.sc-frame canvas');
   await page.keyboard.press('f');
-  await page.waitForTimeout(500);
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.sc-frame canvas')).touchAction), 'none');
+  await settled('none');
+  assert.equal(await touch(), 'none');
   const [w, h] = await page.evaluate(() => [innerWidth, innerHeight]);
   await page.mouse.move(w / 2, h / 2);
   const before = await page.evaluate(() => window.scrollY);
@@ -58,8 +61,8 @@ test('F14: in full screen an embedded scene takes the wheel for zoom and the pag
   await page.waitForTimeout(600);
   assert.equal(await page.evaluate(() => window.scrollY), before, 'the page did not scroll');
   await page.keyboard.press('f');
-  await page.waitForTimeout(500);
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.sc-frame canvas')).touchAction), 'pan-y pinch-zoom', 'leaving full screen hands touch back to the page');
+  await settled('pan-y pinch-zoom');
+  assert.equal(await touch(), 'pan-y pinch-zoom', 'leaving full screen hands touch back to the page');
 });
 
 test('F15: in an explainer frame at 390 x 700 a 24-group legend takes at most 30% of the scene and scrolls', async (t) => {
