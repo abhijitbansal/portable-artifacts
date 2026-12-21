@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-flavor="poster" data-theme-name="poster" data-preset="slides">
+<html lang="en" data-flavor="poster" data-theme-name="poster" data-numeral="outline-left" data-preset="slides">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39;; style-src &#39;unsafe-inline&#39;; img-src data: blob:; font-src data:; media-src &#39;self&#39; file: blob:">
@@ -32,6 +32,8 @@ a{color:var(--accent);text-decoration:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pa-caps,.pa-label:not(text){font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:var(--track-caps);color:var(--text-3);font-weight:var(--strong-weight)}
 .pa-num:not(text){font-variant-numeric:var(--num)}
+:root[data-flavor]{--r-card:0px;--r-big:0px;--rule-w:1px;--head-weight:900;--head-case:uppercase;--head-track:0.004em;--lh-hero:0.86;--display:calc(var(--fs-display) * 1.22);--grain-op:0.06;--card-shadow:none}
+@media (max-width: 640px){:root[data-flavor]{--hero-top:64px;--fs-hero-phone:clamp(40px, 12.5vw, 56px)}}
 :root{--card-bg:var(--glow);--card-fg:var(--text)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--card-bg:var(--glow);--card-fg:var(--page)}}
 :root[data-theme="dark"]{--card-bg:var(--glow);--card-fg:var(--page)}
@@ -55,12 +57,14 @@ code, pre, .path, .tl-date, .code-lang { font-family: var(--mono); }
 .tone-medium { --tc: var(--warn); }
 .tone-low { --tc: var(--text-2); }
 
-/* layout measures: the section column, the contents column and its gap, and how far a band reaches past the
-   column into each gutter. 16px fits the narrowest gutter (24px); 32px needs the contents gap on the left and,
-   on the right, a column track wider than the column, which holds from 1200px. */
-:root { --col: 52rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
+/* layout measures: --col is the old single column (the diagram fit check still quotes it), --col-text the measure of
+   a text section (a section that is not wide or full), the contents column and its gap, and how far a band reaches
+   past a section into each gutter. A wide or full section fills the whole content column, so a band reaches into the
+   right gutter as well as the left: that gutter is the layout's 24px padding, so the reach never passes 24px (16px
+   fits every width; 24px needs the contents gap on the left, which holds from 1200px). */
+:root { --col: 52rem; --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
 @media (min-width: 1200px) {
-  .has-toc { --band-x: 32px; }
+  .has-toc { --band-x: 24px; }
 }
 
 /* hero: title, subtitle, meta chips and the toggle; a leading tldr is its card */
@@ -84,12 +88,12 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 .pa-footer { max-width: 76rem; margin: 64px auto 32px; padding: 16px 24px 0; border-top: 1px solid var(--line); }
 .pa-provenance, .pa-theme { margin: 0; color: var(--text-3); font-size: var(--fs-xs); }
 
-/* In one column the card's box matches a band's (the column plus --band-x on each side) and its text keeps the
+/* In one column the card's box matches a band's (the content column plus --band-x on each side) and its text keeps the
    column edge. Beside a contents list it starts at the text edge, spans the list, and ends where a band ends.
    The left rule takes the tldr tone (accent when it has none). */
-.hero-tldr { grid-column: 1 / -1; margin: var(--sp-7) calc(-1 * var(--band-x)) 0; max-width: calc(var(--col) + 2 * var(--band-x)); scroll-margin-top: 24px; background: var(--surface); border-left: var(--card-rule) solid var(--tc, var(--accent)); border-radius: 0 14px 14px 0; padding: 22px 28px 22px calc(var(--band-x) - var(--card-rule)); }
+.hero-tldr { grid-column: 1 / -1; margin: var(--sp-7) calc(-1 * var(--band-x)) 0; max-width: none; scroll-margin-top: 24px; background: var(--surface); border-left: var(--card-rule) solid var(--tc, var(--accent)); border-radius: 0 14px 14px 0; padding: 22px 28px 22px calc(var(--band-x) - var(--card-rule)); }
 @media (min-width: 1100px) {
-  .has-toc .hero-tldr { margin-left: 0; padding-left: 28px; max-width: calc(var(--toc-w) + var(--toc-gap) + var(--col) + var(--band-x)); }
+  .has-toc .hero-tldr { margin-left: 0; padding-left: 28px; }
 }
 .hero-tldr-title { margin: 0 0 12px; max-width: 40em; font: var(--strong-weight) var(--fs-base)/var(--lh-head) var(--font); color: var(--text-2); text-wrap: balance; overflow-wrap: anywhere; }
 .hero-tldr .tldr { background: none; border: 0; border-radius: 0; padding: 0; }
@@ -102,7 +106,7 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 
 /* layout */
 .layout { max-width: 76rem; margin: 0 auto; padding: 8px 24px 96px; }
-.sections { min-width: 0; max-width: var(--col); }
+.sections { min-width: 0; }
 @media (min-width: 1100px) {
   .has-toc .layout { display: grid; grid-template-columns: var(--toc-w) minmax(0, 1fr); gap: var(--toc-gap); }
 }
@@ -123,14 +127,40 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 /* sections: wide gaps instead of dividers, by role (--gap-band between sections in general and around a band,
    --gap-text between two text sections, so a run of prose reads as one argument, not a stack of islands); visual
    sections alternate onto a surface band (1st, 3rd, ...), lifted with the shared elevation (print drops it).
-   The band reaches out into the gutters by --band-x, so its content keeps the column's edges and width; the
-   hero card ends where a band ends. */
-.sec:first-child { margin-top: 24px; }
+   The band reaches out into the gutters by --band-x, so its content keeps the content column's edges and width; the
+   hero card ends where a band ends.
+   Rhythm: a text section keeps the reading measure (--col-text); a wide section (the registry's `width`: cards, kpis,
+   compare, tables, charts, diagrams, scenes, pictures, clips) fills the whole content column; a full section (a quote)
+   fills it too, on an inverted band; a run of clips or pictures is one band (.sec-group), two columns from 900px. */
+.sec:first-child, .sec-group:first-child { margin-top: 24px; }
 .sec + .sec { margin-top: var(--gap-band); }
+.sec + .sec-group, .sec-group + .sec, .sec-group + .sec-group { margin-top: var(--gap-band); }
 .sec-text + .sec-text { margin-top: var(--gap-text); }
-.sec-alt { background: var(--surface); border-radius: 16px; padding: var(--band-y) var(--band-x); margin-inline: calc(-1 * var(--band-x)); box-shadow: var(--elev-1); }
+.sec { max-width: var(--col-text); }
+.sec-wide, .sec-full, .sec-group { max-width: none; }
+.sec-alt, .sec-band { background: var(--surface); border-radius: 16px; padding: var(--band-y) var(--band-x); margin-inline: calc(-1 * var(--band-x)); box-shadow: var(--elev-1); }
 /* inner surfaces drop to the page colour so they stay visible on the band (diagram.css and chart.css do the same) */
-.sec-alt :is(.kpi, .card, .cmp-col, .tablewrap) { background: var(--page); }
+:is(.sec-alt, .sec-band) :is(.kpi, .card, .cmp-col, .tablewrap) { background: var(--page); }
+/* a media group: its sections are the cells; the first of an odd run leads across both columns. From 900px each cell
+   shares three row tracks (label, title, picture) with its neighbour, so the pictures of a pair line up however many
+   lines their titles take (a browser without subgrid just stacks label, title and picture in each cell). */
+.sec-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6) var(--sp-5); }
+.sec-group > .sec { margin-top: 0; min-width: 0; }
+@media (min-width: 900px) {
+  .sec-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sec-group > .sec:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+}
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 900px) {
+    .sec-group > .sec { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; }
+    .sec-group > .sec > .sec-eyebrow { grid-row: 1; }
+    .sec-group > .sec > .sec-title { grid-row: 2; }
+    .sec-group > .sec > :not(.sec-eyebrow, .sec-title) { grid-row: 3; }
+  }
+}
+/* a full quote: the page's one inverted band (text on page, the pair every theme proves at 4.5:1) */
+.sec-full { background: var(--text); color: var(--page); padding-block: calc(var(--band-y) * 1.6); }
+.sec-full :is(.sec-eyebrow.pa-label, .anchor) { color: inherit; }
 .sec-eyebrow { margin: 0 0 8px; }
 .sec-eyebrow.pa-label { color: var(--accent); }
 .sec-title { position: relative; margin: 0 0 18px; max-width: 28em; font: var(--display-weight)var(--fs-lg)/var(--lh-head) var(--font-display); letter-spacing: var(--track-display); text-wrap: balance; overflow-wrap: anywhere; scroll-margin-top: 24px; }
@@ -386,7 +416,8 @@ tbody th { font-weight: var(--strong-weight); }
   .meta div { padding: 0; border: 0; background: none; }
   .layout { padding: 4px 16px 72px; }
   .tldr { padding: 18px 18px; }
-  .sec-alt { margin-inline: -16px; border-radius: 0; padding: 28px 16px; }
+  .sec-alt, .sec-band { margin-inline: -16px; border-radius: 0; padding: 28px 16px; }
+  .sec-full { padding-block: 40px; }
   .cl-group { padding: 10px 14px 2px; }
   .sec-title { font-size: var(--fs-md); }
 }
@@ -394,13 +425,17 @@ tbody th { font-weight: var(--strong-weight); }
 @media print {
   :root { color-scheme: light; --page: #fff; --surface: #fff; --text: #000; --text-2: #333; --text-3: #555; --line: #bbb; --accent: #000; --accent-soft: #eee; }
   body { font-size: 11pt; }
-  .tldr, .kpi, .card, .files, .cmp-col, .det, .sec-alt { box-shadow: none; }
+  .tldr, .kpi, .card, .files, .cmp-col, .det, .sec-alt, .sec-band { box-shadow: none; }
   .theme-toggle, .toc, .copy, .anchor, .skip, .cl-reset, .cl-confirm { display: none !important; }
   .layout, .has-toc .layout { display: block; padding: 0; }
   .hero { padding: 0 0 8px; }
   .rise-ready .sec { opacity: 1; transform: none; transition: none; }
-  .sec, .sec + .sec { break-inside: auto; margin-top: 24px; }
-  .sec-alt { margin-inline: 0; padding: 0; background: none; }
+  .sec, .sec + .sec, .sec + .sec-group, .sec-group + .sec, .sec-group + .sec-group { break-inside: auto; margin-top: 24px; }
+  .sec-group > .sec { margin-top: 0; }
+  .sec-alt, .sec-band { margin-inline: 0; padding: 0; background: none; }
+  .sec-group { display: block; }
+  .sec-group > .sec + .sec { margin-top: 24px; }
+  .sec-full { color: var(--text); padding: 0; }
   /* the card stays inside the page; its rule prints in ink (the tone still reads from the chip's word) */
   .hero .hero-tldr { margin: 16px 0 0; max-width: none; padding-left: 16px; border-left-color: var(--accent); }
   .sec-title, .kpi, .card, .cmp-col, .step, .tl-item, .callout, .code, .file, tr, .cl-item { break-inside: avoid; }
@@ -509,28 +544,17 @@ html, body { height: 100%; overflow: hidden; }
 /* flavors */
 /* Loaded only for the dusk, press and poster themes (html[data-flavor]); the classic themes never see it.
    Colours come from theme tokens only; a solid fill with text on it uses --card-bg / --card-fg, the pairs
-   flavor.mjs declares and test/flavor.test.mjs checks at 4.5:1. Weights match the one shipped display cut. */
+   the theme's character pack declares (shared/character/<theme>.json) and shared/test/character.test.mjs checks at 4.5:1.
+   Weights match the one shipped display cut. The knobs (radius, rule width, heading weight, case and tracking,
+   hero leading, display scale, grain, card shadow, phone hero size) are custom properties the pack writes into the
+   theme style at :root[data-flavor]; this sheet only reads them. */
 
-/* ---- knobs ---------------------------------------------------------------------------------------- */
-:root[data-flavor] { --r-card: 0px; --r-big: 0px; --rule-w: 1px; --head-weight: 700; --head-case: none; --head-track: -0.03em; --lh-hero: 0.95; --display: var(--fs-display); --grain-op: 0.07; }
-:root[data-flavor="dusk"] { --r-card: 22px; --r-big: 40px; --head-track: -0.035em; --grain-op: 0.09; }
-:root[data-flavor="press"] { --rule-w: 2px; --head-weight: 400; --head-track: -0.025em; --lh-hero: 0.98; --display: calc(var(--fs-display) * 0.92); --grain-op: 0.08; }
-:root[data-flavor="poster"] { --head-weight: 900; --head-case: uppercase; --head-track: 0.004em; --lh-hero: 0.86; --display: calc(var(--fs-display) * 1.22); --grain-op: 0.06; }
-
-html[data-flavor] body { -webkit-font-smoothing: antialiased; }
-/* print looks: blocks stay flat (hard offset shadows only, set per flavor below), never the soft classic elevation */
-html[data-flavor] :is(.tldr, .kpi, .card, .files, .cmp-col, .det, .sec-alt) { box-shadow: none; }
+html[data-flavor] body { -webkit-font-smoothing: antialiased; }/* print looks: blocks stay flat (hard offset shadows only, set per flavor below), never the soft classic elevation */
+html[data-flavor] :is(.tldr, .kpi, .card, .files, .cmp-col, .det, .sec-alt, .sec-band) { box-shadow: none; }
 /* only the hero clips sideways: the tilted card and its offset shadow reach a few px past its box */
 html[data-flavor] .hero { overflow-x: clip; }
 
-/* film grain: a noise tile used as a mask over the text colour, so the grain is a token, not a literal */
-html[data-flavor] body::before {
-  content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none; background: var(--text); opacity: var(--grain-op);
-  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -.45'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -.45'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  -webkit-mask-size: 220px 220px; mask-size: 220px 220px;
-}
-@media (prefers-reduced-transparency: reduce) { html[data-flavor] body::before { display: none; } }
+/* the film grain layer is shared/character.mjs grainCss(), which page.mjs emits after this sheet */
 
 /* ---- hero: large display title, art beside it, the verdict card below ------------------------------ */
 html[data-flavor] .hero { padding-top: var(--sp-7); row-gap: 0; }
@@ -575,8 +599,8 @@ html[data-flavor] .theme-toggle { background: var(--surface); }
 /* the verdict card: a solid fill drawn on a pseudo-element, so the text never moves (dusk tilts only the fill) */
 html[data-flavor] .hero-tldr { grid-column: 1 / -1; position: relative; isolation: isolate; margin: var(--sp-7) 0 0; max-width: none; padding: var(--sp-6) var(--sp-6); background: none; border: 0; border-radius: 0; color: var(--card-fg); }
 html[data-flavor] .hero-tldr::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--card-bg); border-radius: var(--r-card); }
-:root[data-flavor="dusk"] .hero-tldr::before { border-radius: var(--r-card) var(--r-card) var(--r-card) 4px; transform: rotate(-1.1deg); box-shadow: 8px 10px 0 var(--text); }
-:root[data-flavor="press"] .hero-tldr::before { box-shadow: 6px 6px 0 var(--accent); }
+:root[data-flavor="dusk"] .hero-tldr::before { border-radius: var(--r-card) var(--r-card) var(--r-card) 4px; transform: rotate(-1.1deg); box-shadow: var(--card-shadow); }
+:root[data-flavor="press"] .hero-tldr::before { box-shadow: var(--card-shadow); }
 :root[data-flavor="poster"] .hero-tldr::before { border: 1px solid var(--text); }
 html[data-flavor] .hero-tldr :is(.pa-label, .sec-eyebrow.pa-label, .hero-tldr-title, .points, a, .chip) { color: inherit; }
 html[data-flavor] .hero-tldr .pa-label { font-family: var(--mono); font-weight: 400; letter-spacing: 0.14em; }
@@ -598,40 +622,52 @@ html[data-flavor] .sections { counter-reset: sec; }
 html[data-flavor] .sec { position: relative; isolation: isolate; }
 /* isolation would trap make-scene's full-screen fallback (.sc-fill, fixed) under the later sections: the section carrying it rejoins the page's stack, on top */
 html[data-flavor] .sec:has(.pa-scene.sc-fill) { isolation: auto; z-index: 2147483000; }
-html[data-flavor] .sec:has(> .sec-title) { counter-increment: sec; }
-html[data-flavor] .sec + .sec { margin-top: var(--sp-8); }
+html[data-flavor] .sec-num { counter-increment: sec; }
+html[data-flavor] .sec + .sec, html[data-flavor] .sec + .sec-group, html[data-flavor] .sec-group + .sec, html[data-flavor] .sec-group + .sec-group { margin-top: var(--sp-8); }
+html[data-flavor] .sec-group > .sec { margin-top: 0; }
 html[data-flavor] .sec-title { max-width: 22em; font-size: clamp(28px, 1.2vw + 20px, 40px); line-height: 1.02; font-weight: var(--head-weight); letter-spacing: var(--head-track); text-transform: var(--head-case); }
 html[data-flavor] .sec-eyebrow.pa-label { font-family: var(--mono); font-weight: 400; letter-spacing: 0.14em; }
 html[data-flavor] .sec-tldr .sec-title { font-family: var(--font-display); font-size: var(--fs-md); }
-html[data-flavor] .sec-alt { border-radius: var(--r-big); }
-/* the counter is decoration: the alt text after "/" keeps it out of the accessible name */
-html[data-flavor] .sec:has(> .sec-title)::before { content: counter(sec, decimal-leading-zero); content: counter(sec, decimal-leading-zero) / ""; pointer-events: none; user-select: none; font-family: var(--font-display); font-weight: var(--head-weight); font-variant-numeric: var(--num); }
+html[data-flavor] :is(.sec-alt, .sec-band) { border-radius: var(--r-big); }
+/* only a chapter (a titled wide or full section outside a media group, class sec-num) draws a numeral; the counter
+   is decoration: the alt text after "/" keeps it out of the accessible name */
+html[data-flavor] .sec-num::before { content: counter(sec, decimal-leading-zero); content: counter(sec, decimal-leading-zero) / ""; pointer-events: none; user-select: none; font-family: var(--font-display); font-weight: var(--head-weight); font-variant-numeric: var(--num); }
 
 /* dusk: an oversized outlined numeral floats at the heading's right end; the section's content clears it */
-:root[data-flavor="dusk"] .sec:has(> .sec-title)::before { float: right; margin: 0 0 var(--sp-2) var(--sp-4); font-size: calc(var(--fs-numeral) * 0.8); line-height: 0.8; letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
-:root[data-flavor="dusk"] .sec:has(> .sec-title) > :is(.sec-eyebrow, .sec-title) { display: flow-root; }
-:root[data-flavor="dusk"] .sec:has(> .sec-title) > :not(.sec-eyebrow, .sec-title) { clear: both; }
+:root[data-numeral="outline-float"] .sec-num::before { float: right; margin: 0 0 var(--sp-2) var(--sp-4); font-size: calc(var(--fs-numeral) * 0.8); line-height: 0.8; letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
+:root[data-numeral="outline-float"] .sec-num > :is(.sec-eyebrow, .sec-title) { display: flow-root; }
+:root[data-numeral="outline-float"] .sec-num > :not(.sec-eyebrow, .sec-title) { clear: both; }
 
 /* press: a newspaper rule over each section; the numeral sits in a margin column; drop caps open the text */
 :root[data-flavor="press"] .sec { border-top: 2px solid var(--text); padding-top: var(--sp-4); }
-:root[data-flavor="press"] .sec-alt { background: none; border-radius: 0; margin-inline: 0; padding: var(--sp-4) 0 0; }
-:root[data-flavor="press"] .sec-alt :is(.kpi, .card, .cmp-col, .tablewrap) { background: none; }
-:root[data-flavor="press"] .layout:has(.sections > .sec-alt:first-child) .toc { margin-top: 24px; }
-:root[data-flavor="press"] .sec:has(> .sec-title)::before { display: block; margin: 0 0 var(--sp-2); font-size: 2.6rem; line-height: 0.85; color: var(--accent); }
+:root[data-flavor="press"] :is(.sec-alt, .sec-group) { background: none; border-radius: 0; margin-inline: 0; padding: var(--sp-4) 0 0; }
+:root[data-flavor="press"] :is(.sec-alt, .sec-group) :is(.kpi, .card, .cmp-col, .tablewrap) { background: none; }
+:root[data-flavor="press"] .layout:has(.sections > :is(.sec-alt, .sec-group):first-child) .toc { margin-top: 24px; }
+:root[data-flavor="press"] .sec-group { border-top: 2px solid var(--text); }
+:root[data-flavor="press"] .sec-group > .sec { padding-left: 0; border-top: 0; padding-top: 0; }
+:root[data-numeral="margin"] .sec-num::before { display: block; margin: 0 0 var(--sp-2); font-size: 2.6rem; line-height: 0.85; color: var(--accent); }
 :root[data-flavor="press"] .sec-text .prose > p:first-child::first-letter { float: left; margin: 0.06em 0.1em 0 0; font-family: var(--font-display); font-size: 3.7em; line-height: 0.8; color: var(--accent); }
 @media (min-width: 760px) {
   :root[data-flavor="press"] .sec { padding-left: 5.5rem; }
-  :root[data-flavor="press"] .sec:has(> .sec-title)::before { position: absolute; left: 0; top: var(--sp-4); margin: 0; font-size: 3.6rem; }
+  :root[data-numeral="margin"] .sec-num::before { position: absolute; left: 0; top: var(--sp-4); margin: 0; font-size: 3.6rem; }
 }
 
 /* poster: hard 1px rules, condensed caps and an outlined numeral beside the heading */
 :root[data-flavor="poster"] .sec { border-top: 1px solid var(--text); padding-top: var(--sp-4); }
-:root[data-flavor="poster"] .sec-alt { border-radius: 0; padding-top: var(--band-y); }
+:root[data-flavor="poster"] :is(.sec-alt, .sec-band) { border-radius: 0; padding-top: var(--band-y); }
+:root[data-flavor="poster"] .sec-group { border: 1px solid var(--text); }
+:root[data-flavor="poster"] .sec-group > .sec { border-top: 0; padding-top: 0; }
 :root[data-flavor="poster"] .sec-title { font-size: clamp(34px, 2vw + 22px, 56px); line-height: 0.9; }
-:root[data-flavor="poster"] .sec:has(> .sec-title)::before { float: left; width: 1.1em; margin: 0 var(--sp-4) 0 0; font-size: clamp(3.2rem, 2rem + 3vw, 5rem); line-height: 0.82; white-space: nowrap; color: transparent; -webkit-text-stroke: 1px var(--text); }
-:root[data-flavor="poster"] .sec:has(> .sec-title) > :not(.sec-eyebrow, .sec-title) { clear: both; }
+:root[data-numeral="outline-left"] .sec-num::before { float: left; width: 1.1em; margin: 0 var(--sp-4) 0 0; font-size: clamp(3.2rem, 2rem + 3vw, 5rem); line-height: 0.82; white-space: nowrap; color: transparent; -webkit-text-stroke: 1px var(--text); }
+:root[data-numeral="outline-left"] .sec-num > :not(.sec-eyebrow, .sec-title) { clear: both; }
 /* the eyebrow and a wrapping title stay beside the numeral instead of running under it */
-:root[data-flavor="poster"] .sec:has(> .sec-title) > :is(.sec-eyebrow, .sec-title) { display: flow-root; }
+:root[data-numeral="outline-left"] .sec-num > :is(.sec-eyebrow, .sec-title) { display: flow-root; }
+
+/* the full quote is an inverted band in every flavor: the press and poster section rules and the margin column give way to it */
+:root[data-flavor] .sec-full { padding: calc(var(--band-y) * 1.6) var(--band-x); border-top: 0; }
+@media (max-width: 640px) {
+  :root[data-flavor] .sec-full { padding-block: 40px; }
+}
 
 /* ---- numbers: large display values over a rule (dusk: tiles that are deliberately not identical) ---- */
 html[data-flavor] .kpis { gap: var(--sp-5); grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
@@ -642,7 +678,7 @@ html[data-flavor] .kpi-value { margin-bottom: var(--sp-2); font-size: min(clamp(
 html[data-flavor] .kpi:first-child .kpi-value { color: var(--accent); }
 html[data-flavor] .kpi dt { font-family: var(--mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--track-caps); }
 :root[data-flavor="dusk"] .kpi { border: 0; border-radius: var(--r-card); padding: var(--sp-5); background: var(--surface); }
-:root[data-flavor="dusk"] .sec-alt .kpi { background: var(--page); }
+:root[data-flavor="dusk"] :is(.sec-alt, .sec-band) .kpi { background: var(--page); }
 :root[data-flavor="dusk"] .kpi:nth-child(3n + 2) { border-radius: var(--r-big) var(--r-card) var(--r-card) var(--r-card); }
 :root[data-flavor="dusk"] .kpi:first-child { background: var(--text); color: var(--page); }
 :root[data-flavor="dusk"] .kpi:first-child :is(dt, .kpi-value, .kpi-delta, .kpi-note, .chip) { color: inherit; }
@@ -741,8 +777,6 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
 
 /* ---- phone ------------------------------------------------------------------------------------------ */
 @media (max-width: 640px) {
-  :root[data-flavor] { --hero-top: 64px; --fs-hero-phone: clamp(34px, 9.5vw, 44px); }
-  :root[data-flavor="poster"] { --fs-hero-phone: clamp(40px, 12.5vw, 56px); }
   html[data-flavor] .hero { padding-top: var(--hero-top); }
   /* The toggle sits in the band above the title, not beside its first line: a wide display word (the press serif,
      the poster caps) does not break to make room for the classic float and ran under the toggle. */
@@ -751,31 +785,40 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
   html[data-flavor] .hero > .theme-toggle { top: 16px; }
   html[data-flavor] .hero-art { height: 8.5rem; margin-top: var(--sp-5); }
   html[data-flavor] .hero-tldr { margin: var(--sp-6) 4px 0; padding: var(--sp-5) var(--sp-4); }
-  :root[data-flavor="dusk"] .hero-tldr::before { transform: rotate(-0.8deg); box-shadow: 5px 6px 0 var(--text); }
-  :root[data-flavor="press"] .hero-tldr::before { box-shadow: 4px 4px 0 var(--accent); }
-  html[data-flavor] .sec + .sec { margin-top: var(--sp-7); }
-  html[data-flavor] .sec-alt { border-radius: 0; }
+  :root[data-flavor="dusk"] .hero-tldr::before { transform: rotate(-0.8deg); }
+  html[data-flavor] .sec + .sec, html[data-flavor] .sec + .sec-group, html[data-flavor] .sec-group + .sec, html[data-flavor] .sec-group + .sec-group { margin-top: var(--sp-7); }
+  html[data-flavor] .sec-group > .sec { margin-top: 0; }
+  html[data-flavor] :is(.sec-alt, .sec-band) { border-radius: 0; }
   html[data-flavor] .sec-title { font-size: clamp(26px, 6.4vw, 32px); }
   :root[data-flavor="poster"] .sec-title { font-size: clamp(30px, 9vw, 40px); }
-  :root[data-flavor="dusk"] .sec:has(> .sec-title)::before { font-size: 4rem; }
+  :root[data-numeral="outline-float"] .sec-num::before { font-size: 4rem; }
   html[data-flavor] .step { padding-left: 50px; }
   :root[data-flavor="poster"] :is(.path, .dir, .stat, .code pre) { font-size: 12px; }
 }
 
 /* ---- print: flat, in ink ---------------------------------------------------------------------------- */
 @media print {
-  html[data-flavor] body::before, .hero-art, :root[data-flavor="poster"] .hero::before, :root[data-flavor="poster"] .hero::after { display: none !important; }
+  .hero-art, :root[data-flavor="poster"] .hero::before, :root[data-flavor="poster"] .hero::after { display: none !important; }
   html[data-flavor] .hero-tldr { color: var(--text); margin: 16px 0 0; padding: 16px; }
   html[data-flavor] .hero-tldr::before { transform: none; box-shadow: none; background: none; border: 1px solid var(--text); }
   :root[data-flavor="dusk"] .kpi:first-child { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
-  html[data-flavor] .sec:has(> .sec-title)::before { -webkit-text-stroke: 0; color: var(--text-3); }
+  html[data-flavor] .sec-num::before { -webkit-text-stroke: 0; color: var(--text-3); }
 }
+html[data-flavor] body::before {
+  content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none; background: var(--text); opacity: var(--grain-op);
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -.45'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -.45'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  -webkit-mask-size: 220px 220px; mask-size: 220px 220px;
+}
+@media (prefers-reduced-transparency: reduce) { html[data-flavor] body::before { display: none; } }
+@media (prefers-contrast: more), (forced-colors: active) { html[data-flavor] body::before { display: none; } }
+@media print { html[data-flavor] body::before { display: none !important; } }
 :root{--scrim:color-mix(in srgb, var(--page) 84%, transparent)}
 /* deck art */
 /* Every deck, whatever its theme: full-bleed art under the title slide and the closing slide (shared/art draws one
    style per theme, in a light and a dark drawing). Colours are theme tokens; the title slide's text sits on the
-   scrim (--scrim, defined with this sheet) in the proven inks only (flavor.mjs SCRIM, checked for all nine themes
-   by test/flavor.test.mjs). The closing slide sets its content on solid --page, because any section type can close
+   scrim (--scrim, defined with this sheet) in the proven inks only (each pack's `scrim`, checked for every shipped theme
+   by shared/character.mjs scrimProblems and shared/test/character.test.mjs). The closing slide sets its content on solid --page, because any section type can close
    a deck, and its layout is a single statement. The flavored decks' own looks are in deck-flavors.css, loaded after. */
 
 /* the art: full-bleed under the slide's content, one drawing per mode; a classic theme also has a portrait drawing
@@ -857,7 +900,8 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
 /* deck flavors */
 /* Loaded after flavors.css and deck-art.css, only for a dusk, press or poster deck. Colours are theme tokens
    (color-mix derived); text on a solid fill uses --card-bg / --card-fg, and text on the title slide's art uses
-   --scrim with only the inks flavor.mjs proves on it (--text, --text-2). The closing slide sets its content on
+   --scrim with only the inks the pack's `scrim.inks` names (shared/character.mjs scrimProblems proves them: --text,
+   --text-2). The closing slide sets its content on
    solid --page. */
 
 /* ---- every flavored deck ----------------------------------------------------------------------------- */
@@ -926,7 +970,7 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
 @media (prefers-reduced-transparency: reduce) { :root[data-flavor="dusk"] .slide-cover .slide-inner { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--page); } }
 /* the subtitle is the tilted accent card: the fill turns, the text stays straight */
 :root[data-flavor="dusk"] .slide-cover .subtitle { position: relative; isolation: isolate; width: fit-content; max-width: 30ch; margin-top: var(--sp-6); padding: var(--sp-4) var(--sp-5); color: var(--card-fg); font-weight: 700; line-height: 1.3; }
-:root[data-flavor="dusk"] .slide-cover .subtitle::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--card-bg); border-radius: var(--r-card) var(--r-card) var(--r-card) 4px; transform: rotate(-1.6deg); box-shadow: 7px 9px 0 var(--text); }
+:root[data-flavor="dusk"] .slide-cover .subtitle::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--card-bg); border-radius: var(--r-card) var(--r-card) var(--r-card) 4px; transform: rotate(-1.6deg); box-shadow: var(--card-shadow-sm); }
 /* the title slide's chips are the page's unboxed caps labels, as on the other themes */
 :root[data-flavor="dusk"] .slide-cover .meta { gap: 6px 22px; }
 :root[data-flavor="dusk"] .slide-cover .meta div { padding: 0; border: 0; border-radius: 0; background: none; }
@@ -1140,7 +1184,7 @@ html[data-simple="on"] .simple-dot, .simple-toggle[aria-pressed="true"] .simple-
 <dl class="meta">
 <div class="m-date"><dt>Date</dt><dd>2026-10-13</dd></div>
 <div class="m-branch"><dt>Branch</dt><dd>feat/visual-artifacts</dd></div>
-<div class="m-repo"><dt>Repo</dt><dd>claude-skills</dd></div>
+<div class="m-repo"><dt>Repo</dt><dd>portable-artifacts</dd></div>
 </dl>
 </div>
 </section>
@@ -1392,7 +1436,7 @@ html[data-simple="on"] .simple-dot, .simple-toggle[aria-pressed="true"] .simple-
 <p>The explainer embeds diagrams and charts from its sibling skills. Each page works offline. Keep a page and its assets folder together when you share it.</p>
 </div></div>
 </div>
-<footer class="pa-footer"><p class="pa-colophon" title="make-explainer · Claude Haiku · low effort · Claude Code · 18 Nov 2026 · Theme: poster"><span class="pa-colophon-skill">make-explainer · </span>Claude Haiku · low effort · Claude Code · 18 Nov 2026<span class="pa-colophon-theme"> · Theme: poster</span></p></footer>
+<footer class="pa-footer"><p class="pa-colophon" title="make-explainer · Claude Haiku · low effort · Claude Code · 20 Dec 2026 · Theme: poster"><span class="pa-colophon-skill">make-explainer · </span>Claude Haiku · low effort · Claude Code · 20 Dec 2026<span class="pa-colophon-theme"> · Theme: poster</span></p></footer>
 </section>
 </main>
 <div class="deck-bar">
@@ -1676,8 +1720,16 @@ html[data-simple="on"] .simple-dot, .simple-toggle[aria-pressed="true"] .simple-
     try { window.history.replaceState(null, '', '#' + (ids[n - 1] || 'slide-' + n)); } catch (e) { /* the address bar stays as it was */ }
   }
 
+  // Where slide n sits in the deck's scroll. In the scroll-stages deck, once the engine has armed the page, every slide is
+  // stuck at the top and the next one slides over it, so offsetTop reports the stuck position: slide n is n - 1 deck heights
+  // down, and the deck's own height is the one measure the CSS uses for the slides and the timeline too.
+  function slideTop(n) {
+    var staged = deck.getAttribute('data-scroll') === 'stages' && document.documentElement.classList.contains('pa-scroll');
+    return staged ? (n - 1) * deck.clientHeight : slides[n - 1].offsetTop;
+  }
+
   function align(n, smooth) {
-    deck.scrollTo({ top: slides[n - 1].offsetTop, behavior: smooth ? behavior() : 'auto' });
+    deck.scrollTo({ top: slideTop(n), behavior: smooth ? behavior() : 'auto' });
   }
 
   // Focus rests on the current slide so the arrow keys scroll it when it is tall.
@@ -1725,6 +1777,9 @@ html[data-simple="on"] .simple-dot, .simple-toggle[aria-pressed="true"] .simple-
   align(start, false);
   focusSlide(start); // a screen reader starts at the slide; no scroll, so a deep link keeps its place
   if (linked !== null) setHash(start);
+  // The scroll-stages deck: the engine reports how far the next slide has come over each one (--p). It mounts after the
+  // first alignment so the first reading is from the saved or linked slide.
+  if (deck.getAttribute('data-scroll') === 'stages' && window.PAScroll) window.PAScroll.mount({ root: deck });
 
   // ---- outline ---------------------------------------------------------------
   var opener = null;
@@ -1911,7 +1966,8 @@ html[data-simple="on"] .simple-dot, .simple-toggle[aria-pressed="true"] .simple-
 
   // ---- checklists -----------------------------------------------------------
   // Ticks are saved as {id: true} under pa-checklist:<key>. Storage can be missing or
-  // refuse writes; then ticking still works for this visit and a quiet note says so.
+  // refuse writes; then ticking still works for this visit and a quiet note says so. A full store still reads, so
+  // saved ticks are restored; a write that fails never drops them.
   function setupChecklist(box) {
     var storeKey = 'pa-checklist:' + box.getAttribute('data-key');
     var inputs = [].slice.call(box.querySelectorAll('input[data-id]'));
@@ -1923,12 +1979,20 @@ html[data-simple="on"] .simple-dot, .simple-toggle[aria-pressed="true"] .simple-
     var confirmBox = part('data-confirm');
     var unsaved = part('data-unsaved');
     var saved = PA.saveStore(local, 'pa-probe', '1') && PA.saveStore(local, 'pa-probe', null);
-    var checked = saved ? PA.readChecks(PA.readStore(local, storeKey), ids) : PA.readChecks(null, ids);
+    // A full store can still be read: the write probe only decides the note, never what is restored.
+    var checked = PA.readChecks(PA.readStore(local, storeKey), ids);
+    // The ids this tab changed since its last write that held. A write puts only these over what is stored now, so
+    // ticks saved earlier (or by another tab) are never dropped, and a tick that failed to save is carried by the next.
+    var changed = Object.create(null);
 
-    // Merge into what is stored now, so another tab's (or page's) ticks are never lost.
     function persist() {
-      var ok = PA.saveStore(local, storeKey, PA.mergeChecks(PA.readStore(local, storeKey), ids, checked));
-      if (!ok) unsaved.hidden = false;
+      var raw = PA.readStore(local, storeKey);
+      // With nothing stored (cleared elsewhere, or never written) every tick on screen is written; otherwise only the
+      // ids changed here go over what is stored.
+      var mine = raw === null ? ids : ids.filter(function (id) { return changed[id]; });
+      var ok = PA.saveStore(local, storeKey, PA.mergeChecks(raw, mine, checked));
+      if (ok) changed = Object.create(null);
+      unsaved.hidden = ok;
     }
     function refresh() {
       var done = 0;
@@ -1975,6 +2039,7 @@ html[data-simple="on"] .simple-dot, .simple-toggle[aria-pressed="true"] .simple-
       if (!input.matches || !input.matches('input[data-id]')) return;
       var id = input.getAttribute('data-id');
       if (input.checked) checked[id] = true; else delete checked[id];
+      changed[id] = true;
       persist();
       refresh();
     });
@@ -1989,15 +2054,20 @@ html[data-simple="on"] .simple-dot, .simple-toggle[aria-pressed="true"] .simple-
     part('data-reset-no').addEventListener('click', function () { closeConfirm(true); });
     part('data-reset-yes').addEventListener('click', function () {
       checked = Object.create(null);
+      ids.forEach(function (id) { changed[id] = true; }); // a reset changes every id on this page
       persist();
       refresh();
       closeConfirm(true);
       announce('Checklist reset');
     });
-    // Another tab or page changed this key: take its ticks, keep showing ours consistent.
+    // Another tab or page changed this key: take its ticks, except the ones changed here and not saved yet.
     window.addEventListener('storage', function (event) {
-      if (event.storageArea !== local || (event.key !== null && event.key !== storeKey)) return;
-      checked = PA.readChecks(PA.readStore(local, storeKey), ids);
+      if (!local || event.storageArea !== local || (event.key !== null && event.key !== storeKey)) return;
+      var stored = PA.readChecks(PA.readStore(local, storeKey), ids);
+      ids.forEach(function (id) {
+        if (changed[id]) return;
+        if (stored[id] === true) checked[id] = true; else delete checked[id];
+      });
       refresh();
     });
     confirmBox.addEventListener('keydown', function (event) {

@@ -1,0 +1,77 @@
+{
+  "title": "The release train",
+  "subtitle": "How a change travels from a branch to the live page",
+  "mode": "slides",
+  "theme": "depot",
+  "deck": { "scroll": "stages", "transition": "blur" },
+  "meta": {
+    "date": "2026-12-21",
+    "status": "Release 2.9.0"
+  },
+  "generatedBy": { "model": "claude-sonnet-5-5", "agent": "Claude Code" },
+  "sections": [
+    {
+      "type": "tldr",
+      "title": "Nothing departs until CI is green",
+      "label": "The line",
+      "text": "A change leaves a feature branch only through a pull request. The owner merges it, and the site deploys itself.",
+      "points": [
+        "Five checks run on every pull request.",
+        "The owner merges with one command.",
+        "A deploy is verified on the live page."
+      ],
+      "tone": "good"
+    },
+    {
+      "type": "steps",
+      "title": "Six stops from branch to live",
+      "label": "The route",
+      "items": [
+        { "title": "Branch", "text": "Work lands on a feature branch, never on main.", "status": "done" },
+        { "title": "Pull request", "text": "One branch, one pull request, one logical change per commit.", "status": "done" },
+        { "title": "CI", "text": "Five jobs run; the merge waits for green.", "status": "done" },
+        { "title": "Merge", "text": "The owner runs the squash merge.", "status": "doing" },
+        { "title": "Deploy", "text": "A push to main that touches docs/ builds the site.", "status": "todo" },
+        { "title": "Verify", "text": "The live page is fetched and a marker from the change is found.", "status": "todo" }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Five jobs hold the gate",
+      "label": "Timetable",
+      "columns": ["Job", "What it checks"],
+      "rows": [
+        ["checks", "Manifests, the site page tests and shellcheck, on macOS and Ubuntu"],
+        ["node", "Shared copies in sync, shared and installer tests"],
+        ["node-skills", "One runner per skill, with Chromium and ffmpeg"],
+        ["commit-trailers", "No commit carries a model-named trailer"],
+        ["plugin-version-guard", "A change under plugins/ also bumps the plugin version"]
+      ],
+      "caption": "From AGENTS.md, the CI job list."
+    },
+    {
+      "type": "kpis",
+      "title": "One bump per release",
+      "label": "By the numbers",
+      "items": [
+        { "label": "CI jobs", "value": 5, "note": "on every pull request" },
+        { "label": "Version bumps per PR", "value": 1, "note": "one plugin.json, one changelog heading", "tone": "accent" },
+        { "label": "Merge commands", "value": 1, "note": "the owner runs it" }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "title": "Why the owner merges",
+      "label": "The rule",
+      "text": "The main branch needs the owner's approval, so an agent confirms CI is green and then hands over the merge command instead of running it."
+    },
+    {
+      "type": "quote",
+      "title": "Check the deploy, not the merge",
+      "label": "Closing",
+      "text": "A merge that touches docs/ is finished when the live page shows the change.",
+      "by": "The rule of the line"
+    }
+  ]
+}

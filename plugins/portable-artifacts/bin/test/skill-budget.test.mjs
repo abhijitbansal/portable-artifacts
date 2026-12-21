@@ -56,13 +56,19 @@ const read = (skill, ...rest) => fs.readFileSync(path.join(SKILLS, skill, ...(re
 // make-explainer (the story layout) adds one Writing-rules bullet on when a story fits and the one-moment rule, with the fields in
 // references/schema.md. The file measured 24,434 bytes and 151 lines (`wc -c -l`) with it, 23,991 and 150 before; the budget is
 // raised to the new figure plus about 0.7 percent, and to 151 lines.
+// make-explainer (release 2.9.0) lists three more themes (depot, exposure, copper), which pushed the file 11 bytes over, and adds
+// one sentence in Choosing a theme on what each new theme is and when to use it unasked. The duplicated theme list in Workflow step 4
+// is gone (it points to Choosing a theme). The file measured 24,903 bytes and 151 lines (`wc -c -l`); the budget is that plus
+// about 0.4 percent.
+// make-scene (release 2.9.0) adds one sentence on when the new themes fit. The file measured 13,515 bytes (`wc -c`) with it, about
+// 13,231 before the sentence; the budget is raised to the new figure plus about 0.6 percent.
 const BUDGETS = {
   'make-dashboard': { bytes: 17300, lines: 145 },
   'make-demo': { bytes: 19100, lines: 116 },
   'make-diagram': { bytes: 17000, lines: 145 },
-  'make-explainer': { bytes: 24600, lines: 151 },
+  'make-explainer': { bytes: 25000, lines: 151 },
   'make-motion': { bytes: 22400, lines: 129 },
-  'make-scene': { bytes: 13400, lines: 110 },
+  'make-scene': { bytes: 13600, lines: 110 },
 };
 const SKILL_NAMES = fs.readdirSync(SKILLS).filter((d) => fs.existsSync(path.join(SKILLS, d, 'SKILL.md'))).sort();
 

@@ -7,7 +7,7 @@ What changed in each release: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Quick install
 
-Current release: **2.8.0**.
+Current release: **2.9.0**.
 
 Claude Code:
 
@@ -131,16 +131,41 @@ one from the prompt and tells you which and why in one line: `press` for dense
 docs, long reads, changelogs and branch recaps, `poster` for launch decks,
 pitches, demos and energetic clips, `dusk` for everything else. If the prompt
 fits two themes equally, it asks you once, with a one-line feel for each of the
-three; if it cannot ask, it uses `dusk`. The older themes are used only when
-you name them. `mono` and `brief` are likewise used only when you name them; they are meant for the `plan` preset (see [USAGE.md](USAGE.md#4-explainers-with-make-explainer)), which defaults to `mono`.
+three; if it cannot ask, it uses `dusk`. The other themes are used only when
+you name them, except the new `depot` (operations, schedules, status boards, transport), `exposure` (research, imaging,
+measurement, before and after) and `copper` (craft, materials, hardware, things that age), which the agent may also pick
+when the subject clearly matches, saying which and why in one line. `mono` and `brief` are likewise used only when you name them; they are meant for the `plan` preset (see [USAGE.md](USAGE.md#4-explainers-with-make-explainer)), which defaults to `mono`.
 
-**Art.** `dusk`, `press` and `poster` draw procedural SVG art seeded from the
+**Character.** Beyond colour and type, each theme has a character pack in
+`shared/character/`: corner radius, heading weight, case and tracking, rule width,
+film grain and shadow style. All four page skills (make-explainer, make-dashboard,
+make-diagram and make-scene) read the same pack, so the same theme looks related
+across them. The older themes have character too: `paper` has soft 10px corners,
+`blueprint` square 2px ones, `editorial` flat print columns with a 2px rule and no
+shadow, `mono` uppercase tracked headings. `node bin/sync-theme-docs.mjs` rewrites the
+theme lists in these docs and the skill docs from the theme files (`--check` only
+reports), so adding a theme touches data, not prose.
+
+**Art.** `dusk`, `press`, `poster`, `depot` and `copper` draw procedural SVG art seeded from the
 title: a crayon drawing in warm wax
 (a hatched sky, a burning horizon, dark land in long strokes, paper showing through) in
 `dusk`, halftone and contour lines in `press`, halftone grids and registration
-marks in `poster`. The same seed always gives the same picture, and nothing is
+marks in `poster`, a split-flap board with one row mid-turn in `depot`, three folded
+sheets of copper with patina in `copper`. The same seed always gives the same picture, and nothing is
 fetched. It fills the explainer page hero and a deck's title and closing slides.
-The other themes draw their own art on a deck's title and closing slides only.
+The other themes, `exposure` among them (a long-exposure light trace), draw their own art on a deck's title and closing slides only.
+
+**Scroll stories (make-explainer, opt-in).** `"layout": "story"` makes a page read as
+a story: sections rise in once as they arrive, and one section, or the hero, may carry a scroll
+moment that pins while you scroll through it: `path` (a line draws itself through steps or a
+timeline), `reel` (cards travel sideways), `build` (a chart builds), `story` (a
+make-diagram story plays beat by beat) and `layers` (the dusk hero art as a layered stage).
+A slides spec can set `"deck": { "scroll": "stages" }` with a `blur`, `scale` or `clip`
+transition so each slide is covered by the next. Native scrolling is never taken over, and
+without JavaScript, under reduced motion and in print every stage is the plain section.
+`check.mjs` scrolls each stage with motion on, then without JavaScript and in print; it
+judges the pin and the progress, not whether the effect looks good, so open its
+`--shots`. Fields: `skills/make-explainer/references/schema.md` ("Story layout").
 
 **Numbers stay on one line.** A number with its unit or percent sign (`1,204 ms`, `18%`, `$4.2M`) is kept on one line, in a different way per skill. make-explainer wraps each token in a no-wrap span when it renders (the spec text is not changed); its `validate.mjs` warns when a KPI value is longer than 12 characters, and its `check.mjs` fails on a token that wraps or a KPI value that overflows its tile. The one-line values in one `kpis` section are drawn at one size, the one that fits the longest; a wide or long value keeps its own. make-dashboard sets KPI values to no-wrap and sizes them to fit the tile; a value longer than 17 characters may wrap instead of spilling, and make-dashboard has no wrap check.
 **Emoji** are allowed in explainer text. Validation warns, and never fails,
@@ -154,8 +179,8 @@ service you run or pay for. It is off by default. With the flag:
 - the page title and subtitle **leave your machine** and go to that host;
 - the build needs your key in `PA_IMAGE_API_KEY`;
 - each build is one request, which **your service may bill**;
-- it works on a `dusk`, `press` or `poster` page; a deck or any other theme is
-  refused before anything is sent.
+- it works on a page in a theme that draws hero art (`dusk`, `press`, `poster`, `copper` or `depot`); a deck, any
+  other theme, or a story page with a `layers` hero is refused before anything is sent.
 
 The endpoint contract is in
 [`make-explainer/references/schema.md`](skills/make-explainer/references/schema.md#hero-image-from-an-image-api).

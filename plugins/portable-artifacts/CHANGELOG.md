@@ -6,6 +6,109 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-21
+
+Pages and decks you rebuild after updating look different, with no change to your spec: make-explainer's default page has a rhythm
+of widths and bands, the six older themes have a character of their own in all four page skills, and `dusk` has new art. New in
+this release: opt-in scroll stories for explainer pages, a scroll mode for decks, three themes (`depot`, `exposure` and `copper`),
+a scroll setting for make-diagram stories, and extra `check.mjs` passes for scroll pages.
+
+### Behaviour changes to know about
+
+- **The default look of your pages and decks changed.** Nothing in a spec has to change, and a rebuilt page keeps its words and
+  data. Open a page you built before and one you build now side by side if the look matters to you: the changes below apply to
+  every page and deck built with 2.9.0.
+- **make-explainer's default page has a rhythm.** Text sections keep a reading width of 46rem (736 px, down from 832 px). Wide
+  sections (numbers, cards, comparisons, tables, risks, charts, diagrams, scenes, images and clips) fill the column. A quote runs
+  full width as an inverted band. Two or more clips or images in a row become one band with their pictures aligned in pairs. The
+  large section numeral now sits only on a titled wide or full section, so a page with 14 sections shows about 7 numerals, not 14
+  (in `dusk`, `press`, `poster`, `depot` and `copper`, the themes that draw one).
+- **`dusk` art is new.** The soft orbs, blobs and waves are gone. The hero and a deck's title and closing slides carry a crayon
+  drawing in warm wax: a hatched sky, a burning horizon, dark land in long pressed strokes, paper showing through and a few
+  embers. The same title still gives the same picture, nothing is fetched, and each drawing is about 31 to 33 KB (a page inlines a
+  light and a dark one). `press` and `poster` art is unchanged.
+- **The six older themes have character in all four skills.** `paper`, `ink`, `blueprint`, `editorial`, `mono` and `brief` used to
+  change only colour and type. They now also set corner radius, rule width, heading weight, case and tracking, film grain and
+  shadow, in make-explainer, make-dashboard, make-diagram and make-scene: `paper` has soft 10px corners, `ink` round 14px cards
+  with a faint grain, `blueprint` square 2px corners, `editorial` flat print columns with a 2px rule and no shadow, `mono`
+  uppercase tracked headings in regular weight, and `brief` 4px corners with a light grain. This is why make-dashboard's default
+  (`paper`) and make-diagram's default (`blueprint`) look different.
+- **The page chrome of make-dashboard, make-diagram and make-scene follows the theme's character in every theme**, `dusk`,
+  `press` and `poster` included: the toolbar, legend, tips, panels and title take its corner radius (capped so a button stays a
+  button), heading treatment, rule width and shadow. A diagram's nodes and `--format svg` export are unchanged. make-diagram and
+  make-scene draw no grain over the stage, so the picture and the 3D canvas stay clean.
+- **`--image-api` takes more themes and refuses one more case.** It now works on a page in `copper` or `depot` as well as `dusk`,
+  `press` and `poster` (the themes that draw hero art), and is refused, before anything is sent, together with a `layers` hero.
+
+### New
+
+- **`"layout": "story"` (make-explainer pages).** Sections rise in once as they arrive, behind a haze that clears. One section, or
+  the hero, may carry `"scroll": { "moment": "<name>", "length": <svh> }` and pin for `length` screen heights (120 to 600, default
+  300) while the reader scrolls through it. A page carries one scroll moment. The moments:
+  - `path` on `steps` or a `timeline`: a line draws itself through the items and each marker lights as the reader reaches it. On
+    a wide window the line winds down the page with items on both sides.
+  - `reel` on `cards` (three or more): the cards travel sideways, each wholly in view at its own point, with a counter and a
+    progress rule.
+  - `build` on a static `chart`: bars grow from the baseline, lines and areas wipe in, and the axes and legend are there from the
+    start.
+  - `story` on a `diagram` with a story of two or more beats: the diagram stays large and the scroll plays its beats, one caption
+    at a time under the drawing.
+  - `layers` on the hero (`"hero": { "scroll": { "moment": "layers" } }`), `dusk` theme only: the crayon art is drawn in five
+    layers, the land rises and the sky deepens as you scroll, and the title stays still.
+  Scrolling stays the browser's own: no scroll library, no wheel handler. Without JavaScript, under reduced motion and in print a
+  staged section is the ordinary section and every word shows. Text is fully opaque at every stop. Details and every error
+  message: `skills/make-explainer/references/schema.md`, "Story layout".
+- **`"deck": { "scroll": "stages", "transition": "blur" | "scale" | "clip" }` (slides).** Each slide stays pinned while the next
+  one slides over it, and the covered slide gives way by the transition: `blur` (the default) softens it under a veil that changes
+  only its opacity, `scale` steps it back, `clip` shrinks it into a rounded card. Keys, the outline, links, the saved position and
+  Present work as before. Reduced motion, print and a page without JavaScript give the plain deck, and a deck without the field
+  keeps its markup. `deck` on a page is an error (`deck applies to slides; set "mode": "slides" or remove deck`), and so is
+  `transition` without `"scroll": "stages"`.
+- **Three themes.** `depot` is a bus-depot destination sign: dulled sign yellow with navy ink, transit blue with lit yellow at
+  night, Barlow Semi Condensed, Barlow and Courier Prime, and a split-flap board with one row mid-turn for art. `exposure` is a
+  colour negative and its print: a grey card with teal ink and a safelight red, the orange-brown film mask with lit cyan at night,
+  IBM Plex Sans and Share Tech Mono, and a long-exposure light trace for art. `copper` is sheet copper and what weather does to it:
+  pale verdigris with copper brown, oxidised green with bright copper at night, Zilla Slab, Work Sans and Red Hat Mono, and folded
+  copper sheets with patina for art. All three pass the contrast check in light and dark, and every font is SIL OFL 1.1 and
+  bundled. The agent uses one when you name it, or when the subject clearly matches (`depot`: operations, schedules, status boards,
+  transport; `exposure`: research, imaging, measurement, before and after; `copper`: craft, materials, hardware, things that age),
+  and says which and why in one line. There are now 12 themes.
+- **make-diagram: `setProgress(t)`.** The story player and the mounted controller can be set to a share of the story (0 to 1): it
+  pauses a playing story and shows the beat at that share, with no timers. A page can drive a diagram story from scroll, as the
+  `story` moment does.
+- **`check.mjs` for scroll pages.** On a story page or a stages deck, `check.mjs` also scrolls each pinned stage at 1280 and 390 px
+  with motion on (five stops: it fails a page that never arms, a stage that stalls or has no height, and text, a caption, a link or
+  a button that is hidden or out of reach at a stop), loads the page with JavaScript off (every word must show, nothing may stick)
+  and prints it (nothing may pin). `--shots` adds `scroll-<width>-<stop>.png`. These passes judge the progress and the pin. They
+  do not judge the effect itself: whether a path draws, a reel slides or a veil blurs well is for you to see in the PNGs. A page
+  without scroll stages pays one extra probe per width.
+- **`bin/sync-theme-docs.mjs`.** `node bin/sync-theme-docs.mjs` rewrites the theme lists in the plugin and skill docs from the
+  theme files (`--check` only reports), so a new theme touches data, not prose.
+
+### Known limits
+
+- A story page has one scroll moment. The engine's own caps are 3 stages and 1500 svh in all; a second moment per page is one
+  constant away, not shipped.
+- The layered hero (`layers`) is `dusk` only. `copper` has art in separate sheets but flat, so it does not take the moment.
+- On a phone (640 px or narrower) the `story` diagram is not pinned: you get the diagram, then every beat in order. On a phone,
+  and under reduced transparency, the `blur` deck transition is a wash in the page colour, not a blur.
+- Where a deck comes to rest after a free scroll (the soft snap) has been seen in no real browser yet: headless Chromium does not
+  snap, so the tests turn it off.
+- Firefox and Safari were not run. Every scroll test ran in headless Chromium. Scroll effects use CSS scroll timelines in the
+  browsers that have them, with a small script for the others; where the browser lacks `overflow-clip-margin`, a reel's card edge
+  clips hard (not tested).
+- In the middle of a `story` beat the diagram's camera frames the lit hop and can crop neighbouring nodes and the legend at the card
+  edge.
+
+### Docs and gallery
+
+- `README.md` and `USAGE.md` describe the character packs, the story layout, the deck scroll mode, the new themes, the extra checks
+  and `sync-theme-docs.mjs`; the stale statements that only `dusk`, `press` and `poster` draw hero art or take `--image-api` are
+  corrected.
+- Every gallery page of make-explainer, make-dashboard, make-diagram and make-scene is rebuilt from its own spec with
+  `SOURCE_DATE_EPOCH=1797724800`. Two outputs are new: a `dusk` story page and a `depot` stages deck. The explainer page also
+  has `exposure` and `copper` variants. The films and demo folders are untouched.
+
 ## [2.8.0] - 2026-12-16
 
 make-demo now asks who watches and how long the film runs before it plans, shows the page as it is in every take, film and guide, and

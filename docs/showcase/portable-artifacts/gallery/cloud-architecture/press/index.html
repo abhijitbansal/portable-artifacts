@@ -31,6 +31,11 @@ a{color:var(--accent);text-decoration:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pa-caps,.pa-label:not(text){font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:var(--track-caps);color:var(--text-3);font-weight:var(--strong-weight)}
 .pa-num:not(text){font-variant-numeric:var(--num)}
+:root{--r-card:0px;--r-big:0px;--rule-w:2px;--head-weight:400;--head-case:none;--head-track:-0.025em;--lh-hero:0.98;--display:calc(var(--fs-display) * 0.92);--grain-op:0.08;--card-shadow:var(--elev-1);--float-shadow:var(--elev-2)}
+@media (max-width: 640px){:root{--hero-top:64px;--fs-hero-phone:clamp(34px, 9.5vw, 44px)}}
+:root{--card-bg:var(--text);--card-fg:var(--page)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--card-bg:var(--text);--card-fg:var(--page)}}
+:root[data-theme="dark"]{--card-bg:var(--text);--card-fg:var(--page)}
 </style>
 <style id="pa-diagram-css">
 .pa-diagram{display:block;font-family:var(--font);font-size:14px;font-variant-numeric:normal;color:var(--text)}
@@ -185,13 +190,13 @@ body { margin: 0; display: flex; flex-direction: column; height: 100vh; height: 
 button { font: inherit; color: inherit; }
 .bar { flex: none; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .titles { min-width: 0; }
-h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--font-display); letter-spacing: var(--track-display); overflow-wrap: anywhere; }
+h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--font-display); font-weight: var(--head-weight, var(--display-weight)); text-transform: var(--head-case, none); letter-spacing: var(--head-track, var(--track-display)); overflow-wrap: anywhere; }
 .sub { margin: 2px 0 0; color: var(--text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pa-provenance { margin: 2px 0 0; color: var(--text-3); font-size: var(--fs-xs); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tools .tool[data-theme-toggle] { min-width: 30px; min-height: 0; padding: 4px 6px; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tools .group { display: inline-flex; gap: 4px; align-items: center; }
-.tool { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.3; transition: color .16s ease, background-color .16s ease, transform .16s cubic-bezier(.23,1,.32,1); }
+.tool { background: var(--surface); border: 1px solid var(--line); border-radius: min(var(--r-card, 8px), 12px); padding: 4px 10px; cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.3; transition: color .16s ease, background-color .16s ease, transform .16s cubic-bezier(.23,1,.32,1); }
 @media (hover: hover) and (pointer: fine) { .tool:hover:not(:disabled) { color: var(--text); background: var(--accent-soft); } }
 .tool:active:not(:disabled), .pa-chip:active { transform: scale(0.97); }
 .tool[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
@@ -219,7 +224,7 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
 .stage.pa-grabbing { cursor: grabbing; }
 .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stage > svg .pa-legend { display: none; }
-.legend { position: absolute; top: 10px; right: 12px; z-index: 1; max-width: min(60%, 400px); display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; color: var(--text-2); font-size: var(--fs-xs); line-height: 16px; pointer-events: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.legend { position: absolute; top: 10px; right: 12px; z-index: 1; max-width: min(60%, 400px); display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 12px; background: var(--surface); border: var(--rule-w, 1px) solid var(--line); border-radius: min(var(--r-card, 10px), 12px); color: var(--text-2); font-size: var(--fs-xs); line-height: 16px; pointer-events: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 @supports (color: color-mix(in srgb, red, red)) { .legend { background: color-mix(in srgb, var(--surface) 80%, transparent); border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); } }
 :root[data-theme="dark"] .legend { box-shadow: none; }
 @supports (color: color-mix(in srgb, red, red)) { :root[data-theme="dark"] .legend { box-shadow: 0 0 16px color-mix(in srgb, var(--glow) 16%, transparent); } }
@@ -233,7 +238,7 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
 .lg-wire-dotted { border-top-style: dotted; border-top-width: 1px; }
 /* Pan cues: a round button on each stage edge while nodes lie past it (camera.js shows them); a press glides the view that way. */
 /* Each is a tab on its edge (narrow, so it covers little of a node beside it). */
-.pa-cue { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 0; background: var(--surface); border: 1px solid var(--text-3); color: var(--text); cursor: pointer; box-shadow: var(--elev-2); transition: background-color .16s ease, transform .16s cubic-bezier(.23,1,.32,1); }
+.pa-cue { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 0; background: var(--surface); border: 1px solid var(--text-3); color: var(--text); cursor: pointer; box-shadow: var(--float-shadow, var(--elev-2)); transition: background-color .16s ease, transform .16s cubic-bezier(.23,1,.32,1); }
 .pa-cue[hidden] { display: none; }
 .pa-cue svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
 .pa-cue[data-pa-cue="left"], .pa-cue[data-pa-cue="right"] { top: 50%; width: 24px; height: 52px; margin-top: -26px; }
@@ -246,13 +251,13 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
 .pa-cue:active { transform: scale(0.94); }
 .pa-cue:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .pa-cue { transition: none; } .pa-cue:active { transform: none; } }
-.tip { position: absolute; z-index: 2; max-width: 260px; padding: 4px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font-size: var(--fs-xs); pointer-events: none; overflow-wrap: anywhere; box-shadow: var(--elev-2); }
+.tip { position: absolute; z-index: 2; max-width: 260px; padding: 4px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: min(var(--r-card, 6px), 12px); color: var(--text); font-size: var(--fs-xs); pointer-events: none; overflow-wrap: anywhere; box-shadow: var(--float-shadow, var(--elev-2)); }
 .tip[hidden] { display: none; }
-.panel { flex: none; width: 300px; min-height: 0; overflow: auto; padding: 12px 16px; background: var(--surface); border-left: 1px solid var(--line); font-size: var(--fs-sm); }
+.panel { flex: none; width: 300px; min-height: 0; overflow: auto; padding: 12px 16px; background: var(--surface); border-left: var(--rule-w, 1px) solid var(--line); font-size: var(--fs-sm); }
 .panel[hidden] { display: none; }
-@media (max-width: 719px) { .body { flex-direction: column; } .panel { width: auto; max-height: 36%; border-left: 0; border-top: 1px solid var(--line); } }
+@media (max-width: 719px) { .body { flex-direction: column; } .panel { width: auto; max-height: 36%; border-left: 0; border-top: var(--rule-w, 1px) solid var(--line); } }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.panel-title { margin: 0; font: var(--display-weight) var(--fs-base)/var(--lh-head) var(--font-display); overflow-wrap: anywhere; }
+.panel-title { margin: 0; font: var(--display-weight) var(--fs-base)/var(--lh-head) var(--font-display); font-weight: var(--head-weight, var(--display-weight)); letter-spacing: var(--head-track, normal); overflow-wrap: anywhere; }
 .panel-body[hidden], .panel-empty[hidden], .panel-close[hidden] { display: none; }
 .panel-icon { margin: 8px 0; font-size: var(--fs-lg); line-height: 1; }
 .panel-glyph { width: 24px; height: 24px; color: var(--text-2); }
@@ -271,7 +276,7 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
 @media (hover: hover) and (pointer: fine) { .pa-chip:hover { color: var(--text); } }
 .pa-chip[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: var(--strong-weight); }
 @media (prefers-reduced-motion: reduce) { .tool, .pa-chip { transition: none; } }
-.find { font: inherit; color: inherit; width: 11em; padding: 4px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.find { font: inherit; color: inherit; width: 11em; padding: 4px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: min(var(--r-card, 8px), 12px); }
 .bar .found { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .found[hidden] { display: none; }
 .counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
@@ -297,14 +302,14 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
   .zoom-label { display: none; }
   .tool.more { display: inline-flex; }
   .more-items { display: none; }
-  .tools.pa-more-open .more-items { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: absolute; z-index: 3; top: calc(100% + 6px); left: 16px; right: 16px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--elev-2); }
+  .tools.pa-more-open .more-items { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: absolute; z-index: 3; top: calc(100% + 6px); left: 16px; right: 16px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: min(var(--r-card, 10px), 12px); box-shadow: var(--float-shadow, var(--elev-2)); }
   .legend { padding: 0; max-width: calc(100% - 24px); pointer-events: auto; }
-  .lg-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; background: none; border: 0; border-radius: 10px; color: var(--text-2); font: inherit; cursor: pointer; }
+  .lg-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; background: none; border: 0; border-radius: min(var(--r-card, 10px), 12px); color: var(--text-2); font: inherit; cursor: pointer; }
   .lg-toggle::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform .16s ease; }
   .lg-toggle[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(-135deg); }
   .lg-count { color: var(--text-3); font-variant-numeric: var(--num); }
   .lg-keys { display: none; }
-  .legend.lg-open .lg-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; position: absolute; top: calc(100% + 6px); right: 0; width: max-content; max-width: calc(100vw - 24px); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--elev-2); }
+  .legend.lg-open .lg-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; position: absolute; top: calc(100% + 6px); right: 0; width: max-content; max-width: calc(100vw - 24px); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: min(var(--r-card, 10px), 12px); box-shadow: var(--float-shadow, var(--elev-2)); }
 }
 @media (max-width: 719px) and (prefers-reduced-motion: reduce) { .lg-toggle::after { transition: none; } }
 /* Play on a phone, portrait or landscape (narrow, or short): the tool row and the transport scroll sideways instead of wrapping, and the legend overlay steps aside, so the stage keeps about half the screen. */
@@ -351,7 +356,7 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
 <div class="titles">
 <h1>Orders across two clouds</h1>
 <p class="sub">An order lands on AWS and is invoiced on Google Cloud</p>
-<p class="pa-provenance" title="make-diagram · Claude Sonnet · effort not reported · Claude Code · 18 Nov 2026">make-diagram · Claude Sonnet · effort not reported · Claude Code · 18 Nov 2026</p>
+<p class="pa-provenance" title="make-diagram · Claude Sonnet · effort not reported · Claude Code · 20 Dec 2026">make-diagram · Claude Sonnet · effort not reported · Claude Code · 20 Dec 2026</p>
 </div>
 <div class="tools" role="group" aria-label="Diagram controls">
 <span class="group" role="group" aria-label="Mode">
@@ -1561,6 +1566,15 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
       show(beat, seen, waiting);
     }
     function present(i) { goTo(i || 0); }
+    // A scroll position picks the beat (the story moment of make-explainer): t 0 to 1 over n beats, beat i owning
+    // [i / n, (i + 1) / n), and 1 on the last. A playing story stops first, so no hold advances it afterwards. The beat the
+    // story is already presenting is left alone, so a scroll that stays inside one beat never restarts its camera.
+    function setProgress(t) {
+      if (!beats.length) return;
+      pause();
+      var i = Math.min(beats.length - 1, Math.floor(clamp(finite(t, 0), 0, 1) * beats.length));
+      if (!presenting || i !== stepIndex) goTo(i);
+    }
     function next() { if (presenting) goTo(stepIndex + 1); }
     function prev() { if (presenting) goTo(stepIndex - 1); }
     function first() { if (presenting) goTo(0); }
@@ -1641,7 +1655,7 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
       loop: function () { return loop; },
       play: play, pause: pause, togglePlay: togglePlay,
       setSpeed: setSpeed, cycleSpeed: cycleSpeed, setLoop: setLoop, toggleLoop: toggleLoop,
-      goTo: goTo, present: present, next: next, prev: prev, first: first, last: last,
+      goTo: goTo, setProgress: setProgress, present: present, next: next, prev: prev, first: first, last: last,
       nextChapter: nextChapter, prevChapter: prevChapter, exit: exit, togglePresent: togglePresent,
       reframe: reframe,
     };
@@ -2316,7 +2330,7 @@ h1 { margin: 0; font: var(--display-weight) var(--fs-md)/var(--lh-head) var(--fo
       svg: svg, stage: stage, state: state,
       fit: camera.fit, zoomBy: camera.zoomBy, panBy: camera.panBy,
       select: pick, closePanel: function () { closeSelection(null, false); }, reset: reset,
-      present: story.present, playStory: playStory, goTo: story.goTo, next: story.next, prev: story.prev, first: story.first, last: story.last,
+      present: story.present, playStory: playStory, goTo: story.goTo, setProgress: story.setProgress, next: story.next, prev: story.prev, first: story.first, last: story.last,
       nextChapter: story.nextChapter, prevChapter: story.prevChapter, exit: story.exit, togglePresent: story.togglePresent,
       play: story.play, pause: story.pause, togglePlay: story.togglePlay, setSpeed: story.setSpeed, cycleSpeed: story.cycleSpeed,
       setLoop: story.setLoop, toggleLoop: story.toggleLoop,

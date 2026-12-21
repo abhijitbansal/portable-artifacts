@@ -385,7 +385,14 @@ your project folder):
    reach its last slide with the arrow keys, a number and its unit that wrap across two lines,
    a KPI value wider than its tile, a checklist whose ticks are not saved, or a diagram Present overlay that
    will not close on Esc. A page with a Simple English toggle is measured again with the toggle
-   pressed, and those problems say "(simple)". `--shots <dir>` writes one PNG per width (390, 1280)
+   pressed, and those problems say "(simple)". A story page or a stages deck gets three more
+   passes: a motion pass that scrolls each pinned stage at five stops (1280 and 390 px) and fails
+   a page that never arms, a stage that stalls, or text, a caption, a link or a button that is
+   hidden or out of reach at a stop; a pass with JavaScript off, where every word must show and
+   nothing may stick; and a print pass, where nothing may pin. They judge the progress and the
+   pin, not the effect: whether a path draws, a reel slides or a veil blurs well is for you to
+   see in the `--shots` PNGs, which add one `scroll-<width>-<stop>.png` per stop.
+   `--shots <dir>` writes one PNG per width (390, 1280)
    and colour scheme to open and look at. It needs Playwright and a browser (a full `npm ci --ignore-scripts` plus
    `npx playwright install chromium` in the skill folder); without them it prints
    `check: skipped` with the doctor command to run
@@ -401,6 +408,18 @@ reviewer answers on the page, see below). **Sections** (26): `tldr`, `text`,
 one marked row per line),
 `details`, `checklist`, `diagram`, `chart`, `motion`, `scene`, `image`, and
 for plans `decision`, `approval`, `question`, `review`, `verdict`.
+
+**Scroll stories (opt-in).** Add `"layout": "story"` to a page that is read top to bottom (a branch recap, a case, a launch)
+and each section rises in once as it arrives. One section, or the hero, may also carry
+`"scroll": { "moment": "<name>", "length": <svh> }` and pin for that many screen heights (120 to 600, default 300) while
+the reader scrolls through it. The moments are `path` (a line draws itself through `steps` or a `timeline`), `reel`
+(three or more `cards` travel sideways), `build` (a static `chart` builds: bars grow, lines wipe in), `story` (a
+`diagram` story plays beat by beat as you scroll) and `layers` (the hero art drawn as a layered stage, `"hero":
+{ "scroll": { "moment": "layers" } }`, `dusk` theme only). A page carries one moment. Scrolling stays the browser's own,
+and without JavaScript, under reduced motion and in print a staged section is the ordinary section. A slides spec may
+set `"deck": { "scroll": "stages", "transition": "blur" | "scale" | "clip" }` so each slide is covered by the next as you
+scroll (`blur` is the default); keys, the outline, links and Present work as before. Every field and error is in
+`make-explainer/references/schema.md` ("Story layout").
 
 A checklist item can carry `tags` (up to four free labels, next to the `regression` or `device` tag), `steps` (what to do,
 in order, as a numbered list under the item) and `expect` (a "You should see" line); a group can carry an `intro`
@@ -480,7 +499,10 @@ placeholder (`TODO: 2-4 word label`) to each section; the agent fills it in.
 
 **In the page:** the page opens with a hero (title, subtitle, meta chips and the
 leading `tldr` as a card with an accent rule), then the numbers; sections
-alternate onto a surface band. A contents list from four sections up, copy
+alternate onto a surface band. Text sections keep a reading width; wide ones (numbers, cards, tables, charts,
+diagrams, scenes, images, clips, comparisons and risks) fill the column; a quote runs full width as an
+inverted band; two or more clips or images in a row become one band with aligned pairs; and a theme that draws a
+section numeral (`dusk`, `press`, `poster`, `depot` and `copper` do) puts it only on a titled wide or full section. A contents list from four sections up, copy
 buttons on code, an icon theme toggle, print styles. **Checklists** save their ticks in your browser
 (per `key`), show a progress bar and per-group counts, and Reset asks before it
 clears. A tick follows its item if the list is reordered; editing an item's
@@ -521,7 +543,7 @@ Every theme, and what it suits:
 - `press`: Dense docs, long reads, changelogs, branch recaps.
 <!-- /pa:themes:guide -->
 
-Themes other than `dusk`, `press` and `poster` are used only when you name them (`mono` and `brief` are meant for plan pages; a `plan` defaults to `mono`). In `dusk`, `press` and `poster` the page hero and a deck's title and
+Themes other than `dusk`, `press` and `poster` are used only when you name them (`mono` and `brief` are meant for plan pages; a `plan` defaults to `mono`), except the new `depot` (operations, schedules, status boards, transport), `exposure` (research, imaging, measurement, before and after) and `copper` (craft, materials, hardware, things that age), which the agent may also pick when the subject clearly matches, saying which and why in one line. In `dusk`, `press`, `poster`, `depot` and `copper` the page hero and a deck's title and
 closing slides carry procedural art drawn from the title: no network, and the
 same title gives the same picture. The other themes draw their own art on a deck's title and closing slides only; their page hero carries none.
 
@@ -536,8 +558,8 @@ Before you use it:
 - **It may cost money.** Each build with the flag is one request your service
   may bill. Rebuild without the flag to stop.
 - **Your key**, in `PA_IMAGE_API_KEY`. It is never written to the page.
-- **Page hero only**, and only in `dusk`, `press` or `poster`. A deck or any
-  other theme is refused (exit 2) before anything is sent.
+- **Page hero only**, and only in a theme that draws hero art (`dusk`, `press`, `poster`, `copper` or `depot`). A deck, any
+  other theme, or a story page with a `layers` hero is refused (exit 2) before anything is sent.
 
 Any failure stops the build with exit 2; there is no silent fallback. The
 picture is inlined, so the page stays one offline file. The request and reply

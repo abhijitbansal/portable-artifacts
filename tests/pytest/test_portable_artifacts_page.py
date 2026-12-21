@@ -297,6 +297,7 @@ def test_gallery_film_files_match_the_examples(folder, source):
 # Gallery outputs themselves (kept from the one-page site's tests).
 SIMPLE_EXPLAINERS = (
     "explainer-page/index.html", "explainer-page/press/index.html", "explainer-page/poster/index.html",
+    "explainer-page/exposure/index.html", "explainer-page/copper/index.html", "explainer-story/index.html",
     "explainer-deck/index.html", "explainer-deck-press/index.html", "explainer-deck-poster/index.html",
     "features-explainer/index.html", "features-explainer/press/index.html",
     "features-explainer/poster/index.html",

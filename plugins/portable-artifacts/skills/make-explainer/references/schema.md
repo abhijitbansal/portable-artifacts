@@ -157,7 +157,7 @@ before that write, it can detect the edit only when the field's value differs fr
 
 ## Hero image from an image API
 
-`build.mjs --image-api <endpoint>` replaces the page hero's procedural art with a picture made by your own image service. It is off by default; without the flag the build never touches the network. It affects the page hero of a `dusk`, `press` or `poster` page only: a slide deck or a page in any other theme is refused with exit 2 before anything is sent.
+`build.mjs --image-api <endpoint>` replaces the page hero's procedural art with a picture made by your own image service. It is off by default; without the flag the build never touches the network. It affects the page hero of a page in a theme that draws hero art (`dusk`, `press`, `poster`, `copper` or `depot`) only: a slide deck, a page in any other theme, or a story page with a `layers` hero is refused with exit 2 before anything is sent.
 
 - **What leaves the machine**: the page title and subtitle (joined, at most 400 characters) go to the endpoint's host. The build prints `image-api: sending the title and subtitle to <host> (leaves this machine)` on stderr before it sends.
 - **Key**: your own key, in the environment variable `PA_IMAGE_API_KEY` (sent as `authorization: Bearer <key>`). The build fails with exit 2 when it is missing. Never put the key in a spec, a config file or an example; it is never written to the page.
