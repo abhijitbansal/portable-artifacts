@@ -10,9 +10,17 @@
 .quote-by { margin: var(--sp-4) 0 0; color: var(--text-2); overflow-wrap: anywhere; }
 
 /* on a page the quote is a full section on an inverted band (base.css .sec-full: text on page): the rule and the marks
-   take the band's own ink (--page), because the tone colour was proven against the page, not against the text colour;
-   the tone still names itself in the words around it. A larger measure and size: it is the page's loudest line. */
-.sec-full figure.quote { --qc: var(--page); max-width: 52rem; }
+   take the band's own ink (--page), because the tone colour was proven against the page, not against the text colour.
+   A toned quote mixes its tone into that ink: 55% holds 3:1 against the band with some room in every
+   theme, mode and tone (test/quote-band.test.mjs; poster's dark accent is the closest). Screen only: print drops the
+   band, so the marks keep the tone colour above, on white. A larger measure and size: it is the page's loudest line. */
+.sec-full figure.quote { max-width: 52rem; }
+@media screen {
+  .sec-full figure.quote { --qc: var(--page); }
+  @supports (color: color-mix(in srgb, red, red)) {
+    .sec-full figure.quote:not(.tone-neutral) { --qc: color-mix(in srgb, var(--tc, var(--page)) 55%, var(--page)); }
+  }
+}
 .sec-full .quote-by { color: inherit; }
 @media (min-width: 641px) {
   .sec-full .quote blockquote { font-size: var(--fs-d2); line-height: 1.15; }

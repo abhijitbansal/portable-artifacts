@@ -86,7 +86,7 @@ html[data-flavor] .sec-title { max-width: 22em; font-size: clamp(28px, 1.2vw + 2
 html[data-flavor] .sec-eyebrow.pa-label { font-family: var(--mono); font-weight: 400; letter-spacing: 0.14em; }
 html[data-flavor] .sec-tldr .sec-title { font-family: var(--font-display); font-size: var(--fs-md); }
 html[data-flavor] :is(.sec-alt, .sec-band) { border-radius: var(--r-big); }
-/* only a chapter (a titled wide or full section outside a media group, class sec-num) draws a numeral; the counter
+/* only a chapter (a titled wide section outside a media group, class sec-num) draws a numeral; the counter
    is decoration: the alt text after "/" keeps it out of the accessible name */
 html[data-flavor] .sec-num::before { content: counter(sec, decimal-leading-zero); content: counter(sec, decimal-leading-zero) / ""; pointer-events: none; user-select: none; font-family: var(--font-display); font-weight: var(--head-weight); font-variant-numeric: var(--num); }
 
@@ -259,5 +259,11 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
   html[data-flavor] .hero-tldr { color: var(--text); margin: 16px 0 0; padding: 16px; }
   html[data-flavor] .hero-tldr::before { transform: none; box-shadow: none; background: none; border: 1px solid var(--text); }
   :root[data-flavor="dusk"] .kpi:first-child { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
-  html[data-flavor] .sec-num::before { -webkit-text-stroke: 0; color: var(--text-3); }
+  /* the specificity of the screen numeral rules, so ink wins over their outlines and accent */
+  :root[data-numeral] .sec-num::before { -webkit-text-stroke: 0; color: var(--text-3); }
+  /* the quote's band is gone (base.css), so its padding goes too; a media group's cells keep their gap, and the poster
+     frame keeps its text off the rule */
+  :root[data-flavor] .sec-full { padding: 0; }
+  html[data-flavor] .sec-group > .sec + .sec { margin-top: 24px; }
+  :root[data-flavor="poster"] .sec-group { padding: 16px; }
 }

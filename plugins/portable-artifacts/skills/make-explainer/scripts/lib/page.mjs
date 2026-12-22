@@ -5,7 +5,7 @@
 // escapeHtml.
 import fs from 'node:fs';
 import path from 'node:path';
-import { themeCss, loadTheme } from '../../shared/theme.mjs';
+import { themeCss, loadTheme, listThemes } from '../../shared/theme.mjs';
 import { specTheme } from './default-theme.mjs';
 import { pathJoin } from '../../shared/errors.mjs';
 import { META_KEYS } from './schema.mjs';
@@ -20,7 +20,7 @@ import { generatorMeta, provenanceHtml, buildDate } from '../../shared/provenanc
 import { toggleIcons, TOGGLE_CSS, TOGGLE_JS } from '../../shared/theme-toggle.mjs';
 import { esc, inline, headingInline, plain, rawText, toneClass } from './render/ui.mjs';
 import { CLASSIC } from './flavor.mjs';
-import { loadCharacter, characterCss, grainCss, scrimCss, rootAttrs } from '../../shared/character.mjs';
+import { characterFor, characterCss, grainCss, scrimCss, rootAttrs } from '../../shared/character.mjs';
 import { artSvg, LAYERED_ART } from '../../shared/art.mjs';
 import { deckArtPair } from './deck-art.mjs';
 import { colophonHtml } from './colophon.mjs';
@@ -152,8 +152,9 @@ const simpleView = (section) => (hasSimpleText(section) ? withSimple(section) : 
 
 // `alt`: the section sits on the alternating surface band (every second visual section). `grouped`: it sits inside a
 // media group, which is the band, so it takes no band of its own and no numeral. Width and numeral classes follow the
-// older ones: `sec-wide` / `sec-full` from the registry's width, `sec-num` on a titled wide or full section (the
-// numeral rules in flavors.css key on it, so a page numbers its chapters, not every heading).
+// older ones: `sec-wide` / `sec-full` from the registry's width, `sec-num` on a titled wide section (the numeral
+// rules in flavors.css key on it, so a page numbers its chapters, not every heading). A full section draws none: its
+// numeral would not show on the inverted band, and the visible numbers would skip.
 // A story page's section with a scroll moment (story.mjs) pins its heading with its body: the heading sits under
 // .pa-pin, so the section draws no numeral and never sits on a surface band (the pin is the stage).
 function renderSection(section, i, id, titleId, def, ctx, alt = false, grouped = false) {
@@ -162,7 +163,7 @@ function renderSection(section, i, id, titleId, def, ctx, alt = false, grouped =
   const staged = ctx.story === true && section.scroll !== undefined;
   const hasHeading = section.title !== undefined && !def.ownHeading;
   const widthClass = def.width === 'text' ? '' : ` sec-${def.width}${def.width === 'full' ? ' sec-band' : ''}`;
-  const numClass = hasHeading && def.width !== 'text' && !grouped && !staged ? ' sec-num' : '';
+  const numClass = hasHeading && def.width === 'wide' && !grouped && !staged ? ' sec-num' : '';
   const heading = hasHeading
     ? `${eyebrow(section)}<h2 class="sec-title" id="${esc(titleId)}">${titleHtml(section, view)}<a class="anchor" href="#${esc(id)}" aria-label="Link to this section: ${plain(section.title)}">#</a></h2>\n`
     : '';
@@ -408,13 +409,17 @@ function storyParts(spec, character) {
 export async function buildPage(spec, { dir = process.cwd(), theme, out, env = process.env, heroImage } = {}) {
   const problems = unsupported(spec);
   if (problems.length > 0) throw new BuildError(problems);
-  const themeData = loadTheme(theme ?? specTheme(spec));
+  // A user-added theme file may carry a display name, or none. The deck art and the charts look the theme up by name,
+  // so it then goes by its file's name. A name that is a shipped theme's stays: the copy keeps that theme's character.
+  const themeKey = theme ?? specTheme(spec);
+  const loaded = loadTheme(themeKey);
+  const themeData = listThemes().includes(loaded.name) ? loaded : { ...loaded, name: themeKey };
   if (!isSlides(spec)) checkHeroLayers(spec, themeData.name, heroImage);
   const target = resolveOutput({ out, title: spec.title, env });
   const slug = pageSlug(target);
   const slides = isSlides(spec);
   const ids = sectionIds(spec.sections);
-  const character = loadCharacter(themeData.name);
+  const character = characterFor(themeData);
   const flavor = character.family;
   const footer = `<footer class="pa-footer">${provenanceHtml('make-explainer', spec.generatedBy, buildDate(env))}<p class="pa-theme">Theme: ${esc(themeData.name)}</p></footer>`;
   const ctx = {

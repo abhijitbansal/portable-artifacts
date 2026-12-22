@@ -79,6 +79,8 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
   /* "Contents" lines up with the first section's eyebrow (inside the band's padding when that section is banded) */
   .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; margin-top: 24px; }
   .layout:has(.sections > .sec-alt:first-child) .toc { margin-top: calc(24px + var(--band-y)); }
+  .layout:has(.sections > .sec-group:first-child) .toc { margin-top: calc(24px + var(--band-y)); }
+  .layout:has(.sections > .sec-full:first-child) .toc { margin-top: calc(24px + var(--band-y) * 1.6); }
   .toc summary { padding: 0 0 6px; cursor: default; list-style: none; text-transform: uppercase; letter-spacing: var(--track-caps); font-size: var(--fs-xs); color: var(--text-3); pointer-events: none; }
   .toc summary::-webkit-details-marker { display: none; }
 }
@@ -120,6 +122,10 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 /* a full quote: the page's one inverted band (text on page, the pair every theme proves at 4.5:1) */
 .sec-full { background: var(--text); color: var(--page); padding-block: calc(var(--band-y) * 1.6); }
 .sec-full :is(.sec-eyebrow.pa-label, .anchor) { color: inherit; }
+/* the accent was proven against the page, not against the band: a link there takes the band's ink and says it is a link
+   with its underline, and the focus ring is the page colour */
+.sec-full a:not(.anchor) { color: inherit; text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; text-decoration-color: currentColor; }
+.sec-full :focus-visible { outline-color: var(--page); }
 .sec-eyebrow { margin: 0 0 8px; }
 .sec-eyebrow.pa-label { color: var(--accent); }
 .sec-title { position: relative; margin: 0 0 18px; max-width: 28em; font: var(--display-weight)var(--fs-lg)/var(--lh-head) var(--font-display); letter-spacing: var(--track-display); text-wrap: balance; overflow-wrap: anywhere; scroll-margin-top: 24px; }
