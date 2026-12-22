@@ -14,5 +14,5 @@ export function page() {
 
 export function render(section) {
   const by = section.by === undefined ? '' : `\n<figcaption class="quote-by pa-caps">${inline(section.by)}</figcaption>`;
-  return `<figure class="quote ${toneClass(section.tone)}">\n<blockquote>${inline(section.text)}</blockquote>${by}\n</figure>`;
+  return `<figure class="quote ${toneClass(section.tone)}">\n<blockquote class="prose">${inline(section.text)}</blockquote>${by}\n</figure>`;
 }

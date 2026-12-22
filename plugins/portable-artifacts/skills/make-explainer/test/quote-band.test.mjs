@@ -126,10 +126,11 @@ for (const theme of ['paper', 'dusk', 'press', 'poster']) {
     const rules = await rulesOf(spec(theme));
     const link = find(rules, '.sec-full a:not(.anchor)', 'color', (r) => r.at === '');
     assert.equal(link.decls.color, 'inherit');
-    assert.equal(link.decls['text-decoration-line'], 'underline');
     assert.equal(link.decls['text-decoration-color'], 'currentColor');
+    // the underline itself is the shared prose-link rule's (shared/type.mjs): the quote's text is .prose, its by-line a figcaption
+    for (const s of ['.prose a', 'figcaption a']) assert.equal(find(rules, s, 'text-decoration-line').decls['text-decoration-line'], 'underline');
     // every shared or flavor rule that could reach a link in a blockquote or a by-line, hover and visited included
-    const rivals = rules.filter((r) => r !== link && !isPrint(r) && /(^|\s)(figcaption )?a(:hover|:visited)?$/.test(r.selector) && !/\.(toc|prose|outline-list|hero-tldr|kpi|slide)/.test(r.selector)
+    const rivals = rules.filter((r) => r !== link && !isPrint(r) && /(^|\s)(figcaption )?a(:hover|:visited)?$/.test(r.selector) && !/\.(toc|outline-list|hero-tldr|kpi|slide)/.test(r.selector)
       && ('color' in r.decls || 'text-decoration-color' in r.decls));
     assert.ok(rivals.length > 0, 'the shared link rules are in the page');
     for (const r of rivals) assert.ok(beats(link, r), `${link.selector} beats ${r.selector}`);

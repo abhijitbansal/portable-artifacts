@@ -53,8 +53,8 @@ test('a link on the band is the band ink and underlined, at rest and hovered; it
         const band = getComputedStyle(a.closest('.sec'));
         return { color: s.color, band: band.color, line: s.textDecorationLine, rule: s.textDecorationColor, ratio: window.__deck.ratio(window.__deck.parse(s.color), window.__deck.parse(band.backgroundColor)) };
       }));
-      for (const hover of [false, true]) {
-        if (hover) await page.hover('#good figcaption a');
+      for (const hover of [null, '#good figcaption a', '#good blockquote a']) {
+        if (hover) await page.hover(hover);
         const links = await read();
         assert.equal(links.length, 2);
         for (const l of links) {

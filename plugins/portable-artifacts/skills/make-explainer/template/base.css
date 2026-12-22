@@ -122,9 +122,9 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 /* a full quote: the page's one inverted band (text on page, the pair every theme proves at 4.5:1) */
 .sec-full { background: var(--text); color: var(--page); padding-block: calc(var(--band-y) * 1.6); }
 .sec-full :is(.sec-eyebrow.pa-label, .anchor) { color: inherit; }
-/* the accent was proven against the page, not against the band: a link there takes the band's ink and says it is a link
-   with its underline, and the focus ring is the page colour */
-.sec-full a:not(.anchor) { color: inherit; text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; text-decoration-color: currentColor; }
+/* the accent was proven against the page, not against the band: a link there takes the band's ink, and so does
+   the underline the shared prose-link rule gives it; the focus ring is the page colour */
+.sec-full a:not(.anchor) { color: inherit; text-decoration-color: currentColor; }
 .sec-full :focus-visible { outline-color: var(--page); }
 .sec-eyebrow { margin: 0 0 8px; }
 .sec-eyebrow.pa-label { color: var(--accent); }
