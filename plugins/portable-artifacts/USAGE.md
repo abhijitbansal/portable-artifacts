@@ -505,7 +505,7 @@ leading `tldr` as a card with an accent rule), then the numbers; sections
 alternate onto a surface band. Text sections keep a reading width; wide ones (numbers, cards, tables, charts,
 diagrams, scenes, images, clips, comparisons and risks) fill the column; a quote runs full width as an
 inverted band; two or more clips or images in a row become one band with aligned pairs; and a theme that draws a
-section numeral (`dusk`, `press`, `poster`, `depot` and `copper` do) puts it only on a titled wide or full section. A contents list from four sections up, copy
+section numeral (`dusk`, `press`, `poster`, `depot` and `copper` do) puts it only on a titled wide section, never on a quote. A contents list from four sections up, copy
 buttons on code, an icon theme toggle, print styles. **Checklists** save their ticks in your browser
 (per `key`), show a progress bar and per-group counts, and Reset asks before it
 clears. A tick follows its item if the list is reordered; editing an item's

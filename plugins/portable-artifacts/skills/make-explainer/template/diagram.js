@@ -152,6 +152,8 @@
       controller.reset();
       syncRegion();
       slot.scrollLeft = sideways; // an empty slot scrolled back to 0; the reader's place is restored
+      // a window resized meanwhile was measured with the slot's height held, so the engine may have taken the stage out of the pin
+      if (followScroll && window.PAStory) window.PAStory.stage.refresh();
       if (followScroll) followScroll(); // reset() left the story, so a pinned stage picks its beat (or its rest) up again
     }
     function closeOverlay() {
@@ -214,15 +216,21 @@
     }
     // Print shows the whole diagram, and the screen then gets its beat back. It is done at once: no glide finishes before a
     // print snapshot. Printing fires beforeprint and afterprint, an emulated print media only flips the query, and either
-    // may follow the other, so a repeat is ignored. An older make-diagram has no instant call; its pinned stage rests already.
+    // may follow the other, so a repeat is ignored. While the overlay is open it keeps its own view and only the state is noted:
+    // closing it brings the figure in step. An older make-diagram has no instant call; its pinned stage rests already.
     function setPrint(on) {
-      if (on === printing || overlayOpen()) return;
+      if (on === printing) return;
       printing = on;
+      if (overlayOpen()) return;
       if (!on) { attempt(true); return; }
       resting = true;
       if (!controller.fitNow) return;
-      controller.reset();
-      controller.fitNow(true);
+      try {
+        controller.reset();
+        controller.fitNow(true);
+      } catch (e) {
+        giveUp();
+      }
     }
     var printMedia = window.matchMedia ? window.matchMedia('print') : null;
     function beforePrint() { setPrint(true); }

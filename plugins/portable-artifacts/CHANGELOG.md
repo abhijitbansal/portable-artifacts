@@ -21,7 +21,7 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
 - **make-explainer's default page has a rhythm.** Text sections keep a reading width of 46rem (736 px, down from 832 px). Wide
   sections (numbers, cards, comparisons, tables, risks, charts, diagrams, scenes, images and clips) fill the column. A quote runs
   full width as an inverted band. Two or more clips or images in a row become one band with their pictures aligned in pairs. The
-  large section numeral now sits only on a titled wide or full section, so a page with 14 sections shows about 7 numerals, not 14
+  large section numeral now sits only on a titled wide section (a quote has none), so a page with 14 sections shows about 7 numerals, not 14
   (in `dusk`, `press`, `poster`, `depot` and `copper`, the themes that draw one).
 - **`dusk` art is new.** The soft orbs, blobs and waves are gone. The hero and a deck's title and closing slides carry a crayon
   drawing in warm wax: a hatched sky, a burning horizon, dark land in long pressed strokes, paper showing through and a few
@@ -52,7 +52,8 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
   - `build` on a static `chart`: bars grow from the baseline (sideways bars, lines and areas wipe in from the left), and the axes
     and legend are there from the start. A mark never ends more solid than the chart draws it.
   - `story` on a `diagram` with a story of two or more beats: the diagram stays large and the scroll plays its beats, one caption
-    at a time under the drawing. The last stretch, print and a copy saved with Save as HTML show the whole diagram.
+    at a time under the drawing. The last stretch and print show the whole diagram (print it with Present closed), and a copy
+    saved with Save as HTML starts afresh.
   - `layers` on the hero (`"hero": { "scroll": { "moment": "layers" } }`), `dusk` theme only: the crayon art is drawn in five
     layers, the land rises and the sky deepens as you scroll, and the title stays still.
   Scrolling stays the browser's own: no scroll library, no wheel handler. Without JavaScript, under reduced motion and in print a

@@ -16,12 +16,12 @@ code, pre, .path, .tl-date, .code-lang { font-family: var(--mono); }
 .tone-medium { --tc: var(--warn); }
 .tone-low { --tc: var(--text-2); }
 
-/* layout measures: --col is the old single column (the diagram fit check still quotes it), --col-text the measure of
-   a text section (a section that is not wide or full), the contents column and its gap, and how far a band reaches
+/* layout measures: --col-text is the measure of a text section (a section
+   that is not wide or full), the contents column and its gap, and how far a band reaches
    past a section into each gutter. A wide or full section fills the whole content column, so a band reaches into the
    right gutter as well as the left: that gutter is the layout's 24px padding, so the reach never passes 24px (16px
    fits every width; 24px needs the contents gap on the left, which holds from 1200px). */
-:root { --col: 52rem; --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
+:root { --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
 @media (min-width: 1200px) {
   .has-toc { --band-x: 24px; }
 }
@@ -139,6 +139,8 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 .prose ul { padding-left: 1.3em; }
 .prose li + li { margin-top: 0.3em; }
 .prose code, .lead code, li code, td code, th code, p code { background: var(--accent-soft); border-radius: 4px; padding: 0.05em 0.35em; font-size: 0.88em; overflow-wrap: anywhere; }
+/* the code plate is a tint of the page: on the quote band it would sit under page-coloured text, so there it is an outline */
+.sec-full .prose code { background: none; box-shadow: inset 0 0 0 1px currentColor; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border: 1px solid var(--tc, var(--line)); border-radius: 5px; color: var(--tc, var(--text-2)); font-size: var(--fs-xs); font-weight: var(--strong-weight); line-height: 1.5; white-space: nowrap; }
 .gl { flex: none; }
 .btn { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer; color: var(--text-2); font-size: var(--fs-xs); }

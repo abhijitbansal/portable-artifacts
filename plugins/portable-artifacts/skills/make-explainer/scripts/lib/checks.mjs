@@ -126,7 +126,8 @@ registerCheck('diagram', async ({ section, path: at, dir, spec }) => {
 });
 
 // A drawing wider than its column at its floor scale scrolls inside its frame: say so (diagram-fit.mjs). Not for the
-// story moment: it fits the whole drawing to its stage (template/story.css), so nothing scrolls sideways there. Drawn
+// story moment: it fits the whole drawing to its stage (template/story.css), so nothing scrolls sideways while it is
+// pinned (where it is not, the figure scrolls in its frame as any other). Drawn
 // only for a diagram that already validates; a failure here is the build's to report, not a warning's.
 async function wideWarnings(api, diagramSpec, { spec, section, where }) {
   if (isStorySection(section, { story: !isSlides(spec) && isStory(spec) })) return [];

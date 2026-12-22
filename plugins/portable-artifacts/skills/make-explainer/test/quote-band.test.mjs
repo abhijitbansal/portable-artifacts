@@ -136,6 +136,13 @@ for (const theme of ['paper', 'dusk', 'press', 'poster']) {
     for (const r of rivals) assert.ok(beats(link, r), `${link.selector} beats ${r.selector}`);
   });
 
+  test(`${theme}: inline code on the quote band has no plate (the plate is a page tint, the text on it the page colour)`, async () => {
+    const rules = await rulesOf(spec(theme));
+    const code = find(rules, '.sec-full .prose code', 'background', (r) => r.at === '');
+    assert.equal(code.decls.background, 'none');
+    for (const r of rules.filter((x) => x !== code && !isPrint(x) && /(^|[\s>])code$/.test(x.selector) && !/\.(sec-full|hero-tldr|slide|code|plan)/.test(x.selector) && 'background' in x.decls)) assert.ok(beats(code, r), r.selector);
+  });
+
   test(`${theme}: the focus ring on the quote band is the page colour`, async () => {
     const rules = await rulesOf(spec(theme));
     const ring = find(rules, '.sec-full :focus-visible', 'outline-color', (r) => r.at === '');

@@ -20,7 +20,7 @@ const skipUnlessBrowser = async (t) => {
 };
 
 const quote = (id, tone, extra = {}) => ({
-  type: 'quote', id, text: 'Read [the rule](https://example.com) first.', by: '[Ada](https://example.com)', ...(tone ? { tone } : {}), ...extra,
+  type: 'quote', id, text: 'Read [the rule](https://example.com) and run `npm ci` first.', by: '[Ada](https://example.com)', ...(tone ? { tone } : {}), ...extra,
 });
 const cards = (title) => ({ type: 'cards', title, items: [{ title: 'A', text: 'a' }, { title: 'B', text: 'b' }] });
 const image = (n) => ({ type: 'image', label: 'Screen', title: `Shot ${n}`, src: 'pixel.png', alt: 'A pixel' });
@@ -91,6 +91,25 @@ const marks = (page) => page.evaluate(() => ['good', 'bad', 'plain'].map((id) =>
     ratio: window.__deck.ratio(window.__deck.parse(ink), window.__deck.parse(getComputedStyle(figure.closest('.sec')).backgroundColor)),
   };
 }));
+
+test('inline code in a quote is the band ink on the band, on no plate of its own', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  for (const theme of THEMES) {
+    for (const colorScheme of ['light', 'dark']) {
+      const { page, context } = await open(probe(theme).url, { width: 1280, colorScheme });
+      const code = await page.evaluate(() => {
+        const el = document.querySelector('#good blockquote code');
+        const s = getComputedStyle(el);
+        const band = getComputedStyle(el.closest('.sec'));
+        return { plate: s.backgroundColor, color: s.color, band: band.color, ratio: window.__deck.ratio(window.__deck.parse(s.color), window.__deck.parse(band.backgroundColor)) };
+      });
+      assert.equal(code.plate, 'rgba(0, 0, 0, 0)', `${theme} ${colorScheme}`);
+      assert.equal(code.color, code.band, `${theme} ${colorScheme}`);
+      assert.ok(code.ratio >= 4.5, `${theme} ${colorScheme}: ${code.ratio}`);
+      await context.close();
+    }
+  }
+});
 
 test('on screen the tones are three different inks at 3:1 or better on the band', async (t) => {
   if (await skipUnlessBrowser(t)) return;

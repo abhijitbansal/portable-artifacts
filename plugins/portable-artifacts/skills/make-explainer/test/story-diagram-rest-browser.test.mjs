@@ -83,6 +83,12 @@ const settledWhole = (page) => page.waitForFunction(() => {
   return x <= 0 && y <= 0 && x + w >= 2184 && y + h >= 295 && w <= 2217;
 }, null, { timeout: 4000 });
 
+/** Waits for a viewBox that holds the whole canvas, in a stage of any shape (settledWhole wants the fit's own width). */
+const wholeDrawing = (page) => page.waitForFunction(() => {
+  const [x, y, w, h] = document.querySelector('[data-dg-stage] svg').getAttribute('viewBox').split(' ').map(Number);
+  return x <= 0 && y <= 0 && x + w >= 2184 && y + h >= 295;
+}, null, { timeout: 4000 });
+
 async function open(url, options = MOTION) {
   const opened = await openRaw(url, options);
   return opened;
@@ -294,6 +300,58 @@ test('Present on a pinned stage fills the overlay', async (t) => {
   } finally { await context.close(); }
 });
 
+test('a window made shorter while Present is open leaves the stage pinned when Present closes', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { page, context } = await open(story().url, { ...MOTION, height: 1100 });
+  try {
+    await atStop(page, 0.5);
+    await page.locator('[data-dg-present]').click();
+    await page.waitForFunction(() => document.querySelector('dialog.dg-overlay').open);
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await frames(page);
+    await page.waitForTimeout(400); // the engine's resize pass has run
+    await page.locator('[data-dg-close]').click();
+    await page.waitForFunction(() => !document.querySelector('dialog.dg-overlay').open);
+    await page.waitForFunction(() => !document.querySelector('.st-story').classList.contains('pa-off'), null, { timeout: 2000 });
+    await atStop(page, 0.5);
+    const got = await read(page);
+    assert.deepEqual(got.on, [expectedBeat(got.p)], 'the scroll runs the story');
+  } finally { await context.close(); }
+});
+
+test('Present opened while print is on and closed after it: the story follows the scroll again', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { page, context } = await open(story().url);
+  try {
+    await atStop(page, 0.5);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+      document.querySelector('[data-dg-present]').click();
+      window.dispatchEvent(new Event('afterprint'));
+      document.querySelector('[data-dg-close]').click();
+    });
+    await atStop(page, 0.22);
+    const got = await read(page);
+    assert.equal(got.presenting, true);
+    assert.deepEqual(got.on, [expectedBeat(got.p)]);
+  } finally { await context.close(); }
+});
+
+test('a viewer that throws in print leaves the page armed with every caption, and no error', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const url = variant('throwing-print', (html) => html.replace('fitNow: camera.fitNow, ', 'fitNow: function (any) { if (any) throw new Error("boom"); camera.fitNow(); }, '));
+  const { page, context, problems } = await open(url);
+  try {
+    await atStop(page, 0.5);
+    await page.evaluate(() => { window.dispatchEvent(new Event('beforeprint')); window.dispatchEvent(new Event('afterprint')); });
+    await atStop(page, 0.22);
+    const got = await read(page);
+    assert.equal(got.armed, true);
+    assert.deepEqual(got.shown, [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});
+
 // ---- an older make-diagram (2.8.0: a controller with no setProgress and no fitNow) ------------------------------------------
 const older = () => variant('older-diagram', (html) => html.replace('setProgress: story.setProgress, ', '').replace('fitNow: camera.fitNow, ', ''));
 
@@ -304,7 +362,7 @@ for (const [width, height] of [[1280, 800], [680, 800]]) {
     try {
       for (const f of [0, 0.22, 0.52, 0.95, 0.38]) {
         await atStop(page, f);
-        await page.waitForTimeout(400);
+        await wholeDrawing(page); // the glide has no fixed end on a slow machine
         const got = await read(page);
         assert.equal(got.armed, true, `the page is still armed at ${f}`);
         assert.equal(got.off, false, `the stage is still pinned at ${f}`);
