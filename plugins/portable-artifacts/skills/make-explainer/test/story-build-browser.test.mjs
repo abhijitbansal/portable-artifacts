@@ -47,7 +47,7 @@ const read1 = (page) => page.evaluate(() => {
   const covered = (el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 12)); return !hit || !(el === hit || el.contains(hit) || hit.contains(el)); };
   const axisText = [...svg.querySelectorAll('.role-axis text')].map((el) => ({ text: el.textContent, rect: rectOf(el) }));
   const legend = svg.querySelector('.role-legend');
-  const marks = [...svg.querySelectorAll('[data-st-mark]')].map((el) => ({ tag: el.tagName, rect: rectOf(el), opacity: opacity(el), clip: getComputedStyle(el).clipPath }));
+  const marks = [...svg.querySelectorAll('[data-st-mark]')].map((el) => ({ tag: el.tagName, rect: rectOf(el), opacity: opacity(el), own: Number(el.getAttribute('opacity') ?? 1), clip: getComputedStyle(el).clipPath }));
   const wipes = [...svg.querySelectorAll('.role-mark')].map((el) => ({ clip: getComputedStyle(el).clipPath, rect: rectOf(el) }));
   return {
     p: parseFloat(getComputedStyle(stage).getPropertyValue('--p')),
@@ -221,7 +221,7 @@ test('bars with a negative value and a scatter chart still arrive in order, with
     assert.ok(first.marks.length === 5 && first.marks.every((m) => m.opacity < 0.05), 'no dot at the start');
     assert.equal(first.axisOpacity, 1);
     await atStop(pageB, 1);
-    assert.ok((await read1(pageB)).marks.every((m) => m.opacity > 0.99), 'every dot at the end');
+    assert.ok((await read1(pageB)).marks.every((m) => Math.abs(m.opacity - m.own) < 0.01), 'every dot at the end, at the opacity the chart draws it at');
   } finally { await ctxB.close(); }
 });
 

@@ -1,12 +1,15 @@
 /* story layout (layout: "story"). Loaded after shared/scroll/stage.css, which owns pinning and --p. Everything here reads
    theme tokens, so it follows every theme and both colour modes. Scroll drives transform and opacity, with two declared
-   exceptions: the path's ink (stroke-dashoffset on one path) and a line or area chart's wipe (clip-path on the svg group
-   of marks); the haze blur is static and only its opacity changes, by transition. A stage that is not armed (no JS, reduced motion, print,
-   or a stage the engine took out of the pin) is today's section: every rule that moves anything sits under
-   `.pa-scroll` and a screen, motion-allowed media query. */
+   exceptions: the path's ink (stroke-dashoffset on one path) and a chart's wipe (a line, an area, or bars drawn sideways or
+   below zero: clip-path on the svg group of marks); the haze blur is static and only its opacity changes, by transition. A
+   stage that is not armed (no JS, reduced motion, print, or a stage the engine took out of the pin) is today's section: every
+   rule that moves anything sits under `.pa-scroll` and a screen, motion-allowed media query. */
 
 /* ---- the one-time reveal: a section rises in (base.css) and a haze lifts off it ---- */
 html[data-layout="story"] .sec { position: relative; isolation: isolate; }
+/* isolation would trap make-scene's full-screen fallback (.sc-fill, fixed) under the later sections: the section carrying it
+   rejoins the page's stack, on top (flavors.css has the same rule, which a classic theme does not load) */
+html[data-layout="story"] .sec:has(.pa-scene.sc-fill) { isolation: auto; z-index: 2147483000; }
 html[data-layout="story"].rise-ready .sec::after {
   content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
   background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 16%, var(--page)), var(--page) 72%);
@@ -204,8 +207,9 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
    The chart stays on its stage as large as the window allows, with its axes, legend, heading and caption there from the first
    stop; only the marks arrive. story.js gives each mark that arrives on its own data-st-mark and --s (where in the scroll it
    starts); each takes 0.3 of the scroll, so the last is in before the end and the whole chart rests. Bars grow from their
-   baseline (scaleY about the bottom of the bar, a transform), a line or an area is wiped in from the left (clip-path, the one
-   exception to transform and opacity, drawn on the svg group), dots, cells and arcs and the value labels fade in by opacity.
+   baseline (scaleY about the bottom of the bar, a transform), a line, an area or bars drawn sideways are wiped in from the left
+   (clip-path, the one exception to transform and opacity, drawn on the svg group), dots, cells and arcs and the value labels
+   fade in by opacity, each up to the opacity the chart draws it at (--o), so a hidden label stays hidden.
    Not armed, or a stage the engine took out of the pin: no rule below applies and the chart is whole. */
 .pa-stage .ch-data thead th { position: static; } /* nothing in a stage pins (the base table head is sticky) */
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -219,7 +223,7 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
   .pa-scroll .st-build:not(.pa-off) [data-st-mark] { --q: clamp(0, calc((var(--p, 1) - var(--s, 0)) / 0.3), 1); }
   .pa-scroll .st-build:not(.pa-off) [data-build="grow"] :is(g, path)[data-st-mark] { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--q)); }
   .pa-scroll .st-build:not(.pa-off) [data-build="grow"] text[data-st-mark],
-  .pa-scroll .st-build:not(.pa-off) [data-build="fade"] [data-st-mark] { opacity: var(--q); }
+  .pa-scroll .st-build:not(.pa-off) [data-build="fade"] [data-st-mark] { opacity: calc(var(--q) * var(--o, 1)); }
   .pa-scroll .st-build:not(.pa-off) [data-build="wipe"] g.role-mark {
     --q: clamp(0, calc(var(--p, 1) / 0.85), 1);
     clip-path: inset(-6px calc((1 - var(--q)) * 100% - var(--q) * 6px) -6px -6px);
@@ -231,7 +235,8 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
    (setProgress), so each beat lights its hop and the camera moves to it, and marks the caption of the beat (.is-on). One
    caption shows at a time, under the diagram, so it never sits over a node. The last tenth of the stage rests on the whole
    diagram (diagram.js leaves the story) with the last caption. Not armed (no JS, reduced motion, print, a phone, or a stage the
-   engine took out of the pin): the list is every beat, a numbered list under the figure, and the diagram is the ordinary figure. */
+   engine took out of the pin): the list is every beat, a numbered list under the figure, and the diagram is the ordinary figure
+   (in print, drawn whole: diagram.js). */
 .st-captions { margin: 14px 0 0; padding-left: 1.4em; max-width: 66ch; color: var(--text-2); }
 .st-captions > li + li { margin-top: 10px; }
 .st-cap-title { color: var(--text); }
@@ -240,7 +245,8 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
      the whole drawing in it and each beat's camera move brings its hop close, so there is no sideways scroll */
   .pa-scroll .st-story:not(.pa-off) .dg { width: 100%; }
   .pa-scroll .st-story:not(.pa-off) .dg-slot { grid-row: 1; width: 100%; overflow: hidden; }
-  .pa-scroll .st-story:not(.pa-off) .dg-stage { width: 100%; aspect-ratio: auto; height: max(calc(100svh - 23rem), 14rem); }
+  /* the inline slot's stage only: in Present the stage sits in the dialog and fills it */
+  .pa-scroll .st-story:not(.pa-off) .dg-slot > .dg-stage { width: 100%; aspect-ratio: auto; height: max(calc(100svh - 23rem), 14rem); }
   .pa-scroll .st-story:not(.pa-off) .st-captions { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; padding: 0; list-style: none; max-width: none; }
   .pa-scroll .st-story:not(.pa-off) .dg figcaption { grid-row: 3; }
   .pa-scroll .st-story:not(.pa-off) .dg-present { grid-row: 3; }

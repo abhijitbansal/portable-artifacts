@@ -75,6 +75,31 @@ test('the build mode follows what the marks are: bars grow, lines wipe, a bar ch
   assert.equal(await mode(scatter), 'fade');
 });
 
+test('a bar chart make-dashboard draws sideways is wiped from its baseline on the left, not grown from the bottom', async () => {
+  const mode = async (patch) => (await html(withChart(BAR, { x: 'name', y: 'n', color: undefined, ...patch }))).match(/<figure class="ch"[^>]* data-build="(\w+)">/)?.[1];
+  const many = Array.from({ length: 30 }, (_, i) => ({ name: `T${i}`, n: 30 - i }));
+  const long = ['Payments reconciliation and settlement', 'Customer identity and access management', 'Search indexing and ranking service'].map((name, i) => ({ name, n: 9 - i }));
+  assert.equal(await mode({ kind: 'bar', data: many }), 'wipe', 'many categories');
+  assert.equal(await mode({ kind: 'bar', data: long }), 'wipe', 'long category names');
+  assert.equal(await mode({ kind: 'stacked-bar', color: 'part', data: long.flatMap((r) => [{ ...r, part: 'a' }, { ...r, part: 'b' }]) }), 'wipe', 'a stacked chart drawn sideways');
+  assert.equal(await mode({ kind: 'grouped-bar', color: 'part', data: long.flatMap((r) => [{ ...r, part: 'a' }, { ...r, part: 'b' }]) }), 'wipe', 'a grouped chart drawn sideways');
+  assert.equal(await mode({ kind: 'bar', data: many.slice(0, 3) }), 'grow', 'three short names stand upright');
+});
+
+test('a dashboard chart drawn sideways is wiped too', async () => {
+  const dir = folder();
+  fs.writeFileSync(path.join(dir, 'teams.csv'), `name,n\n${Array.from({ length: 30 }, (_, i) => `T${i},${30 - i}`).join('\n')}\n`);
+  fs.writeFileSync(path.join(dir, 'teams.dashboard.json'), JSON.stringify({
+    title: 'Teams',
+    sources: { teams: { type: 'csv', path: 'teams.csv' } },
+    queries: { all: 'SELECT name, n FROM teams ORDER BY n DESC' },
+    charts: [{ id: 'by-team', title: 'By team', query: 'all', kind: 'bar', x: 'name', y: 'n' }],
+  }));
+  const i = chartIndex(BAR);
+  const spec = { ...BAR, sections: BAR.sections.map((s, n) => (n === i ? { type: 'chart', title: 'By team', dashboard: 'teams.dashboard.json', chart: 'by-team', scroll: { moment: 'build' } } : s)) };
+  assert.equal((await html(spec, dir)).match(/<figure class="ch"[^>]* data-build="(\w+)">/)?.[1], 'wipe');
+});
+
 test('the chart markup is the same bytes as on a standard page; only the figure tag gains data-build', async () => {
   const dir = folder();
   const story = await html(BAR, dir);

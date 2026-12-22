@@ -383,7 +383,7 @@
 
     return {
       svg: svg, stage: stage, state: state,
-      fit: camera.fit, zoomBy: camera.zoomBy, panBy: camera.panBy,
+      fit: camera.fit, fitNow: camera.fitNow, zoomBy: camera.zoomBy, panBy: camera.panBy,
       select: pick, closePanel: function () { closeSelection(null, false); }, reset: reset,
       present: story.present, playStory: playStory, goTo: story.goTo, setProgress: story.setProgress, next: story.next, prev: story.prev, first: story.first, last: story.last,
       nextChapter: story.nextChapter, prevChapter: story.prevChapter, exit: story.exit, togglePresent: story.togglePresent,

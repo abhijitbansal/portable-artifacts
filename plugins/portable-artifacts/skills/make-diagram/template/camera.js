@@ -262,6 +262,15 @@
     }
 
     function fit() { fitted = true; whole = true; moveTo(wholeCamera()); }
+    // The whole drawing at once, no glide (an embedder's rest and print states). With `anySize` the drawing and its fit margin
+    // become the viewBox itself: a print lays the stage out in a box no script measures, and that viewBox is whole in any box.
+    // A later resize applies the camera again.
+    function fitNow(anySize) {
+      fitted = true;
+      whole = true;
+      moveTo(wholeCamera(), { instant: true });
+      if (anySize) svg.setAttribute('viewBox', [fitBox.x - FIT_MARGIN, fitBox.y - FIT_MARGIN, fitBox.w + 2 * FIT_MARGIN, fitBox.h + 2 * FIT_MARGIN].map(round).join(' '));
+    }
     // Back to the opening view with a glide (leaving Play, clearing Explore): readable, unlike Fit.
     function home() { fitted = true; whole = false; moveTo(fitCamera()); }
     // The opening view at once, no glide (first paint, and a resize of an untouched view).
@@ -342,7 +351,7 @@
 
     return {
       size: size, fitScale: fitScale, fitCamera: fitCamera, wholeCamera: wholeCamera, apply: apply, moveTo: moveTo, cancelTween: cancelTween, moving: moving, whenStill: whenStill,
-      fit: fit, home: home, refit: refit, zoomAt: zoomAt, zoomBy: zoomBy, panBy: panBy,
+      fit: fit, fitNow: fitNow, home: home, refit: refit, zoomAt: zoomAt, zoomBy: zoomBy, panBy: panBy,
       boxOf: boxOf, unionBox: unionBox, cameraFor: cameraFor, ensureVisible: ensureVisible,
       reduced: reduced, reduceQuery: reduceQuery,
       zoom: function () { return cam.s / fitScale(size()); },

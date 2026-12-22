@@ -191,16 +191,18 @@ export const isBuildSection = (section, ctx) => ctx?.story === true && section.s
 
 // How a chart's marks arrive, by what they are: bars grow from the baseline (transform), a line or an area is wiped in from
 // the left (clip-path), anything else (dots, cells, arcs) fades in one by one. A bar below the baseline cannot grow from
-// it, so a bar chart with a negative value is wiped instead. story.js orders the marks; story.css moves them.
+// it, so a bar chart with a negative value is wiped instead; so is one make-dashboard draws sideways, whose baseline is on
+// the left (read off the view it built, where the categories then sit on y). story.js orders the marks; story.css moves them.
 const GROW_KINDS = ['Bar', 'Stacked', 'Grouped', 'Histogram'];
 const WIPE_KINDS = ['Line', 'Area'];
 
-/** 'grow', 'wipe' or 'fade' for a loaded chart source ({ label, plotRows, roles }, see chart-source.mjs). */
-export function buildMode({ label, plotRows = [], roles = {} }) {
+/** 'grow', 'wipe' or 'fade' for a loaded chart source ({ label, plotRows, roles, vegaLite }, see chart-source.mjs). */
+export function buildMode({ label, plotRows = [], roles = {}, vegaLite }) {
   if (WIPE_KINDS.includes(label)) return 'wipe';
   if (!GROW_KINDS.includes(label)) return 'fade';
   const below = roles.y !== undefined && plotRows.some((row) => Number(row[roles.y]) < 0);
-  return below ? 'wipe' : 'grow';
+  const sideways = vegaLite?.encoding?.y?.type === 'nominal';
+  return below || sideways ? 'wipe' : 'grow';
 }
 
 // ---- moment "story" -----------------------------------------------------------------------------

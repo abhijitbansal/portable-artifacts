@@ -251,6 +251,8 @@
       var rank = ranks.indexOf(xs[i]);
       unit.setAttribute('data-st-mark', '');
       unit.style.setProperty('--s', String(Math.round((rank / Math.max(1, ranks.length)) * SPREAD * 1000) / 1000));
+      var own = unit.getAttribute('opacity'); // what the chart draws it at (0 on a hidden label, under 1 on a translucent dot)
+      if (own !== null) unit.style.setProperty('--o', own);
     });
   }
   function orderBuild(stage) {
@@ -326,8 +328,12 @@
     heroes.forEach(function (stage) { near.observe(stage); });
   }
 
-  // A plan page's Save as HTML serialises a deep clone of the root (plan.js). The engine and this file leave their state on the page
-  // (html.pa-scroll, pa-off, --p, the path's st-ready, the beat marked on a caption); a copy that carried it would open without
+  // diagram.js (which runs after this file) mounts the viewer and moves a story stage to the scroll's beat: viewBox, the beat's
+  // classes, the travelling dot, what mount adds. Each stage is kept as built, to put a saved copy back to it.
+  var builtStages = [].map.call(document.querySelectorAll('.st-story [data-dg-stage]'), function (el) { return el.cloneNode(true); });
+
+  // A plan page's Save as HTML serialises a deep clone of the root (plan.js). The engine, this file and diagram.js leave their state on the page
+  // (html.pa-scroll, pa-off, --p, the path's st-ready, the beat marked on a caption and shown on its diagram); a copy that carried it would open without
   // scripts as an armed page, its pin sticky over a stage 2700 px tall. The clone is put back to a fresh page's state here, the way
   // simple.js does it, so plan.js (inlined in every plan page, story or not) needs no change.
   var cloneRoot = document.documentElement.cloneNode;
@@ -345,6 +351,9 @@
       [].forEach.call(copy.querySelectorAll('[' + name + ']'), function (el) { el.removeAttribute(name); });
     });
     [].forEach.call(copy.querySelectorAll('.pa-stage'), function (el) { el.style.removeProperty('--p'); });
+    [].forEach.call(copy.querySelectorAll('.st-story [data-dg-stage]'), function (el, i) {
+      if (builtStages[i]) el.parentNode.replaceChild(builtStages[i].cloneNode(true), el);
+    });
     // what layout() measured: the path's geometry and --kn, a reel's travel, bleed and two probes, the hero title's fit and hug
     [].forEach.call(copy.querySelectorAll('.st-reel-w, .st-reel-g'), function (el) { el.parentNode.removeChild(el); });
     [].forEach.call(copy.querySelectorAll('[style]'), function (el) {
