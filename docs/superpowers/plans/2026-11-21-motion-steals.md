@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-21-motion-steals-design.md`. Its evidence base is kept locally under `.scratch/research-2026-11-21/` (gitignored): `PROPOSAL.md` (the ranked list; "P1" to "P20" are its section 2A numbers) and `compose.md` (the composition measurements).
 
-Abbreviations (write each out in full in a command): `R` = `/Users/abhijitbansal/projects/portable-artifacts/.claude/worktrees/new-improvements`, `P` = `R/plugins/portable-artifacts`, `MM` = `P/skills/make-motion`, `ME` = `P/skills/make-explainer`, `BT` = `P/bin/test`, `X` = `MM/references/examples/v2`, `G` = `R/docs/showcase/portable-artifacts/gallery`, `SF` = `R/.scratch/motion-steals-final`.
+Abbreviations (write each out in full in a command): `R` = `<repo>/.claude/worktrees/new-improvements`, `P` = `R/plugins/portable-artifacts`, `MM` = `P/skills/make-motion`, `ME` = `P/skills/make-explainer`, `BT` = `P/bin/test`, `X` = `MM/references/examples/v2`, `G` = `R/docs/showcase/portable-artifacts/gallery`, `SF` = `R/.scratch/motion-steals-final`.
 
 ## Status
 
@@ -395,5 +395,5 @@ A fresh Opus review (`.scratch/research-2026-11-21/plan-review.md`) found one HI
 - Credit lines (LOW): every wave's `THIRD_PARTY_NOTICES.md` credit also names the HyperFrames idea behind W5's board of stills (P9) and kept playhead (P14), W6's kinetic-type entrances (P15) and W1's named capture stage (P17).
 - Owner rulings (2026-11-22): the local voice (Kokoro, ~227 MB model) may be installed for the final phase (doctor --for voiceover --fix); the showreels are rewritten to show every new feature and keep today's (final Task F1b, before the rebuild); make-explainer ships on this branch (accepted); W5's `--estimated` flag replaces the spec's `--sheets-only` wording (accepted); **[R2-1]** a short or blank finished MP4 fails the render and keeps no file (accepted, not a warning); execution is subagent-driven; no third research round.
 - Left open, for the owner: the scope additions the review lists (`overlay-covers`, `hand-covered` rename, `--subtitle-words`, `cut-variety` in the full review, `--list cuts` fields); `cut-variety` reads `cutPalette` where the spec says the look's allowed cuts. Stubbed test steps in W3 to W6 state each assertion in a comment; the implementer writes them in full.
-- The beast plan lives in beast's gitignored scratch: `/Users/abhijitbansal/projects/beast_explainer/.scratch/plans/2026-11-21-phase-g-addendum-research-steals.md`.
+- The beast plan lives in beast's gitignored scratch: `<other repo>/.scratch/plans/2026-11-21-phase-g-addendum-research-steals.md`.
 

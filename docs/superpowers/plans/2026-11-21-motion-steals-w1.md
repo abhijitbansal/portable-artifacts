@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-21-motion-steals-design.md` section 6, "W1, doctrine and colour". Item detail (P1, P2, P7, P8, P17, P18): `.scratch/research-2026-11-21/PROPOSAL.md` section 2A. Master plan: `docs/superpowers/plans/2026-11-21-motion-steals.md`.
 
-Abbreviations (write each out in full in a command): `R` = `/Users/abhijitbansal/projects/portable-artifacts/.claude/worktrees/new-improvements`, `P` = `R/plugins/portable-artifacts`, `MM` = `P/skills/make-motion`, `BT` = `P/bin/test`.
+Abbreviations (write each out in full in a command): `R` = `<repo>/.claude/worktrees/new-improvements`, `P` = `R/plugins/portable-artifacts`, `MM` = `P/skills/make-motion`, `BT` = `P/bin/test`.
 
 ## Global Constraints
 
