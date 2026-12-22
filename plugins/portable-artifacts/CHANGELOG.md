@@ -49,10 +49,10 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
     a wide window the line winds down the page with items on both sides.
   - `reel` on `cards` (three or more): the cards travel sideways, each wholly in view at its own point, with a counter and a
     progress rule.
-  - `build` on a static `chart`: bars grow from the baseline, lines and areas wipe in, and the axes and legend are there from the
-    start.
+  - `build` on a static `chart`: bars grow from the baseline (sideways bars, lines and areas wipe in from the left), and the axes
+    and legend are there from the start. A mark never ends more solid than the chart draws it.
   - `story` on a `diagram` with a story of two or more beats: the diagram stays large and the scroll plays its beats, one caption
-    at a time under the drawing.
+    at a time under the drawing. The last stretch, print and a copy saved with Save as HTML show the whole diagram.
   - `layers` on the hero (`"hero": { "scroll": { "moment": "layers" } }`), `dusk` theme only: the crayon art is drawn in five
     layers, the land rises and the sky deepens as you scroll, and the title stays still.
   Scrolling stays the browser's own: no scroll library, no wheel handler. Without JavaScript, under reduced motion and in print a
@@ -75,7 +75,9 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
   and says which and why in one line. There are now 12 themes.
 - **make-diagram: `setProgress(t)`.** The story player and the mounted controller can be set to a share of the story (0 to 1): it
   pauses a playing story and shows the beat at that share, with no timers. A page can drive a diagram story from scroll, as the
-  `story` moment does.
+  `story` moment does. `fitNow(anySize)` shows the whole drawing at once, without the glide `fit()` makes; with `anySize` it stays
+  whole in a box of any shape, which is what print needs. make-explainer works with an older make-diagram that has neither: the
+  diagram rests whole and only the captions follow the scroll.
 - **`check.mjs` for scroll pages.** On any story page (with a scroll moment or without one) or a stages deck, `check.mjs` also
   scrolls each pinned stage at 1280 and 390 px with motion on (five stops: it fails a page that never arms, a stage that stalls,
   has no height or whose progress does not start near 0, and text, a caption, a link or a button that is hidden, faded below 95 %
