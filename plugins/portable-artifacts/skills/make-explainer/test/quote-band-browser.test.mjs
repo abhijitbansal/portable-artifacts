@@ -23,7 +23,7 @@ const quote = (id, tone, extra = {}) => ({
   type: 'quote', id, text: 'Read [the rule](https://example.com) first.', by: '[Ada](https://example.com)', ...(tone ? { tone } : {}), ...extra,
 });
 const cards = (title) => ({ type: 'cards', title, items: [{ title: 'A', text: 'a' }, { title: 'B', text: 'b' }] });
-const image = (n) => ({ type: 'image', title: `Shot ${n}`, src: 'pixel.png', alt: 'A pixel' });
+const image = (n) => ({ type: 'image', label: 'Screen', title: `Shot ${n}`, src: 'pixel.png', alt: 'A pixel' });
 const TOC = [cards('Three'), cards('Four'), cards('Five')];
 const built = new Map();
 const probe = (theme, first = 'quote') => {
@@ -162,6 +162,7 @@ test('a quote draws no numeral', async (t) => {
   }
 });
 
+// (the images carry a label: the contents line up with a section's eyebrow)
 // press offsets a media group by its own rule and padding (flavors.css), so it is left to that rule
 test('the contents list starts level with the content of a quote or a media group that comes first', async (t) => {
   if (await skipUnlessBrowser(t)) return;

@@ -61,19 +61,20 @@ const isCovered = (locator, keepDeck = false) => locator.evaluate((el, still) =>
 // A scroll-stages deck the engine has armed (slides.js slideTop asks the same): its slides are stuck on top of each other.
 const armedStagesDeck = () => document.documentElement.classList.contains('pa-scroll') && document.querySelector('[data-deck][data-scroll="stages"]') !== null;
 
-// Put such a deck on slide `id` ("slide-N") at once, at the offset slides.js gives it (N - 1 deck heights), which also ends
-// the smooth scroll the hash set off. Then wait until it is there and two frames have drawn it. False when it never gets there.
-async function restOnSlide(page, id) {
-  const top = await page.evaluate((slideId) => {
-    const deck = document.querySelector('[data-deck]');
-    const y = (Number(slideId.replace('slide-', '')) - 1) * deck.clientHeight;
-    deck.scrollTo({ top: y, behavior: 'instant' });
-    return y;
-  }, id);
-  const there = await page.waitForFunction((y) => Math.abs(document.querySelector('[data-deck]').scrollTop - y) <= 1, top, { timeout: SETTLE_MS }).then(() => true, () => false);
-  if (there) await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  return there;
-}
+const REST_TRIES = 10; // each is one instant scroll and two drawn frames
+// Put such a deck on slide `id` ("slide-N") at once, at the offset slides.js gives it (N - 1 deck heights). The hash set off a
+// smooth scroll, and what is left of it can still move the deck a few px after an instant one, so this repeats until two
+// frames have been drawn with the deck in place. False when it never gets there.
+const restOnSlide = (page, id) => page.evaluate(async ({ slideId, tries }) => {
+  const deck = document.querySelector('[data-deck]');
+  const top = (Number(slideId.replace('slide-', '')) - 1) * deck.clientHeight;
+  for (let i = 0; i < tries; i++) {
+    deck.scrollTo({ top, behavior: 'instant' });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (Math.abs(deck.scrollTop - top) <= 1) return true;
+  }
+  return false;
+}, { slideId: id, tries: REST_TRIES });
 
 // Open each inline diagram's Present overlay and close it with Esc. A figure is judged on its own button and
 // dialog. In a deck the figure's slide is made current first; an armed stages deck is also put at that slide's resting
