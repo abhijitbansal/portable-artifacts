@@ -301,6 +301,15 @@ test('narrowestKpiTile is the minimum over the shipped themes', () => {
   assert.equal(narrowestKpiTile('deck'), 200);
 });
 
+// A pack that fails validation stops a page that uses its theme, not every page that asks for the narrowest tile.
+test('narrowestKpiTile leaves out a pack that fails validation, which loadCharacter still refuses', () => {
+  const broken = (bad) => ({ read: (file, encoding) => (file.endsWith(`${bad}.json`) ? '{ not json' : fs.readFileSync(file, encoding)) });
+  const others = listThemes().filter((name) => name !== 'dusk').map((name) => loadCharacter(name).kpi.pageTilePx);
+  assert.equal(narrowestKpiTile('page', broken('dusk')), Math.min(...others));
+  assert.throws(() => loadCharacter('dusk', broken('dusk')), CharacterError);
+  assert.throws(() => narrowestKpiTile('page', { read: () => { throw new Error('disk gone'); } }), /disk gone/, 'other failures are not swallowed');
+});
+
 test('depot is a flat sign: poster family, square corners, no shadow, an uppercase heading the display font ships; its tile is wide enough for 16 characters', () => {
   const depot = loadCharacter('depot');
   assert.equal(depot.family, 'poster');

@@ -300,36 +300,83 @@ test('page.mjs holds no diagram-specific wiring; the section registry carries th
 
 // ---- a diagram too wide for the column at its floor scale warns (G-08) --------------------------------
 
-import { floorWidthPx, exceedsColumn, wideDiagramWarnings, COLUMN_PX } from '../scripts/lib/diagram-fit.mjs';
+import * as fit from '../scripts/lib/diagram-fit.mjs';
 
-test('the floor-scale width is (width + 32) * 0.75; a diagram wider than the 832 px column warns, one that fits does not', () => {
-  assert.equal(floorWidthPx(1236), 951);
-  assert.equal(COLUMN_PX, 832);
-  assert.equal(exceedsColumn(1076), false, '(1076 + 32) * 0.75 = 831');
-  assert.equal(exceedsColumn(1078), true);
-  assert.deepEqual(wideDiagramWarnings(400, 'sections[0].diagram'), []);
-  const [w] = wideDiagramWarnings(1236, 'sections[0].diagram');
+// A left-to-right chain of n nodes. Its floor-scale width: 5 nodes 791 px, 6 nodes 948, 7 nodes 1104, 8 nodes 1262.
+const row = (n, extra = {}) => ({
+  title: 'Search path',
+  type: 'flow',
+  direction: 'right',
+  nodes: Array.from({ length: n }, (_, i) => ({ id: `n${i}`, label: `Stage number ${i + 1}` })),
+  edges: Array.from({ length: n - 1 }, (_, i) => ({ from: `n${i}`, to: `n${i + 1}` })),
+  ...extra,
+});
+const titled = (n) => Array.from({ length: n }, (_, i) => ({ ...text, title: `Part ${i + 1}` }));
+const tooWide = async (spec) => {
+  const result = await validateSpec(spec, { dir: folder() });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  return result.warnings.filter((w) => /scrolls sideways/.test(w.message));
+};
+/** The column each warning quotes, [] for none: the whole claim the message makes about the page. */
+const quoted = async (spec) => (await tooWide(spec)).map((w) => Number(w.message.match(/more than the (\d+) px column/)?.[1]));
+
+test('the floor-scale width is (width + 32) * 0.75; a diagram wider than its column warns, one that fits does not', () => {
+  assert.equal(fit.floorWidthPx(1236), 951);
+  assert.equal(fit.exceedsColumn(1162, 896), false, '(1162 + 32) * 0.75 = 896');
+  assert.equal(fit.exceedsColumn(1164, 896), true);
+  assert.deepEqual(fit.wideDiagramWarnings(1236, 'sections[0].diagram', 1168), []);
+  const [w] = fit.wideDiagramWarnings(1236, 'sections[0].diagram', 896);
   assert.equal(w.path, 'sections[0].diagram');
   assert.equal(w.warning, true);
-  assert.match(w.message, /needs 951 px.*more than the 832 px column/);
+  assert.match(w.message, /needs 951 px.*more than the 896 px column/);
   assert.match(w.message, /direction "down"/);
 });
 
 test('validate warns about a wide embedded diagram at its path and never errors; a narrow one is silent', async () => {
-  const row = (n) => ({
-    title: 'Search path',
-    type: 'flow',
-    direction: 'right',
-    nodes: Array.from({ length: n }, (_, i) => ({ id: `n${i}`, label: `Stage number ${i + 1}` })),
-    edges: Array.from({ length: n - 1 }, (_, i) => ({ from: `n${i}`, to: `n${i + 1}` })),
-  });
-  const wide = await validateSpec(doc([section(row(9))]), { dir: folder() });
-  assert.equal(wide.ok, true, JSON.stringify(wide.errors));
-  const found = wide.warnings.filter((w) => /more than the 832 px column/.test(w.message));
+  const found = await tooWide(doc([section(row(8))]));
   assert.deepEqual(found.map((w) => w.path), ['sections[0].diagram']);
   assert.ok(!('warning' in found[0]), 'the marker is internal; the printed warning carries only path and message');
-  const narrow = await validateSpec(doc([section(row(3))]), { dir: folder() });
-  assert.deepEqual(narrow.warnings.filter((w) => /832 px/.test(w.message)), []);
-  const down = await validateSpec(doc([section({ ...row(9), direction: 'down' })]), { dir: folder() });
-  assert.deepEqual(down.warnings.filter((w) => /832 px/.test(w.message)), [], 'a top-down chain fits the column');
+  assert.deepEqual(await tooWide(doc([section(row(3))])), []);
+  assert.deepEqual(await tooWide(doc([section(row(9, { direction: 'down' }))])), [], 'a top-down chain fits the column');
+});
+
+test('a page without a contents list gives a diagram 1168 px, one with a list 896 px', async () => {
+  assert.deepEqual(await quoted(doc([section(row(7))], { theme: 'paper' })), [], '1104 px fits 1168');
+  assert.deepEqual(await quoted(doc([section(row(8))], { theme: 'paper' })), [1168]);
+  assert.deepEqual(await quoted(doc([...titled(4), section(row(5))], { theme: 'paper' })), [], '791 px fits 896');
+  assert.deepEqual(await quoted(doc([...titled(4), section(row(6))], { theme: 'paper' })), [896]);
+});
+
+test('the press family indents a section by 88 px, with and without a contents list', async () => {
+  assert.deepEqual(await quoted(doc([section(row(7))], { theme: 'press' })), [1080]);
+  assert.deepEqual(await quoted(doc([...titled(4), section(row(6))], { theme: 'press' })), [808]);
+  assert.deepEqual(await quoted(doc([...titled(4), section(row(5))], { theme: 'press' })), []);
+});
+
+test('a deck slide gives a diagram 960 px, 856 px in press, and 872 px on the last slide (it has the closing art)', async () => {
+  const deck = (sections, theme) => doc(sections, { theme, mode: 'slides' });
+  assert.deepEqual(await quoted(deck([section(row(6)), text], 'paper')), [], '948 px fits 960');
+  assert.deepEqual(await quoted(deck([section(row(7)), text], 'paper')), [960]);
+  assert.deepEqual(await quoted(deck([section(row(6)), text], 'press')), [856]);
+  assert.deepEqual(await quoted(deck([text, section(row(6))], 'paper')), [872]);
+  assert.deepEqual(await quoted(deck([text, section(row(6))], 'press')), [872]);
+});
+
+// page.mjs keeps its contents rule to itself, so diagram-fit.mjs has a copy: these pages hold the two together.
+test('the fit check decides on a contents list exactly as the built page does', async () => {
+  const own = { type: 'callout', tone: 'warn', title: 'Heads up', text: 'x' };
+  const lead = { type: 'tldr', title: 'In short', text: 'x' };
+  for (const sections of [titled(3), titled(4), [lead, ...titled(3)], [own, ...titled(3)], [text, ...titled(3)]]) {
+    const spec = doc(sections, { theme: 'paper' });
+    const { html } = await buildPage(spec, { dir: folder() });
+    assert.equal(fit.diagramColumnPx(spec, sections[0]), /<body[^>]*\bhas-toc\b/.test(html) ? 896 : 1168, JSON.stringify(sections.map((s) => s.title)));
+  }
+});
+
+test('a diagram with the story moment is fitted to its stage, so it is not warned about; without the moment it is', async () => {
+  const beats = [{ title: 'One', from: 'n0', to: 'n1' }, { title: 'Two', from: 'n1', to: 'n2' }];
+  const diagram = row(8, { stories: [{ id: 'walk', title: 'Walk', beats }] });
+  const staged = section(diagram, { title: 'Walk', scroll: { moment: 'story' } });
+  assert.deepEqual(await quoted(doc([staged], { theme: 'paper', layout: 'story' })), []);
+  assert.deepEqual(await quoted(doc([section(diagram, { title: 'Walk' })], { theme: 'paper', layout: 'story' })), [1168]);
 });

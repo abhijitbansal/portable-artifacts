@@ -86,6 +86,53 @@ test('the arrow-key walk runs with motion on: a deck that stalls only when armed
   assert.ok(!result.problems.some((p) => p.includes('(motion)') === false && p.includes('stopped')), 'the plain pass still reaches the end');
 });
 
+// The Present button of a diagram that is not on the last slide: the check has to go to that slide before judging it.
+const DIAGRAM = {
+  type: 'diagram',
+  title: 'The path of a request',
+  diagram: {
+    title: 'The path of a request',
+    type: 'flow',
+    nodes: [{ id: 'a', label: 'Client' }, { id: 'b', label: 'Server' }],
+    edges: [{ from: 'a', to: 'b', label: 'GET' }],
+  },
+};
+let builtDiagram;
+const diagramDeck = () => (builtDiagram ??= buildSpec({ ...FIXTURE, theme: 'dusk', sections: [FIXTURE.sections[0], DIAGRAM, ...FIXTURE.sections.slice(1)] }, { name: 'diagram' }));
+// Extra script for that deck: `deck`, `button`, and atRest() (is the armed deck at the diagram slide's resting position).
+function diagramVariant(script) {
+  const prelude = "var deck = document.querySelector('[data-deck]'); var button = document.querySelector('[data-dg-present]');"
+    + " var slide = button.closest('.slide'); var atRest = function () { var at = [].indexOf.call(deck.querySelectorAll('section.slide'), slide) * deck.clientHeight;"
+    + " return document.documentElement.classList.contains('pa-scroll') && Math.abs(deck.scrollTop - at) <= 1; };";
+  const file = path.join(scratchDir(), `check-deck-${process.pid}-${counter++}.html`);
+  fs.writeFileSync(file, diagramDeck().html.replace(/<\/body>\s*<\/html>\s*$/, `<script>(function () { ${prelude} ${script} })();</script></body></html>`));
+  return file;
+}
+
+test('the Present button of a diagram before the last slide is pressed with the armed deck at rest on its slide', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const result = await checkPage(diagramVariant(
+    "button.addEventListener('click', function () { if (document.documentElement.classList.contains('pa-scroll') && !atRest()) console.error('presented off rest, at ' + deck.scrollTop); });",
+  ));
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.status, 'ok');
+  assert.equal(result.presented, 1);
+});
+
+test('a Present button that something covers when its slide is at rest is reported', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  // The cover is there only while the armed deck rests on the diagram's slide: a check that judges the button from
+  // anywhere else does not see it.
+  const result = await checkPage(diagramVariant(
+    "var cover = document.createElement('div'); cover.style.cssText = 'position:fixed;z-index:50;display:none'; document.body.appendChild(cover);"
+    + " var sync = function () { if (!atRest()) { cover.style.display = 'none'; return; } var r = button.getBoundingClientRect();"
+    + " cover.style.left = r.left + 'px'; cover.style.top = r.top + 'px'; cover.style.width = r.width + 'px'; cover.style.height = r.height + 'px'; cover.style.display = 'block'; };"
+    + " deck.addEventListener('scroll', sync, true);",
+  ));
+  assert.equal(result.status, 'failed');
+  assert.ok(result.problems.includes('1280px (motion): the Present button of diagram 1 is covered by another element'), result.problems.join('\n'));
+});
+
 test('hiddenTextProbe does not call a scrolled-away slide clipped, and still finds hidden text on it', async (t) => {
   if (await skipUnlessBrowser(t)) return;
   const { page, context } = await openPage(pathToFileURL(variant({ head: '<style>#slide-4-title { opacity: 0; }</style>' })).href, { reducedMotion: 'reduce' });

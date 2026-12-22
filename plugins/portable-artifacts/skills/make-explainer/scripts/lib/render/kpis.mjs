@@ -23,7 +23,7 @@ const valueText = (value) => (typeof value === 'number' ? NUMBER_FORMAT.format(v
 // The tile widths now live in the theme packs (kpi.pageTilePx and kpi.deckTilePx in shared/character/<theme>.json).
 // The page figure that binds is dusk's 240px, so 240 / 14.7 = 16.3: 16 characters fit one line in any wide tile.
 //   KPI_WIDE_CHARS 10 (the 11-character "123,456,789" is the first that no longer fits a short tile at 21px)
-//   KPI_LONG_CHARS 16, derived from the narrowest page tile of any pack
+//   KPI_LONG_CHARS 16, derived from the narrowest page tile of any pack that validates (narrowestKpiTile)
 // A value over KPI_LONG_CHARS would not fit even a wide tile at the smallest size, so it may wrap (and break
 // anywhere) rather than spill; the page and the deck never widen for it.
 const KPI_WIDE_CHARS = 10;

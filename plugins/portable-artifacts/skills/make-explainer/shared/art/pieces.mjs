@@ -40,12 +40,6 @@ export function f(n) {
 export const fi = (n) => f(Math.round(n));
 export const op = (n) => { f(n); return String(Math.round(n * 100) / 100); }; // opacity, 2 decimals
 
-export function mix(a, b, t) {
-  const ch = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
-  const out = [0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, '0'));
-  return assertHex(`#${out.join('')}`, 'mix');
-}
-
 // Smooth seeded field in roughly [-1, 1], defined on unit-free coordinates.
 export function noise(r, terms = 5) {
   const p = Array.from({ length: terms }, (_, i) => [r() * 5 + 0.8, r() * 5 + 0.8, r() * TAU, r() * TAU, 0.6 / (i + 1)]);
@@ -125,12 +119,6 @@ export function blobPath(r, cx, cy, rad) {
   const am = ph.map((_, i) => (rad * (0.08 + r() * 0.12)) / (i + 1));
   const shape = (t) => 1 + am.reduce((s, a, j) => s + (a / rad) * Math.sin((j + 2) * t + ph[j]), 0);
   return ring(cx, cy, rad, shape, 18);
-}
-
-export function radial(ctx, key, colour, opacity) {
-  return `<radialGradient id="${ctx.id(key)}"><stop offset="0" stop-color="${colour}" stop-opacity="${op(opacity)}"/>`
-    + `<stop offset=".55" stop-color="${colour}" stop-opacity="${op(opacity * 0.45)}"/>`
-    + `<stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient>`;
 }
 
 // A count that grows with `side / spacing` but never past `cap`, so long thin canvases stay bounded in bytes.

@@ -266,7 +266,7 @@ for (const [width, height] of [[1280, 900], [390, 844]]) {
     assert.ok(await labelPx(page) >= 10, `label renders at ${await labelPx(page)} px`);
     assert.ok(await pageOverflow(page) <= 0, 'the page does not scroll sideways');
     const slot = await page.locator('[data-dg-slot]').evaluate((el) => ({ scrolls: el.scrollWidth > el.clientWidth + 1, client: el.clientWidth, tab: el.tabIndex, role: el.getAttribute('role'), label: el.getAttribute('aria-label') }));
-    // The 6-node flow is about 1000 units: at 1280 it fits the 832 px column above the 0.75 floor, at 390 it cannot.
+    // The 6-node flow is about 1000 units: at 1280 it fits the content column above the 0.75 floor, at 390 it cannot.
     assert.equal(slot.scrolls, width === 390, width === 390 ? 'the slot scrolls sideways inside itself' : 'it fits, so it does not scroll');
     assert.equal(slot.tab, width === 390 ? 0 : -1, 'a scrolling slot is focusable');
     assert.equal(slot.role, width === 390 ? 'region' : null);

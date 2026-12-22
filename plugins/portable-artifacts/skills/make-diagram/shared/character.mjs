@@ -283,8 +283,19 @@ export function characterProblems(name, character, theme) {
   return problems;
 }
 
-/** The narrowest KPI tile in px over every shipped theme, for 'page' or 'deck'. */
-export function narrowestKpiTile(layout) {
+/**
+ * The narrowest KPI tile in px over every shipped theme, for 'page' or 'deck'. A pack that fails validation is left out:
+ * it stops a page that uses its theme (loadCharacter), not every page that asks for this. `options` go to loadCharacter.
+ */
+export function narrowestKpiTile(layout, options) {
   const key = layout === 'deck' ? 'deckTilePx' : 'pageTilePx';
-  return Math.min(...listThemes().map((name) => loadCharacter(name).kpi[key]));
+  const tiles = listThemes().flatMap((name) => {
+    try {
+      return [loadCharacter(name, options).kpi[key]];
+    } catch (err) {
+      if (err instanceof CharacterError) return [];
+      throw err;
+    }
+  });
+  return Math.min(...tiles);
 }

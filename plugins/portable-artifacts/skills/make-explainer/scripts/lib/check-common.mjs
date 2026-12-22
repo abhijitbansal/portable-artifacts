@@ -42,15 +42,42 @@ export async function checkDeck(page, label, problems, tally) {
 }
 
 // Is the centre of this element's box taken by something that is not the element or part of it?
-const isCovered = (locator) => locator.evaluate((el) => {
-  el.scrollIntoView({ block: 'center', inline: 'center' });
+// `keepDeck` (an armed stages deck): only the element's own slide may scroll, a slide taller than the window does so
+// inside itself. scrollIntoView would move the deck off the slide's resting position and bring the next slide over it.
+const isCovered = (locator, keepDeck = false) => locator.evaluate((el, still) => {
+  if (still) {
+    const slide = el.closest('.slide');
+    const at = el.getBoundingClientRect();
+    const box = slide.getBoundingClientRect();
+    slide.scrollTop += (at.top + at.height / 2) - (box.top + box.height / 2);
+  } else {
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+  }
   const r = el.getBoundingClientRect();
   const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return top !== null && top !== el && !el.contains(top);
-}).catch(() => false);
+}, keepDeck).catch(() => false);
+
+// A scroll-stages deck the engine has armed (slides.js slideTop asks the same): its slides are stuck on top of each other.
+const armedStagesDeck = () => document.documentElement.classList.contains('pa-scroll') && document.querySelector('[data-deck][data-scroll="stages"]') !== null;
+
+// Put such a deck on slide `id` ("slide-N") at once, at the offset slides.js gives it (N - 1 deck heights), which also ends
+// the smooth scroll the hash set off. Then wait until it is there and two frames have drawn it. False when it never gets there.
+async function restOnSlide(page, id) {
+  const top = await page.evaluate((slideId) => {
+    const deck = document.querySelector('[data-deck]');
+    const y = (Number(slideId.replace('slide-', '')) - 1) * deck.clientHeight;
+    deck.scrollTo({ top: y, behavior: 'instant' });
+    return y;
+  }, id);
+  const there = await page.waitForFunction((y) => Math.abs(document.querySelector('[data-deck]').scrollTop - y) <= 1, top, { timeout: SETTLE_MS }).then(() => true, () => false);
+  if (there) await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  return there;
+}
 
 // Open each inline diagram's Present overlay and close it with Esc. A figure is judged on its own button and
-// dialog. In a deck the figure's slide is made current first. `limit` caps how many figures are tried.
+// dialog. In a deck the figure's slide is made current first; an armed stages deck is also put at that slide's resting
+// position, and the button is judged and clicked from there. `limit` caps how many figures are tried.
 export async function checkOverlays(page, label, problems, tally, limit = MAX_OVERLAYS) {
   const patient = { left: true };
   const figures = page.locator('[data-diagram]');
@@ -64,21 +91,37 @@ export async function checkOverlays(page, label, problems, tally, limit = MAX_OV
       continue;
     }
     const slide = await figure.evaluate((el) => el.closest('.slide')?.id ?? null);
+    let keepDeck = false;
     if (slide) {
       await page.evaluate((id) => { window.location.hash = `#${id}`; }, slide);
       await page.waitForFunction((id) => document.getElementById(id) && document.querySelector('[data-deck]').dataset.current === id.replace('slide-', ''), slide, { timeout: SETTLE_MS });
+      keepDeck = await page.evaluate(armedStagesDeck);
+      if (keepDeck && !await restOnSlide(page, slide)) {
+        problems.push(`${label}: the deck did not come to rest on the slide of diagram ${n}`);
+        continue;
+      }
     }
     const dialog = figure.locator('[data-dg-dialog]');
+    const covered = `${label}: the Present button of diagram ${n} is covered by another element`;
+    // Off an armed deck the button is only looked at while the longer wait below is still on offer.
+    const hidden = (keepDeck || patient.left) && await isCovered(button, keepDeck);
+    // A click that is intercepted makes Playwright scroll the deck and try again from somewhere else, so on an armed deck a
+    // button covered at rest is reported without one.
+    if (hidden && keepDeck) {
+      problems.push(covered);
+      continue;
+    }
     // Something else at the button's centre: waiting longer will not help, so that wait is short. Nothing there:
     // the button may only be slow to become actionable, so it gets the longer wait, once per viewport (a page
     // where every button is stuck must still end well inside the watchdog).
-    const waitMs = patient.left && !await isCovered(button) ? PRESENT_CLICK_MS : CLICK_MS;
+    const waitMs = patient.left && !hidden ? PRESENT_CLICK_MS : CLICK_MS;
     try {
       await button.click({ timeout: waitMs });
     } catch {
       patient.left = false;
-      problems.push(await isCovered(button)
-        ? `${label}: the Present button of diagram ${n} is covered by another element`
+      if (keepDeck) await restOnSlide(page, slide); // the click's retries may have scrolled the deck
+      problems.push(await isCovered(button, keepDeck)
+        ? covered
         : `${label}: the Present button of diagram ${n} did not become clickable within ${waitMs / 1000} s (disabled, hidden or very slow)`);
       continue;
     }

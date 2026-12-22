@@ -12,7 +12,7 @@
 // shared/ is a synced copy in every skill, so these live here and call into it. Output is pure: same arguments, same bytes.
 import { artSvg } from '../../shared/art.mjs';
 import { loadTheme, listThemes } from '../../shared/theme.mjs';
-import { loadCharacter } from '../../shared/character.mjs';
+import { loadCharacter, CharacterError } from '../../shared/character.mjs';
 import { TAU, f, fi, assertHex, seedFrom, mulberry32, grain, bounded, ring } from '../../shared/art/pieces.mjs';
 
 export const WIDE = Object.freeze({ width: 1920, height: 1080 });
@@ -21,7 +21,15 @@ export const TALL = Object.freeze({ width: 1080, height: 1920 });
 // they get the portrait picture. The themes of the other families (flavored decks, or deckArt other than "card") keep
 // their own cards and their one picture.
 // Read from the packs (deckArt: "card"), so a new theme joins by naming its treatment, not by editing this list.
-export const CLASSIC_ART_THEMES = Object.freeze(listThemes().filter((name) => loadCharacter(name).deckArt === 'card'));
+// A pack that fails validation is left out: it stops a page that uses its theme (loadCharacter), not every build.
+export const CLASSIC_ART_THEMES = Object.freeze(listThemes().filter((name) => {
+  try {
+    return loadCharacter(name).deckArt === 'card';
+  } catch (err) {
+    if (err instanceof CharacterError) return false;
+    throw err;
+  }
+}));
 const MODES = ['light', 'dark'];
 const XMLNS = 'http://www.w3.org/2000/svg';
 
