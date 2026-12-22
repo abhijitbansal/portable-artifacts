@@ -17,7 +17,7 @@ function load() {
   const camera = win.PADiagram.camera(stage, svg, { width: 800, height: 400, boxes: {} }, {});
   camera.refit();
   const centreX = () => { const [x, , w] = attrs.viewBox.split(' ').map(Number); return x + w / 2; };
-  return { camera, frames, centreX };
+  return { camera, frames, centreX, viewBox: () => attrs.viewBox };
 }
 
 // How far (0 to 1) a 100 ms glide of the centre has travelled at `at` ms.
@@ -100,4 +100,24 @@ test('whenStill runs when the reader stops the glide (a pan or a zoom) and when 
   jumped.camera.whenStill(() => calls.push('jump'));
   jumped.camera.moveTo({ cx: 0, cy: 0, s: 1 }, { instant: true });
   assert.deepEqual(calls, ['pan', 'jump']);
+});
+
+// ---- fitNow(anySize): the whole drawing with no glide (an embedder's rest and print states) ----
+
+test('fitNow shows the whole drawing at once, where fit() glides to the same view', () => {
+  const glided = glide();
+  glided.camera.fit();
+  assert.equal(glided.camera.moving(), true, 'fit() glides');
+  glided.frames.at(-1)(0);
+  glided.frames.at(-1)(5000);
+  const { camera, viewBox } = glide();
+  camera.fitNow();
+  assert.equal(camera.moving(), false, 'the glide under way is dropped and no new one starts');
+  assert.equal(viewBox(), glided.viewBox());
+});
+
+test('fitNow(true) makes the drawing and its margin the viewBox, whatever the shape of the stage', () => {
+  const { camera, viewBox } = load();
+  camera.fitNow(true);
+  assert.equal(viewBox(), '-16 -16 832 432');
 });
