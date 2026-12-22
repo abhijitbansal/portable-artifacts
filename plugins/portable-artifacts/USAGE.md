@@ -421,7 +421,7 @@ the reader scrolls through it. The moments are `path` (a line draws itself throu
 { "scroll": { "moment": "layers" } }`, `dusk` theme only). A page carries one moment. Scrolling stays the browser's own,
 and without JavaScript, under reduced motion and in print a staged section is the ordinary section. A slides spec may
 set `"deck": { "scroll": "stages", "transition": "blur" | "scale" | "clip" }` so each slide is covered by the next as you
-scroll (`blur` is the default); keys, the outline, links and Present work as before. Every field and error is in
+scroll (`blur` is the default); keys, the outline, links and Present work as before. The fields and the main errors are in
 `make-explainer/references/schema.md` ("Story layout").
 
 A checklist item can carry `tags` (up to four free labels, next to the `regression` or `device` tag), `steps` (what to do,

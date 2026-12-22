@@ -56,8 +56,8 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
   - `layers` on the hero (`"hero": { "scroll": { "moment": "layers" } }`), `dusk` theme only: the crayon art is drawn in five
     layers, the land rises and the sky deepens as you scroll, and the title stays still.
   Scrolling stays the browser's own: no scroll library, no wheel handler. Without JavaScript, under reduced motion and in print a
-  staged section is the ordinary section and every word shows. Text is fully opaque at every stop. Details and every error
-  message: `skills/make-explainer/references/schema.md`, "Story layout".
+  staged section is the ordinary section and every word shows. Text is fully opaque at every stop. Details and the main
+  error messages: `skills/make-explainer/references/schema.md`, "Story layout".
 - **`"deck": { "scroll": "stages", "transition": "blur" | "scale" | "clip" }` (slides).** Each slide stays pinned while the next
   one slides over it, and the covered slide gives way by the transition: `blur` (the default) softens it under a veil that changes
   only its opacity, `scale` steps it back, `clip` shrinks it into a rounded card. Keys, the outline, links, the saved position and
