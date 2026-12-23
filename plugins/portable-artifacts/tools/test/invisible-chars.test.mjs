@@ -3,7 +3,7 @@
 // or name it in prose. Three are allowed because real emoji need them: U+200D (zero width joiner) and the variation
 // selectors U+FE0E and U+FE0F (VS15 and VS16).
 //
-// Scope: every .mjs .js .cjs .json .md .html .css .txt file under skills/*/ and shared/, plus agents/ and bin/, and the
+// Scope: every .mjs .js .cjs .json .md .html .css .txt file under skills/*/ and shared/, plus agents/ and tools/, and the
 // plugin-root README.md, USAGE.md and CHANGELOG.md. The class is the one shared/agent-text.mjs escapes (Cf, Zl, Zp, the
 // default-ignorable set, every variation selector), so a Hangul filler or a variation selector smuggled into a file fails.
 // Folders
@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PLUGIN = fileURLToPath(new URL('../../', import.meta.url));
-const ROOTS = ['skills', 'shared', 'agents', 'bin'];
+const ROOTS = ['skills', 'shared', 'agents', 'tools'];
 const ROOT_FILES = ['README.md', 'USAGE.md', 'CHANGELOG.md'];
 const EXTENSIONS = new Set(['.mjs', '.js', '.cjs', '.json', '.md', '.html', '.css', '.txt']);
 const SKIP_DIRS = new Set(['node_modules', 'test', '.scratch']);

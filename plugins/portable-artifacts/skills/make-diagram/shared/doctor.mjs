@@ -526,7 +526,7 @@ export const cutout = () => optionalPackage({
 
 // The cheap-model `artifact-builder` agent file the skills hand their build to. Optional: a missing or
 // outdated file never fails doctor. The auto fix runs the skill's own shared/agents.mjs writer; the plugin's
-// installer (bin/install.mjs) writes the same file and is the way to a project-level install.
+// installer (tools/install.mjs) writes the same file and is the way to a project-level install.
 // Doctor does not know its host, so it looks in every host folder, user level and project level.
 // It applies only where Claude Code, Copilot or Codex plausibly exists (~/.claude, ~/.copilot or ~/.codex
 // is there): on a Gemini machine no agent file is ever installed, so nothing is reported at all.
@@ -616,7 +616,7 @@ const otherHostsPresent = (ctx) => ['.copilot', '.codex'].some((d) => ctx.exists
 const hasBuilder = (ctx) => builderAgentFiles(ctx).length > 0 || (pluginServes(ctx) && !otherHostsPresent(ctx));
 
 export function builderAgent() {
-  const install = 'node <path-to-portable-artifacts>/plugins/portable-artifacts/bin/install.mjs';
+  const install = 'node <path-to-portable-artifacts>/plugins/portable-artifacts/tools/install.mjs';
   return {
     id: 'builder_agent',
     rank: RANK.other,
@@ -656,7 +656,7 @@ export function builderAgent() {
     },
     // Auto fix: the skill's own copy of shared/agents.mjs writes the file into each host folder that
     // exists (user level; an existing file is kept). That works for an install made with the skills CLI,
-    // which has no bin/. The manual line offers that same writer first, then the installer (project-level install).
+    // which has no tools/. The manual line offers that same writer first, then the installer (project-level install).
     // The program is this process's own Node, not "node" from PATH: it may not be on PATH, and on Windows
     // cmd.exe would look in the current (project) folder first.
     // A stale builder file has no auto fix, because the writer keeps what is there: the manual line names the

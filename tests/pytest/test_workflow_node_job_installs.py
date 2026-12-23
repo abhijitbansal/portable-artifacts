@@ -1,4 +1,4 @@
-"""The `node` job in test.yml runs plugins/portable-artifacts/bin/test, whose tests import code from a skill folder
+"""The `node` job in test.yml runs plugins/portable-artifacts/tools/test, whose tests import code from a skill folder
 (`../../skills/<skill>/...`). Those imports resolve that skill's own node_modules (make-motion's spec.mjs imports ajv),
 so the job must `npm ci` every skill the tests import; a runner that has not installed it fails with
 ERR_MODULE_NOT_FOUND (PR #58: intake.test.mjs and make-motion-docs.test.mjs, 'Cannot find package ajv'). Stdlib only.
@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BIN_TESTS = ROOT / "plugins/portable-artifacts/bin/test"
+BIN_TESTS = ROOT / "plugins/portable-artifacts/tools/test"
 WORKFLOW = ROOT / ".github/workflows/test.yml"
 SKILL_IMPORT = re.compile(r"""from\s+['"]\.\./\.\./skills/([\w-]+)/""")
 IMPORT_ONLY = re.compile(r"""^\s*import\s+['"]\.\./\.\./skills/([\w-]+)/""", re.M)

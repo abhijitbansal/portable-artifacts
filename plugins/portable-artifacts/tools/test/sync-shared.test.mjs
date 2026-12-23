@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { diffShared, syncShared, GENERATED_NOTE } from '../sync-shared.mjs';
 
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SCRIPT = path.join(PLUGIN, 'bin/sync-shared.mjs');
+const SCRIPT = path.join(PLUGIN, 'tools/sync-shared.mjs');
 
 // A throwaway plugin: shared/ with a file, a subfolder, a test dir and a README; two skills.
 function fakePlugin() {

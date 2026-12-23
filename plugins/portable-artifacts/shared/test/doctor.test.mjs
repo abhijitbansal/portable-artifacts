@@ -888,7 +888,7 @@ test("builderAgent: auto fix writes the agent file for each host folder that exi
   assert.match(codexOnly.notes, /\/h\/\.codex\/agents\/artifact-builder\.toml/);
   const f = builderAgent().fix(agentCtx());
   const text = f.manual.darwin;
-  assert.match(text, /node <path-to-portable-artifacts>\/plugins\/portable-artifacts\/bin\/install\.mjs copilot --agents-only/);
+  assert.match(text, /node <path-to-portable-artifacts>\/plugins\/portable-artifacts\/tools\/install\.mjs copilot --agents-only/);
   assert.match(text, /install\.mjs codex --agents-only/);
   assert.match(text, /<path-to-portable-artifacts> is a local checkout \(or clone the repo\)/);
   assert.match(text, /\bagents\b[^.]*both/);

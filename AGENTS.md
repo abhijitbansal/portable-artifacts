@@ -16,7 +16,7 @@ sweeps, mods, machine setup, bats) was dropped.
 - **The plugin** lives at `plugins/portable-artifacts/` (skills, shared code, installer, agent file, eval harness). The
   marketplace file `.claude-plugin/marketplace.json` lists it as `portable-artifacts@portable-artifacts`. Existing users
   of the old claude-skills marketplace keep `portable-artifacts@claude-skills`, which resolves to this repo.
-- **Tests.** Node tests sit beside the code: `plugins/portable-artifacts/shared/test/`, `bin/test/`,
+- **Tests.** Node tests sit beside the code: `plugins/portable-artifacts/shared/test/`, `tools/test/`,
   `skills/<skill>/test/` and `eval/test/`. Python tests that check the site page and the CI workflow sit in
   `tests/pytest/`. Each skill is a self-contained Node package with its own lockfile: run `npm ci` in the skill folder
   before its tests.
@@ -199,7 +199,7 @@ is green and review passes.
 - **Site changes** must keep the copy-button contract above. Verify the rendered page before committing when the change
   is visual: serve `docs/` with `python3 -m http.server --directory docs <free port>`, then navigate, inspect the DOM and
   screenshot (Chrome MCP).
-- **Test installs in a temp dir.** Run an installer (`plugins/portable-artifacts/bin/install.mjs`, `npx skills add`)
+- **Test installs in a temp dir.** Run an installer (`plugins/portable-artifacts/tools/install.mjs`, `npx skills add`)
   against a temporary directory or a fake `HOME`, never the repo checkout: a project-scope install leaves `.agents/`,
   `.claude/skills/` and `skills-lock.json` that shadow the plugin's skills for every later session here.
 
@@ -208,7 +208,7 @@ is green and review passes.
 ## Shipping a portable-artifacts change
 
 Before the PR for any change under `plugins/portable-artifacts/`. These are the steps no test already enforces; the
-install-command guard (`bin/test/install-commands.test.mjs`), the dependency-pin guard and the page test cover the rest.
+install-command guard (`tools/test/install-commands.test.mjs`), the dependency-pin guard and the page test cover the rest.
 
 - **Version and notes.** Bump `plugins/portable-artifacts/.claude-plugin/plugin.json` once (`marketplace.json` carries no
   per-plugin version). Write the new `CHANGELOG.md` heading as user-facing release notes with behaviour changes first,
@@ -218,7 +218,7 @@ install-command guard (`bin/test/install-commands.test.mjs`), the dependency-pin
   every one of those version numbers to `plugin.json`, not the summary. Then update the rest of the plugin `README.md`
   and `USAGE.md`.
 - **Shared code.** After editing `plugins/portable-artifacts/shared/`, run
-  `node plugins/portable-artifacts/bin/sync-shared.mjs`, then `--check`. Never hand-edit the per-skill `shared/` copies.
+  `node plugins/portable-artifacts/tools/sync-shared.mjs`, then `--check`. Never hand-edit the per-skill `shared/` copies.
 - **Goldens** change only for an intended visual change, stated in the commit. Never regenerate one to clear a red test.
 - **Gallery.** Rebuild each page in the gallery repository that the change affects, from its
   source spec; set `SOURCE_DATE_EPOCH` so the stamped date is stable and record the value in the PR body. Run
@@ -248,12 +248,12 @@ install-command guard (`bin/test/install-commands.test.mjs`), the dependency-pin
   advisories land without a commit; (2) fix transitive advisories with exact-version `overrides` in that folder's
   `package.json`, not by waiting on upstream; (3) keep `--ignore-scripts` on the install while any package in its
   lockfile has an install script (`onnxruntime-node` downloads Linux x64 CUDA libraries, unhashed;
-  `bin/test/dependency-pins.test.mjs` fails without the flag). In a guarded worktree (Shell rules above), run
+  `tools/test/dependency-pins.test.mjs` fails without the flag). In a guarded worktree (Shell rules above), run
   `npm --prefix <absolute dir> …` or a `.scratch/` script instead of `cd … &&`.
 - **Changing an install command or pin is a cross-surface edit.** The doctor fix (`shared/doctor.mjs`, synced into every
-  skill with `node plugins/portable-artifacts/bin/sync-shared.mjs`), the runtime error hint (`skills/*/scripts/lib/doctor-hint.mjs`), README,
+  skill with `node plugins/portable-artifacts/tools/sync-shared.mjs`), the runtime error hint (`skills/*/scripts/lib/doctor-hint.mjs`), README,
   USAGE, `references/schema.md` and the changelog all print it. Grep the old form across the whole plugin before you
-  push (claude-skills PR #45 fixed the doctor and missed the hint and schema.md; `bin/test/dependency-pins.test.mjs` now
+  push (claude-skills PR #45 fixed the doctor and missed the hint and schema.md; `tools/test/dependency-pins.test.mjs` now
   guards docs and code).
 - **A pin that fixes a vulnerability must also reach existing installs.** The doctor's check must go red for an install
   made before the pin (see `staleOverrides` in `shared/doctor.mjs`), otherwise everyone who already installed keeps the

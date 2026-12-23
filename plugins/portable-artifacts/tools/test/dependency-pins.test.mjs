@@ -408,7 +408,7 @@ const code = [
   ...optionalDirs.map((dir) => path.join(dir, 'index.mjs')).filter((file) => fs.existsSync(file)),
   ...walk(path.join(PLUGIN, 'shared'), (file) => isScript(file) && !file.includes(`${path.sep}test${path.sep}`)),
 ];
-const binCode = filesIn(path.join(PLUGIN, 'bin'), (name) => /\.(?:mjs|js|cjs)$/.test(name)); // downloads only: the installer is not an install command
+const binCode = filesIn(path.join(PLUGIN, 'tools'), (name) => /\.(?:mjs|js|cjs)$/.test(name)); // downloads only: the installer is not an install command
 const PINNED_FILE = path.join(SKILLS, 'make-motion', 'scripts', 'lib', 'pinned-file.mjs');
 const motionScripts = walk(path.join(SKILLS, 'make-motion', 'scripts'), isScript);
 const voiceCode = walk(path.join(SKILLS, 'make-motion', 'scripts', 'v2', 'voice'), isScript);

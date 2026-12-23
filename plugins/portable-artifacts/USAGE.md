@@ -22,9 +22,9 @@ plugin is, read the [README](README.md). For every spec field, see each skill's
 | You use | Do this | Then call |
 |---|---|---|
 | Claude Code | `/plugin marketplace add abhijitbansal/portable-artifacts` then `/plugin install portable-artifacts@portable-artifacts` (an existing `portable-artifacts@claude-skills` install keeps working and updating) | `/make-dashboard …`, `/make-diagram …`, `/make-explainer …`, `/make-motion …`, `/make-scene …`, or just ask |
-| Codex CLI | `node <repo>/plugins/portable-artifacts/bin/install.mjs codex` | `$make-dashboard …`, `$make-diagram …`, `$make-explainer …`, `$make-motion …`, `$make-scene …` (or pick from `/skills`) |
-| GitHub Copilot CLI / VS Code | `node <repo>/plugins/portable-artifacts/bin/install.mjs copilot` (add `--project .` for `.github/skills`) | `/make-dashboard …`, `/make-diagram …`, `/make-explainer …`, `/make-motion …`, `/make-scene …` |
-| Gemini CLI | `node <repo>/plugins/portable-artifacts/bin/install.mjs gemini` | `/make-dashboard …` (a TOML command that activates the skill) |
+| Codex CLI | `node <repo>/plugins/portable-artifacts/tools/install.mjs codex` | `$make-dashboard …`, `$make-diagram …`, `$make-explainer …`, `$make-motion …`, `$make-scene …` (or pick from `/skills`) |
+| GitHub Copilot CLI / VS Code | `node <repo>/plugins/portable-artifacts/tools/install.mjs copilot` (add `--project .` for `.github/skills`) | `/make-dashboard …`, `/make-diagram …`, `/make-explainer …`, `/make-motion …`, `/make-scene …` |
+| Gemini CLI | `node <repo>/plugins/portable-artifacts/tools/install.mjs gemini` | `/make-dashboard …` (a TOML command that activates the skill) |
 | Any agent `npx skills` supports | `npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-diagram make-explainer make-motion make-scene` (pick agents interactively, or pass `-a claude-code codex github-copilot -y`). It does not resolve dependencies: to get just the explainer, name its two required skills too, `--skill make-explainer make-diagram make-dashboard` | That agent's skill invocation |
 | Any other agent | Copy `skills/make-dashboard`, `skills/make-diagram`, `skills/make-explainer`, `skills/make-motion` and/or `skills/make-scene` into your project (**make-explainer needs make-diagram and make-dashboard beside it; make-scene needs them only to lift a diagram or a chart**) **with each skill's `shared/` folder**, run `npm ci --ignore-scripts` in each (`npm ci --ignore-scripts --omit=dev` for make-dashboard, make-diagram, make-explainer and make-scene), and point `AGENTS.md` at their `SKILL.md` | Ask for a dashboard, a diagram, an explainer, a 3D scene or a video |
 
@@ -127,13 +127,13 @@ No `SKILL.md` pins a model or an effort in its frontmatter any more. On Claude C
 Install the agent file with one of these (add `--project <dir>` for project scope, and use `copilot`, `codex` or `agents` in place of `claude` for those hosts; `agents` writes the Copilot and Codex files):
 
 ```bash
-node plugins/portable-artifacts/bin/install.mjs claude
-node plugins/portable-artifacts/bin/install.mjs claude --agents-only
+node plugins/portable-artifacts/tools/install.mjs claude
+node plugins/portable-artifacts/tools/install.mjs claude --agents-only
 ```
 
 The first command installs the skills and the agent. The second writes only the agent file, for users whose skills came another way. An existing agent file is kept unless you pass `--force`, which replaces `artifact-builder` (a name this plugin owns). On Claude Code the installer also writes the optional `motion-reviewer` agent; its name is generic, so `--force` never replaces a `motion-reviewer.md` you wrote, a newer one, or a symbolic link there (it says so and keeps it) unless you also pass `--replace-foreign`. A `motion-reviewer.md` of ours that is replaced is first copied to `motion-reviewer.md.bak` beside it (`.bak.1`, `.bak.2` when one exists). A plugin install on Claude Code already carries the file, so `claude` is for the other ways of installing there.
 
-Installed with `npx skills add`, which copies skill folders only (no `bin/install.mjs`)? Use the doctor instead:
+Installed with `npx skills add`, which copies skill folders only (no `tools/install.mjs`)? Use the doctor instead:
 
 ```bash
 node <skill-dir>/scripts/doctor.mjs
@@ -849,7 +849,7 @@ explains the spec, then prints the exact `validate`, `build` / `render` and
 | `sections[0].text: warning: 4 emoji in 25 characters of prose; keep it under 1 per 40 → cut some, say it in words` (or `title has 4 emoji; keep it to 3`) | A soft warning; the build still runs. Keep an emoji or two and say the rest in words |
 | `sections[2]: 5 motion sections in a row (sections 1 to 5); a page of one repeated block reads as a list: …` | A soft warning; the build still runs. Merge some of the sections, or put a section of another type between them |
 | `slide has 7 points; the limit is 6 — split this section into two slides` | In a deck each section is one slide: at most 6 points, 8 table rows, 12 code lines and 80 words. Split it |
-| `make-diagram skill not found next to make-explainer (looked in …); install it with: npx --yes skills@1.7.2 add … -y` (or make-dashboard, make-scene, make-motion) | The embedded diagram, chart, icon or motion spec needs that sibling skill in the folder next to `make-explainer`. Run the printed command, or `node plugins/portable-artifacts/bin/install.mjs <host> --skills make-explainer` |
+| `make-diagram skill not found next to make-explainer (looked in …); install it with: npx --yes skills@1.7.2 add … -y` (or make-dashboard, make-scene, make-motion) | The embedded diagram, chart, icon or motion spec needs that sibling skill in the folder next to `make-explainer`. Run the printed command, or `node plugins/portable-artifacts/tools/install.mjs <host> --skills make-explainer` |
 | `… is installed but its dependencies are missing` | Run `npm ci --ignore-scripts --omit=dev` inside the named sibling skill's folder |
 | `dashboard: source "x" is postgres, a network source; explainer charts read local files only` | A build never uses the network. Export the query to CSV or Parquet and point a file source at it |
 | `gather.mjs` prints `… is not a git repository` or `base "x" does not exist` (with the branches that do) | Pass `--repo <folder inside the repository>` and a real `--base <branch>` |

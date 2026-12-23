@@ -1,8 +1,8 @@
 // Builds the cheap-model "artifact-builder" (the operator) agent definition for hosts that support custom
 // agents, and writes it. Gemini gets no agent file.
-// It lives in shared/ so every skill folder carries it: bin/install.mjs imports it, and
+// It lives in shared/ so every skill folder carries it: tools/install.mjs imports it, and
 // `doctor --fix builder_agent` runs it as a CLI, which is how an install made with the skills CLI
-// (skill folders only, no bin/) gets the agent file.
+// (skill folders only, no tools/) gets the agent file.
 //   node agents.mjs write <claude|copilot|codex> <agents-dir>     writes the file, keeps an existing one
 //                                                                 (claude also writes motion-reviewer.md)
 //   node agents.mjs write-reviewer claude <agents-dir> [--force [--replace-foreign]]  writes only motion-reviewer.md

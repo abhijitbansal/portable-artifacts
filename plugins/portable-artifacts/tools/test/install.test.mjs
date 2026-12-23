@@ -120,8 +120,8 @@ function copyShared(root) {
 // here can only ever delete throwaway files, never the real skills.
 function sandbox() {
   const root = tmp();
-  fs.mkdirSync(path.join(root, 'bin'));
-  fs.copyFileSync(installer, path.join(root, 'bin/install.mjs'));
+  fs.mkdirSync(path.join(root, 'tools'));
+  fs.copyFileSync(installer, path.join(root, 'tools/install.mjs'));
   copyShared(root);
   fs.mkdirSync(path.join(root, 'skills/make-motion'), { recursive: true });
   fs.writeFileSync(path.join(root, 'skills/make-motion/SKILL.md'), '---\nname: make-motion\ndescription: fake\n---\n');
@@ -133,7 +133,7 @@ test('--force refuses when the target resolves to the source skill (never delete
   const root = sandbox();
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
   fs.symlinkSync(path.join(root, 'skills'), path.join(home, '.claude/skills'), 'dir');
-  const r = spawnSync(process.execPath, [path.join(root, 'bin/install.mjs'), 'claude', '--force', '--no-deps'], {
+  const r = spawnSync(process.execPath, [path.join(root, 'tools/install.mjs'), 'claude', '--force', '--no-deps'], {
     encoding: 'utf8', env: { ...process.env, HOME: home },
   });
   assert.equal(r.status, 1);
@@ -360,12 +360,12 @@ test('a skill with no package.json requires nothing', () => {
 // End to end against a sandbox copy of install.mjs with fake skills.
 function sandboxWith(spec) {
   const root = tmp();
-  fs.mkdirSync(path.join(root, 'bin'));
-  fs.copyFileSync(installer, path.join(root, 'bin/install.mjs'));
+  fs.mkdirSync(path.join(root, 'tools'));
+  fs.copyFileSync(installer, path.join(root, 'tools/install.mjs'));
   copyShared(root);
   const skills = fakeSkills(spec);
   fs.renameSync(skills, path.join(root, 'skills'));
-  return path.join(root, 'bin/install.mjs');
+  return path.join(root, 'tools/install.mjs');
 }
 const runSandbox = (script, args, home) => spawnSync(process.execPath, [script, ...args, '--no-deps'], {
   encoding: 'utf8', env: { ...process.env, HOME: home },

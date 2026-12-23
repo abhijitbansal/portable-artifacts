@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Copy plugins/portable-artifacts/shared/ into every skill as skills/<skill>/shared/.
-// Every install path (Claude plugin, bin/install.mjs, `npx skills add`) copies
+// Every install path (Claude plugin, tools/install.mjs, `npx skills add`) copies
 // whole skill folders, so each skill must carry its own copy.
-//   node bin/sync-shared.mjs                 write the copies
-//   node bin/sync-shared.mjs --check         exit 1 and list drift, write nothing
+//   node tools/sync-shared.mjs                 write the copies
+//   node tools/sync-shared.mjs --check         exit 1 and list drift, write nothing
 //   --plugin <dir>                           operate on another plugin folder (tests)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXCLUDE_TOP = new Set(['test', 'README.md']);
-export const GENERATED_NOTE = '# Generated copy\n\nDo not edit. The source is `plugins/portable-artifacts/shared/`.\nAfter editing it, run `node bin/sync-shared.mjs` from `plugins/portable-artifacts`.\n';
+export const GENERATED_NOTE = '# Generated copy\n\nDo not edit. The source is `plugins/portable-artifacts/shared/`.\nAfter editing it, run `node tools/sync-shared.mjs` from `plugins/portable-artifacts`.\n';
 
 function walk(root, rel = '') {
   const out = [];
@@ -82,7 +82,7 @@ function main() {
     const problems = diffShared(dir);
     for (const p of problems) process.stderr.write(`skills/${p.skill}/shared/${p.file}: ${p.problem}\n`);
     if (problems.length) {
-      process.stderr.write('shared/ copies are out of date; run: node bin/sync-shared.mjs (from plugins/portable-artifacts)\n');
+      process.stderr.write('shared/ copies are out of date; run: node tools/sync-shared.mjs (from plugins/portable-artifacts)\n');
       process.exitCode = 1;
       return;
     }

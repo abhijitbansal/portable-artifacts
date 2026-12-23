@@ -4,8 +4,8 @@
 // and this script rewrites what sits between the markers from the theme files and their character packs
 // (shared/theme.mjs, shared/character.mjs). Adding a theme then costs its files, not a prose sweep.
 // Kinds: list (inline: `a`, `b`), table (a whole markdown table), guide (one bullet per theme: what it suits).
-//   node bin/sync-theme-docs.mjs            rewrite every stale block
-//   node bin/sync-theme-docs.mjs --check    list stale files and exit 1 when there are any (CI)
+//   node tools/sync-theme-docs.mjs            rewrite every stale block
+//   node tools/sync-theme-docs.mjs --check    list stale files and exit 1 when there are any (CI)
 // Any other argument is a usage error (exit 2) and nothing is written.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,7 +80,7 @@ export function syncThemeDocs({ check = false, files = DOC_FILES } = {}) {
   return { changed };
 }
 
-const USAGE = 'usage: node plugins/portable-artifacts/bin/sync-theme-docs.mjs [--check]';
+const USAGE = 'usage: node plugins/portable-artifacts/tools/sync-theme-docs.mjs [--check]';
 
 /** The command line. Returns the exit code: 0 in sync or synced, 1 stale under --check, 2 for an argument it does not know (nothing is written). */
 export function run(argv, { files = DOC_FILES, log = console.log, error = console.error } = {}) {
@@ -98,7 +98,7 @@ export function run(argv, { files = DOC_FILES, log = console.log, error = consol
   }
   for (const file of changed) log(`${check ? 'stale' : 'updated'}: ${files === DOC_FILES ? path.relative(PLUGIN, file) : file}`);
   if (!check) return 0;
-  error('run: node plugins/portable-artifacts/bin/sync-theme-docs.mjs');
+  error('run: node plugins/portable-artifacts/tools/sync-theme-docs.mjs');
   return 1;
 }
 

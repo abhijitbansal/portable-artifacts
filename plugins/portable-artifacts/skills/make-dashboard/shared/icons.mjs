@@ -1,6 +1,6 @@
 // plugins/portable-artifacts/shared/icons.mjs
 // Shared SVG icons: the theme toggle's three states and one favicon per skill.
-// Zero dependencies; every skill gets a copy through bin/sync-shared.mjs.
+// Zero dependencies; every skill gets a copy through tools/sync-shared.mjs.
 
 export const SKILLS = ['make-dashboard', 'make-diagram', 'make-explainer', 'make-motion', 'make-scene', 'make-demo'];
 

@@ -6,6 +6,25 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-22
+
+The skills and what they build are unchanged. This release moves two folders so that the plugin can be listed in Claude's plugin
+directory.
+
+### Behaviour changes to know about
+
+- **The installer moved from `bin/` to `tools/`.** `node plugins/portable-artifacts/bin/install.mjs` is now
+  `node plugins/portable-artifacts/tools/install.mjs`, with the same arguments. `/plugin install` and `npx skills add` are
+  unchanged. claude.ai refuses a plugin that has a `bin/` folder, and Claude Code listed four developer scripts from it.
+- **The gallery is in its own repository,**
+  [portable-artifacts-gallery](https://github.com/abhijitbansal/portable-artifacts-gallery). The 206 MB of films and pages under
+  `docs/showcase/` are gone from this one. Links to the old addresses on the site redirect to the new ones; links to the files
+  on github.com do not.
+
+### Added
+
+- A plugin icon (`.claude-plugin/icon.png`).
+
 ## [2.9.0] - 2026-12-21
 
 Pages and decks you rebuild after updating look different, with no change to your spec: make-explainer's default page has a rhythm

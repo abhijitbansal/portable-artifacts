@@ -7,7 +7,7 @@ What changed in each release: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Quick install
 
-Current release: **2.9.0**.
+Current release: **2.9.1**.
 
 Claude Code:
 
@@ -142,7 +142,7 @@ film grain and shadow style. All four page skills (make-explainer, make-dashboar
 make-diagram and make-scene) read the same pack, so the same theme looks related
 across them. The older themes have character too: `paper` has soft 10px corners,
 `blueprint` square 2px ones, `editorial` flat print columns with a 2px rule and no
-shadow, `mono` uppercase tracked headings. `node bin/sync-theme-docs.mjs` rewrites the
+shadow, `mono` uppercase tracked headings. `node tools/sync-theme-docs.mjs` rewrites the
 theme lists in these docs and the skill docs from the theme files (`--check` only
 reports), so adding a theme touches data, not prose.
 
@@ -228,7 +228,7 @@ npx skills add abhijitbansal/portable-artifacts --skill make-explainer make-diag
 
 If you forget, the first section that needs a missing skill fails validation
 with that exact command (`npx --yes skills@1.7.2 add abhijitbansal/portable-artifacts --skill <names> -y`: the
-CLI version is pinned, the repository ref is not, so it installs the default branch). `bin/install.mjs` (below) does resolve them: it reads
+CLI version is pinned, the repository ref is not, so it installs the default branch). `tools/install.mjs` (below) does resolve them: it reads
 `portableArtifacts.requires` from the skill's `package.json` and installs
 `make-diagram` and `make-dashboard` before `make-explainer` or `make-scene`, whether or not you
 named them, and `make-explainer` and `make-motion` before `make-demo`. `make-motion` is otherwise optional and is installed only if you ask for it.
@@ -241,8 +241,8 @@ installs their dependencies:
 
 ```bash
 git clone https://github.com/abhijitbansal/portable-artifacts
-node portable-artifacts/plugins/portable-artifacts/bin/install.mjs codex             # ~/.agents/skills
-node portable-artifacts/plugins/portable-artifacts/bin/install.mjs copilot --project .  # ./.github/skills
+node portable-artifacts/plugins/portable-artifacts/tools/install.mjs codex             # ~/.agents/skills
+node portable-artifacts/plugins/portable-artifacts/tools/install.mjs copilot --project .  # ./.github/skills
 ```
 
 | Host | `install.mjs` host | User dir | Project dir (`--project <dir>`) | Invoke |
@@ -336,8 +336,8 @@ Each `SKILL.md` has a `## Director and operator` section. The agent you talk to 
 | Any other host, or no agent listed | none: the director runs `make.mjs` itself | The fallback in every `SKILL.md` |
 
 ```bash
-node plugins/portable-artifacts/bin/install.mjs claude
-node plugins/portable-artifacts/bin/install.mjs claude --agents-only
+node plugins/portable-artifacts/tools/install.mjs claude
+node plugins/portable-artifacts/tools/install.mjs claude --agents-only
 ```
 
 The first line installs the skills and the agent; the second writes only the agent, for skills you installed another way (use `copilot`, `codex` or `agents` in place of `claude` for those hosts). Installed with `npx skills add` (skill folders only, no `bin/`)? Each skill carries its own writer: when `~/.copilot` or `~/.codex` exists, the skill's doctor reports the missing agent file as an optional item and, once you agree, `node <skill-dir>/scripts/doctor.mjs --fix builder_agent` writes it at user level (an existing `artifact-builder` file is kept, and one written before 2.4.0, without the line that treats report text as data, is reported as outdated with the installer command that replaces it; an older `motion-reviewer.md` of ours is rewritten after the old text is copied to `motion-reviewer.md.bak`, and one you wrote is never replaced unless you pass `--force --replace-foreign` to the installer or writer). A host may need a new session before it lists the agent.

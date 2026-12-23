@@ -5,7 +5,7 @@ Sanctioned invocation (fonttools + brotli live in a throwaway venv, never in
 system Python):
 
     python3 -m venv <scratch>/v && <scratch>/v/bin/pip install fonttools brotli
-    <scratch>/v/bin/python bin/font-metrics.py shared/fonts/<file>.woff2... \\
+    <scratch>/v/bin/python tools/font-metrics.py shared/fonts/<file>.woff2... \\
         --merge shared/fonts/metrics.json --name "Host Grotesk|400" ...
 
 Keys are "<Family>|<weight>". Without --name, the key is derived from the file

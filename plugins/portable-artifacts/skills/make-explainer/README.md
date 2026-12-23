@@ -104,7 +104,7 @@ page, so keep the two together.
 - `doctor.mjs` exits 0 when nothing *required* is missing (an optional browser is still listed), 1 when a required item is missing or a `--fix` failed, 2 on a usage error. Those codes are kept as they are.
 - Diagram and chart sections need the **`make-diagram`** and **`make-dashboard`**
   skills in folders next to this one, each with its own `npm ci --ignore-scripts --omit=dev`.
-  `bin/install.mjs` installs them for you (this skill's `package.json` lists
+  `tools/install.mjs` installs them for you (this skill's `package.json` lists
   them under `portableArtifacts.requires`). `npx skills add` does not resolve
   that list, so name all three:
   `npx skills add abhijitbansal/portable-artifacts --skill make-explainer make-diagram make-dashboard`.

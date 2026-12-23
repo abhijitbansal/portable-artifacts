@@ -42,7 +42,7 @@ export function voiceModelDir(root = SKILL_ROOT, options = {}) {
 
 /**
  * Test seam, not part of the API: downloads and verifies the files of any table. Only tests call it with a table other than
- * VOICE_MODEL (a standing rule in bin/test/dependency-pins.test.mjs fails any other caller outside test files).
+ * VOICE_MODEL (a standing rule in tools/test/dependency-pins.test.mjs fails any other caller outside test files).
  * `log` receives one line before each download. A refused file rejects naming that file. -> dir.
  */
 export async function ensureModelFiles(model, { dir, fetchImpl, log = () => {} }) {

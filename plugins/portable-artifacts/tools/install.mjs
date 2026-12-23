@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Install the portable-artifacts skills into another agent host's skill dir (--help prints the usage).
-//   node bin/install.mjs <claude|codex|copilot|gemini|agents> [--project <dir>] [--skills a,b] [--link] [--force] [--no-deps]
-//   node bin/install.mjs <host> [--project <dir>] --agents-only [--force]   (agent files only: no skills, no preflight, no npm)
+//   node tools/install.mjs <claude|codex|copilot|gemini|agents> [--project <dir>] [--skills a,b] [--link] [--force] [--no-deps]
+//   node tools/install.mjs <host> [--project <dir>] --agents-only [--force]   (agent files only: no skills, no preflight, no npm)
 // claude, codex, copilot and agents also get the cheap-model artifact-builder agent file (kept if present unless --force).
 // claude also gets the read-only motion-reviewer agent file, the same way, except that --force never replaces a file the
 // user wrote, a newer file of ours or a symbolic link there unless --replace-foreign is also given (a replaced file is
@@ -58,7 +58,7 @@ export function agentTargetsFor(host, scope, { home, proj }) {
 
 export { UsageError };
 
-const USAGE = 'node bin/install.mjs <claude|codex|copilot|gemini|agents> [--project <dir>] [--skills a,b] [--link] [--force [--replace-foreign]] [--no-deps] [--agents-only]';
+const USAGE = 'node tools/install.mjs <claude|codex|copilot|gemini|agents> [--project <dir>] [--skills a,b] [--link] [--force [--replace-foreign]] [--no-deps] [--agents-only]';
 const OPTIONS = {
   project: { type: 'string' },
   skills: { type: 'string' },
