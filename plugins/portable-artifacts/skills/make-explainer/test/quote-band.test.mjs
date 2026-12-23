@@ -140,6 +140,8 @@ for (const theme of ['paper', 'dusk', 'press', 'poster']) {
     const rules = await rulesOf(spec(theme));
     const code = find(rules, '.sec-full .prose code', 'background', (r) => r.at === '');
     assert.equal(code.decls.background, 'none');
+    assert.match(code.decls['box-shadow'], /currentColor/, 'an outline in the text colour');
+    assert.equal(code.decls['box-decoration-break'], 'clone', 'closed on each line where the code wraps');
     for (const r of rules.filter((x) => x !== code && !isPrint(x) && /(^|[\s>])code$/.test(x.selector) && !/\.(sec-full|hero-tldr|slide|code|plan)/.test(x.selector) && 'background' in x.decls)) assert.ok(beats(code, r), r.selector);
   });
 

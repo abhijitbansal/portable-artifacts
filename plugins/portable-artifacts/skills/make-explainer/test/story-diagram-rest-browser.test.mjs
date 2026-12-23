@@ -300,22 +300,135 @@ test('Present on a pinned stage fills the overlay', async (t) => {
   } finally { await context.close(); }
 });
 
-test('a window made shorter while Present is open leaves the stage pinned when Present closes', async (t) => {
+/** Present is open; the engine's resize pass (one animation frame after the resize) has run when this returns. */
+const resizeTo = async (page, height) => {
+  await page.setViewportSize({ width: MOTION.width, height });
+  await page.waitForFunction((h) => window.innerHeight === h, height);
+  await frames(page);
+  await frames(page);
+};
+const openPresent = async (page) => {
+  await page.locator('[data-dg-present]').click();
+  await page.waitForFunction(() => document.querySelector('dialog.dg-overlay').open);
+};
+const closePresent = async (page) => {
+  await page.locator('[data-dg-close]').click();
+  await page.waitForFunction(() => !document.querySelector('dialog.dg-overlay').open);
+  await frames(page);
+};
+
+test('a window made shorter while Present is open leaves the reader where the same resize does without Present', async (t) => {
   if (await skipUnlessBrowser(t)) return;
+  const plain = await open(story().url, { ...MOTION, height: 1100 });
+  await atStop(plain.page, 0.5);
+  await resizeTo(plain.page, 700);
+  const expected = await read(plain.page);
+  await plain.context.close();
+  assert.ok(expected.off === false && expected.p > 0 && expected.p < 1, `mid-stage without Present, p ${expected.p}`);
   const { page, context } = await open(story().url, { ...MOTION, height: 1100 });
   try {
     await atStop(page, 0.5);
-    await page.locator('[data-dg-present]').click();
-    await page.waitForFunction(() => document.querySelector('dialog.dg-overlay').open);
-    await page.setViewportSize({ width: 1280, height: 700 });
-    await frames(page);
-    await page.waitForTimeout(400); // the engine's resize pass has run
-    await page.locator('[data-dg-close]').click();
-    await page.waitForFunction(() => !document.querySelector('dialog.dg-overlay').open);
-    await page.waitForFunction(() => !document.querySelector('.st-story').classList.contains('pa-off'), null, { timeout: 2000 });
-    await atStop(page, 0.5);
+    await openPresent(page);
+    await resizeTo(page, 700);
+    assert.equal((await read(page)).off, false, 'the empty slot does not push the stage out of the pin');
+    await closePresent(page);
     const got = await read(page);
+    assert.equal(got.off, false);
+    assert.ok(Math.abs(got.p - expected.p) < 0.01, `p ${got.p}, without Present ${expected.p}`);
     assert.deepEqual(got.on, [expectedBeat(got.p)], 'the scroll runs the story');
+  } finally { await context.close(); }
+});
+
+const SHORT = 420; // a window this stage does not fit in, so the engine lays it out as a plain block
+/** Runs in the page: the stage is out of the pin, or everything in it fits. */
+const nothingClipped = () => {
+  const stage = document.querySelector('.st-story');
+  const pin = stage.querySelector('.pa-pin');
+  return stage.classList.contains('pa-off') || pin.scrollHeight <= pin.clientHeight + 1;
+};
+
+test('a window made taller while Present is open pins the stage that did not fit before', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { page, context } = await open(story().url, { ...MOTION, height: SHORT });
+  try {
+    assert.equal((await read(page)).off, true, 'too tall for the short window');
+    await openPresent(page);
+    await resizeTo(page, 800);
+    assert.equal((await read(page)).off, false, 'pinned already behind the overlay');
+    await closePresent(page);
+    assert.equal((await read(page)).off, false);
+  } finally { await context.close(); }
+});
+
+test('Present closed in print media does not pin a stage that is too tall for the window', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { page, context } = await open(story().url, { ...MOTION, height: SHORT });
+  try {
+    assert.equal((await read(page)).off, true);
+    await openPresent(page);
+    await page.emulateMedia({ media: 'print' });
+    await page.evaluate(() => document.querySelector('[data-dg-close]').click());
+    await page.emulateMedia({ media: 'screen' });
+    await frames(page);
+    assert.equal(await page.evaluate(nothingClipped), true);
+  } finally { await context.close(); }
+});
+
+test('Present closed while print is still on prints the whole diagram, and the beat comes back after it', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { page, context } = await open(story().url);
+  try {
+    await atStop(page, 0.5);
+    await openPresent(page);
+    const got = await page.evaluate(`
+      window.dispatchEvent(new Event('beforeprint'));
+      document.querySelector('[data-dg-close]').click();
+      (${diagramState})()`);
+    assert.equal(got.viewBox, WHOLE);
+    assert.deepEqual(marks(got), PLAIN);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await frames(page);
+    const back = await read(page);
+    assert.equal(back.presenting, true);
+    assert.deepEqual(back.on, [expectedBeat(back.p)]);
+  } finally { await context.close(); }
+});
+
+test('print events that end before the print media does: the beat is right once the screen is back', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  // a long tail and no anchoring: the page keeps its scroll offset through print, so no scroll puts the beat right by chance
+  const url = variant('still-page', (html) => html.replace('</head>', '<style>html { overflow-anchor: none; } body { padding-bottom: 6000px; }</style></head>'));
+  const { page, context } = await open(url);
+  try {
+    await atStop(page, 0.5);
+    const before = await read(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await page.emulateMedia({ media: 'print' });
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await frames(page);
+    assert.ok(holdsAll((await read(page)).viewBox), 'still the whole diagram while the media is print');
+    await page.emulateMedia({ media: 'screen' });
+    await frames(page);
+    const got = await read(page);
+    assert.equal(got.presenting, true);
+    assert.equal(got.p, before.p, 'the page did not move');
+    assert.deepEqual(got.on, before.on);
+  } finally { await context.close(); }
+});
+
+test('a viewer whose reset throws still lets Present close at the first press', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const url = variant('throwing-reset-present', (html) => html.replace('closeSelection(null, false); }, reset: reset,', 'closeSelection(null, false); }, reset: function () { throw new Error("boom"); },'));
+  const { page, context, problems } = await open(url);
+  try {
+    await atStop(page, 0.5);
+    await openPresent(page);
+    await page.evaluate(() => document.querySelector('[data-dg-close]').click());
+    await frames(page);
+    assert.equal(await page.evaluate(() => document.querySelector('dialog.dg-overlay').open), false);
+    const got = await read(page);
+    assert.deepEqual(got.on, [expectedBeat(got.p)], 'the story still follows the scroll');
+    assert.deepEqual(problems, []);
   } finally { await context.close(); }
 });
 
@@ -348,6 +461,37 @@ test('a viewer that throws in print leaves the page armed with every caption, an
     const got = await read(page);
     assert.equal(got.armed, true);
     assert.deepEqual(got.shown, [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});
+
+test('a viewer that throws when only the media turns to print leaves nothing clipped on the screen', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  // at this height one caption fits under the diagram, all six do not
+  const url = variant('throwing-print-media', (html) => html.replace('fitNow: camera.fitNow, ', 'fitNow: function (any) { if (any) throw new Error("boom"); camera.fitNow(); }, '));
+  const { page, context, problems } = await open(url, { ...MOTION, height: 620 });
+  try {
+    assert.equal((await read(page)).off, false, 'one beat at a time fits');
+    await page.emulateMedia({ media: 'print' });
+    await frames(page);
+    await page.emulateMedia({ media: 'screen' });
+    await frames(page);
+    const got = await read(page);
+    assert.equal(got.armed, true);
+    assert.deepEqual(got.on, [0, 1, 2, 3, 4, 5]);
+    assert.equal(got.off, true, 'all six captions do not fit, so the stage is out of the pin');
+    assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});
+
+test('a viewer whose reset throws in print raises no error on the page', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const url = variant('throwing-reset', (html) => html.replace('fitNow: camera.fitNow, ', 'fitNow: function (any) { if (any) { this.reset = function () { throw new Error("boom"); }; throw new Error("boom"); } camera.fitNow(); }, '));
+  const { page, context, problems } = await open(url);
+  try {
+    await atStop(page, 0.5);
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    assert.deepEqual((await read(page)).on, [0, 1, 2, 3, 4, 5]);
     assert.deepEqual(problems, []);
   } finally { await context.close(); }
 });

@@ -134,6 +134,7 @@
       isOpen = true;
       sideways = slot.scrollLeft;
       slot.style.height = slot.offsetHeight + 'px'; // the page below does not jump while the stage is away
+      slot.setAttribute('data-dg-away', ''); // on a pinned story stage story.css sizes the slot to the window instead
       body.appendChild(stage);
       tabStops(true);
       controller.present(0);
@@ -148,13 +149,12 @@
       controller.exitFullscreen();
       slot.appendChild(stage);
       slot.style.height = '';
+      slot.removeAttribute('data-dg-away');
       tabStops(false);
-      controller.reset();
+      resetQuietly(controller);
       syncRegion();
       slot.scrollLeft = sideways; // an empty slot scrolled back to 0; the reader's place is restored
-      // a window resized meanwhile was measured with the slot's height held, so the engine may have taken the stage out of the pin
-      if (followScroll && window.PAStory) window.PAStory.stage.refresh();
-      if (followScroll) followScroll(); // reset() left the story, so a pinned stage picks its beat (or its rest) up again
+      if (followScroll) followScroll(); // reset() left the story, so a pinned stage picks its beat (or its rest, or print's view) up again
     }
     function closeOverlay() {
       restore();
@@ -169,6 +169,11 @@
 
     var stageEl = figure.closest ? figure.closest('.st-story') : null;
     if (stageEl && window.PAScroll) followScroll = storyMoment(figure, stageEl, controller, function () { return isOpen; });
+  }
+
+  // A viewer that fails here keeps the view it has: the overlay must still close, and a page that gave up must stay quiet.
+  function resetQuietly(controller) {
+    try { controller.reset(); } catch (e) { /* nothing left to undo */ }
   }
 
   // The story moment (a figure on a .st-story stage, story.js): while the stage is pinned, the scroll is the story's clock.
@@ -217,12 +222,16 @@
     // Print shows the whole diagram, and the screen then gets its beat back. It is done at once: no glide finishes before a
     // print snapshot. Printing fires beforeprint and afterprint, an emulated print media only flips the query, and either
     // may follow the other, so a repeat is ignored. While the overlay is open it keeps its own view and only the state is noted:
-    // closing it brings the figure in step. An older make-diagram has no instant call; its pinned stage rests already.
+    // closing it brings the figure in step, in print too. An older make-diagram has no instant call; its pinned stage rests already.
     function setPrint(on) {
       if (on === printing) return;
       printing = on;
-      if (overlayOpen()) return;
-      if (!on) { attempt(true); return; }
+      if (!overlayOpen()) inStep();
+    }
+    function inStep() {
+      if (printing && !broken) printView(); else attempt(true);
+    }
+    function printView() {
       resting = true;
       if (!controller.fitNow) return;
       try {
@@ -247,9 +256,12 @@
       window.removeEventListener('afterprint', afterPrint);
       if (printMedia && printMedia.removeEventListener) printMedia.removeEventListener('change', printChange);
       captions.forEach(function (li) { li.classList.add('is-on'); });
-      if (window.PAStory) window.PAStory.stage.refresh();
-      controller.reset();
+      // in print media every stage measures as one that fits, so the engine waits for the screen
+      if (printMedia && printMedia.matches && printMedia.addEventListener) printMedia.addEventListener('change', layOut, { once: true });
+      else layOut();
+      resetQuietly(controller);
     }
+    function layOut() { if (window.PAStory) window.PAStory.stage.refresh(); }
     function attempt(instant) {
       if (broken) return;
       try { follow(instant); } catch (e) { giveUp(); }
@@ -270,7 +282,7 @@
     window.addEventListener('beforeprint', beforePrint);
     window.addEventListener('afterprint', afterPrint);
     if (printMedia && printMedia.addEventListener) printMedia.addEventListener('change', printChange);
-    return function () { attempt(true); };
+    return inStep;
   }
 
   [].forEach.call(document.querySelectorAll('[data-diagram]'), setup);

@@ -246,7 +246,11 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
   .pa-scroll .st-story:not(.pa-off) .dg { width: 100%; }
   .pa-scroll .st-story:not(.pa-off) .dg-slot { grid-row: 1; width: 100%; overflow: hidden; }
   /* the inline slot's stage only: in Present the stage sits in the dialog and fills it */
-  .pa-scroll .st-story:not(.pa-off) .dg-slot > .dg-stage { width: 100%; aspect-ratio: auto; height: max(calc(100svh - 23rem), 14rem); }
+  .pa-scroll .st-story:not(.pa-off) .dg-slot { --st-dg-h: max(calc(100svh - 23rem), 14rem); }
+  .pa-scroll .st-story:not(.pa-off) .dg-slot > .dg-stage { width: 100%; aspect-ratio: auto; height: var(--st-dg-h); }
+  /* Present has the stage: the empty slot keeps the height the stage would have (and its own 1px borders), so a window resized
+     meanwhile is measured as if the stage were home. !important beats the height diagram.js holds an ordinary figure's slot at */
+  .pa-scroll .st-story:not(.pa-off) .dg-slot[data-dg-away] { height: calc(var(--st-dg-h) + 2px) !important; }
   .pa-scroll .st-story:not(.pa-off) .st-captions { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; padding: 0; list-style: none; max-width: none; }
   .pa-scroll .st-story:not(.pa-off) .dg figcaption { grid-row: 3; }
   .pa-scroll .st-story:not(.pa-off) .dg-present { grid-row: 3; }
