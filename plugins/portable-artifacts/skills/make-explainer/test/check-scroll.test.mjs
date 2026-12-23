@@ -107,9 +107,12 @@ for (const [name, head] of [['CSS path', SCROLL_HEAD_JS], ['fallback path', FALL
   });
 }
 
+// Print makes the stage short. If the page then has to move the reader (the end of the page came nearer), that scroll makes the
+// engine write --p = 1 a frame later, and the check may or may not read the text before it. A long tail keeps the page still.
+const STILL = 'html { overflow-anchor: none; } .pa-stage + .blk { height: 4000px; }';
 test('a print block that does not force --p to 1 is reported, where an inline --p is written (fallback path)', async (t) => {
   if (await skipUnlessBrowser(t)) return;
-  const result = await checkPage(stagePage({ css: RAMP, head: FALLBACK + SCROLL_HEAD_JS, stageCss: printWithoutOverride() }));
+  const result = await checkPage(stagePage({ css: RAMP + STILL, head: FALLBACK + SCROLL_HEAD_JS, stageCss: printWithoutOverride() }));
   assert.equal(result.status, 'failed');
   assert.deepEqual(result.problems, ['1280px (print): <p#stage-p> "Text inside the stage." is hidden (opacity 0)']);
 });
