@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""Package rebuildable dashboard examples; optionally compare builds with the gallery."""
+"""Package rebuildable dashboard examples; optionally compare builds with the gallery.
+
+The gallery is its own repository (abhijitbansal/portable-artifacts-gallery), read from PA_GALLERY_DIR or a clone beside
+this one. Its source.zip files are committed there: after changing a spec, a CSV fixture or this script, run
+    python3 scripts/build_dashboard_gallery.py --out ../portable-artifacts-gallery
+"""
 import argparse
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-GALLERY = ROOT / "docs/showcase/portable-artifacts"
+GALLERY = Path(os.environ.get("PA_GALLERY_DIR") or ROOT.parent / "portable-artifacts-gallery").resolve()
 FIXTURES = ROOT / "plugins/portable-artifacts/eval/fixtures"
 SKILL = ROOT / "plugins/portable-artifacts/skills/make-dashboard"
-EXAMPLES = {
-    "growth-overview": ("growth-dashboard.json", "growth-dashboard.html"),
-    **{slug: (f"gallery/{slug}/dashboard.json", f"gallery/{slug}/index.html")
-       for slug in ("support-ops", "traffic-deep-dive", "product-performance")},
-}
+EXAMPLES = {slug: (f"{slug}/dashboard.json", f"{slug}/index.html")
+            for slug in ("growth-overview", "support-ops", "traffic-deep-dive", "product-performance")}
 DATA_FILES = {"data/sales.csv", "data/web_traffic.csv", "data/tickets.csv"}
 
 
@@ -135,7 +138,7 @@ def validate_pack(slug, archive):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", required=True, type=Path, help="staged gallery directory")
+    parser.add_argument("--out", required=True, type=Path, help="gallery checkout to write <slug>/source.zip into")
     parser.add_argument("--validate", action="store_true",
                         help="build extracted packs and compare gallery data (requires make-dashboard npm ci)")
     args = parser.parse_args()

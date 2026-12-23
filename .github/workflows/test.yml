@@ -21,6 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The gallery outputs live in their own repository; tests/pytest reads them (gallery_checkout.py).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: abhijitbansal/portable-artifacts-gallery
+          path: gallery-checkout
+          persist-credentials: false
+
       - name: validate marketplace and plugin manifests
         run: |
           python3 - <<'PY'
@@ -64,6 +71,9 @@ jobs:
         run: shellcheck scripts/*.sh
 
       - name: pytest
+        env:
+          PA_GALLERY_DIR: ${{ github.workspace }}/gallery-checkout
+          PA_REQUIRE_GALLERY: '1'
         run: uv tool run pytest tests/pytest/ -q
 
   # portable-artifacts skills are self-contained Node packages (own lockfile).

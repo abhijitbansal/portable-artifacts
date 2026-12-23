@@ -1,8 +1,9 @@
 """Structure checks for the site: docs/index.html (cover plus six skill sheets) and
 docs/gallery.html (the register). Stdlib only.
 
-What these pin: the sheet order, the install copy-button contract in AGENTS.md, that every
-local file the pages point at exists, that each spec's KB label and the register's plate count
+The outputs themselves live in the portable-artifacts-gallery repository; tests that read them need a checkout
+(gallery_checkout.py). What these pin: the sheet order, the install copy-button contract in AGENTS.md, that every
+file the pages point at exists here or in the gallery, that each spec's KB label and the register's plate count
 are true, that spec lines and plate tags pair up, and that the old one-page anchors still land.
 The capability counts on the sheets (chart kinds, shot kinds and so on) are not checked here.
 """
@@ -14,6 +15,8 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote
 
 import pytest
+
+from gallery_checkout import GALLERY_DIR, GALLERY_URL, needs_gallery
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -27,18 +30,17 @@ EXAMPLES = (
     ROOT / "plugins" / "portable-artifacts" / "skills" / "make-motion"
     / "references" / "examples" / "v2"
 )
-GAL = "showcase/portable-artifacts/gallery"
-# Each film folder under gallery/ keeps a copy of the film file it was rendered from.
+# Each film folder in the gallery keeps a copy of the film file it was rendered from.
 FILM_SOURCES = {
-    GAL + "/showreel/pro": "showreel-pro.json",
-    GAL + "/showreel/viral": "showreel-viral.json",
-    GAL + "/showreel/whats-new": "whats-new.json",
-    GAL + "/looks/cosmos": "look-cosmos.json",
-    GAL + "/looks/ledger": "gate-ledger.json",
-    GAL + "/looks/poster": "look-poster.json",
-    GAL + "/looks/keynote": "gate-keynote.json",
-    GAL + "/looks/marker": "gate-marker.json",
-    GAL + "/motion-how-it-works": "how-it-works.json",
+    "showreel/pro": "showreel-pro.json",
+    "showreel/viral": "showreel-viral.json",
+    "showreel/whats-new": "whats-new.json",
+    "looks/cosmos": "look-cosmos.json",
+    "looks/ledger": "gate-ledger.json",
+    "looks/poster": "look-poster.json",
+    "looks/keynote": "gate-keynote.json",
+    "looks/marker": "gate-marker.json",
+    "motion-how-it-works": "how-it-works.json",
 }
 # Ids the previous one-page site had; links to them must still land somewhere.
 OLD_IDS = (
@@ -90,6 +92,13 @@ def _local(ref):
     if parts.scheme or parts.netloc:
         return None
     return unquote(parts.path) or None
+
+
+def _gallery(ref):
+    """The gallery file a src/href points at, or None when it is not a gallery link."""
+    if not ref or not ref.startswith(GALLERY_URL):
+        return None
+    return GALLERY_DIR / unquote(urlsplit(ref[len(GALLERY_URL):]).path)
 
 
 def test_both_pages_exist_with_one_h1():
@@ -156,11 +165,26 @@ def test_every_local_src_href_and_poster_resolves():
         for tag, attrs in _tags(path):
             for key in ("src", "href", "poster", "data-full-film", "data-poster"):
                 rel = _local(attrs.get(key))
-                if rel and rel.endswith("/source.zip"):
-                    continue  # built into _site at deploy by scripts/build_dashboard_gallery.py
                 if rel and not (path.parent / rel).resolve().exists():
                     missing.append(f"{path.name}: <{tag} {key}={rel}>")
     assert not missing, "\n".join(missing)
+
+
+@needs_gallery
+def test_every_gallery_link_resolves_to_a_file_in_the_gallery():
+    links = [(path.name, tag, ref) for path in PAGES for tag, attrs in _tags(path)
+             for ref in (attrs.get(k) for k in ("src", "href", "poster", "data-full-film", "data-poster")) if _gallery(ref)]
+    assert len(links) > 100, "the register links the gallery"
+    missing = [f"{page}: <{tag}> {ref}" for page, tag, ref in links if not _gallery(ref).is_file()]
+    assert not missing, "\n".join(missing)
+
+
+def test_no_page_links_the_old_gallery_folder_and_old_links_are_redirected():
+    for path in PAGES:
+        assert "showcase/portable-artifacts" not in _text(path), path.name
+    redirect = _text(DOCS / "404.html")
+    assert '"/portable-artifacts/showcase/portable-artifacts/"' in redirect
+    assert '"%s"' % urlsplit(GALLERY_URL).path in redirect
 
 
 def test_videos_are_muted_loops_with_poster_and_label_and_never_autoplay():
@@ -193,6 +217,7 @@ def test_spec_lines_and_plate_tags_pair_up_on_every_sheet():
         assert spec and spec == tags, f"{skill}: spec lines {spec} vs plate tags {tags}"
 
 
+@needs_gallery
 def test_spec_size_labels_match_the_linked_spec_files():
     page = _text(PAGE)
     for skill in SKILLS:
@@ -202,31 +227,34 @@ def test_spec_size_labels_match_the_linked_spec_files():
         )
         assert head, f"{skill}: no spec head"
         name, label, href = head.groups()
-        spec = DOCS / href
+        spec = _gallery(href)
+        assert spec, f"{skill}: the spec link is not a gallery link: {href}"
         assert spec.name == name, f"{skill}: label says {name}, link is {spec.name}"
         assert label == f"{spec.stat().st_size / 1000:.1f}", f"{skill}: {label} KB vs {spec.stat().st_size} bytes"
 
 
+@needs_gallery
 def test_reel_loop_is_light_and_its_chapter_specs_exist():
     loop = DOCS / "media" / "reel-loop.mp4"
     assert loop.stat().st_size <= 2 * 1024 * 1024, f"{loop}: {loop.stat().st_size} bytes"
     reel = _section(_text(PAGE), "reel")
-    assert 'data-full-film="showcase/portable-artifacts/gallery/showreel/reel/video.mp4"' in reel
-    chapters = sorted((DOCS / GAL / "showreel" / "reel" / "chapters").glob("*.json"))
+    assert f'data-full-film="{GALLERY_URL}showreel/reel/video.mp4"' in reel
+    chapters = sorted((GALLERY_DIR / "showreel" / "reel" / "chapters").glob("*.json"))
     assert len(chapters) >= 8, chapters
     for chapter in chapters:
         assert json.loads(chapter.read_text(encoding="utf-8"))["version"] == 2, chapter
 
 
+@needs_gallery
 def test_how_it_works_reel_links_its_voiced_film_and_keeps_its_loop_light():
     loop = DOCS / "media" / "how-it-works-loop.mp4"
     assert loop.stat().st_size <= 2 * 1024 * 1024, f"{loop}: {loop.stat().st_size} bytes"
     assert (DOCS / "media" / "how-it-works-poster.jpg").is_file()
     block = _section(_text(PAGE), "how-it-works")
-    assert 'data-full-film="%s/motion-how-it-works/video.mp4"' % GAL in block
-    assert 'href="%s/motion-how-it-works/video.mp4"' % GAL in block, "a plain link to the voiced film"
+    assert 'data-full-film="%smotion-how-it-works/video.mp4"' % GALLERY_URL in block
+    assert 'href="%smotion-how-it-works/video.mp4"' % GALLERY_URL in block, "a plain link to the voiced film"
     for name in ("video.mp4", "poster.jpg", "film.json"):
-        assert (DOCS / GAL / "motion-how-it-works" / name).is_file(), name
+        assert (GALLERY_DIR / "motion-how-it-works" / name).is_file(), name
 
 
 def test_title_block_revision_matches_plugin_version():
@@ -288,9 +316,10 @@ def test_register_groups_link_a_page_and_a_spec_for_every_plate():
     assert f"Register · {count} plates" in gallery
 
 
+@needs_gallery
 @pytest.mark.parametrize("folder,source", sorted(FILM_SOURCES.items()))
 def test_gallery_film_files_match_the_examples(folder, source):
-    copy = DOCS / folder / "film.json"
+    copy = GALLERY_DIR / folder / "film.json"
     assert copy.read_bytes() == (EXAMPLES / source).read_bytes(), f"{copy} drifted from {source}"
 
 
@@ -306,20 +335,23 @@ SIMPLE_EXPLAINERS = (
 VOICED_FILMS = ("showreel/pro", "showreel/viral", "showreel/reel", "looks/poster")
 
 
+@needs_gallery
 def test_each_gallery_explainer_has_the_simple_english_toggle():
     for name in SIMPLE_EXPLAINERS:
-        built = DOCS / GAL / name
+        built = GALLERY_DIR / name
         assert built.is_file(), name
         assert "data-simple-toggle" in built.read_text(encoding="utf-8"), name
 
 
+@needs_gallery
 def test_gallery_films_stay_under_the_repo_size_warning():
-    videos = sorted((DOCS / GAL).rglob("video.mp4"))
+    videos = sorted((GALLERY_DIR).rglob("video.mp4"))
     assert any(v.parent.name == "motion-how-it-works" for v in videos), "a film one folder deep is checked too"
     for video in videos:
         assert video.stat().st_size <= 30 * 1024 * 1024, f"{video}: {video.stat().st_size} bytes"
 
 
+@needs_gallery
 def test_full_films_linked_with_sound_have_an_audio_stream():
     import shutil
     import subprocess
@@ -327,7 +359,7 @@ def test_full_films_linked_with_sound_have_an_audio_stream():
     if ffprobe is None:
         pytest.skip("ffprobe is not on PATH")
     for film in VOICED_FILMS:
-        video = DOCS / GAL / film / "video.mp4"
+        video = GALLERY_DIR / film / "video.mp4"
         out = subprocess.run(
             [ffprobe, "-v", "error", "-select_streams", "a", "-show_entries",
              "stream=codec_name", "-of", "csv=p=0", str(video)],
@@ -340,9 +372,10 @@ DEMO_GALLERY = ("demo-walkthrough", "demo-promo", "demo-promo-studio", "demo-gui
                 "demo-walkthrough-midnight", "demo-walkthrough-terminal", "demo-walkthrough-spark")
 
 
+@needs_gallery
 def test_demo_gallery_files_hold_no_machine_path():
     for name in DEMO_GALLERY:
-        folder = DOCS / GAL / name
+        folder = GALLERY_DIR / name
         assert folder.is_dir(), f"{folder} is missing"
         files = [p for p in folder.rglob("*") if p.is_file() and p.suffix in (".json", ".md", ".html", ".srt")]
         assert files, f"{folder} holds no text file"

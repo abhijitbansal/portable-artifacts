@@ -24,25 +24,29 @@ sweeps, mods, machine setup, bats) was dropped.
   `node` (shared copies in sync, shared and installer tests), `node-skills` (one runner per skill, make-motion split into 4 shards and make-scene and make-explainer into 2, with Chromium and
   ffmpeg), `commit-trailers` and `plugin-version-guard`. `webgl-spike-macos` runs by hand only.
   `audit-on-demand-deps.yml` audits the lockfiles of the packages make-motion installs on demand, weekly and on
-  changes. `pages.yml` deploys `docs/` on every push to `main` that touches `docs/`,
-  `scripts/build_dashboard_gallery.py`, `eval/fixtures/data/**` or `LICENSE`, on a published release and by hand (Pages
-  is enabled, source GitHub Actions). It stages `docs/` into `_site` and builds the dashboard gallery ZIPs into it.
+  changes. `pages.yml` deploys `docs/` on every push to `main` that touches `docs/`, on a published release and by hand
+  (Pages is enabled, source GitHub Actions). It stages `docs/` into `_site`.
   Every action is pinned to a commit SHA with the version in a comment; Dependabot bumps them monthly.
-- **Site.** `docs/` is the Pages root, hand-written static files with no build step in the repo (the Pages job adds the gallery ZIPs when it stages
-  `_site`). `docs/index.html` is a reel band, the cover sheet and one sheet per skill (a spec excerpt beside the artifact it built, with leader lines);
+- **Site.** `docs/` is the Pages root, hand-written static files with no build step. `docs/index.html` is a reel band, the cover sheet and one sheet per skill (a spec excerpt beside the artifact it built, with leader lines);
   `docs/gallery.html` is the register of every output with its spec. `docs/assets/pa.css` and `pa.js` are the only
-  stylesheet and script; `docs/media/` holds the muted plate loops (under 2 MB each), posters and thumbnails;
-  `docs/showcase/portable-artifacts/gallery/` holds the outputs and their specs. The design system is recorded in
+  stylesheet and script; `docs/media/` holds the muted plate loops (under 2 MB each), posters and thumbnails.
+  `docs/404.html` sends links to the old gallery folder to the new site. The design system is recorded in
   `.agents/context/DESIGN.md`, product truth in `.agents/context/PRODUCT.md`. Old one-page anchors are redirected by
   the `LEGACY` table in `pa.js`. `docs/superpowers/` keeps design specs and plans; they quote old commands on purpose,
   so leave their text as written. The one exception: machine paths are written as `<repo>` and `<scratchpad>`, never
   a real home folder (the owner scrubbed them on 2026-11-21, since the folder is public).
+- **Gallery repository.** The outputs and their specs live in `abhijitbansal/portable-artifacts-gallery`, one folder per
+  output, served at `https://abhijitbansal.github.io/portable-artifacts-gallery/` from its `main` branch. They left this
+  repo because the Claude plugin directory refuses a repository over 50 MiB as GitHub archives it: never commit a
+  gallery output or a full film here. Clone it beside this repo (or set `PA_GALLERY_DIR`): `tests/pytest` reads it and
+  skips those tests without it, while CI checks it out and fails. Push the gallery first, then the PR here. Its
+  `source.zip` files come from `scripts/build_dashboard_gallery.py --out <gallery checkout>`.
 - **Copy-button contract.** On `docs/index.html`, a command block (`.code.cmds`) holds one
   `<div class="cl"><code class="ct">cmd</code><button class="copy" data-copy="cmd">copy</button></div>` per command: one
   button per command, never one button for several. A trailing `# comment` may stay in the visible `<code class="ct">`
   text but must never appear in `data-copy`. Full multi-line code samples keep a single copy-all button wrapped in
   `.code-body`. `tests/pytest/test_portable_artifacts_page.py` checks the quick-install block, and also pins the sheet
-  order, that every local link resolves, that each spec's `x.y KB` label matches the file, that spec lines and plate
+  order, that every local and gallery link resolves, that each spec's `x.y KB` label matches the file, that spec lines and plate
   tags pair up, and that the cover's Revision equals `plugin.json`.
 
 ---
@@ -216,10 +220,10 @@ install-command guard (`bin/test/install-commands.test.mjs`), the dependency-pin
 - **Shared code.** After editing `plugins/portable-artifacts/shared/`, run
   `node plugins/portable-artifacts/bin/sync-shared.mjs`, then `--check`. Never hand-edit the per-skill `shared/` copies.
 - **Goldens** change only for an intended visual change, stated in the commit. Never regenerate one to clear a red test.
-- **Gallery.** Rebuild each page under `docs/showcase/portable-artifacts/gallery/` that the change affects, from its
+- **Gallery.** Rebuild each page in the gallery repository that the change affects, from its
   source spec; set `SOURCE_DATE_EPOCH` so the stamped date is stable and record the value in the PR body. Run
   `check.mjs` on each rebuilt page one at a time (one browser at a time) and open the `--shots` PNGs. Hero images and
-  clips come from real files in the repo, never mock-ups. A new output gets a `reg-item` in `docs/gallery.html` (and the
+  clips come from real files in the gallery, never mock-ups. A new output gets a `reg-item` in `docs/gallery.html` (and the
   plate count in its header). If a rebuilt page is a home-page plate, recheck its detail-tag positions and spec excerpt.
   `tests/pytest/test_portable_artifacts_page.py` checks both pages.
 - **A new skill** also needs its `test.yml` matrix row and `npm ci` loop entry, its doctor requirements, and an icon in

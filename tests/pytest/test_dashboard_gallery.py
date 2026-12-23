@@ -8,15 +8,11 @@ import zipfile
 
 import pytest
 
+from gallery_checkout import GALLERY_DIR, GALLERY_URL, needs_gallery
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/build_dashboard_gallery.py"
-BASE = ROOT / "docs/showcase/portable-artifacts"
-EXAMPLES = {
-    "growth-overview": "growth-dashboard.json",
-    "support-ops": "gallery/support-ops/dashboard.json",
-    "traffic-deep-dive": "gallery/traffic-deep-dive/dashboard.json",
-    "product-performance": "gallery/product-performance/dashboard.json",
-}
+EXAMPLES = ("growth-overview", "support-ops", "traffic-deep-dive", "product-performance")
 
 
 def load():
@@ -26,11 +22,12 @@ def load():
     return module
 
 
-@pytest.mark.parametrize("slug,spec_file", EXAMPLES.items())
-def test_pack_contains_unchanged_spec_and_every_csv(tmp_path, slug, spec_file):
+@needs_gallery
+@pytest.mark.parametrize("slug", EXAMPLES)
+def test_pack_contains_unchanged_spec_and_every_csv(tmp_path, slug):
     gallery = load()
     archive = gallery.pack_example(slug, tmp_path)
-    published = (BASE / spec_file).read_bytes()
+    published = (GALLERY_DIR / slug / "dashboard.json").read_bytes()
     sources = json.loads(published)["sources"]
     with zipfile.ZipFile(archive) as pack:
         assert pack.read("dashboard.json") == published
@@ -49,6 +46,18 @@ def test_pack_contains_unchanged_spec_and_every_csv(tmp_path, slug, spec_file):
         assert "claude-skills" not in readme
 
 
+@needs_gallery
+@pytest.mark.parametrize("slug", EXAMPLES)
+def test_published_download_holds_what_the_script_packs_today(tmp_path, slug):
+    def contents(archive):
+        with zipfile.ZipFile(archive) as pack:
+            return {name: pack.read(name) for name in pack.namelist()}
+
+    fresh = contents(load().pack_example(slug, tmp_path))
+    assert contents(GALLERY_DIR / slug / "source.zip") == fresh, "rerun scripts/build_dashboard_gallery.py --out <gallery>"
+
+
+@needs_gallery
 def test_pack_bytes_are_deterministic(tmp_path):
     gallery = load()
     first = gallery.pack_example("growth-overview", tmp_path / "a").read_bytes()
@@ -56,6 +65,7 @@ def test_pack_bytes_are_deterministic(tmp_path):
     assert first == second
 
 
+@needs_gallery
 def test_missing_fixture_fails_instead_of_shipping_a_partial_pack(tmp_path):
     gallery = load()
     with pytest.raises(FileNotFoundError):
@@ -63,6 +73,7 @@ def test_missing_fixture_fails_instead_of_shipping_a_partial_pack(tmp_path):
     assert not list(tmp_path.rglob("*.zip"))
 
 
+@needs_gallery
 def test_cli_builds_all_four_packs_without_node_dependencies(tmp_path):
     result = subprocess.run([sys.executable, str(SCRIPT), "--out", str(tmp_path)],
                             text=True, capture_output=True)
@@ -73,7 +84,7 @@ def test_cli_builds_all_four_packs_without_node_dependencies(tmp_path):
 @pytest.mark.parametrize("slug", EXAMPLES)
 def test_each_dashboard_card_links_to_its_source_download(slug):
     html = (ROOT / "docs/gallery.html").read_text()  # the register lists every dashboard
-    assert f'href="showcase/portable-artifacts/gallery/{slug}/source.zip"' in html
+    assert f'href="{GALLERY_URL}{slug}/source.zip"' in html
 
 
 def test_published_data_comparison_ignores_only_refresh_timestamps(tmp_path):

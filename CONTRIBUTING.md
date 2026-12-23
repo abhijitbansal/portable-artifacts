@@ -21,7 +21,7 @@ plugins/portable-artifacts/       the plugin
   bin/                            cross-host installer (install.mjs), sync-shared.mjs, installer tests
   agents/                         the optional artifact-builder agent
   eval/                           cross-host eval harness (fake host, no LLM, in CI)
-docs/                             the GitHub Pages site: index.html, gallery.html, assets/, media/, showcase/
+docs/                             the GitHub Pages site: index.html, gallery.html, assets/, media/
 docs/superpowers/                 design specs and plans (not published)
 tests/pytest/                     checks on the site pages and the CI workflow
 scripts/                          audit-on-demand-deps.sh, build_dashboard_gallery.py, check_trailers.sh
@@ -40,6 +40,9 @@ node plugins/portable-artifacts/bin/sync-shared.mjs --check
 node --test "plugins/portable-artifacts/shared/test/*.test.mjs"
 python3 -m pytest tests/pytest
 ```
+
+The gallery outputs live in [portable-artifacts-gallery](https://github.com/abhijitbansal/portable-artifacts-gallery).
+The page tests that read them skip unless that repository is cloned beside this one; CI always runs them.
 
 For a skill, run `npm ci --ignore-scripts` and then `npm test` in its folder. The installer tests run from
 `plugins/portable-artifacts/bin` with `node --test "test/*.test.mjs"` and need `npm ci --ignore-scripts` in `skills/make-motion`.

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Page not found · portable-artifacts</title>
+<script>
+  // The gallery moved to its own repository: send old links to the same file there.
+  (() => {
+    const OLD = "/portable-artifacts/showcase/portable-artifacts/";
+    const NEW = "/portable-artifacts-gallery/";
+    const RENAMED = {
+      "growth-dashboard.html": "growth-overview/index.html",
+      "growth-dashboard.json": "growth-overview/dashboard.json",
+      "growth-dashboard.prompt.txt": "growth-overview/prompt.txt",
+    };
+    if (!location.pathname.startsWith(OLD)) return;
+    const rest = location.pathname.slice(OLD.length);
+    const target = RENAMED[rest] || (rest.startsWith("gallery/") ? rest.slice("gallery/".length) : "");
+    location.replace(NEW + target + location.search + location.hash);
+  })();
+</script>
+<link rel="stylesheet" href="/portable-artifacts/assets/pa.css">
+</head>
+<body>
+<main style="max-width:40rem;margin:15vh auto;padding:0 1.5rem">
+  <h1>Page not found</h1>
+  <p>The page may have moved. Start from the <a href="/portable-artifacts/">home page</a> or the
+  <a href="/portable-artifacts/gallery.html">gallery</a>.</p>
+</main>
+</body>
+</html>
