@@ -78,6 +78,11 @@ const holdsAll = (viewBox) => {
   const [x, y, w, h] = viewBox.split(' ').map(Number);
   return x <= 0 && y <= 0 && x + w >= 2184 && y + h >= 295;
 };
+/** The whole drawing with the fit's own margin, give or take the part of a pixel a fit to a measured box leaves (it differs by platform). */
+const isWhole = (viewBox) => {
+  const want = WHOLE.split(' ').map(Number);
+  return viewBox.split(' ').map(Number).every((v, i) => Math.abs(v - want[i]) <= 0.5);
+};
 const settledWhole = (page) => page.waitForFunction(() => {
   const [x, y, w, h] = document.querySelector('[data-dg-stage] svg').getAttribute('viewBox').split(' ').map(Number);
   return x <= 0 && y <= 0 && x + w >= 2184 && y + h >= 295 && w <= 2217;
@@ -142,7 +147,7 @@ test('emulated print media shows the whole diagram on every beat, and the story 
       await frames(page);
       await page.waitForTimeout(150);
       const got = await read(page);
-      assert.equal(got.viewBox, WHOLE, `at ${f}`);
+      assert.ok(isWhole(got.viewBox), `at ${f}: ${got.viewBox}`);
       assert.deepEqual(marks(got), PLAIN, `at ${f}`);
       await page.emulateMedia({ media: 'screen' });
       await frames(page);
