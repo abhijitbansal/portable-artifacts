@@ -1,13 +1,13 @@
 <p align="center">
-  <a href="https://abhijitbansal.github.io/portable-artifacts/"><img src="docs/og.png" alt="portable-artifacts: prompt, spec, file. A make-motion film showing the JSON spec behind a chart." width="100%"></a>
+  <a href="https://abhijitbansal.github.io/portable-artifacts/"><img src="docs/img/portable-artifacts/readme-hero.gif" alt="Clips from films made by make-motion: a headline, a few lines of JSON being typed and the frame they draw, a planet chart, a hand-drawn diagram and a sales chart" width="100%"></a>
 </p>
 
 <h1 align="center">portable-artifacts</h1>
 
 <p align="center">
-  <b>Prompt &rarr; spec &rarr; file.</b><br>
-  MP4 films, explainer pages, diagrams, dashboards, 3D scenes and web product demos from one small JSON spec.<br>
-  Built on your machine, offline, by any coding agent.
+  <b>Turn a prompt into an MP4 explainer film, rendered on your own machine.</b><br>
+  Also explainer pages, diagrams, dashboards, 3D scenes and web product demos, each from one small JSON spec.<br>
+  Skills for Claude Code, Codex, Copilot and Gemini CLI. No account, no cloud.
 </p>
 
 <p align="center">
@@ -41,6 +41,7 @@ npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo
 Then ask your agent for something:
 
 ```
+/make-motion a 20-second film: why our signups doubled in Q3
 /make-dashboard from sales.csv
 ```
 
