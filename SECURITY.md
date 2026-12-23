@@ -18,7 +18,7 @@ You'll get an acknowledgement, and a fix or mitigation will be prioritized.
 This repo ships code that agents and installers run locally. The highest-value
 areas:
 
-- **The installer** (`plugins/portable-artifacts/bin/install.mjs`) and each
+- **The installer** (`plugins/portable-artifacts/tools/install.mjs`) and each
   skill's **doctor** (`scripts/doctor.mjs`) — they write into `~/.claude`,
   `~/.agents`, `~/.copilot`, `~/.gemini` and `~/.codex`, and install dependencies.
 - **On-demand installs** — `npm ci --ignore-scripts` from committed lockfiles,

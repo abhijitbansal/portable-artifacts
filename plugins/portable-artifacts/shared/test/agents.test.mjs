@@ -143,7 +143,7 @@ test('INSTRUCTIONS has no three single quotes in a row (the TOML literal block w
   assert.ok(!INSTRUCTIONS.includes("'''"));
 });
 
-// Writer + CLI: shared by bin/install.mjs and `doctor --fix builder_agent`.
+// Writer + CLI: shared by tools/install.mjs and `doctor --fix builder_agent`.
 const AGENTS = fileURLToPath(new URL('../agents.mjs', import.meta.url));
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agents-'));
 

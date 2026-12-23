@@ -9,9 +9,9 @@ Instructions for Claude when working in this repository.
 - The plugin is `plugins/portable-artifacts/`; the site is `docs/` (Pages root: `docs/index.html` and `docs/gallery.html`, styled by `docs/assets/pa.css`). Read
   [`AGENTS.md`](./AGENTS.md) before dispatching subagents, before committing and before opening a PR.
 - Edit shared code in `plugins/portable-artifacts/shared/` only, then run
-  `node plugins/portable-artifacts/bin/sync-shared.mjs`. The per-skill `shared/` folders are copies.
-- Before you push, run what CI runs for the area you touched: `node plugins/portable-artifacts/bin/sync-shared.mjs --check`,
-  `node --test "plugins/portable-artifacts/shared/test/*.test.mjs"`, the bin tests (from `plugins/portable-artifacts/bin`:
+  `node plugins/portable-artifacts/tools/sync-shared.mjs`. The per-skill `shared/` folders are copies.
+- Before you push, run what CI runs for the area you touched: `node plugins/portable-artifacts/tools/sync-shared.mjs --check`,
+  `node --test "plugins/portable-artifacts/shared/test/*.test.mjs"`, the tools tests (from `plugins/portable-artifacts/tools`:
   `node --test "test/*.test.mjs"`, which needs `npm ci` in `skills/make-motion`), `python3 -m pytest tests/pytest`, and the
   tests of the skill you changed (`npm ci` in its folder first). The per-skill browser suites run in CI; run one locally
   only with no other headless browser live.

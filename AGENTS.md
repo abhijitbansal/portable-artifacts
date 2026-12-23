@@ -16,7 +16,7 @@ sweeps, mods, machine setup, bats) was dropped.
 - **The plugin** lives at `plugins/portable-artifacts/` (skills, shared code, installer, agent file, eval harness). The
   marketplace file `.claude-plugin/marketplace.json` lists it as `portable-artifacts@portable-artifacts`. Existing users
   of the old claude-skills marketplace keep `portable-artifacts@claude-skills`, which resolves to this repo.
-- **Tests.** Node tests sit beside the code: `plugins/portable-artifacts/shared/test/`, `bin/test/`,
+- **Tests.** Node tests sit beside the code: `plugins/portable-artifacts/shared/test/`, `tools/test/`,
   `skills/<skill>/test/` and `eval/test/`. Python tests that check the site page and the CI workflow sit in
   `tests/pytest/`. Each skill is a self-contained Node package with its own lockfile: run `npm ci` in the skill folder
   before its tests.
@@ -24,25 +24,29 @@ sweeps, mods, machine setup, bats) was dropped.
   `node` (shared copies in sync, shared and installer tests), `node-skills` (one runner per skill, make-motion split into 4 shards and make-scene and make-explainer into 2, with Chromium and
   ffmpeg), `commit-trailers` and `plugin-version-guard`. `webgl-spike-macos` runs by hand only.
   `audit-on-demand-deps.yml` audits the lockfiles of the packages make-motion installs on demand, weekly and on
-  changes. `pages.yml` deploys `docs/` on every push to `main` that touches `docs/`,
-  `scripts/build_dashboard_gallery.py`, `eval/fixtures/data/**` or `LICENSE`, on a published release and by hand (Pages
-  is enabled, source GitHub Actions). It stages `docs/` into `_site` and builds the dashboard gallery ZIPs into it.
+  changes. `pages.yml` deploys `docs/` on every push to `main` that touches `docs/`, on a published release and by hand
+  (Pages is enabled, source GitHub Actions). It stages `docs/` into `_site`.
   Every action is pinned to a commit SHA with the version in a comment; Dependabot bumps them monthly.
-- **Site.** `docs/` is the Pages root, hand-written static files with no build step in the repo (the Pages job adds the gallery ZIPs when it stages
-  `_site`). `docs/index.html` is a reel band, the cover sheet and one sheet per skill (a spec excerpt beside the artifact it built, with leader lines);
+- **Site.** `docs/` is the Pages root, hand-written static files with no build step. `docs/index.html` is a reel band, the cover sheet and one sheet per skill (a spec excerpt beside the artifact it built, with leader lines);
   `docs/gallery.html` is the register of every output with its spec. `docs/assets/pa.css` and `pa.js` are the only
-  stylesheet and script; `docs/media/` holds the muted plate loops (under 2 MB each), posters and thumbnails;
-  `docs/showcase/portable-artifacts/gallery/` holds the outputs and their specs. The design system is recorded in
+  stylesheet and script; `docs/media/` holds the muted plate loops (under 2 MB each), posters and thumbnails.
+  `docs/404.html` sends links to the old gallery folder to the new site. The design system is recorded in
   `.agents/context/DESIGN.md`, product truth in `.agents/context/PRODUCT.md`. Old one-page anchors are redirected by
   the `LEGACY` table in `pa.js`. `docs/superpowers/` keeps design specs and plans; they quote old commands on purpose,
   so leave their text as written. The one exception: machine paths are written as `<repo>` and `<scratchpad>`, never
   a real home folder (the owner scrubbed them on 2026-11-21, since the folder is public).
+- **Gallery repository.** The outputs and their specs live in `abhijitbansal/portable-artifacts-gallery`, one folder per
+  output, served at `https://abhijitbansal.github.io/portable-artifacts-gallery/` from its `main` branch. They left this
+  repo because the Claude plugin directory refuses a repository over 50 MiB as GitHub archives it: never commit a
+  gallery output or a full film here. Clone it beside this repo (or set `PA_GALLERY_DIR`): `tests/pytest` reads it and
+  skips those tests without it. In CI the `checks` and make-dashboard jobs check it out and fail without it. Push the gallery first, then the PR here. Its
+  `source.zip` files come from `scripts/build_dashboard_gallery.py --out <gallery checkout>`.
 - **Copy-button contract.** On `docs/index.html`, a command block (`.code.cmds`) holds one
   `<div class="cl"><code class="ct">cmd</code><button class="copy" data-copy="cmd">copy</button></div>` per command: one
   button per command, never one button for several. A trailing `# comment` may stay in the visible `<code class="ct">`
   text but must never appear in `data-copy`. Full multi-line code samples keep a single copy-all button wrapped in
   `.code-body`. `tests/pytest/test_portable_artifacts_page.py` checks the quick-install block, and also pins the sheet
-  order, that every local link resolves, that each spec's `x.y KB` label matches the file, that spec lines and plate
+  order, that every local and gallery link resolves, that each spec's `x.y KB` label matches the file, that spec lines and plate
   tags pair up, and that the cover's Revision equals `plugin.json`.
 
 ---
@@ -195,7 +199,7 @@ is green and review passes.
 - **Site changes** must keep the copy-button contract above. Verify the rendered page before committing when the change
   is visual: serve `docs/` with `python3 -m http.server --directory docs <free port>`, then navigate, inspect the DOM and
   screenshot (Chrome MCP).
-- **Test installs in a temp dir.** Run an installer (`plugins/portable-artifacts/bin/install.mjs`, `npx skills add`)
+- **Test installs in a temp dir.** Run an installer (`plugins/portable-artifacts/tools/install.mjs`, `npx skills add`)
   against a temporary directory or a fake `HOME`, never the repo checkout: a project-scope install leaves `.agents/`,
   `.claude/skills/` and `skills-lock.json` that shadow the plugin's skills for every later session here.
 
@@ -204,7 +208,7 @@ is green and review passes.
 ## Shipping a portable-artifacts change
 
 Before the PR for any change under `plugins/portable-artifacts/`. These are the steps no test already enforces; the
-install-command guard (`bin/test/install-commands.test.mjs`), the dependency-pin guard and the page test cover the rest.
+install-command guard (`tools/test/install-commands.test.mjs`), the dependency-pin guard and the page test cover the rest.
 
 - **Version and notes.** Bump `plugins/portable-artifacts/.claude-plugin/plugin.json` once (`marketplace.json` carries no
   per-plugin version). Write the new `CHANGELOG.md` heading as user-facing release notes with behaviour changes first,
@@ -214,13 +218,14 @@ install-command guard (`bin/test/install-commands.test.mjs`), the dependency-pin
   every one of those version numbers to `plugin.json`, not the summary. Then update the rest of the plugin `README.md`
   and `USAGE.md`.
 - **Shared code.** After editing `plugins/portable-artifacts/shared/`, run
-  `node plugins/portable-artifacts/bin/sync-shared.mjs`, then `--check`. Never hand-edit the per-skill `shared/` copies.
+  `node plugins/portable-artifacts/tools/sync-shared.mjs`, then `--check`. Never hand-edit the per-skill `shared/` copies.
 - **Goldens** change only for an intended visual change, stated in the commit. Never regenerate one to clear a red test.
-- **Gallery.** Rebuild each page under `docs/showcase/portable-artifacts/gallery/` that the change affects, from its
+- **Gallery.** Rebuild each page in the gallery repository that the change affects, from its
   source spec; set `SOURCE_DATE_EPOCH` so the stamped date is stable and record the value in the PR body. Run
   `check.mjs` on each rebuilt page one at a time (one browser at a time) and open the `--shots` PNGs. Hero images and
-  clips come from real files in the repo, never mock-ups. A new output gets a `reg-item` in `docs/gallery.html` (and the
-  plate count in its header). If a rebuilt page is a home-page plate, recheck its detail-tag positions and spec excerpt.
+  clips come from real files in the gallery, never mock-ups. A new output gets a `reg-item` in `docs/gallery.html` (and the
+  plate count in its header) and a copy of its thumbnail in `docs/media/thumbs/`; a rebuilt page's thumbnail is copied again
+  (a test compares them). If a rebuilt page is a home-page plate, recheck its detail-tag positions and spec excerpt.
   `tests/pytest/test_portable_artifacts_page.py` checks both pages.
 - **A new skill** also needs its `test.yml` matrix row and `npm ci` loop entry, its doctor requirements, and an icon in
   `shared/icons.mjs`; the full list is "Adding a sibling skill" in `plugins/portable-artifacts/shared/README.md`.
@@ -244,12 +249,12 @@ install-command guard (`bin/test/install-commands.test.mjs`), the dependency-pin
   advisories land without a commit; (2) fix transitive advisories with exact-version `overrides` in that folder's
   `package.json`, not by waiting on upstream; (3) keep `--ignore-scripts` on the install while any package in its
   lockfile has an install script (`onnxruntime-node` downloads Linux x64 CUDA libraries, unhashed;
-  `bin/test/dependency-pins.test.mjs` fails without the flag). In a guarded worktree (Shell rules above), run
+  `tools/test/dependency-pins.test.mjs` fails without the flag). In a guarded worktree (Shell rules above), run
   `npm --prefix <absolute dir> …` or a `.scratch/` script instead of `cd … &&`.
 - **Changing an install command or pin is a cross-surface edit.** The doctor fix (`shared/doctor.mjs`, synced into every
-  skill with `node plugins/portable-artifacts/bin/sync-shared.mjs`), the runtime error hint (`skills/*/scripts/lib/doctor-hint.mjs`), README,
+  skill with `node plugins/portable-artifacts/tools/sync-shared.mjs`), the runtime error hint (`skills/*/scripts/lib/doctor-hint.mjs`), README,
   USAGE, `references/schema.md` and the changelog all print it. Grep the old form across the whole plugin before you
-  push (claude-skills PR #45 fixed the doctor and missed the hint and schema.md; `bin/test/dependency-pins.test.mjs` now
+  push (claude-skills PR #45 fixed the doctor and missed the hint and schema.md; `tools/test/dependency-pins.test.mjs` now
   guards docs and code).
 - **A pin that fixes a vulnerability must also reach existing installs.** The doctor's check must go red for an install
   made before the pin (see `staleOverrides` in `shared/doctor.mjs`), otherwise everyone who already installed keeps the

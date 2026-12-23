@@ -1,13 +1,13 @@
 <p align="center">
-  <a href="https://abhijitbansal.github.io/portable-artifacts/"><img src="docs/og.png" alt="portable-artifacts: prompt, spec, file. A make-motion film showing the JSON spec behind a chart." width="100%"></a>
+  <a href="https://abhijitbansal.github.io/portable-artifacts/"><img src="docs/img/portable-artifacts/readme-hero.gif" alt="Clips from films made by make-motion: a headline, a few lines of JSON being typed and the frame they draw, a planet chart, a hand-drawn diagram and a sales chart" width="100%"></a>
 </p>
 
 <h1 align="center">portable-artifacts</h1>
 
 <p align="center">
-  <b>Prompt &rarr; spec &rarr; file.</b><br>
-  MP4 films, explainer pages, diagrams, dashboards, 3D scenes and web product demos from one small JSON spec.<br>
-  Built on your machine, offline, by any coding agent.
+  <b>Turn a prompt into an MP4 explainer film, rendered on your own machine.</b><br>
+  Also explainer pages, diagrams, dashboards, 3D scenes and web product demos, each from one small JSON spec.<br>
+  Skills for Claude Code, Codex, Copilot and Gemini CLI. No account, no cloud.
 </p>
 
 <p align="center">
@@ -41,6 +41,7 @@ npx skills add abhijitbansal/portable-artifacts --skill make-dashboard make-demo
 Then ask your agent for something:
 
 ```
+/make-motion a 20-second film: why our signups doubled in Q3
 /make-dashboard from sales.csv
 ```
 
@@ -49,13 +50,13 @@ Then ask your agent for something:
 | | |
 |---|---|
 | <img src="docs/media/motion-poster.jpg" width="320" alt="A frame from a film built by make-motion"> | **`/make-motion`**<br>MP4 films from a script of shots, in seven looks, with optional local voiceover and music. |
-| <img src="docs/showcase/portable-artifacts/gallery/demo-walkthrough/poster.jpg" width="320" alt="A frame from a walkthrough film of a web product, built by make-demo"> | **`/make-demo`**<br>A demo film and guide of a web product from a URL and a few use cases. You approve a click plan first, and nothing is clicked until you do. |
-| <img src="docs/showcase/portable-artifacts/gallery/how-it-works/thumb.jpg" width="320" alt="An explainer page built by make-explainer"> | **`/make-explainer`**<br>Recaps, concept pages, checklists, plans you answer on the page, and slide decks. |
-| <img src="docs/showcase/portable-artifacts/gallery/cloud-architecture/dusk/thumb.jpg" width="320" alt="An architecture diagram built by make-diagram"> | **`/make-diagram`**<br>Architecture, flow, sequence and state diagrams, with stories that play along the edges. |
-| <img src="docs/showcase/portable-artifacts/gallery/product-performance/thumb.jpg" width="320" alt="A dashboard built by make-dashboard"> | **`/make-dashboard`**<br>Charts from CSV, Parquet, JSON, DuckDB, SQLite, Postgres or MySQL. Every chart shows its SQL. |
-| <img src="docs/showcase/portable-artifacts/gallery/scene-city/dusk/thumb.jpg" width="320" alt="A 3D city scene built by make-scene"> | **`/make-scene`**<br>Your rows as an explorable 3D world: a city, forest, galaxy or terrain, with a camera tour. |
+| <img src="docs/media/demo-poster.jpg" width="320" alt="A frame from a walkthrough film of a web product, built by make-demo"> | **`/make-demo`**<br>A demo film and guide of a web product from a URL and a few use cases. You approve a click plan first, and nothing is clicked until you do. |
+| <img src="docs/media/thumbs/explainer-how-it-works.jpg" width="320" alt="An explainer page built by make-explainer"> | **`/make-explainer`**<br>Recaps, concept pages, checklists, plans you answer on the page, and slide decks. |
+| <img src="docs/media/thumbs/cloud-architecture.jpg" width="320" alt="An architecture diagram built by make-diagram"> | **`/make-diagram`**<br>Architecture, flow, sequence and state diagrams, with stories that play along the edges. |
+| <img src="docs/media/thumbs/product-performance.jpg" width="320" alt="A dashboard built by make-dashboard"> | **`/make-dashboard`**<br>Charts from CSV, Parquet, JSON, DuckDB, SQLite, Postgres or MySQL. Every chart shows its SQL. |
+| <img src="docs/media/thumbs/scene-city.jpg" width="320" alt="A 3D city scene built by make-scene"> | **`/make-scene`**<br>Your rows as an explorable 3D world: a city, forest, galaxy or terrain, with a camera tour. |
 
-Every image above is a real output. The [gallery](https://abhijitbansal.github.io/portable-artifacts/gallery.html)
+Every image in the table is a real output, and the clip at the top is cut from real films. The [gallery](https://abhijitbansal.github.io/portable-artifacts/gallery.html)
 shows each one next to the spec that made it.
 
 ## Why it is different
