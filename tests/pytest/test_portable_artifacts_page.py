@@ -205,7 +205,7 @@ def test_the_404_page_sends_old_gallery_addresses_to_the_new_site():
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not on PATH")
-    script = re.search(r"<script>(.*?)</script>", _text(DOCS / "404.html"), re.S).group(1)
+    script = _text(DOCS / "404.html").split("<script>", 1)[1].split("</script>", 1)[0]
     old = "/portable-artifacts/showcase/portable-artifacts/"
     paths = [old + rest for rest in REDIRECTS] + [old.rstrip("/"), "/portable-artifacts/nope.html"]
     run = f"""const out = {json.dumps(paths)}.map((pathname) => {{

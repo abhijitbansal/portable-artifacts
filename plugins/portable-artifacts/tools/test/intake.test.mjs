@@ -14,7 +14,7 @@ const read = (file) => fs.readFileSync(path.join(MOTION, file), 'utf8');
 
 // The "## Intake (one round)" section: from its heading to the next "## " heading.
 export function intakeSection(md) {
-  const m = md.match(new RegExp(`^## ${HEADING.replace(/[()]/g, '\\$&')}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'));
+  const m = md.match(new RegExp(`^## ${HEADING.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'));
   return m ? m[1] : null;
 }
 

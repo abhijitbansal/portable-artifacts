@@ -417,7 +417,7 @@ const ENTITIES = { '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&#39;
 const readable = (file) => {
   const text = fs.readFileSync(file, 'utf8');
   if (!file.endsWith('.html')) return text;
-  return text.replace(/<\/?code[^>]*>/g, '`').replace(/<[^>]+>/g, '').replace(/&(?:lt|gt|amp|quot|#39);/g, (e) => ENTITIES[e]);
+  return text.replace(/<\/?code[^>]*>/g, '`').split(/<[^>]+>/).join('').replace(/&(?:lt|gt|amp|quot|#39);/g, (e) => ENTITIES[e]);
 };
 const collect = (files, check) => files.flatMap((file) => check(readable(file), rel(file)));
 // Human-typed commands in docs that may name an unpinned package: the install CLI (the doctor pins skills@1.7.2), Playwright (resolved
