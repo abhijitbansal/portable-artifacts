@@ -48,7 +48,8 @@ function merged(tokens) {
 export function tokenise(text, lang) {
   const lines = linesOf(text);
   if (lang === 'text' || lang === null) return lines.map((line) => (line === '' ? [] : [{ text: line, role: 'plain' }]));
-  const out = highlighterOf().codeToTokensBase(lines.join('\n'), { lang, theme: theme.name });
+  // no time limit: shiki's default gives up on a line after 500 ms, so a slow machine would colour the rest of it wrongly
+  const out = highlighterOf().codeToTokensBase(lines.join('\n'), { lang, theme: theme.name, tokenizeTimeLimit: 0 });
   return lines.map((line, k) => merged((out[k] ?? []).map((t) => ({ text: t.content, role: ROLE_OF[t.color?.toLowerCase()] ?? 'plain' }))));
 }
 

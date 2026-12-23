@@ -103,6 +103,9 @@ a scroll setting for make-diagram stories, and extra `check.mjs` passes for scro
 - **`validate.mjs` refuses a layers hero on a flat-art theme.** A spec that names a theme other than `dusk` and sets
   `hero.scroll` fails validation with the same message the build gives, so you hear it before you build. Validation judges the
   theme named in the spec; a `--theme` given to the build is judged by the build.
+- **make-motion: code colours no longer depend on the machine's speed.** The highlighter gave up on a line of a code shot that
+  took more than half a second, which the first line can on a slow machine, and the rest of that line got the wrong colours. It
+  now always finishes the line. A film rendered with right colours looks the same.
 - **`bin/sync-theme-docs.mjs`.** `node bin/sync-theme-docs.mjs` rewrites the theme lists in the plugin and skill docs from the
   theme files (`--check` only reports), so a new theme touches data, not prose.
 

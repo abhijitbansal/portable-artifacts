@@ -30,6 +30,13 @@ test('three lines of JavaScript tokenise to the hand-written roles', () => {
   assert.ok(data.code.flat().every((t) => ROLES.includes(t.role)), 'every role is one of the seven');
 });
 
+test('a slow machine gets the same roles: no time limit cuts a line short', (t) => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => (now += 1000)); // each look at the clock is a second later, past shiki's default limit of 500 ms a line
+  const { data } = prepareCode({ id: 'c', show: 'code', lang: 'js', code: 'const total = 42;' });
+  assert.deepEqual(roles(data.code[0]), [['const', 'keyword'], ['total', 'plain'], ['=', 'punct'], ['42', 'number'], [';', 'punct']]);
+});
+
 test('the text of every line is kept exactly, tabs as two spaces; text code is one plain token a line', () => {
   const code = 'if (x) {\n\treturn  a+b\n}\n\nend';
   const { data } = prepareCode({ id: 'c', show: 'code', lang: 'javascript', code });
