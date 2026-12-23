@@ -5,18 +5,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deckArtPair, CLASSIC_ART_THEMES, WIDE, TALL } from '../scripts/lib/deck-art.mjs';
+import { ALL_THEMES, FOUNDING_CLASSIC } from './helpers/themes.mjs';
 
 const svgs = (html) => [...html.matchAll(/<svg class="([^"]*)" xmlns="[^"]*" viewBox="0 0 (\d+) (\d+)"/g)].map((m) => ({ cls: m[1], w: +m[2], h: +m[3] }));
 const opts = { seed: 'Four skills, one rule2' };
 
 test('a classic theme draws four pictures: light and dark, wide and tall; a flavored theme keeps its two', () => {
-  assert.deepEqual([...CLASSIC_ART_THEMES].sort(), ['blueprint', 'brief', 'editorial', 'ink', 'mono', 'paper']);
+  for (const theme of FOUNDING_CLASSIC) assert.ok(CLASSIC_ART_THEMES.includes(theme), `${theme} keeps the card art`);
   for (const theme of CLASSIC_ART_THEMES) {
     const found = svgs(deckArtPair(theme, opts.seed));
     assert.deepEqual(found.map((s) => s.cls), ['art-light art-wide', 'art-dark art-wide', 'art-light art-tall', 'art-dark art-tall'], theme);
     assert.deepEqual(found.map((s) => [s.w, s.h]), [WIDE, WIDE, TALL, TALL].map(({ width, height }) => [width, height]), theme);
   }
-  for (const theme of ['dusk', 'press', 'poster']) {
+  for (const theme of ALL_THEMES.filter((name) => !CLASSIC_ART_THEMES.includes(name))) {
     assert.deepEqual(svgs(deckArtPair(theme, opts.seed)).map((s) => s.cls), ['art-light', 'art-dark'], theme);
   }
 });

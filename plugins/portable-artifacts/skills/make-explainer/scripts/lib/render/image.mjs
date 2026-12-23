@@ -2,6 +2,8 @@ import { resolveRef } from '../paths.mjs';
 import { readImage, dataUri } from '../image.mjs';
 import { esc, inline } from './ui.mjs';
 
+export const width = 'wide';
+
 // The file was checked at validation time; read it again here and fail loudly
 // if a spec skipped validation.
 export function render(section, ctx) {

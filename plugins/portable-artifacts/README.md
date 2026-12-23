@@ -7,7 +7,7 @@ What changed in each release: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Quick install
 
-Current release: **2.8.0**.
+Current release: **2.9.0**.
 
 Claude Code:
 
@@ -30,7 +30,7 @@ an account or a particular model:
 
 | Skill | You say | You get |
 |---|---|---|
-| [`make-dashboard`](skills/make-dashboard/) | "Revenue by region and the monthly trend from `data/sales.csv`" | One self-contained `index.html`: KPI tiles + charts (11 kinds, alternate views, a sortable Table, PNG/SVG/CSV export, nine themes with `paper` by default). Every chart expands to show **its SQL, row count and refresh time**. Rerun one command to refresh, or `serve.mjs --watch` for live reload — no LLM involved. |
+| [`make-dashboard`](skills/make-dashboard/) | "Revenue by region and the monthly trend from `data/sales.csv`" | One self-contained `index.html`: KPI tiles + charts (11 kinds, alternate views, a sortable Table, PNG/SVG/CSV export, every shared theme, with `paper` by default). Every chart expands to show **its SQL, row count and refresh time**. Rerun one command to refresh, or `serve.mjs --watch` for live reload — no LLM involved. |
 | [`make-demo`](skills/make-demo/) | "Make a demo of https://shop.example.test: find the pricing, then search the catalog" | A click plan page first, then a film and a guide. The agent writes `demo.json` (the site, whose product it is, a brief of who watches and how long the film runs, and up to 5 use cases of steps); `scout.mjs` opens the site read-only, never clicks, types or submits, follows only plain links it classes `look` (signed in, it opens only the URL and the pages you name), refuses a move to another site, reads what each page says about itself and lists the requests a page sends on its own; `make.mjs` builds a make-explainer page that opens with what the demo shows and where every step is labelled `look`, `change` or `danger` and each `danger` step needs its own approval. Nothing is clicked until you answer yes. For a site that needs a sign-in, a saved session that covers the demo's origins is reused; otherwise `session.mjs from-chrome` borrows the sign-in from your running Chrome (Chrome 144 or later, remote-debugging toggle on, one click on Allow; only the demo's origins are saved and only counts are printed) or `session.mjs login` opens a window for you to sign in by hand. A plan made with a session holds control names and headings as the page has them, with its pictures, as for any site, and the whole demo folder must be git-ignored. After your yes, `take.mjs` runs the approved steps frame by frame and keeps 3x pictures, a contact sheet and a report. A looping background animation does not refuse the take (only a playing video, a stuck page, an old scout or a missing check does; other causes are notes in the report), and a use case that stops on an unseen screen or a changed control is skipped while the take goes on (`skipped` in `take.json` and the report). A click plan needs no ffmpeg: `doctor.mjs --for film` adds make-motion and `--for import` adds ffmpeg. `film.mjs` drafts a make-motion film from the take by fixed rules, with no model (by default the experimental `studio` look: one full-frame `walk` shot per use case, with the hook, the opening's facts and a chapter chip as supers on the page, a camera that pushes to each step with motion blur, a spot on one step, hard cuts, a made voice, captions and sound, one sentence per step from `brief.lines`, else a placeholder; a named `keynote` or `desk` look keeps the window frame and the lift; `--look` also takes the experimental `midnight`, `terminal` and `spark`, drawn the way `studio` is, and with none named the brief's audience suggests one) and the agent writes the words into `brief.lines` and fixes each note the draft prints; a take is captured at 1440 by 810 css px unless `demo.json` sets a viewport; `guide.mjs` writes a make-explainer guide spec from the take and the rendered MP4, and make-explainer builds the page. `film.mjs --promo` makes a short promo, 9:16 by default or 16:9. At 16:9 with no look (or `studio`) it is a studio promo: walk excerpts of at most 2 steps with a spot, the hook (when `demo.json` has an `opening`) as a super on the first, one use case by default (two named with `--uses` each get a chapter chip), voice, captions and a closing card when it has an `ending`. At 16:9 `studio` and the experimental `midnight`, `terminal` and `spark` give that studio promo. At 9:16, or at 16:9 with a named `keynote`, `desk`, `cosmos`, `ledger` or `poster` (at 9:16 `spark` too; `midnight` and `terminal` have not been drawn tall), it is voiced stills: one shot per chosen step with the hook as a super on the first, a recap board from 2 steps up and the closing card. `import.mjs` makes a film over a screen recording you already have, from a cut list, and `--compare` writes the spec of a page that sets the recording against the film (make-explainer builds it). Nothing is hidden, signed in or out: a take, a film and a guide show the page as it is, and the agent looks at them. Needs make-explainer and make-motion beside it. Limits: `skills/make-demo/references/limits.md`. |
 | [`make-diagram`](skills/make-diagram/) | "Draw the checkout request path from the browser to the orders DB" | One self-contained HTML diagram (architecture, flowchart, sequence or state) laid out with ELK: zoom, hover tracing, a story player (named chapters of beats with a travelling dot), an Explore panel, full screen and export (`build.mjs --format svg` writes one standalone SVG, no browser). The agent writes a small JSON topology; scripts do the rest. Nodes can carry general icons, software brand marks or `cloud:` icons (60 AWS and 4 Google Cloud, from a CC0 pack; the marks remain their owners' trademarks), and `icons.mjs import` adds the vendor's own icon download. |
 | [`make-explainer`](skills/make-explainer/) | "Recap this branch with a manual test checklist" | One self-contained HTML page or slide deck made of typed sections (verdict, numbers, files changed, timeline, risks, comparisons, diffs, tick-and-remember checklists with steps and expected results (`build.mjs --md` also writes them as a markdown task list), slides, and a plan that explains before it asks, which the reviewer answers on the page and returns as a checked `plan-answers.json` or as the page saved with the answers inside), with make-diagram figures, make-dashboard charts, make-scene 3D scenes and make-motion clips embedded when asked. A script reads the git branch for the facts; the agent writes the prose; a linter rejects filler phrases and leftover placeholders before the page is built, and warns when emoji get dense. Most text sections can carry a plainer `simple` version; a Simple English toggle on the page switches between the two, and `check.mjs` measures both views. |
@@ -85,7 +85,7 @@ prompt ──▶ any agent ──▶ spec.json ──▶ validate ──▶ buil
   MP4 carries it in its `comment` tag, and the model in `artist` when it is reported
   (`make.mjs --no-provenance` or a root `"provenance": false` leaves both out;
   ffmpeg's own encoder tag stays).
-- **Themed** — every page uses one of nine shared themes, and the
+- **Themed** — every page uses one of the shared themes, and the
   theme sets the type. make-explainer pages and decks use
   `dusk` unless you or the prompt pick another; make-dashboard keeps `paper`
   and make-diagram `blueprint`. A make-motion film has a look, not a theme
@@ -104,18 +104,26 @@ prompt ──▶ any agent ──▶ spec.json ──▶ validate ──▶ buil
 
 ## Themes and art
 
-Nine themes live in the shared folder, each with its own light and dark
+The shared folder holds the themes, each with its own light and dark
 colours. Every skill accepts every theme by name (the spec's `theme` field or
 `--theme <name>`); only the default differs.
 
+<!-- pa:themes:table -->
 | Theme | Display / body / mono | Look | Suits |
 |---|---|---|---|
-| `dusk` | Funnel Display / Host Grotesk / Commit Mono | aubergine to peach, coral and mint, film grain, tilted cards | anything; the default for make-explainer |
-| `press` | Young Serif / Schibsted Grotesk / JetBrains Mono | bone paper, ink and vermilion, marginal numerals | dense docs, long reads, changelogs, branch recaps |
-| `poster` | Big Shoulders Display / Familjen Grotesk / Martian Mono | near-black, acid lime and orange, condensed caps, halftone | launch decks, pitches, demos, energetic clips |
-| `paper`, `blueprint`, `ink`, `editorial` | Geist and Geist Mono; `ink` has Bricolage Grotesque headings, `editorial` Newsreader headings and an Atkinson Hyperlegible body | the earlier looks | when you name one; `paper` is make-dashboard's default, `blueprint` make-diagram's |
-| `mono` | JetBrains Mono for display, body and mono | terminal and engineering console: in dark mode a near-black page, one cyan accent and cool grey lines; a clean light mode; no art on a page, dot-matrix art on a deck's title and closing slides. Regular weight only (no bold face): headings, labels and numbers are drawn in regular weight, and any other bold text is synthesized by the browser | technical pages and plans |
-| `brief` | Newsreader / Atkinson Hyperlegible / Geist Mono | executive: warm white page, deep burgundy accent, high contrast, calm; no art on a page, folder-tab art on a deck's title and closing slides | decision briefs and sign-off pages |
+| `blueprint` | Geist / Geist / Geist Mono | Geist and Geist Mono on a drafting-sheet page: square 2px corners and hairline rules; make-diagram's default. | When you name it; make-diagram's default. |
+| `brief` | Newsreader / Atkinson Hyperlegible / Geist Mono | Executive: warm white page, deep burgundy accent, high contrast, calm; no art on a page, folder-tab art on a deck's title and closing slides. | Decision briefs and sign-off pages. |
+| `copper` | Zilla Slab / Work Sans / Red Hat Mono | Pale verdigris and folded sheet copper, oxidised green with bright copper at night; slab headings, hard-edged cards. | Plans, reviews and walkthroughs that want a sturdy, material look; anything physical, built or weathered. |
+| `depot` | Barlow Semi Condensed / Barlow / Courier Prime | A bus-depot destination sign: dulled sign yellow with navy ink, transit blue with lit yellow at night; sturdy caps, typewriter labels, split-flap art. | Timetables, status boards, release trains, runbooks, rollouts and anything with a departure. |
+| `dusk` | Funnel Display / Host Grotesk / Commit Mono | Aubergine to peach, coral and mint, film grain, tilted cards. | Anything; the default for make-explainer. |
+| `editorial` | Newsreader / Atkinson Hyperlegible / Geist Mono | Newsreader headings with an Atkinson Hyperlegible body: square print columns, a 2px rule, no shadows. | When you name it. |
+| `exposure` | IBM Plex Sans / IBM Plex Sans / Share Tech Mono | A colour negative and its print: a neutral grey card with cyan-teal ink and a safelight red; the orange-brown film mask with lit cyan at night; edge-print labels and a long-exposure trace. | Photography and lab notes, experiments and measurements, test runs, benchmarks and anything timed or exposed. |
+| `ink` | Bricolage Grotesque / Geist / Geist Mono | Geist body with Bricolage Grotesque headings: round 14px cards, tight headings, a hint of film grain. | When you name it. |
+| `mono` | JetBrains Mono / JetBrains Mono / JetBrains Mono | Terminal and engineering console: near-black page, one cyan accent, cool grey lines in dark mode; a clean light mode; regular weight only; no art on a page, dot-matrix art on a deck's title and closing slides. | Technical pages and plans. |
+| `paper` | Geist / Geist / Geist Mono | Geist on a clean neutral page: soft 10px corners, a light shadow, no grain; make-dashboard's default. | When you name it; dashboards. |
+| `poster` | Big Shoulders Display / Familjen Grotesk / Martian Mono | Near-black, acid lime and orange, condensed caps, halftone. | Launch decks, pitches, demos, energetic clips. |
+| `press` | Young Serif / Schibsted Grotesk / JetBrains Mono | Bone paper, ink and vermilion, marginal numerals. | Dense docs, long reads, changelogs, branch recaps. |
+<!-- /pa:themes:table -->
 
 **How make-explainer picks a theme.** A theme you name wins
 (`--theme poster`, or "use poster" in the prompt). Otherwise the agent picks
@@ -123,15 +131,41 @@ one from the prompt and tells you which and why in one line: `press` for dense
 docs, long reads, changelogs and branch recaps, `poster` for launch decks,
 pitches, demos and energetic clips, `dusk` for everything else. If the prompt
 fits two themes equally, it asks you once, with a one-line feel for each of the
-three; if it cannot ask, it uses `dusk`. The older themes are used only when
-you name them. `mono` and `brief` are likewise used only when you name them; they are meant for the `plan` preset (see [USAGE.md](USAGE.md#4-explainers-with-make-explainer)), which defaults to `mono`.
+three; if it cannot ask, it uses `dusk`. The other themes are used only when
+you name them, except the new `depot` (operations, schedules, status boards, transport), `exposure` (research, imaging,
+measurement, before and after) and `copper` (craft, materials, hardware, things that age), which the agent may also pick
+when the subject clearly matches, saying which and why in one line. `mono` and `brief` are likewise used only when you name them; they are meant for the `plan` preset (see [USAGE.md](USAGE.md#4-explainers-with-make-explainer)), which defaults to `mono`.
 
-**Art.** `dusk`, `press` and `poster` draw procedural SVG art seeded from the
-title: blobs and orbs with grain in
+**Character.** Beyond colour and type, each theme has a character pack in
+`shared/character/`: corner radius, heading weight, case and tracking, rule width,
+film grain and shadow style. All four page skills (make-explainer, make-dashboard,
+make-diagram and make-scene) read the same pack, so the same theme looks related
+across them. The older themes have character too: `paper` has soft 10px corners,
+`blueprint` square 2px ones, `editorial` flat print columns with a 2px rule and no
+shadow, `mono` uppercase tracked headings. `node bin/sync-theme-docs.mjs` rewrites the
+theme lists in these docs and the skill docs from the theme files (`--check` only
+reports), so adding a theme touches data, not prose.
+
+**Art.** `dusk`, `press`, `poster`, `depot` and `copper` draw procedural SVG art seeded from the
+title: a crayon drawing in warm wax
+(a hatched sky, a burning horizon, dark land in long strokes, paper showing through) in
 `dusk`, halftone and contour lines in `press`, halftone grids and registration
-marks in `poster`. The same seed always gives the same picture, and nothing is
+marks in `poster`, a split-flap board with one row mid-turn in `depot`, three folded
+sheets of copper with patina in `copper`. The same seed always gives the same picture, and nothing is
 fetched. It fills the explainer page hero and a deck's title and closing slides.
-The other six themes draw their own art on a deck's title and closing slides only.
+The other themes, `exposure` among them (a long-exposure light trace), draw their own art on a deck's title and closing slides only.
+
+**Scroll stories (make-explainer, opt-in).** `"layout": "story"` makes a page read as
+a story: sections rise in once as they arrive, and one section, or the hero, may carry a scroll
+moment that pins while you scroll through it: `path` (a line draws itself through steps or a
+timeline), `reel` (cards travel sideways), `build` (a chart builds), `story` (a
+make-diagram story plays beat by beat) and `layers` (the dusk hero art as a layered stage).
+A slides spec can set `"deck": { "scroll": "stages" }` with a `blur`, `scale` or `clip`
+transition so each slide is covered by the next. Native scrolling is never taken over, and
+without JavaScript, under reduced motion and in print every stage is the plain section.
+`check.mjs` scrolls each stage with motion on, then without JavaScript and in print; it
+judges the pin and the progress, not whether the effect looks good, so open its
+`--shots`. Fields: `skills/make-explainer/references/schema.md` ("Story layout").
 
 **Numbers stay on one line.** A number with its unit or percent sign (`1,204 ms`, `18%`, `$4.2M`) is kept on one line, in a different way per skill. make-explainer wraps each token in a no-wrap span when it renders (the spec text is not changed); its `validate.mjs` warns when a KPI value is longer than 12 characters, and its `check.mjs` fails on a token that wraps or a KPI value that overflows its tile. The one-line values in one `kpis` section are drawn at one size, the one that fits the longest; a wide or long value keeps its own. make-dashboard sets KPI values to no-wrap and sizes them to fit the tile; a value longer than 17 characters may wrap instead of spilling, and make-dashboard has no wrap check.
 **Emoji** are allowed in explainer text. Validation warns, and never fails,
@@ -145,8 +179,8 @@ service you run or pay for. It is off by default. With the flag:
 - the page title and subtitle **leave your machine** and go to that host;
 - the build needs your key in `PA_IMAGE_API_KEY`;
 - each build is one request, which **your service may bill**;
-- it works on a `dusk`, `press` or `poster` page; a deck or any other theme is
-  refused before anything is sent.
+- it works on a page in a theme that draws hero art (`dusk`, `press`, `poster`, `copper` or `depot`); a deck, any
+  other theme, or a story page with a `layers` hero is refused before anything is sent.
 
 The endpoint contract is in
 [`make-explainer/references/schema.md`](skills/make-explainer/references/schema.md#hero-image-from-an-image-api).

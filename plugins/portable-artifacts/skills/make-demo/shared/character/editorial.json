@@ -1,0 +1,13 @@
+{
+  "summary": "Newsreader headings with an Atkinson Hyperlegible body: square print columns, a 2px rule, no shadows.",
+  "suits": "When you name it.",
+  "family": "classic",
+  "knobs": { "radiusCard": "0px", "radiusBig": "0px", "ruleWidth": "2px", "headWeight": 600, "headCase": "none", "headTrack": "-0.015em", "heroLeading": 1.05, "displayScale": 1, "grain": 0 },
+  "phone": null,
+  "cardInk": null,
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "none" },
+  "numeral": "none",
+  "kpi": { "pageTilePx": 246, "deckTilePx": 246 },
+  "deckArt": "card"
+}

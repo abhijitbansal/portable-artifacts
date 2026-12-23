@@ -2,6 +2,8 @@
 // A Playwright element screenshot, never an in-page readback: the canvas has no preserveDrawingBuffer, so readPixels is black.
 // The toolbar, legend, labels and tooltip are DOM laid over the canvas and a screenshot captures them too, so they are
 // hidden (visibility only: no layout change, no resize wake-up) for the shot. What is left is the canvas alone.
+// The theme's film grain (body::before, a fixed layer over the whole page) is hidden too: its noise would give a blank
+// canvas dozens of distinct colours and blind the blank check.
 import { decodePng } from './png.mjs';
 
 export const GRID = 32; // samples per side
@@ -10,7 +12,7 @@ export const GRID = 32; // samples per side
 // 3 leaves margin on both sides.
 export const MIN_COLOURS = 3;
 
-const CANVAS_ONLY = '[data-pa-scene] > :not(.sc-stage), .sc-stage > :not(canvas) { visibility: hidden !important }';
+const CANVAS_ONLY = '[data-pa-scene] > :not(.sc-stage), .sc-stage > :not(canvas), body::before { visibility: hidden !important }';
 
 /** { width, height, pixel(x, y) } of the page's first canvas with the chrome over it hidden. */
 export async function canvasPng(page, { timeout } = {}) {

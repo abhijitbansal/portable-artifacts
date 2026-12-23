@@ -3,6 +3,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFile, exampleFile, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
+import { FLAVORED } from './helpers/themes.mjs';
 import { CLASSIC_ART_THEMES } from '../scripts/lib/deck-art.mjs';
 
 after(closeSharedBrowser);
@@ -13,7 +14,6 @@ const skipUnlessBrowser = async (t) => {
 };
 
 const SHAPES = [['phone', 390, 800], ['desk', 1280, 720]];
-const FLAVORED = ['dusk', 'poster', 'press'];
 
 async function lastSlideFooter(built, width, height) {
   const { page, context } = await openPage(built.url, { width, height });

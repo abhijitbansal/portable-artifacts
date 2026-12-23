@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildSpec, buildFile, exampleFile, haveBrowser, openPage, closeSharedBrowser, scratchDir, DECK_CONTRAST_JS } from './helpers/browser.mjs';
-import { SCRIM } from '../scripts/lib/flavor.mjs';
+import { FLAVORED as FLAVORS } from './helpers/themes.mjs';
+import { loadCharacter } from '../shared/character.mjs';
 
 after(closeSharedBrowser);
 
@@ -706,7 +707,6 @@ test('slide announcements still reach the deck live region when the runtime hook
 
 // ---- flavored decks: contrast on every slide, focus rings, no sideways overflow -------------------
 
-const FLAVORS = ['dusk', 'press', 'poster'];
 const MODES = ['light', 'dark'];
 // Every section kind a deck commonly closes on, with emoji in a title, a point and a callout, and a dense table last.
 const KINDS = (theme) => ({
@@ -742,9 +742,9 @@ test('flavored decks: every slide\'s text reads at 4.5:1 on its ground, art slid
           ...window.__deck.textProblems(document.querySelector('.deck-bar'), 4.5),
         ]);
         assert.deepEqual(found, [], `${theme} ${name} ${colorScheme}`);
-        // The title slide's ground is the proven scrim (flavor.mjs SCRIM) or a solid card fill, never thinner.
+        // The title slide's ground is the proven scrim (the theme pack's scrim) or a solid card fill, never thinner.
         const alpha = await page.evaluate(() => window.__deck.parse(getComputedStyle(document.querySelector('.slide-cover .slide-inner')).backgroundColor)[3]);
-        assert.ok([SCRIM.alpha, 1].includes(Math.round(alpha * 100) / 100), `${theme} ${colorScheme}: title slide ground alpha ${alpha}`);
+        assert.ok([loadCharacter(theme).scrim.alpha, 1].includes(Math.round(alpha * 100) / 100), `${theme} ${colorScheme}: title slide ground alpha ${alpha}`);
         assert.deepEqual(problems, []);
         await context.close();
       }

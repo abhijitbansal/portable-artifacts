@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { checkPage } from '../scripts/check.mjs';
 import { buildFile, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
+import { ALL_THEMES, FLAVORED } from './helpers/themes.mjs';
 import { nowrapProblems, overflowProblems } from '../shared/nowrap-probe.mjs';
 
 after(closeSharedBrowser);
@@ -59,7 +60,7 @@ test('page: the same holds at every phone width from 320 to 480', async (t) => {
   await context.close();
 });
 
-for (const theme of ['dusk', 'press', 'poster']) {
+for (const theme of FLAVORED) {
   test(`page and slides in the ${theme} theme: no KPI value spills its tile or wraps`, async (t) => {
     if (await skipUnlessBrowser(t)) return;
     for (const name of ['nowrap.explainer.json', 'nowrap-slides.explainer.json']) {
@@ -117,7 +118,7 @@ const spillAt = async (page, width) => {
 const CLEAN = { tile: [], value: [], pageScrolls: false, outside: [] };
 
 const LONG_FIXTURES = ['nowrap-kpi-long.explainer.json', 'nowrap-kpi-long-slides.explainer.json'];
-for (const theme of [undefined, 'dusk', 'press', 'poster', 'mono', 'brief']) {
+for (const theme of [undefined, ...ALL_THEMES.filter((name) => name !== 'paper')]) {
   test(`a KPI value of 37, 40 and 67 characters wraps inside its tile at 320, 390 and 1280 (${theme ?? 'paper'})`, async (t) => {
     if (await skipUnlessBrowser(t)) return;
     for (const name of LONG_FIXTURES) {
@@ -184,7 +185,7 @@ const rowFill = (page) => page.evaluate(() => [...document.querySelectorAll('.kp
     return { title: grid.closest('section')?.querySelector('h2')?.textContent, rows: [...rows.values()].map((r) => (r.right - r.left) / g.width) };
   }));
 
-for (const theme of [undefined, 'dusk', 'press', 'poster']) {
+for (const theme of [undefined, ...FLAVORED]) {
   test(`a wide KPI value leaves no hole in its grid rows at 1280 and 390 (${theme ?? 'paper'})`, async (t) => {
     if (await skipUnlessBrowser(t)) return;
     const { url } = buildFile(fixture('nowrap-kpi-mix.explainer.json'), { theme });

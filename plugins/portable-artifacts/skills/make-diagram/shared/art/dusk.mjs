@@ -1,90 +1,131 @@
-// dusk: soft modern. Grainy blobs, duotone orbs and wave bands (ported from the dusk specimen sheet).
-import { TAU, f, fi, op, mix, pick, radial } from './pieces.mjs';
+// dusk: a children's crayon drawing of a dusk sky, made by the antialgorithm seed method.
+//   method  children's crayon drawing       colour  warm colours only
+//   layout  split into two halves           verb    burn
+//   anchor  a field of light, no single object
+// The crayon is carried by the geometry, never by a filter laid over clean vectors. The whole sheet is covered edge to
+// edge: strokes start outside the frame and are cut by it. The picture splits at a horizon a little below the middle.
+// Above it the sky is hatched in three passes (long near-horizontal, long diagonal, a shorter cross diagonal), each
+// stroke with its own angle, length, weight and bow, a few doubling back on themselves, thickening and deepening toward
+// the horizon, and every stroke breaks where the paper tooth shows through (irregular stroke-dasharray). Below it the
+// ground is a darker mass of short strokes pressed hard, some catching the light. At the horizon itself is the burn: the
+// brightest wax pressed over both halves, unevenly, a band of light and no sun, no orb, no single object. A last layer
+// of scratches in the paper's own colour lifts the wax again.
+// Drawn in layers, far to near (shared/art.mjs artLayers): paper, sky, ground, burn, tooth. Tokens only (warm ones), no
+// gradients; the stroke counts are fixed, so a long thin canvas stays small.
+import { f } from './pieces.mjs';
 
-function haze(ctx, count, strength) {
-  const { r, c, W, H, S } = ctx;
-  const cols = [c.cat1, ctx.tone(6), c.cat2, c.cat6, ctx.tone(5), c.cat3];
-  const cx0 = W * (0.3 + r() * 0.4);
-  const cy0 = H * (0.35 + r() * 0.3);
-  let defs = '';
-  let body = '';
-  const offset = Math.floor(r() * cols.length);
-  for (let i = 0; i < count; i++) {
-    const key = `h${i}`;
-    defs += radial(ctx, key, cols[(i + offset) % cols.length], strength * (0.75 + r() * 0.25));
-    const rad = S * (0.35 + r() * 0.4);
-    const cx = cx0 + (r() - 0.5) * W * 0.7;
-    const cy = cy0 + (r() - 0.5) * H * 0.6;
-    body += `<ellipse cx="${fi(cx)}" cy="${fi(cy)}" rx="${fi(rad * (1 + r() * 0.5))}" ry="${fi(rad)}" fill="url(#${ctx.id(key)})"/>`;
+// An irregular stroke-dasharray: where the wax lifts and the paper shows. Lengths and gaps are fractions of Q.
+function tooth(ctx, Q, lift, gap) {
+  const { r } = ctx;
+  const parts = [];
+  for (let i = 0; i < 4; i++) parts.push(f(Math.max(0.6, Q * lift * (0.3 + r() * 1.4))), f(Math.max(0.25, Q * gap * (0.4 + r() * 1.2))));
+  return parts.join(' ');
+}
+
+// One stroke as a path: a bowed line through (x, y) at angle `a`, and now and then a second bowed line back beside it.
+function strokeD(ctx, x, y, a, len, bow, back) {
+  const { r } = ctx;
+  const co = Math.cos(a);
+  const si = Math.sin(a);
+  const h = len / 2;
+  const x0 = x - co * h;
+  const y0 = y - si * h;
+  const x1 = x + co * h;
+  const y1 = y + si * h;
+  let d = `M${f(x0)} ${f(y0)}Q${f(x - si * bow)} ${f(y + co * bow)} ${f(x1)} ${f(y1)}`;
+  if (back) {
+    // the hand turns and comes back along the stroke, a little off it and short of where it began
+    const off = (r() - 0.5) * Math.abs(bow) * 2 + bow * 0.6;
+    const ex = x0 + co * len * (0.08 + r() * 0.3) - si * off;
+    const ey = y0 + si * len * (0.08 + r() * 0.3) + co * off;
+    d += `Q${f((x1 + ex) / 2 - si * bow * 0.5)} ${f((y1 + ey) / 2 + co * bow * 0.5)} ${f(ex)} ${f(ey)}`;
   }
-  return { defs, body };
+  return d;
 }
 
-function duskSky(ctx, top, bottom) {
-  return {
-    defs: `<linearGradient id="${ctx.id('sky')}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>`,
-    body: `<rect width="${f(ctx.W)}" height="${f(ctx.H)}" fill="url(#${ctx.id('sky')})"/>`,
-  };
-}
-
-function duskBlobs(ctx) {
-  const { c } = ctx;
-  const sky = duskSky(ctx, c.page, mix(c.page, c.seq2, 0.6));
-  const h = haze(ctx, 6, ctx.mode === 'light' ? 0.75 : 0.9);
-  return { defs: sky.defs + h.defs, body: sky.body + h.body, grain: 0.55 };
-}
-
-function duskOrbs(ctx) {
-  const { r, c, W, H, S, mode } = ctx;
-  const sky = duskSky(ctx, c.page, mix(c.page, c.seq2, 0.45));
-  const h = haze(ctx, 3, 0.45);
-  const pairs = [[c.cat1, ctx.tone(6)], [c.cat6, c.cat3], [c.cat2, c.cat5], [ctx.tone(5), c.cat4]];
-  const n = 3 + Math.floor(r() * 2);
-  let defs = sky.defs + h.defs;
-  let body = sky.body + h.body;
-  const anchor = [W * (0.55 + r() * 0.25), H * (0.3 + r() * 0.3)];
+// A pass of hatching. `n` strokes between heights y0 and y1; t runs 0..1 down the band and `pull` crowds the strokes
+// toward t = 1. The colour and opacity step with t (three steps), the weight and the tooth vary stroke to stroke.
+// `ang` is [mean, spread] in radians (negative climbs to the right), `len` [min, max] times `unit`.
+function hatch(ctx, o) {
+  const { r, W } = ctx;
+  const { n, y0, y1, ang, len, unit, weights, colours, opacity, Q, pull = 2, flip = false, edge = 0.12, back = 0.25, pad, lift = 0.2, gap = 0.014 } = o;
+  const dashes = [tooth(ctx, Q, lift, gap), tooth(ctx, Q, lift * 0.6, gap * 1.4)];
+  const slots = colours.map(() => weights.map(() => dashes.map(() => '')));
   for (let i = 0; i < n; i++) {
-    // the anchor orb stays warm (coral or pink); satellites take any pair
-    const [c1, c2] = i === 0 ? pairs[Math.floor(r() * 2)] : pairs[(i + Math.floor(r() * 4)) % pairs.length];
-    const key = `o${i}`;
-    defs += `<linearGradient id="${ctx.id(key)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`;
-    const rad = i === 0 ? S * (0.3 + r() * 0.12) : S * (0.06 + r() * 0.12);
-    const ang = r() * TAU;
-    const dist = i === 0 ? 0 : S * (0.25 + r() * 0.35);
-    const cx = anchor[0] + Math.cos(ang) * dist * 1.4;
-    const cy = anchor[1] + Math.sin(ang) * dist;
-    const blend = i === 0 ? '' : ` style="mix-blend-mode:${mode === 'light' ? 'multiply' : 'screen'}"`;
-    body += `<circle cx="${fi(cx)}" cy="${fi(cy)}" r="${fi(rad)}" fill="url(#${ctx.id(key)})" opacity="${i ? '.85' : '1'}"${blend}/>`;
+    const t = Math.pow(r(), 1 / pull);
+    const y = y0 + (y1 - y0) * (flip ? 1 - t : t);
+    const a = ang[0] + (r() - 0.5) * ang[1];
+    const sin = Math.abs(Math.sin(a));
+    let l = unit * (len[0] + (len[1] - len[0]) * Math.pow(r(), 1.3));
+    // a stroke does not wander far from its own band: near an edge of it, it is cut short
+    const room = Math.min(y - (y0 - pad), y1 + pad - y);
+    if (sin > 0.001) l = Math.min(l, (2 * Math.max(room, 0)) / sin);
+    const x = -W * edge + r() * W * (1 + 2 * edge);
+    const b = t < 0.4 ? 0 : t < 0.78 ? 1 : 2;
+    const w = r() < 0.35 ? 1 : 0;
+    const k = r() < 0.5 ? 0 : 1;
+    const bow = (r() - 0.5) * l * 0.07;
+    const doubled = r() < back;
+    slots[b][w][k] += strokeD(ctx, x, y, a, l, bow, doubled);
   }
-  for (let k = 0; k < 2; k++) {
-    body += `<circle cx="${fi(anchor[0] + (r() - 0.5) * S * 0.8)}" cy="${fi(anchor[1] + (r() - 0.5) * S * 0.6)}" r="${fi(S * (0.32 + r() * 0.2))}" fill="none" stroke="${c.text}" stroke-width="${f(Math.max(1, S / 480))}" opacity=".35"/>`;
-  }
-  return { defs, body, grain: 0.5 };
+  let out = '';
+  slots.forEach((byWeight, b) => byWeight.forEach((byDash, w) => byDash.forEach((d, k) => {
+    if (!d) return;
+    out += `<path d="${d}" stroke="${colours[b]}" stroke-width="${f(Math.max(0.5, Q * weights[w]))}" stroke-linecap="round" stroke-dasharray="${dashes[k]}" opacity="${opacity[b]}"/>`;
+  })));
+  return out;
 }
 
-function duskWaves(ctx) {
+const layer = (body) => ({ defs: '', body: `<g fill="none" stroke-linejoin="round">${body}</g>` });
+
+export function dusk(ctx) {
   const { r, c, W, H, S } = ctx;
-  const sky = duskSky(ctx, c.page, mix(c.page, ctx.tone(4), 0.5));
-  const sunX = W * (0.25 + r() * 0.5);
-  const sunY = H * (0.32 + r() * 0.12);
-  const defs = sky.defs + radial(ctx, 'sun', ctx.mode === 'dark' ? c.seq6 : c.cat3, 0.95);
-  let body = sky.body + `<circle cx="${fi(sunX)}" cy="${fi(sunY)}" r="${fi(S * 0.55)}" fill="url(#${ctx.id('sun')})"/>`;
-  const bands = [ctx.tone(5), ctx.tone(4), ctx.tone(3), c.cat6, ctx.tone(2), c.page];
-  const stepX = Math.max(6, W / 120);
-  bands.forEach((fill, i) => {
-    const y = H * (0.42 + i * 0.1);
-    const a1 = S * (0.02 + r() * 0.05);
-    const f1 = (TAU / W) * (1 + r() * 1.6);
-    const a2 = S * (0.008 + r() * 0.02);
-    const f2 = (TAU / W) * (3 + r() * 4);
-    const ph = r() * TAU;
-    let d = `M0 ${f(H)}`;
-    for (let x = 0; x <= W + stepX; x += stepX) {
-      d += `L${fi(Math.min(x, W))} ${fi(y + Math.sin(x * f1 + ph) * a1 + Math.sin(x * f2 + ph * 2) * a2)}`;
-    }
-    body += `<path d="${d}L${f(W)} ${f(H)}Z" fill="${fill}" opacity="${op(0.7 + i * 0.06)}"/>`;
-  });
-  return { defs, body, grain: 0.5 };
-}
+  const dark = ctx.mode === 'dark';
+  // the unit of stroke weight and short strokes: the picture's size, held in by its short side on a long thin canvas
+  const Q = Math.min(Math.sqrt(W * H), S * 4);
+  const hy = H * (0.56 + (r() - 0.5) * 0.04); // the horizon, a little below the middle
+  const lead = Q * 0.02;
+  const paper = { defs: '', body: `<rect width="${f(W)}" height="${f(H)}" fill="${c.page}"/>` };
 
-export const dusk = (ctx) => pick(ctx.r, [duskBlobs, duskOrbs, duskWaves])(ctx);
+  // the sky: three passes, the far sky light and sparse, the near sky deeper and denser
+  const sky = (n, ang, len, weights, colours, opacity, opts = {}) => hatch(ctx, {
+    Q, n, y0: -lead, y1: hy, ang, len, unit: W, weights, colours, opacity, pull: 1.8, pad: Q * 0.03, ...opts,
+  });
+  const skyLayer = layer(
+    sky(62, [-0.05, 0.16], [0.35, 1.1], [0.0045, 0.009], dark ? [ctx.tone(2), ctx.tone(3), ctx.tone(4)] : [ctx.tone(4), c.cat1, c.accent], dark ? ['.34', '.42', '.5'] : ['.2', '.26', '.3'])
+    + sky(54, [-0.55, 0.3], [0.14, 0.5], [0.004, 0.008], dark ? [ctx.tone(3), ctx.tone(4), ctx.tone(5)] : [ctx.tone(4), c.cat3, c.cat1], dark ? ['.3', '.4', '.46'] : ['.18', '.26', '.3'], { lift: 0.14 })
+    + sky(36, [0.5, 0.3], [0.08, 0.32], [0.0035, 0.007], dark ? [ctx.tone(2), ctx.tone(3), c.cat1] : [ctx.tone(3), ctx.tone(4), c.accent], dark ? ['.26', '.34', '.4'] : ['.16', '.22', '.26'], { lift: 0.1, back: 0.35 }),
+  );
+
+  // the ground: land laid down in long, near-level strokes pressed hard, a second pass of shorter ones crossing them
+  const land = dark ? [ctx.tone(2), ctx.tone(1), ctx.tone(1)] : [c.accent, c.text, c.text];
+  const ground = (n, ang, len, unit, weights, opacity, opts = {}) => hatch(ctx, {
+    Q, n, y0: hy, y1: H + lead, ang, len, unit, weights, colours: land, opacity, pull: 1.1, pad: Q * 0.03, lift: 0.22, gap: 0.012, ...opts,
+  });
+  const groundLayer = layer(
+    ground(84, [0.02, 0.12], [0.22, 0.95], W, [0.009, 0.017], dark ? ['.5', '.65', '.75'] : ['.32', '.42', '.52'])
+    + ground(46, [0.42, 0.3], [0.05, 0.2], W, [0.005, 0.009], dark ? ['.4', '.5', '.6'] : ['.24', '.32', '.4'], { back: 0.35, lift: 0.14 }),
+  );
+
+  // the burn: the brightest wax, pressed hard along the horizon over both halves, unevenly
+  const burnTokens = dark ? [c.cat3, ctx.tone(6), c.glow] : [c.cat3, c.glow, ctx.tone(5)];
+  const band = (n, spread, weights, opacity, len, opts = {}) => hatch(ctx, {
+    Q, n, y0: hy - H * spread, y1: hy + H * spread, ang: [0, 0.05], len, unit: W, weights, colours: burnTokens, opacity, pull: 1, pad: Q * 0.04, edge: 0.15, back: 0.3, lift: 0.35, gap: 0.01, ...opts,
+  });
+  const burnLayer = layer(
+    band(42, 0.05,[0.006, 0.014], ['.45', '.55', '.45'], [0.2, 0.9])
+    + band(18, 0.012,[0.003, 0.006], ['.85', '.9', '.85'], [0.3, 1], { lift: 0.5 }),
+  );
+
+  // tooth: scratches in the paper's own colour lift the wax, and a few strokes on the ground catch the light
+  const scratch = (n, ang, len) => hatch(ctx, {
+    Q, n, y0: -lead, y1: H + lead, ang, len, unit: W, weights: [0.003, 0.005], colours: [c.page, c.page, c.page], opacity: ['.3', '.3', '.3'], pull: 1, pad: Q * 0.03, lift: 0.05, gap: 0.05, back: 0.1,
+  });
+  const light = hatch(ctx, {
+    Q, n: 22, y0: hy, y1: H + lead, ang: [0.6, 1.2], len: [0.02, 0.07], unit: Q, weights: [0.004, 0.007], colours: dark ? [c.cat1, c.cat3, ctx.tone(5)] : [c.cat1, c.glow, c.cat3], opacity: ['.7', '.75', '.8'], pull: 1.6, flip: true, pad: Q * 0.03, edge: 0.06, lift: 0.08, gap: 0.01, back: 0,
+  });
+  const marks = layer(scratch(18, [-0.1, 0.3], [0.2, 0.8]) + scratch(14, [-0.55, 0.5], [0.08, 0.3]) + light);
+
+  const layers = [paper, skyLayer, groundLayer, burnLayer, marks];
+  return { defs: layers.map((l) => l.defs).join(''), body: layers.map((l) => l.body).join(''), grain: 0.5, layers };
+}

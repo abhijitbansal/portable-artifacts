@@ -14,6 +14,7 @@
 // Present button.
 (function () {
   var PAD = window.PADiagram;
+  var REST_AT = 0.9; // a story stage: the beats run to here, the rest of the scroll shows the whole diagram
 
   function setup(figure) {
     var stage = figure.querySelector('[data-dg-stage]');
@@ -35,6 +36,7 @@
     try { data = JSON.parse(figure.querySelector('script[data-dg-data]').textContent); } catch (e) { return; }
     var isOpen = false;
     var controller = null;
+    var followScroll = null; // set below on a story-moment stage; restore() runs it once the overlay has closed
 
     // Capture phase on the figure, before the viewer's own listeners on the stage run. This also hides
     // wheel and pointermove over a figure from any listener further up the page (none exists today; the
@@ -132,6 +134,7 @@
       isOpen = true;
       sideways = slot.scrollLeft;
       slot.style.height = slot.offsetHeight + 'px'; // the page below does not jump while the stage is away
+      slot.setAttribute('data-dg-away', ''); // on a pinned story stage story.css sizes the slot to the window instead
       body.appendChild(stage);
       tabStops(true);
       controller.present(0);
@@ -146,10 +149,12 @@
       controller.exitFullscreen();
       slot.appendChild(stage);
       slot.style.height = '';
+      slot.removeAttribute('data-dg-away');
       tabStops(false);
-      controller.reset();
+      resetQuietly(controller);
       syncRegion();
       slot.scrollLeft = sideways; // an empty slot scrolled back to 0; the reader's place is restored
+      if (followScroll) followScroll(); // reset() left the story, so a pinned stage picks its beat (or its rest, or print's view) up again
     }
     function closeOverlay() {
       restore();
@@ -161,6 +166,123 @@
     });
     presentButton.addEventListener('click', openOverlay);
     closeButton.addEventListener('click', closeOverlay);
+
+    var stageEl = figure.closest ? figure.closest('.st-story') : null;
+    if (stageEl && window.PAScroll) followScroll = storyMoment(figure, stageEl, controller, function () { return isOpen; });
+  }
+
+  // A viewer that fails here keeps the view it has: the overlay must still close, and a page that gave up must stay quiet.
+  function resetQuietly(controller) {
+    try { controller.reset(); } catch (e) { /* nothing left to undo */ }
+  }
+
+  // The story moment (a figure on a .st-story stage, story.js): while the stage is pinned, the scroll is the story's clock.
+  // The viewer is handed the stage's progress (setProgress picks the beat and lights it) and the caption of that beat is
+  // marked .is-on (story.css shows only that one). Where no beat runs the pinned stage rests on the whole diagram. A stage that
+  // is not armed or not pinned (the engine reports p = 1 for it, and a phone is never pinned) leaves the story, keeps the
+  // figure's opening view, and the caption list shows every beat. The engine tells subscribers only when the progress changes
+  // and story.js has mounted already, so this runs once now; the stage's class is watched too, because a stage that is taken
+  // out of the pin at progress 1 changes nothing else. The overlay (overlayOpen) owns the story while it is open. An older
+  // make-diagram has no setProgress: no beat runs and the captions alone follow the scroll.
+  // -> the function that brings the figure in step at once (after the overlay closes), or null when the stage cannot be followed.
+  function storyMoment(figure, stageEl, controller, overlayOpen) {
+    var PS = window.PAScroll;
+    var captions = [].slice.call(figure.querySelectorAll('.st-captions > li'));
+    var drives = typeof controller.setProgress === 'function';
+    var resting = false; // on the whole diagram, so scrolling on inside the rest starts no new glide
+    var printing = false;
+    var broken = false; // following failed once: nothing follows the scroll any more
+    var unsubscribe = null;
+    var watch = null;
+
+    // exit() alone goes to the opening view, which on a window up to 719px is a crop, so the whole drawing is asked for
+    function rest(instant) {
+      resting = true;
+      if (controller.state().presenting) controller.exit();
+      if (instant && controller.fitNow) controller.fitNow(); else controller.fit();
+    }
+    function follow(instant) {
+      if (overlayOpen() || printing) return;
+      var pinned = document.documentElement.classList.contains('pa-scroll') && !stageEl.classList.contains('pa-off');
+      if (!pinned) {
+        captions.forEach(function (li) { li.classList.remove('is-on'); });
+        if (resting) { resting = false; controller.reset(); } // back to the ordinary figure's opening view
+        else if (controller.state().presenting) controller.exit();
+        return;
+      }
+      // the beats take the first REST_AT of the scroll; the rest holds the last caption over the whole diagram, so a reader
+      // who leaves the stage leaves it with the whole picture, not a close-up of its last hop
+      var p = PS.progressOf(stageEl);
+      var t = Math.min(1, p / REST_AT);
+      var at = PS.stepAt(t, captions.length);
+      captions.forEach(function (li, i) { li.classList.toggle('is-on', i === at); });
+      if (drives && p < REST_AT) { resting = false; controller.setProgress(t); }
+      else if (instant || !resting) rest(instant);
+    }
+    // Print shows the whole diagram, and the screen then gets its beat back. It is done at once: no glide finishes before a
+    // print snapshot. Printing fires beforeprint and afterprint, an emulated print media only flips the query, and either
+    // may follow the other, so a repeat is ignored. While the overlay is open it keeps its own view and only the state is noted:
+    // closing it brings the figure in step, in print too. An older make-diagram has no instant call; its pinned stage rests already.
+    function setPrint(on) {
+      if (on === printing) return;
+      printing = on;
+      if (!overlayOpen()) inStep();
+    }
+    function inStep() {
+      if (printing && !broken) printView(); else attempt(true);
+    }
+    function printView() {
+      resting = true;
+      if (!controller.fitNow) return;
+      try {
+        controller.reset();
+        controller.fitNow(true);
+      } catch (e) {
+        giveUp();
+      }
+    }
+    var printMedia = window.matchMedia ? window.matchMedia('print') : null;
+    function beforePrint() { setPrint(true); }
+    function afterPrint() { setPrint(false); }
+    function printChange(event) { setPrint(event.matches); }
+    // Following failed (the engine did not mount this stage, or the viewer threw): nothing stays subscribed, watched or
+    // listening, every beat shows, the engine lays the stage out again (unpinned if that is too tall) and the figure leaves the
+    // story. Caught here, so it does not reach the engine, which would take the whole page out of its armed state.
+    function giveUp() {
+      broken = true;
+      if (unsubscribe) unsubscribe();
+      if (watch) watch.disconnect();
+      window.removeEventListener('beforeprint', beforePrint);
+      window.removeEventListener('afterprint', afterPrint);
+      if (printMedia && printMedia.removeEventListener) printMedia.removeEventListener('change', printChange);
+      captions.forEach(function (li) { li.classList.add('is-on'); });
+      // in print media every stage measures as one that fits, so the engine waits for the screen
+      if (printMedia && printMedia.matches && printMedia.addEventListener) printMedia.addEventListener('change', layOut, { once: true });
+      else layOut();
+      resetQuietly(controller);
+    }
+    function layOut() { if (window.PAStory) window.PAStory.stage.refresh(); }
+    function attempt(instant) {
+      if (broken) return;
+      try { follow(instant); } catch (e) { giveUp(); }
+    }
+    function onScroll() { attempt(false); }
+
+    try {
+      unsubscribe = PS.onProgress(stageEl, onScroll); // throws when the engine did not mount this stage
+      if (window.MutationObserver) {
+        watch = new window.MutationObserver(onScroll);
+        watch.observe(stageEl, { attributes: true, attributeFilter: ['class'] });
+      }
+    } catch (e) {
+      giveUp();
+    }
+    attempt(true);
+    if (broken) return null;
+    window.addEventListener('beforeprint', beforePrint);
+    window.addEventListener('afterprint', afterPrint);
+    if (printMedia && printMedia.addEventListener) printMedia.addEventListener('change', printChange);
+    return inStep;
   }
 
   [].forEach.call(document.querySelectorAll('[data-diagram]'), setup);

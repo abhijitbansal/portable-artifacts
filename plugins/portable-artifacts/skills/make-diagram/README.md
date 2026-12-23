@@ -21,7 +21,7 @@ any agent that can run shell commands. Nothing leaves your machine.
 - **Deterministic**: the same spec and versions give byte-identical
   pages. The only thing that varies is the date in the provenance line (the
   build day); set `SOURCE_DATE_EPOCH` to pin it.
-- **A page worth opening**: a story player (named chapters of beats, a travelling dot along each hop, a transport bar with an icon play/pause button, speed, loop and a progress ring that shows when the next beat comes), an Explore panel (what a node sends and receives, the shortest route between two nodes, Find), kind-coloured cards with emoji tiles, lanes and a legend, light and dark, full screen, SVG and PNG export.
+- **A page worth opening**: a story player (named chapters of beats, a travelling dot along each hop, a transport bar with an icon play/pause button, speed, loop and a progress ring that shows when the next beat comes), an Explore panel (what a node sends and receives, the shortest route between two nodes, Find), kind-coloured cards with emoji tiles, lanes and a legend, light and dark, full screen, SVG and PNG export. Every shared theme is available (`blueprint` by default), and the page chrome takes the theme's character (corners, rules, heading style, shadow); the nodes and the SVG export stay the same. The story player can be set to a share of the story with `setProgress(t)`, as make-explainer's scroll stories do.
 
 > Agents: the instructions you follow are in [`SKILL.md`](SKILL.md). This
 > README is for people.

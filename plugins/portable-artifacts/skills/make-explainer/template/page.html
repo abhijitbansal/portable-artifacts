@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-flavor="<!--@FLAVOR-->" data-theme-name="<!--@THEMENAME-->"<!--@PRESETATTR--><!--@PLANATTRS-->>
+<html lang="en" data-flavor="<!--@FLAVOR-->" data-theme-name="<!--@THEMENAME-->"<!--@CHARATTRS--><!--@PRESETATTR--><!--@PLANATTRS--><!--@LAYOUTATTR-->>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="<!--@CSP-->">
@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light dark">
 <title><!--@TITLE--></title>
 <!--@FAVICON-->
-<!--@GENERATOR-->
+<!--@GENERATOR--><!--@SCROLLHEAD-->
 <script>
 // Before first paint: apply the saved theme (no flash; storage may throw) and, when motion
 // is allowed, arm the one-time rise-in so sections never paint visible and then drop to
@@ -32,11 +32,11 @@
 <!--@TOGGLE_CSS-->
 </style>
 <!--@SECTIONCSS-->
-<!--@FLAVORCSS--><!--@SIMPLEHEAD-->
+<!--@FLAVORCSS--><!--@STORYCSS--><!--@SIMPLEHEAD-->
 </head>
 <body class="<!--@BODYCLASS-->">
 <a class="skip" href="#content">Skip to content</a>
-<header class="hero">
+<header class="hero"><!--@HEROSTAGEOPEN-->
 <div class="mast-text">
 <h1><!--@H1--></h1>
 <!--@SUBTITLE-->
@@ -46,7 +46,7 @@
 <script>
 <!--@TOGGLE_JS-->
 </script>
-<!--@HEROART--><!--@HEROTLDR-->
+<!--@HEROART--><!--@HEROSTAGECLOSE--><!--@HEROTLDR-->
 </header>
 <div class="layout">
 <!--@TOC-->
@@ -58,7 +58,7 @@
 <script>
 <!--@PALIB-->
 </script>
-<!--@SECTIONJS-->
+<!--@STORYJS--><!--@SECTIONJS-->
 <script>
 <!--@RUNTIME-->
 </script>

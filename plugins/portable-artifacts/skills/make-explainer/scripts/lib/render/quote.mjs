@@ -5,6 +5,8 @@ import { inline, toneClass } from './ui.mjs';
 
 const CSS = new URL('../../../template/quote.css', import.meta.url);
 
+export const width = 'full';
+
 /** The quote stylesheet; the page (and the deck) includes it once, only when it has a quote. */
 export function page() {
   return { css: fs.readFileSync(CSS, 'utf8').replace(/\n$/, ''), js: [] };
@@ -12,5 +14,5 @@ export function page() {
 
 export function render(section) {
   const by = section.by === undefined ? '' : `\n<figcaption class="quote-by pa-caps">${inline(section.by)}</figcaption>`;
-  return `<figure class="quote ${toneClass(section.tone)}">\n<blockquote>${inline(section.text)}</blockquote>${by}\n</figure>`;
+  return `<figure class="quote ${toneClass(section.tone)}">\n<blockquote class="prose">${inline(section.text)}</blockquote>${by}\n</figure>`;
 }

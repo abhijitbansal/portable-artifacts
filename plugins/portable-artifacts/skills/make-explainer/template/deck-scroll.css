@@ -1,0 +1,89 @@
+/* deck scroll: "deck": { "scroll": "stages" }. Loaded after SCROLL_CSS (shared/scroll/stage.css) and the flavor sheets, only for a
+   stages deck. Every slide is a cover stage: it sticks to the top of the deck and the next slide, which has a solid ground, slides
+   over it. --p is how far the next slide has come (0 uncovered, 1 covered): the scroll timeline of .deck writes it where the
+   browser has one, and the engine writes it inline everywhere else (inline loses to an animation, so on the timeline path the
+   timeline wins and the two agree within a few hundredths). The covered slide reads --c, which is --p except where a slide cannot
+   be covered (the last one, or one taken out of the stack), so those never dim. The slide height, the timeline ranges and the
+   scroll offset of slideTop() are all --deck-h; the deck is one dynamic viewport tall. Transform and opacity change with the
+   scroll, with one declared exception: the clip transition animates clip-path on the covered slide (the slide is a full-window
+   layer, so it repaints on each scroll frame; the three declared exceptions are this one, the path ink and the chart wipe in
+   story.css). The blur is a veil that carries a static backdrop-filter, and the veil's opacity is what moves. */
+
+.deck[data-scroll="stages"] { --deck-h: 100vh; }
+@supports (height: 100dvh) {
+  .deck[data-scroll="stages"] { --deck-h: 100dvh; }
+}
+
+/* The slide's rest state, with the engine unarmed or motion reduced, is today's deck: a slide as tall as the deck, snapped. The
+   engine's reduced-motion block (stage.css) collapses every .pa-stage to its content, so this puts the deck's own rules back. */
+@media screen and (prefers-reduced-motion: reduce) {
+  .deck[data-scroll="stages"] > .slide.pa-stage { position: relative !important; height: var(--deck-h) !important; }
+}
+
+/* The slide that arrives is already whole: no rise from nothing after it lands (deck-flavors.css rises a flavored deck's slide
+   when it becomes current). In every medium, so print and a page without scripts show the text at once too. */
+:root .deck[data-scroll="stages"] > .slide.pa-stage > .slide-inner { animation: none; }
+
+/* The veil exists in the markup of a blur deck and shows only where the blur does. */
+.deck[data-scroll="stages"] > .slide > .slide-veil { display: none; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root.pa-scroll .deck[data-scroll="stages"] { height: var(--deck-h); scroll-snap-type: y proximity; background: var(--page); }
+  :root.pa-scroll .deck[data-scroll="stages"][data-transition="clip"] { background: color-mix(in srgb, var(--page) 88%, var(--text)); }
+
+  /* a solid ground and the arriving edge: a hairline in the theme's rule width, so a poster or press deck keeps its hard rule */
+  :root.pa-scroll .deck[data-scroll="stages"] > .slide.pa-stage {
+    --p: 0;
+    --c: var(--p);
+    position: sticky; top: 0; height: var(--deck-h);
+    background-color: var(--page);
+    scroll-snap-stop: normal;
+    box-shadow: 0 calc(var(--rule-w, 1px) * -1) 0 var(--line);
+  }
+  :root.pa-scroll .deck[data-scroll="stages"] > .slide.pa-stage:last-child,
+  :root.pa-scroll .deck[data-scroll="stages"] > .slide.pa-stage.pa-off { --c: 0; }
+
+  /* blur: the covered slide softens under a veil, by opacity only */
+  :root.pa-scroll .deck[data-scroll="stages"][data-transition="blur"] > .slide.pa-stage > .slide-veil {
+    display: block; position: fixed; inset: 0; z-index: 5; pointer-events: none;
+    background: color-mix(in srgb, var(--page) 38%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(0.8); backdrop-filter: blur(18px) saturate(0.8);
+    opacity: var(--c);
+  }
+  /* a slide that is wholly covered (the engine sets data-pa-covered at --p 1) has nothing left to soften: its veil would keep a
+     full-window backdrop blur over the page behind a solid slide, once per covered slide of the deck */
+  :root.pa-scroll .deck[data-scroll="stages"][data-transition="blur"] > .slide.pa-stage[data-pa-covered] > .slide-veil { display: none; }
+
+  /* scale: the covered slide's content steps back and dims inside its frame */
+  :root.pa-scroll .deck[data-scroll="stages"][data-transition="scale"] > .slide.pa-stage > .slide-inner {
+    transform: scale(calc(1 - var(--c) * 0.16)); transform-origin: 50% 30%; opacity: calc(1 - var(--c) * 0.6);
+  }
+
+  /* clip: the covered slide shrinks into a rounded card (the corner radius is the theme's own) over a recessed ground */
+  :root.pa-scroll .deck[data-scroll="stages"][data-transition="clip"] > .slide.pa-stage {
+    clip-path: inset(calc(var(--c) * 8%) calc(var(--c) * 6%) calc(var(--c) * 8%) round calc(var(--c) * var(--r-big, 20px)));
+  }
+  :root.pa-scroll .deck[data-scroll="stages"][data-transition="clip"] > .slide.pa-stage > .slide-inner { opacity: calc(1 - var(--c) * 0.5); }
+
+  /* A phone, or a reader who asked for fewer translucent layers: the veil stays but loses its blur, so the covered slide washes
+     out to the page colour (still plainly unlike scale's step back, and nothing blurs on a small screen). */
+  @media (max-width: 640px), (prefers-reduced-transparency: reduce) {
+    :root.pa-scroll .deck[data-scroll="stages"][data-transition="blur"] > .slide.pa-stage > .slide-veil {
+      background: color-mix(in srgb, var(--page) 72%, transparent);
+      -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+  }
+}
+
+/* The scroll timeline of the deck drives --p where the browser has one (the engine's own gate). The last slide has nothing to
+   cover it, so it has no animation: the engine writes its --p inline. */
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    :root.pa-scroll:not(.pa-fallback) .deck[data-scroll="stages"] { scroll-timeline: --deck block; }
+    :root.pa-scroll:not(.pa-fallback) .deck[data-scroll="stages"] > .slide.pa-stage:not(.pa-off):not(:last-child) {
+      animation: pa-p 1s linear both;
+      animation-timeline: --deck;
+      animation-range: calc(var(--i) * var(--deck-h)) calc((var(--i) + 1) * var(--deck-h));
+    }
+  }
+}

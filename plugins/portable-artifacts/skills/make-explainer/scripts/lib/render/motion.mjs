@@ -14,6 +14,8 @@ import { esc, inline, plain } from './ui.mjs';
 
 const CSS = new URL('../../../template/motion.css', import.meta.url);
 
+export const width = 'wide';
+
 // Per-page state: the files each motion section ships, by section.
 const state = (ctx) => (ctx.motion ??= new Map());
 

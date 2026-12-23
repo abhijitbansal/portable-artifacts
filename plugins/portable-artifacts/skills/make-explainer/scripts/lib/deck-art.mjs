@@ -1,6 +1,6 @@
 // The deck's art for its title and closing slides. shared/art.mjs draws one landscape picture per theme; the deck
 // builds on it and changes these things (each has a test in test/deck-art.test.mjs or test/deck-polish.test.mjs):
-//  - the six classic themes also get a portrait picture, shown on a phone (a 16:9 drawing under `slice` shows a
+//  - the classic-family themes (CLASSIC_ART_THEMES below) also get a portrait picture, shown on a phone (a 16:9 drawing under `slice` shows a
 //    narrow strip of its middle, so its shapes are cropped mid-stroke);
 //  - paper's pen ticks are placed on an even column instead of at random, so two never overlap; its dark crease is a
 //    shadow, not a glowing band;
@@ -11,14 +11,25 @@
 //  - poster keeps only its top registration mark (the bottom one ended under the colophon); mono's dark field is dimmed.
 // shared/ is a synced copy in every skill, so these live here and call into it. Output is pure: same arguments, same bytes.
 import { artSvg } from '../../shared/art.mjs';
-import { loadTheme } from '../../shared/theme.mjs';
+import { loadTheme, listThemes } from '../../shared/theme.mjs';
+import { loadCharacter, CharacterError } from '../../shared/character.mjs';
 import { TAU, f, fi, assertHex, seedFrom, mulberry32, grain, bounded, ring } from '../../shared/art/pieces.mjs';
 
 export const WIDE = Object.freeze({ width: 1920, height: 1080 });
 export const TALL = Object.freeze({ width: 1080, height: 1920 });
-// The six themes whose deck draws on the classic layout (no flavor stylesheet): their title card is feathered and
-// they get the portrait picture. dusk, press and poster keep their own cards and their one picture.
-export const CLASSIC_ART_THEMES = Object.freeze(['blueprint', 'brief', 'editorial', 'ink', 'mono', 'paper']);
+// The themes whose deck draws on the classic layout (no flavor stylesheet): their title card is feathered and
+// they get the portrait picture. The themes of the other families (flavored decks, or deckArt other than "card") keep
+// their own cards and their one picture.
+// Read from the packs (deckArt: "card"), so a new theme joins by naming its treatment, not by editing this list.
+// A pack that fails validation is left out: it stops a page that uses its theme (loadCharacter), not every build.
+export const CLASSIC_ART_THEMES = Object.freeze(listThemes().filter((name) => {
+  try {
+    return loadCharacter(name).deckArt === 'card';
+  } catch (err) {
+    if (err instanceof CharacterError) return false;
+    throw err;
+  }
+}));
 const MODES = ['light', 'dark'];
 const XMLNS = 'http://www.w3.org/2000/svg';
 
@@ -252,7 +263,7 @@ const tag = (svg, cls) => svg.replace(/^<svg /, `<svg class="${cls}" `);
  * two (light, dark). `class` lets the deck stylesheet pick one by colour mode and orientation.
  */
 export function deckArtPair(theme, seed) {
-  if (!CLASSIC_ART_THEMES.includes(theme)) return MODES.map((mode) => tag(drawing(theme, seed, WIDE, mode), `art-${mode}`)).join('');
+  if (loadCharacter(theme).deckArt !== 'card') return MODES.map((mode) => tag(drawing(theme, seed, WIDE, mode), `art-${mode}`)).join('');
   const out = [];
   for (const [shape, size] of [['wide', WIDE], ['tall', TALL]]) {
     for (const mode of MODES) out.push(tag(drawing(theme, `${seed}${shape === 'tall' ? '|tall' : ''}`, size, mode), `art-${mode} art-${shape}`));

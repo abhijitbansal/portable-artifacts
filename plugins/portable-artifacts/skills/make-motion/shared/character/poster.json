@@ -1,0 +1,13 @@
+{
+  "summary": "Near-black, acid lime and orange, condensed caps, halftone.",
+  "suits": "Launch decks, pitches, demos, energetic clips.",
+  "family": "poster",
+  "knobs": { "radiusCard": "0px", "radiusBig": "0px", "ruleWidth": "1px", "headWeight": 900, "headCase": "uppercase", "headTrack": "0.004em", "heroLeading": 0.86, "displayScale": 1.22, "grain": 0.06 },
+  "phone": { "heroTop": "64px", "heroSize": "clamp(40px, 12.5vw, 56px)" },
+  "cardInk": { "light": ["glow", "text"], "dark": ["glow", "page"] },
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "none" },
+  "numeral": "outline-left",
+  "kpi": { "pageTilePx": 288, "deckTilePx": 200 },
+  "deckArt": "bleed"
+}

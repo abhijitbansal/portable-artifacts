@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { loadSpec, validateSpec } from '../scripts/lib/spec.mjs';
 import { registerCheck, unregisterCheck, checksFor } from '../scripts/lib/checks.mjs';
 import { UsageError } from '../shared/cli.mjs';
+import { listThemes } from '../shared/theme.mjs';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const fixture = () => structuredClone(loadSpec(path.join(FIXTURES, 'all-types.explainer.json')).spec);
@@ -55,7 +56,7 @@ test('root shape errors', async () => {
 test('unknown top-level property gets did-you-mean, or the allowed list', async () => {
   assert.deepEqual(await errorsOf({ ...doc([text()]), titel: 'x' }), [{ path: 'titel', message: 'unknown property; did you mean "title"?' }]);
   assert.deepEqual(await errorsOf({ ...doc([text()]), zzzzzz: 1 }), [
-    { path: 'zzzzzz', message: 'unknown property; allowed: title, subtitle, preset, key, mode, theme, generatedBy, meta, sections' },
+    { path: 'zzzzzz', message: 'unknown property; allowed: title, subtitle, preset, key, mode, layout, hero, deck, theme, generatedBy, meta, sections' },
   ]);
   assert.deepEqual(await errorsOf({ title: 'x', section: [text()] }), [
     { path: 'section', message: 'unknown property; did you mean "sections"?' },
@@ -92,7 +93,7 @@ test('section type: required, unknown with did-you-mean, and per-section indepen
 test('section fields: required, unknown (closed), wrong type', async () => {
   assert.deepEqual(await errorsOf(doc([{ type: 'text' }])), [{ path: 'sections[0].text', message: 'required (string)' }]);
   assert.deepEqual(await errorsOf(doc([{ type: 'text', text: 'x', points: ['a'] }])), [
-    { path: 'sections[0].points', message: 'unknown property; allowed: type, id, title, label, text, simple' },
+    { path: 'sections[0].points', message: 'unknown property; allowed: type, id, title, label, scroll, text, simple' },
   ]);
   assert.deepEqual(await errorsOf(doc([{ type: 'kpis', items: [{ label: 'a' }] }])), [{ path: 'sections[0].items[0].value', message: 'required (string or number)' }]);
   assert.deepEqual(await errorsOf(doc([{ type: 'kpis', items: [{ label: 'a', value: [] }] }])), [{ path: 'sections[0].items[0].value', message: 'must be string,number' }]);
@@ -145,7 +146,7 @@ test('whitespace-only text is rejected with the fix', async () => {
 
 test('schema errors stop the run before the semantic and lint passes', async () => {
   const spec = doc([{ type: 'text', text: 'TODO: fix', extra: 1 }], { title: 'x'.repeat(200) });
-  assert.deepEqual(await errorsOf(spec), [{ path: 'sections[0].extra', message: 'unknown property; allowed: type, id, title, label, text, simple' }]);
+  assert.deepEqual(await errorsOf(spec), [{ path: 'sections[0].extra', message: 'unknown property; allowed: type, id, title, label, scroll, text, simple' }]);
 });
 
 // ---- limits -----------------------------------------------------------
@@ -161,7 +162,7 @@ test('top-level limits state the value and the limit', async () => {
   assert.equal((await validateSpec(doc(Array.from({ length: 40 }, () => text())), { dir: FIXTURES })).ok, true);
   assert.deepEqual(await errorsOf(doc([text()], { theme: 'papr' })), [{ path: 'theme', message: 'unknown theme "papr"; did you mean "paper"?' }]);
   assert.deepEqual(await errorsOf(doc([text()], { theme: 'zzzzzzzzzz' })), [
-    { path: 'theme', message: 'unknown theme "zzzzzzzzzz"; available: blueprint, brief, dusk, editorial, ink, mono, paper, poster, press' },
+    { path: 'theme', message: `unknown theme "zzzzzzzzzz"; available: ${listThemes().join(', ')}` },
   ]);
 });
 
@@ -560,7 +561,7 @@ test('a quote needs text', async () => {
 
 test('an unknown key in a quote is refused with did-you-mean', async () => {
   assert.deepEqual(await errorsOf(doc([{ type: 'quote', text: 'x', bye: 'Ada' }])), [{ path: 'sections[0].bye', message: 'unknown property; did you mean "by"?' }]);
-  assert.deepEqual(await errorsOf(doc([{ type: 'quote', text: 'x', source: 'Ada' }])), [{ path: 'sections[0].source', message: 'unknown property; allowed: type, id, title, label, text, by, tone, simple' }]);
+  assert.deepEqual(await errorsOf(doc([{ type: 'quote', text: 'x', source: 'Ada' }])), [{ path: 'sections[0].source', message: 'unknown property; allowed: type, id, title, label, scroll, text, by, tone, simple' }]);
 });
 
 test('a quote over its length limits is an error naming the field and the limit', async () => {

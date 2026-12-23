@@ -4,6 +4,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFile, exampleFile, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
+import { ALL_THEMES } from './helpers/themes.mjs';
 import { CLASSIC_ART_THEMES } from '../scripts/lib/deck-art.mjs';
 
 after(closeSharedBrowser);
@@ -55,7 +56,7 @@ test('classic title slide: solid ground under every text box, the picture for th
 test('the colophon is one line that is not cut off, at 390 and 1280, in every theme', async (t) => {
   if (await skipUnlessBrowser(t)) return;
   const problems = [];
-  for (const theme of ['blueprint', 'brief', 'dusk', 'editorial', 'ink', 'mono', 'paper', 'poster', 'press']) {
+  for (const theme of ALL_THEMES) {
     const built = buildFile(exampleFile('slides'), { theme, name: `colophon-${theme}` });
     for (const [shape, width, height] of SHAPES) {
       const { page, context } = await openPage(built.url, { width, height });

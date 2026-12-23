@@ -38,7 +38,7 @@ unless you opt in with `--image-api` (see below).
   on the page swaps it in for the normal text; a field left out of `simple` keeps its normal text. Validation
   warns, never fails, on a plain version that breaks those rules. `check.mjs` measures the page in both views.
   The rules are in `references/simple-english.md`.
-- **A page worth opening**: themed (nine themes, light and dark; `dusk` by default, `mono` for a plan), a
+- **A page worth opening**: themed (every shipped theme, light and dark, each with its own corners, rules, heading treatment and shadow; `dusk` by default, `mono` for a plan), a
   contents list from four sections up, copy buttons on code, print styles,
   reduced motion respected, no network at build or view time
   (unless you opt in with `--image-api`, see below).
@@ -58,6 +58,11 @@ unless you opt in with `--image-api` (see below).
   `#slide-3` deep links, the last slide remembered, one slide per printed page.
   A slide that is too full fails validation (at most 6 points, 8 table rows, 12
   code lines, 80 words).
+- **Scroll stories (opt-in)**: `"layout": "story"` makes a page rise in section by section, and one section or
+  the hero may pin while you scroll through it (`path`, `reel`, `build`, `story`, or `layers` on a `dusk` hero).
+  A slides spec may set `"deck": { "scroll": "stages", "transition": "blur" | "scale" | "clip" }` so each slide is
+  covered by the next. Scrolling stays the browser's own; without JavaScript, under reduced motion and in print
+  the page is plain. Fields: `references/schema.md` ("Story layout").
 - **Embeds other skills**: a `diagram` section draws a make-diagram figure with
   hover tracing and a Present mode; a `chart` section draws a make-dashboard
   chart as static SVG with a data table; a `scene` section embeds a make-scene
@@ -111,7 +116,8 @@ page, so keep the two together.
   ffmpeg and Chromium; `PA_MOTION_TIMEOUT_MS` bounds the render.
 - No browser is needed to validate or build. Only `scripts/check.mjs` (an optional
   headless check of the built page at 1280, 390 and 1800 px) and this skill's browser
-  tests use one. Playwright is a dev dependency, so `check.mjs` needs a full
+  tests use one. On a story page or a stages deck `check.mjs` also scrolls each pinned stage, loads the page
+  without JavaScript and prints it. Playwright is a dev dependency, so `check.mjs` needs a full
   `npm ci --ignore-scripts` plus a Chromium or Chrome (`npx playwright install chromium`); without
   either it skips cleanly and says so, naming the doctor command
   (`doctor.mjs --for check --fix dev_deps` or `--fix chromium`).

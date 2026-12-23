@@ -1,0 +1,29 @@
+/* character */
+/* Loaded for a classic page or deck (the six themes that are not dusk, press or poster). Reads the knobs the theme's
+   character pack writes into the theme style at :root[data-flavor] (shared/character/<theme>.json): radius, rule
+   width, heading weight, case and tracking, and the card shadow. It adds no colour and no fill. Weights are the one
+   cut the display font ships, so a heading never draws as synthesised bold. */
+
+/* headings */
+:root[data-flavor="classic"] :is(h1, .sec-title, .slide-title) { font-weight: var(--head-weight); text-transform: var(--head-case); letter-spacing: var(--head-track); }
+:root[data-flavor="classic"] :is(.card-head h3, .cmp-col h3) { text-transform: var(--head-case); letter-spacing: var(--head-track); }
+
+/* boxes */
+:root[data-flavor="classic"] :is(.tldr, .kpi, .card, .cmp-col, .files, .det, .callout, .code, .tablewrap, .cl-group, .img img) { border-radius: var(--r-card); }
+/* the verdict card keeps its straight left edge (the accent rule) and rounds the other side; the box inside it draws no box of its own */
+:root[data-flavor="classic"] .hero-tldr .tldr { border-radius: 0; }
+@media (min-width: 641px) {
+  :root[data-flavor="classic"] .hero-tldr { border-radius: 0 var(--r-card) var(--r-card) 0; }
+  :root[data-flavor="classic"] :is(.sec-alt, .sec-band) { border-radius: var(--r-big); }
+}
+
+/* rules: the border width of the tiles and the footer; a toned card keeps its own top rule */
+:root[data-flavor="classic"] :is(.kpi, .card) { border-width: var(--rule-w); }
+:root[data-flavor="classic"] :is(.card, .cmp-col):not(.tone-neutral) { border-top-width: var(--card-rule); }
+:root[data-flavor="classic"] .pa-footer { border-top-width: var(--rule-w); }
+
+/* the shadow: soft is the elevation the page already draws, none is flat; print stays flat either way */
+@media screen {
+  :root[data-flavor="classic"] :is(.tldr, .kpi, .card, .cmp-col, .files, .det, .sec-alt, .sec-band) { box-shadow: var(--card-shadow, var(--elev-1)); }
+  :root[data-flavor="classic"] .hero-tldr .tldr { box-shadow: none; }
+}

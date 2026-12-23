@@ -1,5 +1,6 @@
 import { esc, inline, toneChip, toneClass } from './ui.mjs';
 import { renderMarkdown } from '../markdown.mjs';
+import { isReelSection, REEL_ATTR } from '../story.mjs';
 
 const COLUMNS = [2, 3, 4];
 
@@ -29,6 +30,7 @@ function icon(ref, icons, ctx) {
 
 // A visual section: every second one on a page sits on the surface band.
 export const band = true;
+export const width = 'wide';
 
 export function render(section, ctx) {
   const cols = COLUMNS.includes(section.columns) ? ` cols-${section.columns}` : '';
@@ -36,5 +38,6 @@ export function render(section, ctx) {
 <div class="card-head">${icon(c.icon, ctx?.icons, ctx)}<h3>${inline(c.title)}</h3>${c.tag === undefined ? '' : `<span class="tag">${esc(c.tag)}</span>`}${toneChip(c.tone)}</div>
 ${renderMarkdown(c.text)}
 </li>`);
-  return `<ul class="cards${cols}">\n${cards.join('\n')}\n</ul>`;
+  const reel = isReelSection(section, ctx) ? REEL_ATTR : '';
+  return `<ul class="cards${cols}"${reel}>\n${cards.join('\n')}\n</ul>`;
 }

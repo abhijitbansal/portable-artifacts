@@ -109,7 +109,7 @@
       "columns": 2,
       "items": [
         { "title": "Plan preset and sections", "text": "Five new section types: decision, approval, question, verdict and review, laid out decision-first with the verdict last." },
-        { "title": "Two themes", "text": "`mono` is techie with a cyan accent. `brief` is executive. The explainer now has 9 themes." },
+        { "title": "Two themes", "text": "`mono` is techie with a cyan accent. `brief` is executive. The explainer had 9 themes in that release." },
         { "title": "Page runtime", "text": "`plan.js` keeps answers in the browser and offers Copy, Download (`plan-answers.json`) and Save as HTML, a sticky button that saves the page with the answers inside." },
         { "title": "Answer checker", "text": "`answers.mjs` validates the answers file, or a saved page, against a closed schema and quotes reviewer text only as data, never as instructions." }
       ],
@@ -119,7 +119,7 @@
             "text": "There are five new section types: decision, approval, question, verdict and review. The page puts decisions first and the verdict last."
           },
           {
-            "text": "`mono` has a technical look and a cyan accent. `brief` has an executive look. The explainer now has 9 themes."
+            "text": "`mono` has a technical look and a cyan accent. `brief` has an executive look. The explainer had 9 themes in that release."
           },
           {
             "text": "`plan.js` keeps answers in the browser. It offers Copy and Download (`plan-answers.json`). It also offers Save as HTML, a sticky button that saves the page with the answers inside."

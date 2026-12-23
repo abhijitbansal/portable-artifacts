@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { loadSibling } from '../siblings.mjs';
 import { readDiagramSpec, reportDiagramErrors, inPageTheme } from '../diagram-source.mjs';
 import { SectionErrors } from '../section-errors.mjs';
+import { isStorySection, STORY_MIN_BEATS } from '../story.mjs';
 import { esc, inline } from './ui.mjs';
 
 const OWN_CSS = new URL('../../../template/diagram.css', import.meta.url);
@@ -20,6 +21,7 @@ const idPrefix = (i) => `dg_${i}`;
 
 // A visual section: every second one on a page sits on the surface band.
 export const band = true;
+export const width = 'wide';
 
 export async function prepare(section, ctx, i) {
   const source = readDiagramSpec(section.diagram, ctx.dir);
@@ -32,8 +34,12 @@ export async function prepare(section, ctx, i) {
     if (e.name === 'DiagramError' && Array.isArray(e.errors)) throw new SectionErrors(reportDiagramErrors(e.errors, 'diagram', source.file));
     throw e;
   }
+  const beats = built.data?.beats ?? [];
+  if (isStorySection(section, ctx) && beats.length < STORY_MIN_BEATS) {
+    throw new SectionErrors([{ path: 'scroll', message: `moment "story" needs a diagram with a story of ${STORY_MIN_BEATS} or more beats; this one has ${beats.length}` }]);
+  }
   const diagrams = state(ctx);
-  diagrams.items.set(section, { built, title: source.spec.title, prefix: idPrefix(i) });
+  diagrams.items.set(section, { built, beats, title: source.spec.title, prefix: idPrefix(i) });
   diagrams.css ||= built.css;
   diagrams.runtime ||= api.viewerRuntime();
 }
@@ -104,19 +110,34 @@ ${transport(prefix)}
 </dialog>`;
 }
 
+// The story moment's caption list: one swappable item per beat, in beat order. Armed, story.css shows the one the scroll is on
+// (diagram.js marks it .is-on); unarmed, the list is every beat, an ordinary numbered list under the diagram.
+function captions(beats) {
+  const items = beats.map((beat, i) => {
+    const text = beat.caption === undefined ? '' : ` <span class="st-cap-text">${esc(beat.caption)}</span>`;
+    return `<li data-pa-swap data-n="${i + 1}" data-of="${beats.length}"><strong class="st-cap-title">${esc(beat.title)}</strong>${text}</li>`;
+  });
+  return `\n<ol class="st-captions" aria-label="Story beats">\n${items.join('\n')}\n</ol>`;
+}
+
 export function render(section, ctx) {
   const entry = state(ctx).items.get(section);
   if (!entry) throw new Error('diagram was not prepared; build the page with buildPage');
-  const { built, title, prefix } = entry;
+  const { built, beats, title, prefix } = entry;
+  const isStory = isStorySection(section, ctx);
+  const list = isStory ? captions(beats) : '';
+  // On a story stage the drawing fills the pinned card and does not scroll sideways, so its cue is shown only when it does
+  // (unarmed): the scroll probe must not count the cue as lost text (data-pa-cond, shared/scroll/probe.mjs).
+  const cueMark = isStory ? ' data-pa-cond' : '';
   const caption = section.caption === undefined ? '' : `\n<figcaption>${inline(section.caption)}</figcaption>`;
   // The figcaption is the figure's last child; the stylesheet's grid puts it beside the Present button.
   return `<figure class="dg" data-diagram style="--dg-w: ${num(built.width)}; --dg-h: ${num(built.height)}">
 <div class="dg-slot" data-dg-slot data-dg-label="Diagram: ${esc(title)}">
 <div class="dg-stage" data-dg-stage>${built.svg}</div>
-</div>
+</div>${list}
 <button type="button" class="btn dg-present" data-dg-present aria-haspopup="dialog" aria-label="Present diagram: ${esc(title)}">Present</button>
 ${overlay(title, prefix)}
 <script type="application/json" data-dg-data>${jsonBlock(built.data)}</script>
-<p class="dg-cue" data-dg-cue hidden>Scrolls sideways: swipe or scroll the drawing, or press Present to see all of it.</p>${caption}
+<p class="dg-cue" data-dg-cue${cueMark} hidden>Scrolls sideways: swipe or scroll the drawing, or press Present to see all of it.</p>${caption}
 </figure>`;
 }

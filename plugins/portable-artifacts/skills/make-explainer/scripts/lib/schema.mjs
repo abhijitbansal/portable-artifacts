@@ -10,6 +10,14 @@ export const KEY_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 
 export const PRESETS = ['recap', 'checklist', 'concept', 'slides', 'plan', 'none'];
 export const MODES = ['page', 'slides'];
+export const LAYOUTS = ['standard', 'story'];
+// A deck's scroll mode and, in `stages`, how a covered slide gives way to the next one (story.mjs checkDeckScroll).
+export const DECK_SCROLLS = ['snap', 'stages'];
+export const DECK_TRANSITIONS = ['blur', 'scale', 'clip'];
+// The scroll moments of a story page (story.mjs) and the section types each works on. `layers` draws the hero art, so no section takes it.
+export const MOMENT_TYPES = Object.freeze({
+  path: ['steps', 'timeline'], reel: ['cards'], build: ['chart'], story: ['diagram'], layers: [],
+});
 export const META_KEYS = ['date', 'branch', 'repo', 'author', 'version', 'status'];
 export const TONES = ['neutral', 'accent', 'good', 'warn', 'bad'];
 export const CALLOUT_TONES = ['info', 'warn', 'good', 'bad'];
@@ -97,9 +105,13 @@ function simpleSchema(type) {
   return Object.hasOwn(SIMPLE_FIELDS, type) ? object([], { title: text, ...SIMPLE_FIELDS[type] }) : { type: 'object' };
 }
 
+// A scroll moment on a section or the hero (story layout). The moment must fit the section and the length is 120 to 600 svh:
+// story.mjs checks both and says what to do, so the schema only fixes the shape.
+const SCROLL_SCHEMA = object(['moment'], { moment: { enum: Object.keys(MOMENT_TYPES) }, length: { type: 'integer' } });
+
 // A section schema: every section has a type and may have an id, a title and a label (a short name for the contents list).
 function section(type, required, props) {
-  return object(['type', ...required], { type: { const: type }, id: text, title: text, label: text, ...props, simple: simpleSchema(type) });
+  return object(['type', ...required], { type: { const: type }, id: text, title: text, label: text, scroll: SCROLL_SCHEMA, ...props, simple: simpleSchema(type) });
 }
 
 export const SECTION_SCHEMAS = {
@@ -202,6 +214,9 @@ export const ROOT_SCHEMA = object(['title', 'sections'], {
   preset: { enum: PRESETS },
   key: text,
   mode: { enum: MODES },
+  layout: { enum: LAYOUTS },
+  hero: object([], { scroll: SCROLL_SCHEMA }),
+  deck: object([], { scroll: { enum: DECK_SCROLLS }, transition: { enum: DECK_TRANSITIONS } }),
   theme: text,
   generatedBy: GENERATED_BY_SCHEMA,
   meta: object([], Object.fromEntries(META_KEYS.map((k) => [k, text]))),

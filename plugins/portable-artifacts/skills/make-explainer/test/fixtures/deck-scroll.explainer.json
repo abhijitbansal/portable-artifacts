@@ -1,0 +1,68 @@
+{
+  "title": "A deck that scrolls in stages",
+  "subtitle": "Each slide is covered by the next one as the reader scrolls",
+  "mode": "slides",
+  "deck": { "scroll": "stages", "transition": "blur" },
+  "meta": { "date": "2026-12-21", "status": "draft" },
+  "sections": [
+    {
+      "type": "tldr",
+      "title": "One slide gives way to the next",
+      "label": "In short",
+      "text": "The title slide stays where it is and the second slide rises over it.",
+      "points": [
+        "Keys, the outline and links still move between slides.",
+        "Reduced motion and print give the plain deck."
+      ],
+      "tone": "good"
+    },
+    {
+      "type": "cards",
+      "title": "Three transitions share one scroll",
+      "label": "The three",
+      "columns": 3,
+      "items": [
+        { "title": "Blur", "text": "The covered slide softens under a veil." },
+        { "title": "Scale", "text": "The covered slide steps back." },
+        { "title": "Clip", "text": "The covered slide shrinks into a card." }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Where the scroll position comes from",
+      "label": "Progress",
+      "columns": ["Path", "Writes"],
+      "rows": [
+        ["Scroll timeline", "the browser"],
+        ["Fallback", "a frame loop"]
+      ],
+      "caption": "Both agree within a few hundredths."
+    },
+    {
+      "type": "checklist",
+      "title": "Before you present",
+      "label": "Checklist",
+      "key": "deck-scroll-demo",
+      "groups": [
+        { "title": "Room", "items": [{ "text": "Open the deck on the projector" }, { "text": "Try the arrow keys" }] }
+      ]
+    },
+    {
+      "type": "steps",
+      "title": "How the reader moves",
+      "label": "Reading",
+      "items": [
+        { "title": "Scroll", "text": "The next slide rises over this one." },
+        { "title": "Press a key", "text": "The deck aligns to a slide." },
+        { "title": "Open the outline", "text": "Pick any slide." }
+      ]
+    },
+    {
+      "type": "quote",
+      "title": "One slide at a time",
+      "label": "Closing",
+      "text": "The arriving slide is always whole and readable.",
+      "by": "The rule of the deck"
+    }
+  ]
+}

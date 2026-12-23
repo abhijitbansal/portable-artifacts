@@ -5,7 +5,7 @@
 // escapeHtml.
 import fs from 'node:fs';
 import path from 'node:path';
-import { themeCss, loadTheme } from '../../shared/theme.mjs';
+import { themeCss, loadTheme, listThemes } from '../../shared/theme.mjs';
 import { specTheme } from './default-theme.mjs';
 import { pathJoin } from '../../shared/errors.mjs';
 import { META_KEYS } from './schema.mjs';
@@ -19,8 +19,9 @@ import { faviconLink } from '../../shared/icons.mjs';
 import { generatorMeta, provenanceHtml, buildDate } from '../../shared/provenance.mjs';
 import { toggleIcons, TOGGLE_CSS, TOGGLE_JS } from '../../shared/theme-toggle.mjs';
 import { esc, inline, headingInline, plain, rawText, toneClass } from './render/ui.mjs';
-import { flavorFor, flavorVars, scrimVar, CLASSIC } from './flavor.mjs';
-import { artSvg } from '../../shared/art.mjs';
+import { CLASSIC } from './flavor.mjs';
+import { characterFor, characterCss, grainCss, scrimCss, rootAttrs } from '../../shared/character.mjs';
+import { artSvg, LAYERED_ART } from '../../shared/art.mjs';
 import { deckArtPair } from './deck-art.mjs';
 import { colophonHtml } from './colophon.mjs';
 import { dataUri } from './image.mjs';
@@ -29,16 +30,22 @@ import { saveBlock } from './render/plan-ui.mjs';
 import { hasSimple, hasSimpleText, withSimple } from './simple.mjs';
 import { dualText, titleHtml, simpleToggle, simpleHead } from './simple-view.mjs';
 import { inlineCode } from './inline-code.mjs';
+import { SCROLL_CSS, SCROLL_JS, SCROLL_HEAD_JS } from '../../shared/scroll/index.mjs';
+import { STORY_LIMITS, HERO_IMAGE_REFUSAL, DEFAULT_DECK_TRANSITION, isStory, isStagesDeck, stageHtml, stageSteps, heroStage, layersArt, flatThemeMessage } from './story.mjs';
 
 const TEMPLATES = { page: new URL('../../template/page.html', import.meta.url), slides: new URL('../../template/slides.html', import.meta.url) };
 const BASE_CSS = new URL('../../template/base.css', import.meta.url);
 const FLAVOR_CSS = new URL('../../template/flavors.css', import.meta.url);
+const CHARACTER_CSS = new URL('../../template/character.css', import.meta.url);
 const DECK_FLAVOR_CSS = new URL('../../template/deck-flavors.css', import.meta.url);
 const DECK_ART_CSS = new URL('../../template/deck-art.css', import.meta.url);
 const ART = { width: 1280, height: 720 };
 const SLIDES_JS = new URL('../../template/slides.js', import.meta.url);
 const PA_LIB = new URL('../../template/pa-lib.js', import.meta.url);
 const RUNTIME = new URL('../../template/runtime.js', import.meta.url);
+const STORY_CSS = new URL('../../template/story.css', import.meta.url);
+const STORY_JS = new URL('../../template/story.js', import.meta.url);
+const DECK_SCROLL_CSS = new URL('../../template/deck-scroll.css', import.meta.url);
 const TOC_MIN = 4;
 const MAX_ID = 40;
 
@@ -143,16 +150,29 @@ function renderBodies(section, view, i, def, ctx) {
 }
 const simpleView = (section) => (hasSimpleText(section) ? withSimple(section) : null);
 
-// `alt`: the section sits on the alternating surface band (every second visual section).
-function renderSection(section, i, id, titleId, def, ctx, alt = false) {
+// `alt`: the section sits on the alternating surface band (every second visual section). `grouped`: it sits inside a
+// media group, which is the band, so it takes no band of its own and no numeral. Width and numeral classes follow the
+// older ones: `sec-wide` / `sec-full` from the registry's width, `sec-num` on a titled wide section (the numeral
+// rules in flavors.css key on it, so a page numbers its chapters, not every heading). A full section draws none: its
+// numeral would not show on the inverted band, and the visible numbers would skip.
+// A story page's section with a scroll moment (story.mjs) pins its heading with its body: the heading sits under
+// .pa-pin, so the section draws no numeral and never sits on a surface band (the pin is the stage).
+function renderSection(section, i, id, titleId, def, ctx, alt = false, grouped = false) {
   const view = simpleView(section);
   const body = renderBodies(section, view, i, def, ctx);
+  const staged = ctx.story === true && section.scroll !== undefined;
   const hasHeading = section.title !== undefined && !def.ownHeading;
+  const widthClass = def.width === 'text' ? '' : ` sec-${def.width}${def.width === 'full' ? ' sec-band' : ''}`;
+  const numClass = hasHeading && def.width === 'wide' && !grouped && !staged ? ' sec-num' : '';
   const heading = hasHeading
     ? `${eyebrow(section)}<h2 class="sec-title" id="${esc(titleId)}">${titleHtml(section, view)}<a class="anchor" href="#${esc(id)}" aria-label="Link to this section: ${plain(section.title)}">#</a></h2>\n`
     : '';
   const labelled = hasHeading ? ` aria-labelledby="${esc(titleId)}"` : '';
-  return `<section class="sec sec-${section.type}${alt ? ' sec-alt' : ''}" id="${esc(id)}"${labelled}>\n${heading}${body}\n</section>`;
+  const classes = `sec sec-${section.type}${alt && !staged ? ' sec-alt' : ''}${widthClass}${numClass}${staged ? ' sec-staged' : ''}`;
+  const inner = staged
+    ? stageHtml({ moment: section.scroll.moment, length: section.scroll.length ?? STORY_LIMITS.defaultLengthSvh, steps: stageSteps(section), inner: `${heading}${body}` })
+    : `${heading}${body}`;
+  return `<section class="${classes}" id="${esc(id)}"${labelled}>\n${inner}\n</section>`;
 }
 
 // A leading tldr is the hero's card: same body, the section id kept for deep links, the tone on the card.
@@ -233,9 +253,37 @@ function unsupported(spec) {
 }
 
 // Visual sections (a registry `band` flag) alternate onto a surface band, starting with the first: 1st, 3rd, ...
+// A section that is a band already (a full quote, a media group) is never one of them: those types carry no `band` flag.
 function altFlags(sections) {
   let visual = 0;
   return sections.map((s) => SECTIONS[s.type].band && visual++ % 2 === 0);
+}
+
+const MEDIA_TYPES = new Set(['image', 'motion']);
+/** Runs of two or more consecutive image or motion sections (mixed runs count): [{ start, end }], end exclusive. */
+export function mediaRuns(sections) {
+  const runs = [];
+  for (let i = 0; i < sections.length;) {
+    if (!MEDIA_TYPES.has(sections[i].type)) { i++; continue; }
+    let end = i + 1;
+    while (end < sections.length && MEDIA_TYPES.has(sections[end].type)) end++;
+    if (end - i >= 2) runs.push({ start: i, end });
+    i = end;
+  }
+  return runs;
+}
+
+// A media run becomes one band with the sections inside it, so look-alike clips read as one gallery, not five blocks.
+function groupMedia(sections, rendered) {
+  const runs = new Map(mediaRuns(sections).map((r) => [r.start, r.end]));
+  const out = [];
+  for (let i = 0; i < rendered.length; i++) {
+    const end = runs.get(i);
+    if (end === undefined) { out.push(rendered[i]); continue; }
+    out.push(`<div class="sec-group sec-band" data-count="${end - i}">\n${rendered.slice(i, end).join('\n')}\n</div>`);
+    i = end - 1;
+  }
+  return out;
 }
 
 // Procedural art for one slot: one drawing per colour mode, the stylesheet shows the one that matches.
@@ -246,9 +294,18 @@ function artPair(theme, seed, size) {
 
 // The hero's art, seeded from the title. Decorative, so hidden from assistive tech.
 // With a returned image (build.mjs --image-api) it replaces the procedural pair.
-function heroArt(spec, theme, image) {
+function heroArt(spec, theme, image, layered) {
+  if (layered) return `<div class="hero-art art-layers" aria-hidden="true">${layersArt({ theme: theme.name, seed: spec.title })}</div>`;
   const inner = image ? `<img src="${dataUri(image)}" alt="" role="presentation">` : artPair(theme, spec.title, ART);
   return `<div class="hero-art" aria-hidden="true">${inner}</div>`;
+}
+
+// The layers moment (story.mjs) needs art that is drawn in layers, and the theme can be overridden at build time,
+// so this is checked here and not in validateSpec. A hero image from --image-api would replace the layers.
+function checkHeroLayers(spec, themeName, heroImage) {
+  if (!isStory(spec) || !spec.hero?.scroll) return;
+  if (!LAYERED_ART.includes(themeName)) throw new BuildError([{ path: 'hero.scroll', message: flatThemeMessage(themeName) }]);
+  if (heroImage) throw new BuildError([{ path: 'hero.scroll', message: HERO_IMAGE_REFUSAL }]);
 }
 
 // The page layout: hero pieces, the contents list and the sections.
@@ -257,9 +314,10 @@ function pageParts(spec, ctx, ids) {
   // A tldr that is the only section stays in <main>: the skip link then still lands on content.
   const heroTldr = spec.sections[0].type === 'tldr' && spec.sections.length > 1;
   const alt = altFlags(spec.sections);
+  const grouped = new Set(mediaRuns(spec.sections).flatMap(({ start, end }) => Array.from({ length: end - start }, (_, k) => start + k)));
   const rendered = spec.sections.map((section, i) => (heroTldr && i === 0
     ? ''
-    : renderSection(section, i, ids[i], titleIds[i], SECTIONS[section.type], ctx, alt[i])));
+    : renderSection(section, i, ids[i], titleIds[i], SECTIONS[section.type], ctx, alt[i], grouped.has(i))));
   const tocEntries = spec.sections
     .map((s, i) => ({ id: ids[i], title: s.title, label: s.label, own: SECTIONS[s.type].ownHeading }))
     .filter((e) => e.title !== undefined && !e.own);
@@ -273,7 +331,7 @@ function pageParts(spec, ctx, ids) {
     HEROTLDR: heroTldr ? renderHeroTldr(spec.sections[0], ids[0], titleIds[0], ctx) : '',
     // No contents list to sit in: the Save button stands alone (fixed to the corner by CSS).
     TOC: toc || (answerable ? saveBlock({ solo: true }) : ''),
-    SECTIONS: rendered.filter(Boolean).join('\n'),
+    SECTIONS: groupMedia(spec.sections, rendered).filter(Boolean).join('\n'),
   };
 }
 
@@ -286,19 +344,57 @@ function deckParts(spec, ctx) {
     return { section, ownHeading: def.ownHeading, body: renderBody(section, i, def, ctx), simple: view === null ? undefined : { view, body: renderBody(view, i, def, ctx) } };
   });
   const artFor = (n) => deckArtPair(ctx.theme.name, `${spec.title}${n}`);
-  return { DECK: renderDeck({ spec, rendered, metaHtml: renderMeta(spec.meta), slug: ctx.slug, footerHtml: ctx.deckFooter, artFor }) };
+  const transition = isStagesDeck(spec) ? spec.deck.transition ?? DEFAULT_DECK_TRANSITION : undefined;
+  return { DECK: renderDeck({ spec, rendered, metaHtml: renderMeta(spec.meta), slug: ctx.slug, footerHtml: ctx.deckFooter, artFor, transition }) };
+}
+
+// What the scroll-stages deck adds (story.mjs isStagesDeck): the head script that arms scrolling before first paint, the
+// stage and deck stylesheets, and the engine, defined before the slides script that mounts it on the deck. A snap deck gets
+// three empty strings, so it keeps its bytes.
+function deckScrollParts(spec) {
+  if (!isStagesDeck(spec)) return { SCROLLHEAD: '', DECKSCROLLCSS: '', DECKSCROLLJS: '' };
+  return {
+    SCROLLHEAD: `<script>${inlineCode(SCROLL_HEAD_JS)}</script>`,
+    DECKSCROLLCSS: `<style>\n${SCROLL_CSS}\n${readCss(DECK_SCROLL_CSS)}\n</style>`,
+    DECKSCROLLJS: `<script>\n${inlineCode(SCROLL_JS)}\n</script>\n`,
+  };
 }
 
 const readCss = (url) => fs.readFileSync(url, 'utf8').replace(/\n$/, '');
 
 // Stylesheets after the template's own. Every deck gets the art sheet (title and closing slides) and the scrim, so
-// all nine themes draw art; a flavored page gets the flavor sheet, and a flavored deck gets it too (its section
-// treatments are shared) plus the deck flavor sheet. A classic page gets nothing.
-function flavorSheets(flavor, slides) {
+// every theme draws art; a flavored page gets the flavor sheet, and a flavored deck gets it too (its section
+// treatments are shared) plus the deck flavor sheet. A classic page or deck gets the classic character sheet when its
+// pack has knobs. The film grain is the shared rule, for every family whose pack asks for it.
+function flavorSheets(flavor, slides, character) {
   const flavored = flavor !== CLASSIC;
-  if (!slides) return flavored ? `<style>\n${readCss(FLAVOR_CSS)}\n</style>` : '';
-  const sheets = [...(flavored ? [readCss(FLAVOR_CSS)] : []), scrimVar(), readCss(DECK_ART_CSS), ...(flavored ? [readCss(DECK_FLAVOR_CSS)] : [])];
-  return `<style>\n${sheets.join('\n')}\n</style>`;
+  const sheets = [];
+  if (flavored) sheets.push(readCss(FLAVOR_CSS));
+  else if (character.knobs) sheets.push(readCss(CHARACTER_CSS));
+  if (character.knobs?.grain > 0) sheets.push(grainCss('html[data-flavor] body'));
+  if (slides) sheets.push(scrimCss(character), readCss(DECK_ART_CSS), ...(flavored ? [readCss(DECK_FLAVOR_CSS)] : []));
+  return sheets.length === 0 ? '' : `<style>\n${sheets.join('\n')}\n</style>`;
+}
+
+// The theme tokens, then the pack's own block (knobs, phone step-down, card inks) when it has one. The knobs sit on
+// :root[data-flavor], the specificity the flavor sheet's own rules were written against.
+function themeWithCharacter(themeData, character) {
+  const block = characterCss(character, { scope: ':root[data-flavor]' });
+  return block === '' ? themeCss(themeData) : `${themeCss(themeData)}\n${block}`;
+}
+
+// What a story page adds (story.mjs): the layout attribute, the head script that arms scrolling before first paint, the
+// stage and story stylesheets, and the engine with the story script that mounts it. A standard page gets four empty strings.
+// A layers hero also gets the deck's scrim (the plate the title sits on), the one place a page uses it.
+function storyParts(spec, character) {
+  if (!isStory(spec)) return { LAYOUTATTR: '', SCROLLHEAD: '', STORYCSS: '', STORYJS: '' };
+  const scrim = spec.hero?.scroll ? `${scrimCss(character)}\n` : '';
+  return {
+    LAYOUTATTR: ' data-layout="story"',
+    SCROLLHEAD: `<script>${inlineCode(SCROLL_HEAD_JS)}</script>`,
+    STORYCSS: `<style>\n${SCROLL_CSS}\n${scrim}${readCss(STORY_CSS)}\n</style>`,
+    STORYJS: `<script>\n${inlineCode(SCROLL_JS)}\n</script>\n<script>\n${inlineCode(fs.readFileSync(STORY_JS, 'utf8'))}\n</script>\n`,
+  };
 }
 
 /**
@@ -313,12 +409,18 @@ function flavorSheets(flavor, slides) {
 export async function buildPage(spec, { dir = process.cwd(), theme, out, env = process.env, heroImage } = {}) {
   const problems = unsupported(spec);
   if (problems.length > 0) throw new BuildError(problems);
-  const themeData = loadTheme(theme ?? specTheme(spec));
+  // A user-added theme file may carry a display name, or none. The deck art and the charts look the theme up by name,
+  // so it then goes by its file's name. A name that is a shipped theme's stays: the copy keeps that theme's character.
+  const themeKey = theme ?? specTheme(spec);
+  const loaded = loadTheme(themeKey);
+  const themeData = listThemes().includes(loaded.name) ? loaded : { ...loaded, name: themeKey };
+  if (!isSlides(spec)) checkHeroLayers(spec, themeData.name, heroImage);
   const target = resolveOutput({ out, title: spec.title, env });
   const slug = pageSlug(target);
   const slides = isSlides(spec);
   const ids = sectionIds(spec.sections);
-  const flavor = flavorFor(themeData.name);
+  const character = characterFor(themeData);
+  const flavor = character.family;
   const footer = `<footer class="pa-footer">${provenanceHtml('make-explainer', spec.generatedBy, buildDate(env))}<p class="pa-theme">Theme: ${esc(themeData.name)}</p></footer>`;
   const ctx = {
     theme: themeData,
@@ -333,6 +435,7 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
     footer,
     deckFooter: colophonHtml('make-explainer', spec.generatedBy, buildDate(env), themeData.name),
     targets: linkTargets(spec.sections),
+    story: !slides && isStory(spec),
   };
 
   const assets = [];
@@ -343,6 +446,8 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
   }
   const flavored = flavor !== CLASSIC;
   const layout = slides ? deckParts(spec, ctx) : pageParts(spec, ctx, ids);
+  const heroLayers = ctx.story && spec.hero?.scroll !== undefined;
+  const heroStageParts = heroStage(heroLayers ? spec.hero.scroll : undefined);
 
   const parts = {
     CSP: esc(contentSecurityPolicy(spec)),
@@ -353,17 +458,22 @@ export async function buildPage(spec, { dir = process.cwd(), theme, out, env = p
     TOGGLE_CSS,
     TOGGLE_JS: inlineCode(TOGGLE_JS),
     FOOTER: footer,
-    THEME: flavored ? `${themeCss(themeData)}\n${flavorVars(flavor)}` : themeCss(themeData),
+    THEME: themeWithCharacter(themeData, character),
     BASECSS: fs.readFileSync(BASE_CSS, 'utf8').replace(/\n$/, ''),
     FLAVOR: flavor,
     THEMENAME: esc(themeData.name),
     PRESETATTR: spec.preset === undefined ? '' : ` data-preset="${esc(spec.preset)}"`,
     PLANATTRS: planAttrs(spec, slides),
-    FLAVORCSS: flavorSheets(flavor, slides),
+    CHARATTRS: rootAttrs(character),
+    FLAVORCSS: flavorSheets(flavor, slides, character),
     SIMPLEHEAD: hasSimple(spec) ? simpleHead() : '',
     SIMPLETOGGLE: hasSimple(spec) ? simpleToggle() : '',
-    HEROART: flavored && !slides ? heroArt(spec, themeData, typeof heroImage === 'function' ? undefined : heroImage) : '',
+    HEROART: flavored && !slides ? heroArt(spec, themeData, typeof heroImage === 'function' ? undefined : heroImage, heroLayers) : '',
+    HEROSTAGEOPEN: heroStageParts.open,
+    HEROSTAGECLOSE: heroStageParts.close,
     ...layout,
+    ...(ctx.story ? storyParts(spec, character) : {}),
+    ...(slides ? deckScrollParts(spec) : {}),
     ...sectionPageParts(spec, ctx),
     PALIB: inlineCode(fs.readFileSync(PA_LIB, 'utf8')),
     SLIDESJS: slides ? inlineCode(fs.readFileSync(SLIDES_JS, 'utf8')) : '',

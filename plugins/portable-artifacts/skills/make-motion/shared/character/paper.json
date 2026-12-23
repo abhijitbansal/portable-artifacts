@@ -1,0 +1,13 @@
+{
+  "summary": "Geist on a clean neutral page: soft 10px corners, a light shadow, no grain; make-dashboard's default.",
+  "suits": "When you name it; dashboards.",
+  "family": "classic",
+  "knobs": { "radiusCard": "10px", "radiusBig": "16px", "ruleWidth": "1px", "headWeight": 600, "headCase": "none", "headTrack": "-0.02em", "heroLeading": 1.05, "displayScale": 1, "grain": 0 },
+  "phone": null,
+  "cardInk": null,
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "soft" },
+  "numeral": "none",
+  "kpi": { "pageTilePx": 246, "deckTilePx": 246 },
+  "deckArt": "card"
+}

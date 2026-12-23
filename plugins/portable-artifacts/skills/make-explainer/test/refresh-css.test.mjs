@@ -6,8 +6,9 @@ import fs from 'node:fs';
 
 const read = (f) => fs.readFileSync(new URL(`../template/${f}`, import.meta.url), 'utf8');
 const STYLESHEETS = ['base.css', 'flavors.css', 'deck-flavors.css', 'deck-art.css', 'quote.css'];
-// The declaration block of the first rule whose selector is exactly `sel`, anywhere in the sheet.
-const rule = (css, sel) => new RegExp(`(?:^|\\n)\\s*${sel.replace(/[.[\]()*+?^$|]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+// The declaration block of the first rule whose selector list holds `sel` as one of its items (alone or among others on
+// one line), anywhere in the sheet.
+const rule = (css, sel) => new RegExp(`(?:^|\\n)\\s*(?:[^{}()\\n]*, )?${sel.replace(/[.[\]()*+?^$|]/g, '\\$&')}(?:, [^{}()\\n]*)? \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
 // A print rule may only clear a shadow, or draw the flavored look's hairline ring in ink (inset, no blur, --text):
 // never a soft or offset shadow, which prints as a grey box.

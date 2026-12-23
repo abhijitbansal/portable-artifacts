@@ -6,6 +6,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { build } from '../scripts/build.mjs';
+import { flavoredThemes } from '../scripts/lib/flavor.mjs';
+import { CLASSIC_THEMES } from './helpers/themes.mjs';
 
 const BUILD = fileURLToPath(new URL('../scripts/build.mjs', import.meta.url));
 const KEY = 'sk-test-DISTINCTIVE-77aa';
@@ -149,7 +151,9 @@ test('--image-api on a slide deck is refused before the notice and any request',
 });
 
 test('--image-api on a classic theme is refused before the notice and any request', async () => {
-  for (const theme of ['paper', 'blueprint', 'ink', 'editorial']) await refused(refusal({ theme }), new RegExp(`needs a dusk, press or poster page \\(got ${theme}\\)`));
+  const flavored = flavoredThemes();
+  const list = `${flavored.slice(0, -1).join(', ')} or ${flavored.at(-1)}`;
+  for (const theme of CLASSIC_THEMES) await refused(refusal({ theme }), new RegExp(`needs a ${list} page \\(got ${theme}\\)`));
 });
 
 test('CLI: deck and classic refusals exit 2', () => {

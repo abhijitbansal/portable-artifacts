@@ -204,7 +204,7 @@ from your project folder):
 - **Chart kinds:** bar, stacked-bar, grouped-bar, line, area, scatter, bubble, heatmap, histogram, boxplot and donut. The agent names the columns and the build writes the chart. Raw Vega-Lite still works for anything else. Reference: `make-dashboard/references/kinds.md`.
 - **Views:** each card can switch between alternate views (sorted, share, 100%, area, boxplot, …) and a sortable Table view; `pair: true` shows two side by side.
 - **Export:** every card has an Export menu for PNG, SVG and CSV.
-- **Themes:** `paper` (default), `blueprint`, `editorial`, `ink`, the newer `dusk`, `press` and `poster`, and the plan-page themes `mono` and `brief` (see the [README](README.md#themes-and-art)). Ask for one, or pass `--theme <name>` to `build.mjs`. The page also has an icon toggle that cycles Auto, Light and Dark.
+- **Themes:** <!-- pa:themes:list -->`blueprint`, `brief`, `copper`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `paper` is the default (see the [README](README.md#themes-and-art)). Ask for one, or pass `--theme <name>` to `build.mjs`. The page also has an icon toggle that cycles Auto, Light and Dark.
 - **Live reload:** see below.
 
 **Open the result:** double-click `dist/index.html` (it is one
@@ -275,8 +275,7 @@ your project folder):
    page, never written through, and in a git repository a symlink on the folder's path that leads outside it is refused
    (pass the folder's real path). Add `.scratch/` to `.gitignore`
    (the build prints a note when it is not ignored). `--theme <name>` overrides the spec's
-   theme: `blueprint` (default), `paper`, `ink`, `editorial`, `dusk`, `press`,
-   `poster`, `mono` or `brief`. `--format svg --out diagram.svg` writes one standalone SVG
+   theme: one of <!-- pa:themes:list -->`blueprint`, `brief`, `copper`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `blueprint` is the default. `--format svg --out diagram.svg` writes one standalone SVG
    instead, in the theme's light palette, with no browser.
 5. `check.mjs <page>` opens the page at 1440 and 390 px and reports overflow,
    console errors, text that leaves its box, a node under the legend
@@ -375,8 +374,7 @@ your project folder):
    `--out ./<name>.html`. `--out file.html` or `--out dir` overrides all of these. `--strict` is the same as
    in validate. `--md` also writes the markdown twin of the checklist sections (`<name>.md`) next to
    the page and is an error when the spec has no checklist. `--theme <name>` overrides the spec's
-   theme: `dusk` (default), `press`, `poster`, `paper`, `blueprint`, `ink`,
-   `editorial`, `mono` or `brief` (see [Choosing a theme](#choosing-a-theme)); `--model`, `--effort` and `--agent` set the
+   theme: one of <!-- pa:themes:list -->`blueprint`, `brief`, `copper`, `depot`, `dusk`, `editorial`, `exposure`, `ink`, `mono`, `paper`, `poster`, `press`<!-- /pa:themes:list -->; `dusk` is the default (see [Choosing a theme](#choosing-a-theme)); `--model`, `--effort` and `--agent` set the
    provenance stamp (see [section 8](#8-what-every-page-carries)). A video or an interactive chart adds a
    `<name>.assets/` folder beside the page: keep them together.
    `--image-api <https-endpoint>` is an optional extra described
@@ -387,7 +385,17 @@ your project folder):
    reach its last slide with the arrow keys, a number and its unit that wrap across two lines,
    a KPI value wider than its tile, a checklist whose ticks are not saved, or a diagram Present overlay that
    will not close on Esc. A page with a Simple English toggle is measured again with the toggle
-   pressed, and those problems say "(simple)". `--shots <dir>` writes one PNG per width (390, 1280)
+   pressed, and those problems say "(simple)". Any story page (with a scroll moment or without
+   one) or stages deck gets three more
+   passes: a motion pass that scrolls each pinned stage at five stops (1280 and 390 px) and fails
+   a page that never arms, a stage that stalls, a progress value that does not start near 0,
+   or text, a caption, a link or a button that is hidden, faded or out of reach at a stop, or
+   a heading with another element over it; a pass with JavaScript off, where every word must show and
+   nothing may stick; and a print pass, where nothing may pin. A story page with no moment has
+   no stage to scroll, so these passes judge its sections and its haze. They judge the progress and the
+   pin, not the effect: whether a path draws, a reel slides or a veil blurs well is for you to
+   see in the `--shots` PNGs, which add one `scroll-<width>-<stop>.png` per stop.
+   `--shots <dir>` writes one PNG per width (390, 1280)
    and colour scheme to open and look at. It needs Playwright and a browser (a full `npm ci --ignore-scripts` plus
    `npx playwright install chromium` in the skill folder); without them it prints
    `check: skipped` with the doctor command to run
@@ -403,6 +411,18 @@ reviewer answers on the page, see below). **Sections** (26): `tldr`, `text`,
 one marked row per line),
 `details`, `checklist`, `diagram`, `chart`, `motion`, `scene`, `image`, and
 for plans `decision`, `approval`, `question`, `review`, `verdict`.
+
+**Scroll stories (opt-in).** Add `"layout": "story"` to a page that is read top to bottom (a branch recap, a case, a launch)
+and each section rises in once as it arrives. One section, or the hero, may also carry
+`"scroll": { "moment": "<name>", "length": <svh> }` and pin for that many screen heights (120 to 600, default 300) while
+the reader scrolls through it. The moments are `path` (a line draws itself through `steps` or a `timeline`), `reel`
+(three or more `cards` travel sideways), `build` (a static `chart` builds: bars grow, lines wipe in), `story` (a
+`diagram` story plays beat by beat as you scroll) and `layers` (the hero art drawn as a layered stage, `"hero":
+{ "scroll": { "moment": "layers" } }`, `dusk` theme only). A page carries one moment. Scrolling stays the browser's own,
+and without JavaScript, under reduced motion and in print a staged section is the ordinary section. A slides spec may
+set `"deck": { "scroll": "stages", "transition": "blur" | "scale" | "clip" }` so each slide is covered by the next as you
+scroll (`blur` is the default); keys, the outline, links and Present work as before. The fields and the main errors are in
+`make-explainer/references/schema.md` ("Story layout").
 
 A checklist item can carry `tags` (up to four free labels, next to the `regression` or `device` tag), `steps` (what to do,
 in order, as a numbered list under the item) and `expect` (a "You should see" line); a group can carry an `intro`
@@ -482,7 +502,10 @@ placeholder (`TODO: 2-4 word label`) to each section; the agent fills it in.
 
 **In the page:** the page opens with a hero (title, subtitle, meta chips and the
 leading `tldr` as a card with an accent rule), then the numbers; sections
-alternate onto a surface band. A contents list from four sections up, copy
+alternate onto a surface band. Text sections keep a reading width; wide ones (numbers, cards, tables, charts,
+diagrams, scenes, images, clips, comparisons and risks) fill the column; a quote runs full width as an
+inverted band; two or more clips or images in a row become one band with aligned pairs; and a theme that draws a
+section numeral (`dusk`, `press`, `poster`, `depot` and `copper` do) puts it only on a titled wide section, never on a quote. A contents list from four sections up, copy
 buttons on code, an icon theme toggle, print styles. **Checklists** save their ticks in your browser
 (per `key`), show a progress bar and per-group counts, and Reset asks before it
 clears. A tick follows its item if the list is reordered; editing an item's
@@ -506,10 +529,26 @@ make-explainer follows these rules (a make-motion film has a look, not a theme; 
    three with a one-line feel each (`dusk` soft and warm, `press` calm print,
    `poster` loud and condensed). If it cannot ask, it uses `dusk`.
 
-`paper`, `blueprint`, `ink`, `editorial`, `mono` and `brief` still work, but only
-when you name them (`mono` and `brief` are meant for plan pages; a `plan` defaults to `mono`). In `dusk`, `press` and `poster` the page hero and a deck's title and
+Every theme, and what it suits:
+
+<!-- pa:themes:guide -->
+- `blueprint`: When you name it; make-diagram's default.
+- `brief`: Decision briefs and sign-off pages.
+- `copper`: Plans, reviews and walkthroughs that want a sturdy, material look; anything physical, built or weathered.
+- `depot`: Timetables, status boards, release trains, runbooks, rollouts and anything with a departure.
+- `dusk`: Anything; the default for make-explainer.
+- `editorial`: When you name it.
+- `exposure`: Photography and lab notes, experiments and measurements, test runs, benchmarks and anything timed or exposed.
+- `ink`: When you name it.
+- `mono`: Technical pages and plans.
+- `paper`: When you name it; dashboards.
+- `poster`: Launch decks, pitches, demos, energetic clips.
+- `press`: Dense docs, long reads, changelogs, branch recaps.
+<!-- /pa:themes:guide -->
+
+Themes other than `dusk`, `press` and `poster` are used only when you name them (`mono` and `brief` are meant for plan pages; a `plan` defaults to `mono`), except the new `depot` (operations, schedules, status boards, transport), `exposure` (research, imaging, measurement, before and after) and `copper` (craft, materials, hardware, things that age), which the agent may also pick when the subject clearly matches, saying which and why in one line. In `dusk`, `press`, `poster`, `depot` and `copper` the page hero and a deck's title and
 closing slides carry procedural art drawn from the title: no network, and the
-same title gives the same picture. The other six themes draw their own art on a deck's title and closing slides only; their page hero carries none.
+same title gives the same picture. The other themes draw their own art on a deck's title and closing slides only; their page hero carries none.
 
 ### Optional hero image
 
@@ -522,8 +561,8 @@ Before you use it:
 - **It may cost money.** Each build with the flag is one request your service
   may bill. Rebuild without the flag to stop.
 - **Your key**, in `PA_IMAGE_API_KEY`. It is never written to the page.
-- **Page hero only**, and only in `dusk`, `press` or `poster`. A deck or any
-  other theme is refused (exit 2) before anything is sent.
+- **Page hero only**, and only in a theme that draws hero art (`dusk`, `press`, `poster`, `copper` or `depot`). A deck, any
+  other theme, or a story page with a `layers` hero is refused (exit 2) before anything is sent.
 
 Any failure stops the build with exit 2; there is no silent fallback. The
 picture is inlined, so the page stays one offline file. The request and reply
@@ -587,7 +626,7 @@ make-motion 2 reads version 2 films only: a script of shots in one JSON file, `f
 - Finished films to copy are in `skills/make-motion/references/examples/v2/` (30 of them; `how-it-works.json` is an 88 s voiced film about how a film is made). The fields every film and shot take, the report and the exit codes are in `references/schema.md`; how to write for the picture is in `references/story.md`; what gives each look away is in `references/tells.md`; how each type of film is built is in `references/types/` (`explainer.md`, `data.md`, `vertical.md`); and the other references (`rules.md`, `calibration.md`, `reviewing.md`, `tools.md`, `broll.md`, `music.md`) are listed in `skills/make-motion/README.md`.
 - **Look data.** A look gives a statement an entrance of its own: `cosmos` brings a word in letter by letter (`letters`) and `desk` brings each line in as one block (`lines`), neither in `viral`. They are part of the look, not film fields.
 
-**Not in 2.0.** Lottie, the nine themes and `--theme`, the 38 blocks, scenes with elements and keyframes, colour grades, a caption file as input, the recorded `kenney:` cues, `"beat:<n>"` times, `voice.mjs` as its own command, and `--contact-sheet`, `--quality`, `--fps`, `--size`, `--loudness` and `--true-peak` (each refused with a hint). `references/migrating.md` says what replaces each one.
+**Not in 2.0.** Lottie, the shared themes and `--theme`, the 38 blocks, scenes with elements and keyframes, colour grades, a caption file as input, the recorded `kenney:` cues, `"beat:<n>"` times, `voice.mjs` as its own command, and `--contact-sheet`, `--quality`, `--fps`, `--size`, `--loudness` and `--true-peak` (each refused with a hint). `references/migrating.md` says what replaces each one.
 
 ## 6. 3D scenes with make-scene
 
@@ -760,7 +799,8 @@ Grotesk and JetBrains Mono; `poster` Big Shoulders Display, Familjen Grotesk
 and Martian Mono; `paper` and `blueprint` Geist and Geist Mono; `ink` Bricolage
 Grotesque headings over Geist; `editorial` Newsreader headings and an Atkinson
 Hyperlegible body; `mono` JetBrains Mono throughout, in regular weight only (no bold face: headings, labels and numbers are drawn in regular weight, and any other bold text is synthesized by the browser); `brief` Newsreader headings,
-an Atkinson Hyperlegible body and Geist Mono. A make-motion film uses the fonts of its look, bundled with the skill. Links in running text are underlined; buttons,
+an Atkinson Hyperlegible body and Geist Mono; `depot` Barlow Semi Condensed headings, Barlow and Courier Prime;
+`exposure` IBM Plex Sans and Share Tech Mono; `copper` Zilla Slab headings, Work Sans and Red Hat Mono. A make-motion film uses the fonts of its look, bundled with the skill. Links in running text are underlined; buttons,
 navigation and cards are not.
 
 ## 9. Asking for changes

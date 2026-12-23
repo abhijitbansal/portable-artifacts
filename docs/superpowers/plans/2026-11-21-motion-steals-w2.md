@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-21-motion-steals-design.md` section 6, "W2, composition and cut craft". Item detail: `.scratch/research-2026-11-21/compose.md` section 4 (W2, W4, W5, W6) and `.scratch/research-2026-11-21/PROPOSAL.md` section 2A items 5 and 11. Master plan: `docs/superpowers/plans/2026-11-21-motion-steals.md`.
 
-Abbreviations (write each out in full in a command): `R` = `/Users/abhijitbansal/projects/portable-artifacts/.claude/worktrees/new-improvements`, `P` = `R/plugins/portable-artifacts`, `MM` = `P/skills/make-motion`, `T` = `MM/test/v2`, `X` = `MM/references/examples/v2`, `BT` = `P/bin/test`, `S0` = `R/.scratch/motion-steals-w0`, `S2` = `R/.scratch/motion-steals-w2`.
+Abbreviations (write each out in full in a command): `R` = `<repo>/.claude/worktrees/new-improvements`, `P` = `R/plugins/portable-artifacts`, `MM` = `P/skills/make-motion`, `T` = `MM/test/v2`, `X` = `MM/references/examples/v2`, `BT` = `P/bin/test`, `S0` = `R/.scratch/motion-steals-w0`, `S2` = `R/.scratch/motion-steals-w2`.
 
 ## Names other plans rely on
 

@@ -6,8 +6,8 @@ import fs from 'node:fs';
 
 const read = (f) => fs.readFileSync(new URL(`../template/${f}`, import.meta.url), 'utf8');
 const BLOCKS = ['.tldr', '.kpi', '.card', '.files', '.cmp-col', '.det', '.sec-alt'];
-// The declaration block of the first top-level rule whose selector is exactly `sel` (no @media wrapper).
-const topRule = (css, sel) => new RegExp(`(?:^|\\n)${sel.replace('.', '\\.')} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+// The declaration block of the first top-level rule whose selector list holds `sel` as one item (no @media wrapper).
+const topRule = (css, sel) => new RegExp(`(?:^|\\n)(?:[^{}()\\n]*, )?${sel.replace('.', '\\.')}(?:, [^{}()\\n]*)? \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
 test('classic blocks lift with the shared --elev-1, not an ad-hoc shadow', () => {
   const base = read('base.css');

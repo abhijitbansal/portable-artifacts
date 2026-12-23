@@ -14,6 +14,7 @@ import { warnBudget, capWarnings } from './budget.mjs';
 import { slideBudget, slideSimpleWarnings } from './slides.mjs';
 import { checksFor } from './checks.mjs';
 import { simpleErrors, simpleWarnings } from './simple.mjs';
+import { checkStory, checkDeckScroll, storyWarnings } from './story.mjs';
 
 export { UsageError, JsonSyntaxError, exitSpecUsage };
 
@@ -143,6 +144,8 @@ export async function validateSpec(spec, { dir = process.cwd(), strict = false }
   checkTop(spec, errors);
   checkIds(spec, errors);
   checkSections(spec, errors);
+  checkStory(spec, errors);
+  checkDeckScroll(spec, errors);
   const lint = lintSpec(spec);
   errors.push(...lint.errors);
   errors.push(...simpleErrors(spec));
@@ -153,5 +156,5 @@ export async function validateSpec(spec, { dir = process.cwd(), strict = false }
   const slideSimple = deck ? slideSimpleWarnings(spec) : [];
   const budget = strict ? strictCaps(spec, warnBudget(spec)) : { errors: [], warnings: warnBudget(spec) };
   errors.push(...budget.errors);
-  return { ok: errors.length === 0, errors, warnings: [...budget.warnings, ...lintWarnings(spec), ...warnSections(spec), ...simpleWarnings(spec), ...slideSimple, ...registry.warnings] };
+  return { ok: errors.length === 0, errors, warnings: [...budget.warnings, ...lintWarnings(spec), ...warnSections(spec), ...simpleWarnings(spec), ...slideSimple, ...storyWarnings(spec), ...registry.warnings] };
 }

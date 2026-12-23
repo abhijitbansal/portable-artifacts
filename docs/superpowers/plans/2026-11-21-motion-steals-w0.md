@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-21-motion-steals-design.md` section 6, "W0, measurements". Measurement list and what each decides: `.scratch/research-2026-11-21/PROPOSAL.md` section 4, "Wave 0". Master plan: `docs/superpowers/plans/2026-11-21-motion-steals.md`.
 
-Abbreviations (write each out in full in a command): `R` = `/Users/abhijitbansal/projects/portable-artifacts/.claude/worktrees/new-improvements`, `P` = `R/plugins/portable-artifacts`, `MM` = `P/skills/make-motion`, `X` = `MM/references/examples/v2`, `G` = `R/docs/showcase/portable-artifacts/gallery`, `S0` = `R/.scratch/motion-steals-w0`.
+Abbreviations (write each out in full in a command): `R` = `<repo>/.claude/worktrees/new-improvements`, `P` = `R/plugins/portable-artifacts`, `MM` = `P/skills/make-motion`, `X` = `MM/references/examples/v2`, `G` = `R/docs/showcase/portable-artifacts/gallery`, `S0` = `R/.scratch/motion-steals-w0`.
 
 ## Global Constraints
 

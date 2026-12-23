@@ -71,8 +71,8 @@ for (const [type, section] of Object.entries(HOSTILE)) {
 
 test('a quote renders a figure with a blockquote and a caps attribution, and escapes its text', () => {
   const html = SECTIONS.quote.render({ type: 'quote', text: P, by: 'Ada **Lovelace**', tone: 'good' }, ctx);
-  assert.match(html, /^<figure class="quote tone-good">\n<blockquote>/);
-  assert.ok(html.includes(`<blockquote>${ESCAPED_P}</blockquote>`), html);
+  assert.match(html, /^<figure class="quote tone-good">\n<blockquote class="prose">/);
+  assert.ok(html.includes(`<blockquote class="prose">${ESCAPED_P}</blockquote>`), html);
   assert.match(html, /<figcaption class="quote-by pa-caps">Ada <strong>Lovelace<\/strong><\/figcaption>\n<\/figure>$/);
   assert.ok(!html.includes('<i>'));
   assert.ok(!SECTIONS.quote.render({ type: 'quote', text: 'Just this.' }, ctx).includes('<figcaption'), 'no attribution, no caption');

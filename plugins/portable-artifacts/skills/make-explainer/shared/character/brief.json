@@ -1,0 +1,13 @@
+{
+  "summary": "Executive: warm white page, deep burgundy accent, high contrast, calm; no art on a page, folder-tab art on a deck's title and closing slides.",
+  "suits": "Decision briefs and sign-off pages.",
+  "family": "classic",
+  "knobs": { "radiusCard": "4px", "radiusBig": "8px", "ruleWidth": "1px", "headWeight": 600, "headCase": "none", "headTrack": "-0.01em", "heroLeading": 1.05, "displayScale": 1, "grain": 0.05 },
+  "phone": null,
+  "cardInk": null,
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "soft" },
+  "numeral": "none",
+  "kpi": { "pageTilePx": 246, "deckTilePx": 246 },
+  "deckArt": "card"
+}

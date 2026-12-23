@@ -1,0 +1,13 @@
+{
+  "summary": "Pale verdigris and folded sheet copper, oxidised green with bright copper at night; slab headings, hard-edged cards.",
+  "suits": "Plans, reviews and walkthroughs that want a sturdy, material look; anything physical, built or weathered.",
+  "family": "dusk",
+  "knobs": { "radiusCard": "4px", "radiusBig": "10px", "ruleWidth": "2px", "headWeight": 700, "headCase": "none", "headTrack": "-0.01em", "heroLeading": 1, "displayScale": 0.96, "grain": 0.06 },
+  "phone": { "heroTop": "64px", "heroSize": "clamp(32px, 9vw, 42px)" },
+  "cardInk": { "light": ["accent", "surface"], "dark": ["accent", "page"] },
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "hard", "x": 4, "y": 5, "ink": "accent", "phone": { "x": 3, "y": 4 } },
+  "numeral": "outline-left",
+  "kpi": { "pageTilePx": 240, "deckTilePx": 200 },
+  "deckArt": "bleed"
+}

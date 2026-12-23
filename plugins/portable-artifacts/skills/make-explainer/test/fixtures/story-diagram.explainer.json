@@ -1,0 +1,70 @@
+{
+  "title": "From a tap to a parcel",
+  "subtitle": "How one order travels through the shop",
+  "layout": "story",
+  "theme": "dusk",
+  "sections": [
+    {
+      "type": "text",
+      "title": "One order, end to end",
+      "text": "An order starts as a tap and ends as a parcel. Between the two it crosses five services."
+    },
+    {
+      "type": "diagram",
+      "title": "Order fulfilment",
+      "id": "flow",
+      "caption": "Read it top to bottom as you scroll: each beat lights the hop it is about.",
+      "scroll": { "moment": "story", "length": 400 },
+      "diagram": {
+        "title": "Order fulfilment",
+        "type": "architecture",
+        "groups": [
+          { "id": "edge", "label": "Edge" },
+          { "id": "core", "label": "Core services" }
+        ],
+        "nodes": [
+          { "id": "shopper", "label": "Shopper", "kind": "user", "emoji": "🧑‍💻" },
+          { "id": "app", "label": "Mobile app", "kind": "client", "group": "edge", "emoji": "📱" },
+          { "id": "gateway", "label": "API gateway", "kind": "gateway", "group": "edge", "note": "auth, rate limits" },
+          { "id": "orders", "label": "Orders service", "group": "core", "emoji": "📦" },
+          { "id": "db", "label": "Orders DB", "kind": "database", "group": "core" },
+          { "id": "bus", "label": "Event bus", "kind": "queue", "group": "core", "emoji": "🚌" },
+          { "id": "warehouse", "label": "Warehouse", "kind": "external", "emoji": "🏭" }
+        ],
+        "edges": [
+          { "from": "shopper", "to": "app", "label": "taps Buy" },
+          { "id": "place", "from": "app", "to": "gateway", "label": "POST /orders" },
+          { "from": "gateway", "to": "orders", "label": "forwards" },
+          { "from": "orders", "to": "db", "label": "writes order" },
+          { "from": "orders", "to": "bus", "label": "order.placed", "style": "async" },
+          { "from": "bus", "to": "warehouse", "label": "pick and pack", "style": "async" }
+        ],
+        "stories": [
+          {
+            "id": "placing",
+            "title": "Place the order",
+            "beats": [
+              { "title": "The shopper taps Buy", "from": "shopper", "to": "app", "caption": "The app builds the order from the basket." },
+              { "title": "The app calls the API", "edge": "place", "caption": "One POST with an idempotency key." },
+              { "title": "The gateway forwards it", "from": "gateway", "to": "orders", "caption": "After checking the token and the rate limit." },
+              { "title": "The order is written", "from": "orders", "to": "db" }
+            ]
+          },
+          {
+            "id": "fulfilling",
+            "title": "Fulfil it",
+            "beats": [
+              { "title": "An event leaves the core", "from": "orders", "to": "bus", "caption": "order.placed, published once the write commits." },
+              { "title": "The warehouse picks it up", "from": "bus", "to": "warehouse", "caption": "Pick and pack starts from the event, not from a poll." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "title": "After the parcel leaves",
+      "text": "Tracking updates come back along the same bus."
+    }
+  ]
+}

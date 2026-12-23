@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-flavor="<!--@FLAVOR-->" data-theme-name="<!--@THEMENAME-->"<!--@PRESETATTR-->>
+<html lang="en" data-flavor="<!--@FLAVOR-->" data-theme-name="<!--@THEMENAME-->"<!--@CHARATTRS--><!--@PRESETATTR-->>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="<!--@CSP-->">
@@ -13,7 +13,7 @@
 (function () {
   try { var t = window.localStorage.getItem('pa-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
 })();
-</script>
+</script><!--@SCROLLHEAD-->
 <style>
 <!--@THEME-->
 </style>
@@ -89,7 +89,7 @@ html, body { height: 100%; overflow: hidden; }
   .deck-bar, .outline { display: none !important; }
 }
 </style>
-<!--@FLAVORCSS--><!--@SIMPLEHEAD--></head>
+<!--@FLAVORCSS--><!--@DECKSCROLLCSS--><!--@SIMPLEHEAD--></head>
 <body>
 <!--@DECK-->
 <script>
@@ -98,7 +98,7 @@ html, body { height: 100%; overflow: hidden; }
 <script>
 <!--@PALIB-->
 </script>
-<script>
+<!--@DECKSCROLLJS--><script>
 <!--@SLIDESJS-->
 </script>
 <!--@SECTIONJS-->

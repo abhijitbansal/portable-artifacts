@@ -12,7 +12,9 @@ import { quoteArg } from '../../shared/doctor.mjs';
 import { specTheme } from './default-theme.mjs';
 import { itemKey } from './render/checklist.mjs';
 import { readDiagramSpec, reportDiagramErrors, underPageTheme } from './diagram-source.mjs';
-import { wideDiagramWarnings } from './diagram-fit.mjs';
+import { diagramColumnPx, wideDiagramWarnings } from './diagram-fit.mjs';
+import { isSlides } from './slides.mjs';
+import { isStory, isStorySection } from './story.mjs';
 import { readSceneSpec, reportSceneErrors, sceneNetworkError, MAX_SCENE_SECTIONS } from './scene-source.mjs';
 import { chartMode, loadChartSource, INLINE_CHART_FIELDS } from './chart-source.mjs';
 import { LIMITS } from './schema.mjs';
@@ -120,15 +122,18 @@ registerCheck('diagram', async ({ section, path: at, dir, spec }) => {
   }];
   const result = await api.validateSpec(underPageTheme(source.spec, spec));
   const errors = reportDiagramErrors(result.errors, where, source.file);
-  return [...errors, ...warnings, ...(errors.length === 0 ? await wideWarnings(api, underPageTheme(source.spec, spec), where) : [])];
+  return [...errors, ...warnings, ...(errors.length === 0 ? await wideWarnings(api, underPageTheme(source.spec, spec), { spec, section, where }) : [])];
 });
 
-// A drawing wider than the page column at its floor scale scrolls inside its frame: say so (diagram-fit.mjs). Drawn
+// A drawing wider than its column at its floor scale scrolls inside its frame: say so (diagram-fit.mjs). Not for the
+// story moment: it fits the whole drawing to its stage (template/story.css), so nothing scrolls sideways while it is
+// pinned (where it is not, the figure scrolls in its frame as any other). Drawn
 // only for a diagram that already validates; a failure here is the build's to report, not a warning's.
-async function wideWarnings(api, diagramSpec, where) {
+async function wideWarnings(api, diagramSpec, { spec, section, where }) {
+  if (isStorySection(section, { story: !isSlides(spec) && isStory(spec) })) return [];
   try {
     const { width } = await api.buildDiagram(diagramSpec);
-    return wideDiagramWarnings(width, where);
+    return wideDiagramWarnings(width, where, diagramColumnPx(spec, section));
   } catch {
     return [];
   }

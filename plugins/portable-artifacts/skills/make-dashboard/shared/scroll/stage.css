@@ -1,0 +1,35 @@
+/* Scroll stages. Markup: <div class="pa-stage" data-pa-stage="pin" data-pa-steps="4" style="--stage-len:300"><div class="pa-pin">...</div></div>
+   --p is the reader's progress through the stage, 0 to 1, and is 1 (the finished state) everywhere nothing drives it:
+   before the head script arms the page, without JS, under reduced motion, in print and in a stage taken out of the pin.
+   Pages read it as var(--p, 1) and animate transform and opacity only; nothing here or in a consumer animates a filter. */
+@property --p { syntax: '<number>'; inherits: true; initial-value: 1; }
+
+.pa-stage { --p: 1; }
+
+/* Armed by the head script (html.pa-scroll): a pin stage is --stage-len svh tall and its child sticks for the whole length. */
+.pa-scroll .pa-stage[data-pa-stage="pin"]:not(.pa-off) { height: calc(var(--stage-len, 300) * 1svh); }
+.pa-scroll .pa-stage[data-pa-stage="pin"]:not(.pa-off) > .pa-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+/* A cover stage is itself sticky: the next block slides over it. */
+.pa-scroll .pa-stage[data-pa-stage="cover"]:not(.pa-off) { position: sticky; top: 0; }
+/* The runtime lays out a stage as a plain block when its content is taller than the viewport. */
+.pa-stage.pa-off { height: auto; --p: 1 !important; animation: none !important; }
+
+/* Browsers with scroll timelines drive --p themselves; the runtime only writes it where this does not apply (html.pa-fallback). */
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  @keyframes pa-p { from { --p: 0; } to { --p: 1; } }
+  .pa-scroll:not(.pa-fallback) .pa-stage[data-pa-stage="pin"]:not(.pa-off) {
+    animation: pa-p 1s linear both;
+    animation-timeline: view();
+    animation-range: contain 0% contain 100%;
+  }
+}
+
+/* Reduced motion and print: stages stack as ordinary blocks in their finished state. !important beats an inline --p. */
+@media (prefers-reduced-motion: reduce) {
+  .pa-stage { position: static !important; height: auto !important; animation: none !important; --p: 1 !important; }
+  .pa-stage .pa-pin { position: static !important; height: auto !important; overflow: visible !important; }
+}
+@media print {
+  .pa-stage { position: static !important; height: auto !important; animation: none !important; --p: 1 !important; }
+  .pa-stage .pa-pin { position: static !important; height: auto !important; overflow: visible !important; }
+}

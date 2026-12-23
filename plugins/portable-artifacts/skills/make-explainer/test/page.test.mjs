@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { buildPage, BuildError, contentSecurityPolicy, sectionIds, headingIds } from '../scripts/lib/page.mjs';
 import { SECTIONS } from '../scripts/lib/sections.mjs';
 import { TYPES } from '../scripts/lib/schema.mjs';
+import { themeCss, loadTheme } from '../shared/theme.mjs';
+import { loadCharacter, characterCss } from '../shared/character.mjs';
+import { FLAVORED, CLASSIC_THEMES, familyOf } from './helpers/themes.mjs';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const CORE = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'core.explainer.json'), 'utf8'));
@@ -253,14 +256,13 @@ const unthemed = (spec) => {
 };
 const heroArt = (html) => html.match(/<div class="hero-art"[^>]*>[\s\S]*?<\/div>/g) ?? [];
 
-test('flavor: the default theme is dusk; --theme press and poster set their own flavor', async () => {
+test('flavor: the default theme is dusk; every flavored theme sets the flavor of its family', async () => {
   assert.match((await build(unthemed(CONCEPT), { dir: EXAMPLES })).html, /<html lang="en" data-flavor="dusk"[ >]/);
-  assert.match((await build(CONCEPT, { dir: EXAMPLES, theme: 'press' })).html, /<html lang="en" data-flavor="press"[ >]/);
-  assert.match((await build(CONCEPT, { dir: EXAMPLES, theme: 'poster' })).html, /<html lang="en" data-flavor="poster"[ >]/);
+  for (const theme of FLAVORED) assert.match((await build(CONCEPT, { dir: EXAMPLES, theme })).html, new RegExp(`<html lang="en" data-flavor="${familyOf(theme)}"[ >]`), theme);
 });
 
-test('flavor: the four older themes keep their look under the classic flavor, with no hero art', async () => {
-  for (const theme of ['paper', 'blueprint', 'ink', 'editorial']) {
+test('flavor: the classic themes keep their look under the classic flavor, with no hero art', async () => {
+  for (const theme of CLASSIC_THEMES) {
     const { html } = await build(CONCEPT, { dir: EXAMPLES, theme });
     assert.match(html, /<html lang="en" data-flavor="classic"[ >]/, theme);
     assert.deepEqual(heroArt(html), [], theme);
@@ -269,7 +271,7 @@ test('flavor: the four older themes keep their look under the classic flavor, wi
 });
 
 test('hero art: one aria-hidden .hero-art holding the light and the dark drawing of the title', async () => {
-  for (const theme of ['dusk', 'press', 'poster']) {
+  for (const theme of FLAVORED) {
     const { html } = await build(CONCEPT, { dir: EXAMPLES, theme });
     const art = heroArt(html);
     assert.equal(art.length, 1, theme);
@@ -290,6 +292,22 @@ test('flavor pages: no network url(), the spacing and numeral tokens, the flavor
   assert.match(html, /\/\* flavors \*\//);
   assert.match(html, /--card-bg:var\(--accent\);--card-fg:var\(--page\)/);
   assert.match(html, /mask-image:\s*url\("data:image\/svg\+xml/);
+});
+
+test('a dusk page carries the pack block and the numeral attribute', async () => {
+  const { html } = await build(unthemed(CONCEPT), { dir: EXAMPLES });
+  const firstStyle = /<style>([\s\S]*?)<\/style>/.exec(html)[1];
+  assert.ok(firstStyle.includes('--r-card:22px'), 'the pack block sits in the theme style');
+  assert.ok(firstStyle.includes(':root[data-flavor]{--r-card:22px'), 'scoped to :root[data-flavor]');
+  assert.match(html, /<html [^>]*data-numeral="outline-float"/);
+});
+
+test('a paper page carries its pack block after the theme tokens and data-numeral="none"', async () => {
+  const { html } = await build(CONCEPT, { dir: EXAMPLES, theme: 'paper' });
+  const block = characterCss(loadCharacter('paper'), { scope: ':root[data-flavor]' });
+  assert.ok(block.includes('--r-card:'), 'paper has a pack block');
+  assert.ok(html.includes(`<style>\n${themeCss(loadTheme('paper'))}\n${block}\n</style>`), 'the theme style is themeCss(paper), then the pack block');
+  assert.match(html, /<html [^>]*data-numeral="none"/);
 });
 
 test('the footer records the theme by name', async () => {

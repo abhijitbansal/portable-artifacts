@@ -22,6 +22,7 @@ const idPrefix = (i) => `sc_${i}`;
 
 // A visual section: every second one on a page sits on the surface band.
 export const band = true;
+export const width = 'wide';
 
 export async function prepare(section, ctx, i) {
   const source = readSceneSpec(section.scene, ctx.dir);

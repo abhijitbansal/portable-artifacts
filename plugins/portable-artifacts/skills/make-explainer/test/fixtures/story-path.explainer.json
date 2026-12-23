@@ -1,0 +1,31 @@
+{
+  "title": "Releases now ship themselves",
+  "subtitle": "A recap of the pipeline, from merge to a live page",
+  "layout": "story",
+  "theme": "dusk",
+  "sections": [
+    {
+      "type": "text",
+      "title": "Shipping used to take a day",
+      "text": "Every release was a checklist someone had to remember. The pipeline now runs the same checklist on every merge."
+    },
+    {
+      "type": "steps",
+      "title": "From merge to live in five steps",
+      "id": "pipeline",
+      "items": [
+        { "title": "Merge to main", "text": "A reviewed change lands and the pipeline starts by itself.", "status": "done" },
+        { "title": "Build and test", "text": "Every skill is built and its suite runs on two operating systems.", "status": "done" },
+        { "title": "Check the page", "text": "A real browser opens the built page at phone and desktop width and scrolls it.", "status": "doing" },
+        { "title": "Publish", "text": "The site is staged and deployed to the project's public address.", "status": "todo" },
+        { "title": "Verify", "text": "The live page is fetched and a marker from the change is looked for.", "status": "todo" }
+      ],
+      "scroll": { "moment": "path", "length": 300 }
+    },
+    {
+      "type": "text",
+      "title": "What did not change",
+      "text": "The owner still approves the merge. Nothing ships without that one click."
+    }
+  ]
+}

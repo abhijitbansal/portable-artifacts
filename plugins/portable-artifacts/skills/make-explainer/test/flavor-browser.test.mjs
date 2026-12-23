@@ -3,10 +3,10 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSpec, haveBrowser, openPage, closeSharedBrowser } from './helpers/browser.mjs';
+import { FLAVORED } from './helpers/themes.mjs';
 
 after(closeSharedBrowser);
 
-const FLAVORED = ['dusk', 'press', 'poster'];
 const MODES = ['light', 'dark'];
 const TONES = ['info', 'warn', 'good', 'bad'];
 
@@ -23,7 +23,8 @@ const probe = (theme) => buildSpec({
     { type: 'tldr', label: 'Verdict', text: 'Lead sentence with a [link](https://example.com).', points: ['One [docs](https://example.com/a).', 'Two.'] },
     { type: 'kpis', title: 'Numbers', items: [{ label: 'n', value: 1, note: 'see [notes](https://example.com/n)' }, { label: 'm', value: 2 }, { label: 'k', value: 3 }] },
     ...TONES.map((tone) => ({ type: 'callout', tone, title: `${tone} title`, text: 'Callout body.' })),
-    ...Array.from({ length: 11 }, (_, i) => ({ type: 'text', title: `Claim ${i + 1}`, text: 'Body.' })),
+    // eleven wide, titled sections: each draws a numeral, so the numbers run into two digits (the text type draws none)
+    ...Array.from({ length: 11 }, (_, i) => ({ type: 'cards', title: `Claim ${i + 1}`, items: [{ title: 'A', text: 'a' }, { title: 'B', text: 'b' }, { title: 'C', text: 'c' }] })),
   ],
 }, { name: `probe-${theme}` });
 
@@ -94,8 +95,9 @@ test('callouts: every tone chip and title reads at 4.5:1 on the callout it sits 
 test('poster: headings start at one x beside one- and two-digit numerals alike', async (t) => {
   if (await skipUnlessBrowser(t)) return;
   const { page, context } = await openPage(probe('poster').url, { width: 1280 });
-  const xs = await page.evaluate(() => [...document.querySelectorAll('.sec-title')].map((h) => Math.round(h.getBoundingClientRect().left)));
-  assert.ok(xs.length >= 12);
+  // the sections that draw a numeral (a text section draws none, so its heading sits at the column edge instead)
+  const xs = await page.evaluate(() => [...document.querySelectorAll('.sec-num > .sec-title')].map((h) => Math.round(h.getBoundingClientRect().left)));
+  assert.ok(xs.length >= 12, `${xs.length} numbered headings`);
   assert.equal(new Set(xs).size, 1, `heading x positions: ${xs.join(', ')}`);
   await context.close();
 });
@@ -108,7 +110,7 @@ test('dusk: the outlined numeral overlaps no content of its section', async (t) 
       const off = document.createElement('style');
       off.textContent = '.sec[data-ghost]::before{content:none !important}';
       document.head.appendChild(off);
-      return [...document.querySelectorAll('.sections > .sec:has(> .sec-title)')].flatMap((sec) => {
+      return [...document.querySelectorAll('.sections > .sec-num')].flatMap((sec) => {
       // the numeral is ::before; measure a stand-in that copies its computed box, with the real one switched off
       const cs = getComputedStyle(sec, '::before');
       const ghost = document.createElement('span');

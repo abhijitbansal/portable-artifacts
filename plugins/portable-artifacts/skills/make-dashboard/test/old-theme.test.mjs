@@ -62,6 +62,17 @@ test('an old-token theme builds with exit 0 and a warning for each missing token
   assert.doesNotMatch(html.split('\n').filter((l) => !l.startsWith('@font-face')).join('\n'), /--[a-z0-9-]+:\s*(undefined|null|NaN)\b/);
 });
 
+test('a theme with no character pack builds with the fallbacks and writes no character block', () => {
+  const nopack = paper();
+  assert.ok(!fs.existsSync(path.join(SKILL, 'shared/character/nopack.json')), 'the fixture theme has no pack');
+  const r = build(setup({ nopack }), 'nopack');
+  assert.equal(r.status, 0, r.text);
+  const html = fs.readFileSync(r.page, 'utf8');
+  assert.ok(!html.includes('--r-card:'), 'no pack block');
+  assert.ok(!html.includes('body::before'), 'no grain rule');
+  assert.match(html, /border-radius: var\(--r-card, 12px\)/, 'the template still reads the knob, with today\'s value as the fallback');
+});
+
 test('--json carries the old-token warnings and ok: true', () => {
   const r = build(setup({ oldpaper: withoutNewTokens(paper()) }), 'oldpaper', ['--json']);
   assert.equal(r.status, 0, r.text);

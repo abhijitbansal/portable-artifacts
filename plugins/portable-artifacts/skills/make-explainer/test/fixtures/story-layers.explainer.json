@@ -1,0 +1,29 @@
+{
+  "title": "The evening release",
+  "subtitle": "What happens between the last merge of the day and the page going live",
+  "layout": "story",
+  "theme": "dusk",
+  "hero": { "scroll": { "moment": "layers", "length": 300 } },
+  "meta": { "date": "2026-12-20", "branch": "feat/evening" },
+  "sections": [
+    {
+      "type": "text",
+      "title": "One quiet hour",
+      "text": "Most releases go out when the team has gone home. The pipeline runs the same checks, in the same order, whoever wrote the change."
+    },
+    {
+      "type": "steps",
+      "title": "From merge to live",
+      "items": [
+        { "title": "Merge", "text": "A reviewed change lands on main." },
+        { "title": "Build", "text": "Every skill is built and tested on two systems." },
+        { "title": "Publish", "text": "The site is staged and deployed." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "When one fails",
+      "text": "The release waits until the failing check is fixed."
+    }
+  ]
+}

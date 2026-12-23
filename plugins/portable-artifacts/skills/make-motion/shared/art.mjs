@@ -3,10 +3,10 @@
 // same arguments always give the same bytes (Math.sin/cos are rounded to 0.1,
 // which keeps output stable across V8 versions in practice, not by spec).
 // One style per theme, one module per style under shared/art/ (shared pieces in
-// art/pieces.mjs). dusk, press and poster are ported from the three specimen
-// sheets: dusk = grainy blobs, duotone orbs and wave bands; press = halftone
-// screens and contour lines in overprint; poster = halftone gradient, grid warp
-// and registration marks.
+// art/pieces.mjs). press and poster are ported from specimen sheets: press =
+// halftone screens and contour lines in overprint; poster = halftone gradient,
+// grid warp and registration marks. dusk = a children's crayon drawing in warm
+// wax, drawn in layers (artLayers() hands the layers to a parallax scene).
 //
 // Safety contract: the output has no script, no foreignObject, no href and no
 // external url(); the only colours interpolated are #rrggbb tokens checked by
@@ -27,12 +27,17 @@ import { blueprint } from './art/blueprint.mjs';
 import { mono } from './art/mono.mjs';
 import { brief } from './art/brief.mjs';
 import { editorial } from './art/editorial.mjs';
+import { depot } from './art/depot.mjs';
+import { exposure } from './art/exposure.mjs';
+import { copper } from './art/copper.mjs';
 
 export { ThemeError, assertHex, seedFrom };
 
 // paper = ruled sheet and folds; ink = brush washes; blueprint = drafting grid and dimensions; mono = dot-matrix
-// raster; brief = memo tabs and rules; editorial = column rules and a fleuron.
-const GENERATORS = { dusk, press, poster, paper, ink, blueprint, mono, brief, editorial };
+// raster; brief = memo tabs and rules; editorial = column rules and a fleuron; depot = a split-flap board, one row
+// caught mid-swap; exposure = a long-exposure light trace across an empty field; copper = three folded sheets of
+// copper under one raking light, patina stippled in from the edges (flat: the layers moment knows only dusk's roles).
+const GENERATORS = { dusk, press, poster, paper, ink, blueprint, mono, brief, editorial, depot, exposure, copper };
 
 // Theme name -> style: one per shipped theme. A theme file added later without its own style falls back to press,
 // whose print look reads well in any palette.
@@ -53,8 +58,12 @@ function size(name, value) {
   return value;
 }
 
-// mode defaults to 'dark': the dusk and poster specimens are dark-first.
-export function artSvg({ theme, seed, width, height, mode = 'dark' } = {}) {
+// The themes whose generator draws in layers (far to near) and so can feed artLayers() to a parallax scene. Any other
+// theme gives artLayers() one layer, its flat drawing.
+export const LAYERED_ART = Object.freeze(['dusk']);
+
+// The shared set-up of artSvg and artLayers: validated arguments, the generator's result and the grain.
+function draw({ theme, seed, width, height, mode = 'dark' } = {}) {
   const tokens = loadTheme(theme);
   if (!MODES.includes(mode)) throw new TypeError(`mode must be one of ${MODES.join(', ')}, got ${JSON.stringify(mode)}`);
   const W = size('width', width);
@@ -74,7 +83,27 @@ export function artSvg({ theme, seed, width, height, mode = 'dark' } = {}) {
     tone: (n) => assertHex(c[`seq${mode === 'dark' ? n : 7 - n}`], `tone(${n})`),
   };
   const art = GENERATORS[style](ctx);
-  const g = grain(ctx, art.grain);
-  return `<svg xmlns="${XMLNS}" viewBox="0 0 ${f(W)} ${f(H)}" width="${f(W)}" height="${f(H)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" data-art="${style}" style="isolation:isolate">`
-    + `<defs>${art.defs}${g.defs}</defs>${art.body}${g.layer}</svg>`;
+  return { art, g: grain(ctx, art.grain), style, W, H };
+}
+
+const root = ({ style, W, H }, extra = '') => `<svg xmlns="${XMLNS}" viewBox="0 0 ${f(W)} ${f(H)}" width="${f(W)}" height="${f(H)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" data-art="${style}"${extra} style="isolation:isolate">`;
+
+// mode defaults to 'dark': the dusk and poster specimens are dark-first.
+export function artSvg(args) {
+  const d = draw(args);
+  const { art, g } = d;
+  return `${root(d)}<defs>${art.defs}${g.defs}</defs>${art.body}${g.layer}</svg>`;
+}
+
+// The same drawing as one standalone <svg> per layer, far to near, for a scene that moves them at different speeds.
+// Same viewBox, size and crop as artSvg; the first layer holds the ground, and the defs and bodies of the set joined in
+// order are the flat drawing's without its grain. The grain is left out on purpose: it blends (soft-light) with what is
+// under it, and every layer's root is its own isolated group, so on its own layer it has nothing to blend with and paints
+// as flat grey noise over the picture. The page ground and the tooth layer carry the texture. A style without layers gives
+// [artSvg(args)], grain included.
+export function artLayers(args) {
+  const d = draw(args);
+  const { art, g } = d;
+  if (!art.layers) return [`${root(d)}<defs>${art.defs}${g.defs}</defs>${art.body}${g.layer}</svg>`];
+  return art.layers.map((l, i) => `${root(d, ` data-art-layer="${i}"`)}<defs>${l.defs}</defs>${l.body}</svg>`);
 }

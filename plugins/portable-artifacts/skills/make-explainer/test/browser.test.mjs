@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launchBrowser, haveBrowser, buildFile, buildSpec, exampleFile, scratchDir, servedUrl, closeSharedBrowser, EXAMPLES } from './helpers/browser.mjs';
+import { FLAVORED } from './helpers/themes.mjs';
+import { flavorFor } from '../scripts/lib/flavor.mjs';
 
 let browser;
 after(async () => { await browser?.close(); await closeSharedBrowser(); }); // the second stops the loopback server servedUrl starts
@@ -78,7 +80,7 @@ for (const name of EXAMPLES) {
 // The flavored themes: the examples pin paper, so build each again under dusk, press and poster.
 // Martian Mono (poster) is the widest mono; code, paths and tables must scroll or wrap, never widen the page.
 for (const name of EXAMPLES) {
-  for (const theme of ['dusk', 'press', 'poster']) {
+  for (const theme of FLAVORED) {
     test(`${name} under ${theme}: no horizontal overflow at 1280, 500 and 375 px, light and dark, no console problems`, async (t) => {
       if (await skipUnlessBrowser(t)) return;
       const { url } = buildFile(exampleFile(name), { name: `${name}-${theme}`, theme });
@@ -104,7 +106,7 @@ for (const name of EXAMPLES) {
 
 test('the flavored hero shows the verdict card whole in the first 1280 x 900 viewport, and exactly one drawing per mode', async (t) => {
   if (await skipUnlessBrowser(t)) return;
-  for (const theme of ['dusk', 'press', 'poster']) {
+  for (const theme of FLAVORED) {
     for (const colorScheme of ['light', 'dark']) {
       const { page, context } = await open(buildFile(exampleFile('concept'), { name: `concept-${theme}`, theme }).url, { colorScheme, reducedMotion: 'reduce' });
       const m = await page.evaluate(() => {
@@ -112,7 +114,7 @@ test('the flavored hero shows the verdict card whole in the first 1280 x 900 vie
         const shown = [...document.querySelectorAll('.hero-art svg')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.getAttribute('class'));
         return { bottom: card.bottom, shown, flavor: document.documentElement.dataset.flavor };
       });
-      assert.equal(m.flavor, theme);
+      assert.equal(m.flavor, flavorFor(theme)); // the family of the pack, which a later theme may share with poster
       assert.ok(m.bottom <= 900, `${theme} ${colorScheme}: verdict ends at ${m.bottom}`);
       assert.deepEqual(m.shown, [`art-${colorScheme}`], `${theme} ${colorScheme}`);
       await context.close();
@@ -440,7 +442,7 @@ test('phone hero: no line of the title runs under the theme toggle', async (t) =
   if (await skipUnlessBrowser(t)) return;
   // ink and editorial: Bricolage's glyph boxes overhang the line box most, Newsreader's least
   const long = (theme) => buildSpec({ ...LONG_TITLE, theme }, { name: `long-${theme}` }).url;
-  const flavored = ['dusk', 'press', 'poster'].map((theme) => [`long ${theme}`, long(theme)]);
+  const flavored = FLAVORED.map((theme) => [`long ${theme}`, long(theme)]);
   for (const [name, url] of [['recap', built('recap').url], ['concept', built('concept').url], ['long', long('paper')], ['long ink', long('ink')], ['long editorial', long('editorial')], ...flavored]) {
     for (const width of [320, 340, 360, 390]) {
       const { page, context } = await open(url, { width, height: 800, reducedMotion: 'reduce' });

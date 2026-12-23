@@ -1,0 +1,13 @@
+{
+  "summary": "Aubergine to peach, coral and mint, film grain, tilted cards.",
+  "suits": "Anything; the default for make-explainer.",
+  "family": "dusk",
+  "knobs": { "radiusCard": "22px", "radiusBig": "40px", "ruleWidth": "1px", "headWeight": 700, "headCase": "none", "headTrack": "-0.035em", "heroLeading": 0.95, "displayScale": 1, "grain": 0.09 },
+  "phone": { "heroTop": "64px", "heroSize": "clamp(34px, 9.5vw, 44px)" },
+  "cardInk": { "light": ["accent", "page"], "dark": ["accent", "page"] },
+  "scrim": { "token": "page", "alpha": 0.84, "inks": ["text", "text2"] },
+  "shadow": { "kind": "hard", "x": 8, "y": 10, "ink": "text", "phone": { "x": 5, "y": 6 } },
+  "numeral": "outline-float",
+  "kpi": { "pageTilePx": 240, "deckTilePx": 200 },
+  "deckArt": "bleed"
+}

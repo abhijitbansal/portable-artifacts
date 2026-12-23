@@ -1,7 +1,8 @@
 /* deck flavors */
 /* Loaded after flavors.css and deck-art.css, only for a dusk, press or poster deck. Colours are theme tokens
    (color-mix derived); text on a solid fill uses --card-bg / --card-fg, and text on the title slide's art uses
-   --scrim with only the inks flavor.mjs proves on it (--text, --text-2). The closing slide sets its content on
+   --scrim with only the inks the pack's `scrim.inks` names (shared/character.mjs scrimProblems proves them: --text,
+   --text-2). The closing slide sets its content on
    solid --page. */
 
 /* ---- every flavored deck ----------------------------------------------------------------------------- */
@@ -70,7 +71,7 @@
 @media (prefers-reduced-transparency: reduce) { :root[data-flavor="dusk"] .slide-cover .slide-inner { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--page); } }
 /* the subtitle is the tilted accent card: the fill turns, the text stays straight */
 :root[data-flavor="dusk"] .slide-cover .subtitle { position: relative; isolation: isolate; width: fit-content; max-width: 30ch; margin-top: var(--sp-6); padding: var(--sp-4) var(--sp-5); color: var(--card-fg); font-weight: 700; line-height: 1.3; }
-:root[data-flavor="dusk"] .slide-cover .subtitle::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--card-bg); border-radius: var(--r-card) var(--r-card) var(--r-card) 4px; transform: rotate(-1.6deg); box-shadow: 7px 9px 0 var(--text); }
+:root[data-flavor="dusk"] .slide-cover .subtitle::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--card-bg); border-radius: var(--r-card) var(--r-card) var(--r-card) 4px; transform: rotate(-1.6deg); box-shadow: var(--card-shadow-sm); }
 /* the title slide's chips are the page's unboxed caps labels, as on the other themes */
 :root[data-flavor="dusk"] .slide-cover .meta { gap: 6px 22px; }
 :root[data-flavor="dusk"] .slide-cover .meta div { padding: 0; border: 0; border-radius: 0; background: none; }
