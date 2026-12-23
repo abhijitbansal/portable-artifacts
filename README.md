@@ -56,7 +56,7 @@ Then ask your agent for something:
 | <img src="docs/media/thumbs/product-performance.jpg" width="320" alt="A dashboard built by make-dashboard"> | **`/make-dashboard`**<br>Charts from CSV, Parquet, JSON, DuckDB, SQLite, Postgres or MySQL. Every chart shows its SQL. |
 | <img src="docs/media/thumbs/scene-city.jpg" width="320" alt="A 3D city scene built by make-scene"> | **`/make-scene`**<br>Your rows as an explorable 3D world: a city, forest, galaxy or terrain, with a camera tour. |
 
-Every image above is a real output. The [gallery](https://abhijitbansal.github.io/portable-artifacts/gallery.html)
+Every image in the table is a real output, and the clip at the top is cut from real films. The [gallery](https://abhijitbansal.github.io/portable-artifacts/gallery.html)
 shows each one next to the spec that made it.
 
 ## Why it is different

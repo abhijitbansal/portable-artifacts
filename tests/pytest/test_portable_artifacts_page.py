@@ -9,7 +9,10 @@ The capability counts on the sheets (chart kinds, shot kinds and so on) are not 
 """
 import json
 import re
+import shutil
 import struct
+import subprocess
+import zlib
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
@@ -187,6 +190,54 @@ def test_no_page_links_the_old_gallery_folder_and_old_links_are_redirected():
     assert '"%s"' % urlsplit(GALLERY_URL).path in redirect
 
 
+REDIRECTS = {
+    "gallery/looks/poster/video.mp4": "looks/poster/video.mp4",
+    "gallery/scene-city/dusk/": "scene-city/dusk/",
+    "gallery/": "",
+    "": "",
+    "growth-dashboard.html": "growth-overview/index.html",
+    "growth-dashboard": "growth-overview/",
+    "constructor": "",
+}
+
+
+def test_the_404_page_sends_old_gallery_addresses_to_the_new_site():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not on PATH")
+    script = re.search(r"<script>(.*?)</script>", _text(DOCS / "404.html"), re.S).group(1)
+    old = "/portable-artifacts/showcase/portable-artifacts/"
+    paths = [old + rest for rest in REDIRECTS] + [old.rstrip("/"), "/portable-artifacts/nope.html"]
+    run = f"""const out = {json.dumps(paths)}.map((pathname) => {{
+      let to = null;
+      new Function("location", {json.dumps(script)})({{ pathname, search: "?a=1", hash: "#b", replace(u) {{ to = u; }} }});
+      return to;
+    }}); console.log(JSON.stringify(out));"""
+    got = json.loads(subprocess.run([node, "-e", run], capture_output=True, text=True, check=True).stdout)
+    new = urlsplit(GALLERY_URL).path
+    assert got == [f"{new}{rest}?a=1#b" for rest in REDIRECTS.values()] + [f"{new}?a=1#b", None]
+
+
+@needs_gallery
+def test_thumbnails_of_gallery_pages_match_the_gallery():
+    checked = 0
+    for item in re.findall(r'<figure class="reg-item[^"]*">(.*?)</figure>', _text(GALLERY), re.S):
+        page = _gallery(re.search(r'class="thumb" href="([^"]+)"', item).group(1))
+        thumb = page.parent / "thumb.jpg"
+        shown = DOCS / re.search(r'<img src="([^"]+)"', item).group(1)
+        if thumb.is_file():
+            assert shown.read_bytes() == thumb.read_bytes(), f"copy {thumb} to {shown}"
+            checked += 1
+    assert checked >= 20, checked
+
+
+def test_repository_stays_small_enough_for_the_plugin_directory():
+    """The directory refuses a repository over 50 MiB archived. This is what the working tree's tracked files compress to."""
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout.decode()
+    size = sum(len(zlib.compress((ROOT / f).read_bytes(), 1)) for f in listed.split("\0") if f and (ROOT / f).is_file())
+    assert size < 46 * 1024 * 1024, f"{size / 1024 / 1024:.1f} MiB: put films and gallery outputs in portable-artifacts-gallery"
+
+
 def test_videos_are_muted_loops_with_poster_and_label_and_never_autoplay():
     videos = [a for t, a in _tags(PAGE) + _tags(GALLERY) if t == "video"]
     assert len(videos) == 5  # the how-it-works reel, the reel, the cover plate, the make-motion plate, the make-demo plate
@@ -353,8 +404,6 @@ def test_gallery_films_stay_under_the_repo_size_warning():
 
 @needs_gallery
 def test_full_films_linked_with_sound_have_an_audio_stream():
-    import shutil
-    import subprocess
     ffprobe = shutil.which("ffprobe")
     if ffprobe is None:
         pytest.skip("ffprobe is not on PATH")

@@ -15,11 +15,11 @@ directory.
 
 - **The installer moved from `bin/` to `tools/`.** `node plugins/portable-artifacts/bin/install.mjs` is now
   `node plugins/portable-artifacts/tools/install.mjs`, with the same arguments. `/plugin install` and `npx skills add` are
-  unchanged. claude.ai refuses a plugin that has a `bin/` folder, and Claude Code listed four developer scripts from it.
+  unchanged. The doctor in an older copy still prints the old path: update the skills first. claude.ai refuses a plugin that has a `bin/` folder, and Claude Code listed four developer scripts from it.
 - **The gallery is in its own repository,**
-  [portable-artifacts-gallery](https://github.com/abhijitbansal/portable-artifacts-gallery). The 206 MB of films and pages under
-  `docs/showcase/` are gone from this one. Links to the old addresses on the site redirect to the new ones; links to the files
-  on github.com do not.
+  [portable-artifacts-gallery](https://github.com/abhijitbansal/portable-artifacts-gallery). Its 207 MB of films, pages and specs left
+  `docs/showcase/` here (git history keeps them, so clone with `--depth 1` for a small download). An old site address opened in
+  a browser goes to the new one; links to the files on github.com do not.
 
 ### Added
 

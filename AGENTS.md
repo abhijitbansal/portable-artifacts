@@ -39,7 +39,7 @@ sweeps, mods, machine setup, bats) was dropped.
   output, served at `https://abhijitbansal.github.io/portable-artifacts-gallery/` from its `main` branch. They left this
   repo because the Claude plugin directory refuses a repository over 50 MiB as GitHub archives it: never commit a
   gallery output or a full film here. Clone it beside this repo (or set `PA_GALLERY_DIR`): `tests/pytest` reads it and
-  skips those tests without it, while CI checks it out and fails. Push the gallery first, then the PR here. Its
+  skips those tests without it. In CI the `checks` and make-dashboard jobs check it out and fail without it. Push the gallery first, then the PR here. Its
   `source.zip` files come from `scripts/build_dashboard_gallery.py --out <gallery checkout>`.
 - **Copy-button contract.** On `docs/index.html`, a command block (`.code.cmds`) holds one
   `<div class="cl"><code class="ct">cmd</code><button class="copy" data-copy="cmd">copy</button></div>` per command: one
@@ -224,7 +224,8 @@ install-command guard (`tools/test/install-commands.test.mjs`), the dependency-p
   source spec; set `SOURCE_DATE_EPOCH` so the stamped date is stable and record the value in the PR body. Run
   `check.mjs` on each rebuilt page one at a time (one browser at a time) and open the `--shots` PNGs. Hero images and
   clips come from real files in the gallery, never mock-ups. A new output gets a `reg-item` in `docs/gallery.html` (and the
-  plate count in its header). If a rebuilt page is a home-page plate, recheck its detail-tag positions and spec excerpt.
+  plate count in its header) and a copy of its thumbnail in `docs/media/thumbs/`; a rebuilt page's thumbnail is copied again
+  (a test compares them). If a rebuilt page is a home-page plate, recheck its detail-tag positions and spec excerpt.
   `tests/pytest/test_portable_artifacts_page.py` checks both pages.
 - **A new skill** also needs its `test.yml` matrix row and `npm ci` loop entry, its doctor requirements, and an icon in
   `shared/icons.mjs`; the full list is "Adding a sibling skill" in `plugins/portable-artifacts/shared/README.md`.

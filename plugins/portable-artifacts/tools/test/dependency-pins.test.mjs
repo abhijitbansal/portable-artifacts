@@ -395,9 +395,8 @@ const prose = [
   ...skillDirs.flatMap((skill) => ['SKILL.md', 'README.md'].map((name) => path.join(skill, name))),
   ...skillDirs.flatMap((skill) => filesIn(path.join(skill, 'references'), (name) => name.endsWith('.md'))),
 ].filter((file) => fs.existsSync(file));
-// The repo's own docs and site pages. docs/superpowers (plans and specs that quote old commands on purpose) and the generated
-// showcase gallery (docs/showcase: built pages and their specs, not edited by hand) are left out.
-const DOC_SKIPPED = ['docs/superpowers/', 'docs/showcase/'];
+// The repo's own docs and site pages. docs/superpowers (plans and specs that quote old commands on purpose) is left out.
+const DOC_SKIPPED = ['docs/superpowers/'];
 const repoDocs = [
   path.join(REPO, 'README.md'),
   path.join(REPO, 'AGENTS.md'),
@@ -408,7 +407,7 @@ const code = [
   ...optionalDirs.map((dir) => path.join(dir, 'index.mjs')).filter((file) => fs.existsSync(file)),
   ...walk(path.join(PLUGIN, 'shared'), (file) => isScript(file) && !file.includes(`${path.sep}test${path.sep}`)),
 ];
-const binCode = filesIn(path.join(PLUGIN, 'tools'), (name) => /\.(?:mjs|js|cjs)$/.test(name)); // downloads only: the installer is not an install command
+const toolsCode = filesIn(path.join(PLUGIN, 'tools'), (name) => /\.(?:mjs|js|cjs)$/.test(name)); // downloads only: the installer is not an install command
 const PINNED_FILE = path.join(SKILLS, 'make-motion', 'scripts', 'lib', 'pinned-file.mjs');
 const motionScripts = walk(path.join(SKILLS, 'make-motion', 'scripts'), isScript);
 const voiceCode = walk(path.join(SKILLS, 'make-motion', 'scripts', 'v2', 'voice'), isScript);
@@ -468,7 +467,7 @@ test('an optional package whose lockfile has an install script is only installed
 });
 
 test('every model or binary download is pinned and has a sha256 after it, and no download URL is built from parts', () => {
-  assert.deepEqual([...collect(code, downloadViolations), ...collect(binCode, downloadViolations), ...collect(code, urlBuildViolations)], []);
+  assert.deepEqual([...collect(code, downloadViolations), ...collect(toolsCode, downloadViolations), ...collect(code, urlBuildViolations)], []);
 });
 
 test('make-motion makes no network call outside pinned-file.mjs, and ensurePinnedFile has only its two reviewed callers', () => {
@@ -488,7 +487,7 @@ test('every Hugging Face URL under scripts/v2/voice names a 40-hex commit, and e
 });
 
 test('no code outside the tests runs the model download on a table other than VOICE_MODEL', () => {
-  assert.deepEqual([...collect(code, modelFilesViolations), ...collect(binCode, modelFilesViolations)], []);
+  assert.deepEqual([...collect(code, modelFilesViolations), ...collect(toolsCode, modelFilesViolations)], []);
 });
 
 // ---- guardrail proofs: each checker fires on a bad fixture ---------------------------------------------------------------

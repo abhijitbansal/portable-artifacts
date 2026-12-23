@@ -147,8 +147,17 @@ jobs:
       # test/, the second by the version 2 helpers under test/v2/helpers and by each page skill's test/helpers/browser.mjs
       - name: install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: check out the gallery for the dashboard comparison
+        if: matrix.name == 'make-dashboard'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: abhijitbansal/portable-artifacts-gallery
+          path: gallery-checkout
+          persist-credentials: false
       - name: Rebuild downloaded dashboard sources and compare gallery data
         if: matrix.name == 'make-dashboard'
+        env:
+          PA_GALLERY_DIR: ${{ github.workspace }}/gallery-checkout
         run: python3 scripts/build_dashboard_gallery.py --out "$RUNNER_TEMP/dashboard-gallery" --validate
       - name: package.json test script is still the glob run below
         working-directory: plugins/portable-artifacts/${{ matrix.dir }}
