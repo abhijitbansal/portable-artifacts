@@ -60,12 +60,12 @@ code, pre, .path, .tl-date, .code-lang { font-family: var(--mono); }
 .tone-medium { --tc: var(--warn); }
 .tone-low { --tc: var(--text-2); }
 
-/* layout measures: --col is the old single column (the diagram fit check still quotes it), --col-text the measure of
-   a text section (a section that is not wide or full), the contents column and its gap, and how far a band reaches
-   past a section into each gutter. A wide or full section fills the whole content column, so a band reaches into the
+/* layout measures: --col-text is the measure of a text section (a section
+   that is not wide or full), --toc-w and --toc-gap are the contents column and its gap, and --band-x is how far a band
+   reaches past a section into each gutter. A wide or full section fills the whole content column, so a band reaches into the
    right gutter as well as the left: that gutter is the layout's 24px padding, so the reach never passes 24px (16px
    fits every width; 24px needs the contents gap on the left, which holds from 1200px). */
-:root { --col: 52rem; --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
+:root { --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
 @media (min-width: 1200px) {
   .has-toc { --band-x: 24px; }
 }
@@ -123,6 +123,8 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
   /* "Contents" lines up with the first section's eyebrow (inside the band's padding when that section is banded) */
   .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; margin-top: 24px; }
   .layout:has(.sections > .sec-alt:first-child) .toc { margin-top: calc(24px + var(--band-y)); }
+  .layout:has(.sections > .sec-group:first-child) .toc { margin-top: calc(24px + var(--band-y)); }
+  .layout:has(.sections > .sec-full:first-child) .toc { margin-top: calc(24px + var(--band-y) * 1.6); }
   .toc summary { padding: 0 0 6px; cursor: default; list-style: none; text-transform: uppercase; letter-spacing: var(--track-caps); font-size: var(--fs-xs); color: var(--text-3); pointer-events: none; }
   .toc summary::-webkit-details-marker { display: none; }
 }
@@ -164,6 +166,10 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 /* a full quote: the page's one inverted band (text on page, the pair every theme proves at 4.5:1) */
 .sec-full { background: var(--text); color: var(--page); padding-block: calc(var(--band-y) * 1.6); }
 .sec-full :is(.sec-eyebrow.pa-label, .anchor) { color: inherit; }
+/* the accent was proven against the page, not against the band: a link there takes the band's ink, and so does
+   the underline the shared prose-link rule gives it; the focus ring is the page colour */
+.sec-full a:not(.anchor) { color: inherit; text-decoration-color: currentColor; }
+.sec-full :focus-visible { outline-color: var(--page); }
 .sec-eyebrow { margin: 0 0 8px; }
 .sec-eyebrow.pa-label { color: var(--accent); }
 .sec-title { position: relative; margin: 0 0 18px; max-width: 28em; font: var(--display-weight)var(--fs-lg)/var(--lh-head) var(--font-display); letter-spacing: var(--track-display); text-wrap: balance; overflow-wrap: anywhere; scroll-margin-top: 24px; }
@@ -177,6 +183,9 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 .prose ul { padding-left: 1.3em; }
 .prose li + li { margin-top: 0.3em; }
 .prose code, .lead code, li code, td code, th code, p code { background: var(--accent-soft); border-radius: 4px; padding: 0.05em 0.35em; font-size: 0.88em; overflow-wrap: anywhere; }
+/* the code plate is a tint of the page: on the quote band it would sit under page-coloured text, so there it is an outline
+   (closed on each line where the code wraps) */
+.sec-full .prose code { background: none; box-shadow: inset 0 0 0 1px currentColor; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border: 1px solid var(--tc, var(--line)); border-radius: 5px; color: var(--tc, var(--text-2)); font-size: var(--fs-xs); font-weight: var(--strong-weight); line-height: 1.5; white-space: nowrap; }
 .gl { flex: none; }
 .btn { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer; color: var(--text-2); font-size: var(--fs-xs); }
@@ -1760,6 +1769,15 @@ node portable-artifacts/plugins/portable-artifacts/bin/install.mjs codex</code><
     }
 
     function fit() { fitted = true; whole = true; moveTo(wholeCamera()); }
+    // The whole drawing at once, no glide (an embedder's rest and print states). With `anySize` the drawing and its fit margin
+    // become the viewBox itself: a print lays the stage out in a box no script measures, and that viewBox is whole in any box.
+    // A later resize applies the camera again.
+    function fitNow(anySize) {
+      fitted = true;
+      whole = true;
+      moveTo(wholeCamera(), { instant: true });
+      if (anySize) svg.setAttribute('viewBox', [fitBox.x - FIT_MARGIN, fitBox.y - FIT_MARGIN, fitBox.w + 2 * FIT_MARGIN, fitBox.h + 2 * FIT_MARGIN].map(round).join(' '));
+    }
     // Back to the opening view with a glide (leaving Play, clearing Explore): readable, unlike Fit.
     function home() { fitted = true; whole = false; moveTo(fitCamera()); }
     // The opening view at once, no glide (first paint, and a resize of an untouched view).
@@ -1840,7 +1858,7 @@ node portable-artifacts/plugins/portable-artifacts/bin/install.mjs codex</code><
 
     return {
       size: size, fitScale: fitScale, fitCamera: fitCamera, wholeCamera: wholeCamera, apply: apply, moveTo: moveTo, cancelTween: cancelTween, moving: moving, whenStill: whenStill,
-      fit: fit, home: home, refit: refit, zoomAt: zoomAt, zoomBy: zoomBy, panBy: panBy,
+      fit: fit, fitNow: fitNow, home: home, refit: refit, zoomAt: zoomAt, zoomBy: zoomBy, panBy: panBy,
       boxOf: boxOf, unionBox: unionBox, cameraFor: cameraFor, ensureVisible: ensureVisible,
       reduced: reduced, reduceQuery: reduceQuery,
       zoom: function () { return cam.s / fitScale(size()); },
@@ -3370,7 +3388,7 @@ node portable-artifacts/plugins/portable-artifacts/bin/install.mjs codex</code><
 
     return {
       svg: svg, stage: stage, state: state,
-      fit: camera.fit, zoomBy: camera.zoomBy, panBy: camera.panBy,
+      fit: camera.fit, fitNow: camera.fitNow, zoomBy: camera.zoomBy, panBy: camera.panBy,
       select: pick, closePanel: function () { closeSelection(null, false); }, reset: reset,
       present: story.present, playStory: playStory, goTo: story.goTo, setProgress: story.setProgress, next: story.next, prev: story.prev, first: story.first, last: story.last,
       nextChapter: story.nextChapter, prevChapter: story.prevChapter, exit: story.exit, togglePresent: story.togglePresent,
@@ -3522,6 +3540,7 @@ node portable-artifacts/plugins/portable-artifacts/bin/install.mjs codex</code><
       isOpen = true;
       sideways = slot.scrollLeft;
       slot.style.height = slot.offsetHeight + 'px'; // the page below does not jump while the stage is away
+      slot.setAttribute('data-dg-away', ''); // on a pinned story stage story.css sizes the slot to the window instead
       body.appendChild(stage);
       tabStops(true);
       controller.present(0);
@@ -3536,11 +3555,12 @@ node portable-artifacts/plugins/portable-artifacts/bin/install.mjs codex</code><
       controller.exitFullscreen();
       slot.appendChild(stage);
       slot.style.height = '';
+      slot.removeAttribute('data-dg-away');
       tabStops(false);
-      controller.reset();
+      resetQuietly(controller);
       syncRegion();
       slot.scrollLeft = sideways; // an empty slot scrolled back to 0; the reader's place is restored
-      if (followScroll) followScroll(); // reset() left the story, so a pinned stage picks its beat up again
+      if (followScroll) followScroll(); // reset() left the story, so a pinned stage picks its beat (or its rest, or print's view) up again
     }
     function closeOverlay() {
       restore();
@@ -3553,40 +3573,122 @@ node portable-artifacts/plugins/portable-artifacts/bin/install.mjs codex</code><
     presentButton.addEventListener('click', openOverlay);
     closeButton.addEventListener('click', closeOverlay);
 
-    // The story moment (a figure on a .st-story stage, story.js): while the stage is pinned, the scroll is the story's clock.
-    // The viewer is handed the stage's progress (setProgress picks the beat and lights it) and the caption of that beat is
-    // marked .is-on (story.css shows only that one). A stage that is not armed or not pinned (the engine reports p = 1 for
-    // it, and a phone is never pinned) leaves the story and the caption list shows every beat. The engine tells subscribers
-    // only when the progress changes and story.js has mounted already, so this runs once now; the stage's class is watched
-    // too, because a stage that is taken out of the pin at progress 1 changes nothing else. The overlay owns the story while it is open.
     var stageEl = figure.closest ? figure.closest('.st-story') : null;
+    if (stageEl && window.PAScroll) followScroll = storyMoment(figure, stageEl, controller, function () { return isOpen; });
+  }
+
+  // A viewer that fails here keeps the view it has: the overlay must still close, and a page that gave up must stay quiet.
+  function resetQuietly(controller) {
+    try { controller.reset(); } catch (e) { /* nothing left to undo */ }
+  }
+
+  // The story moment (a figure on a .st-story stage, story.js): while the stage is pinned, the scroll is the story's clock.
+  // The viewer is handed the stage's progress (setProgress picks the beat and lights it) and the caption of that beat is
+  // marked .is-on (story.css shows only that one). Where no beat runs the pinned stage rests on the whole diagram. A stage that
+  // is not armed or not pinned (the engine reports p = 1 for it, and a phone is never pinned) leaves the story, keeps the
+  // figure's opening view, and the caption list shows every beat. The engine tells subscribers only when the progress changes
+  // and story.js has mounted already, so this runs once now; the stage's class is watched too, because a stage that is taken
+  // out of the pin at progress 1 changes nothing else. The overlay (overlayOpen) owns the story while it is open. An older
+  // make-diagram has no setProgress: no beat runs and the captions alone follow the scroll.
+  // -> the function that brings the figure in step at once (after the overlay closes), or null when the stage cannot be followed.
+  function storyMoment(figure, stageEl, controller, overlayOpen) {
     var PS = window.PAScroll;
-    if (stageEl && PS) {
-      var captions = [].slice.call(figure.querySelectorAll('.st-captions > li'));
-      followScroll = function () {
-        if (isOpen) return;
-        var pinned = document.documentElement.classList.contains('pa-scroll') && !stageEl.classList.contains('pa-off');
-        if (!pinned) {
-          captions.forEach(function (li) { li.classList.remove('is-on'); });
-          if (controller.state().presenting) controller.exit();
-          return;
-        }
-        // the beats take the first REST_AT of the scroll; the rest holds the last caption over the whole diagram, so a reader
-        // who leaves the stage leaves it with the whole picture, not a close-up of its last hop
-        var p = PS.progressOf(stageEl);
-        var t = Math.min(1, p / REST_AT);
-        var at = PS.stepAt(t, captions.length);
-        captions.forEach(function (li, i) { li.classList.toggle('is-on', i === at); });
-        if (p >= REST_AT) { if (controller.state().presenting) controller.exit(); } else controller.setProgress(t);
-      };
+    var captions = [].slice.call(figure.querySelectorAll('.st-captions > li'));
+    var drives = typeof controller.setProgress === 'function';
+    var resting = false; // on the whole diagram, so scrolling on inside the rest starts no new glide
+    var printing = false;
+    var broken = false; // following failed once: nothing follows the scroll any more
+    var unsubscribe = null;
+    var watch = null;
+
+    // exit() alone goes to the opening view, which on a window up to 719px is a crop, so the whole drawing is asked for
+    function rest(instant) {
+      resting = true;
+      if (controller.state().presenting) controller.exit();
+      if (instant && controller.fitNow) controller.fitNow(); else controller.fit();
+    }
+    function follow(instant) {
+      if (overlayOpen() || printing) return;
+      var pinned = document.documentElement.classList.contains('pa-scroll') && !stageEl.classList.contains('pa-off');
+      if (!pinned) {
+        captions.forEach(function (li) { li.classList.remove('is-on'); });
+        if (resting) { resting = false; controller.reset(); } // back to the ordinary figure's opening view
+        else if (controller.state().presenting) controller.exit();
+        return;
+      }
+      // the beats take the first REST_AT of the scroll; the rest holds the last caption over the whole diagram, so a reader
+      // who leaves the stage leaves it with the whole picture, not a close-up of its last hop
+      var p = PS.progressOf(stageEl);
+      var t = Math.min(1, p / REST_AT);
+      var at = PS.stepAt(t, captions.length);
+      captions.forEach(function (li, i) { li.classList.toggle('is-on', i === at); });
+      if (drives && p < REST_AT) { resting = false; controller.setProgress(t); }
+      else if (instant || !resting) rest(instant);
+    }
+    // Print shows the whole diagram, and the screen then gets its beat back. It is done at once: no glide finishes before a
+    // print snapshot. Printing fires beforeprint and afterprint, an emulated print media only flips the query, and either
+    // may follow the other, so a repeat is ignored. While the overlay is open it keeps its own view and only the state is noted:
+    // closing it brings the figure in step, in print too. An older make-diagram has no instant call; its pinned stage rests already.
+    function setPrint(on) {
+      if (on === printing) return;
+      printing = on;
+      if (!overlayOpen()) inStep();
+    }
+    function inStep() {
+      if (printing && !broken) printView(); else attempt(true);
+    }
+    function printView() {
+      resting = true;
+      if (!controller.fitNow) return;
       try {
-        PS.onProgress(stageEl, followScroll); // throws when the engine did not mount this stage: then the page stays a plain figure
-        if (window.MutationObserver) new window.MutationObserver(followScroll).observe(stageEl, { attributes: true, attributeFilter: ['class'] });
-        followScroll();
+        controller.reset();
+        controller.fitNow(true);
       } catch (e) {
-        followScroll = null;
+        giveUp();
       }
     }
+    var printMedia = window.matchMedia ? window.matchMedia('print') : null;
+    function beforePrint() { setPrint(true); }
+    function afterPrint() { setPrint(false); }
+    function printChange(event) { setPrint(event.matches); }
+    // Following failed (the engine did not mount this stage, or the viewer threw): nothing stays subscribed, watched or
+    // listening, every beat shows, the engine lays the stage out again (unpinned if that is too tall) and the figure leaves the
+    // story. Caught here, so it does not reach the engine, which would take the whole page out of its armed state.
+    function giveUp() {
+      broken = true;
+      if (unsubscribe) unsubscribe();
+      if (watch) watch.disconnect();
+      window.removeEventListener('beforeprint', beforePrint);
+      window.removeEventListener('afterprint', afterPrint);
+      if (printMedia && printMedia.removeEventListener) printMedia.removeEventListener('change', printChange);
+      captions.forEach(function (li) { li.classList.add('is-on'); });
+      // in print media every stage measures as one that fits, so the engine waits for the screen
+      if (printMedia && printMedia.matches && printMedia.addEventListener) printMedia.addEventListener('change', layOut, { once: true });
+      else layOut();
+      resetQuietly(controller);
+    }
+    function layOut() { if (window.PAStory) window.PAStory.stage.refresh(); }
+    function attempt(instant) {
+      if (broken) return;
+      try { follow(instant); } catch (e) { giveUp(); }
+    }
+    function onScroll() { attempt(false); }
+
+    try {
+      unsubscribe = PS.onProgress(stageEl, onScroll); // throws when the engine did not mount this stage
+      if (window.MutationObserver) {
+        watch = new window.MutationObserver(onScroll);
+        watch.observe(stageEl, { attributes: true, attributeFilter: ['class'] });
+      }
+    } catch (e) {
+      giveUp();
+    }
+    attempt(true);
+    if (broken) return null;
+    window.addEventListener('beforeprint', beforePrint);
+    window.addEventListener('afterprint', afterPrint);
+    if (printMedia && printMedia.addEventListener) printMedia.addEventListener('change', printChange);
+    return inStep;
   }
 
   [].forEach.call(document.querySelectorAll('[data-diagram]'), setup);

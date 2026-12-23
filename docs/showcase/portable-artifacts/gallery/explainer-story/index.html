@@ -65,12 +65,12 @@ code, pre, .path, .tl-date, .code-lang { font-family: var(--mono); }
 .tone-medium { --tc: var(--warn); }
 .tone-low { --tc: var(--text-2); }
 
-/* layout measures: --col is the old single column (the diagram fit check still quotes it), --col-text the measure of
-   a text section (a section that is not wide or full), the contents column and its gap, and how far a band reaches
-   past a section into each gutter. A wide or full section fills the whole content column, so a band reaches into the
+/* layout measures: --col-text is the measure of a text section (a section
+   that is not wide or full), --toc-w and --toc-gap are the contents column and its gap, and --band-x is how far a band
+   reaches past a section into each gutter. A wide or full section fills the whole content column, so a band reaches into the
    right gutter as well as the left: that gutter is the layout's 24px padding, so the reach never passes 24px (16px
    fits every width; 24px needs the contents gap on the left, which holds from 1200px). */
-:root { --col: 52rem; --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
+:root { --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
 @media (min-width: 1200px) {
   .has-toc { --band-x: 24px; }
 }
@@ -128,6 +128,8 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
   /* "Contents" lines up with the first section's eyebrow (inside the band's padding when that section is banded) */
   .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; margin-top: 24px; }
   .layout:has(.sections > .sec-alt:first-child) .toc { margin-top: calc(24px + var(--band-y)); }
+  .layout:has(.sections > .sec-group:first-child) .toc { margin-top: calc(24px + var(--band-y)); }
+  .layout:has(.sections > .sec-full:first-child) .toc { margin-top: calc(24px + var(--band-y) * 1.6); }
   .toc summary { padding: 0 0 6px; cursor: default; list-style: none; text-transform: uppercase; letter-spacing: var(--track-caps); font-size: var(--fs-xs); color: var(--text-3); pointer-events: none; }
   .toc summary::-webkit-details-marker { display: none; }
 }
@@ -169,6 +171,10 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 /* a full quote: the page's one inverted band (text on page, the pair every theme proves at 4.5:1) */
 .sec-full { background: var(--text); color: var(--page); padding-block: calc(var(--band-y) * 1.6); }
 .sec-full :is(.sec-eyebrow.pa-label, .anchor) { color: inherit; }
+/* the accent was proven against the page, not against the band: a link there takes the band's ink, and so does
+   the underline the shared prose-link rule gives it; the focus ring is the page colour */
+.sec-full a:not(.anchor) { color: inherit; text-decoration-color: currentColor; }
+.sec-full :focus-visible { outline-color: var(--page); }
 .sec-eyebrow { margin: 0 0 8px; }
 .sec-eyebrow.pa-label { color: var(--accent); }
 .sec-title { position: relative; margin: 0 0 18px; max-width: 28em; font: var(--display-weight)var(--fs-lg)/var(--lh-head) var(--font-display); letter-spacing: var(--track-display); text-wrap: balance; overflow-wrap: anywhere; scroll-margin-top: 24px; }
@@ -182,6 +188,9 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 .prose ul { padding-left: 1.3em; }
 .prose li + li { margin-top: 0.3em; }
 .prose code, .lead code, li code, td code, th code, p code { background: var(--accent-soft); border-radius: 4px; padding: 0.05em 0.35em; font-size: 0.88em; overflow-wrap: anywhere; }
+/* the code plate is a tint of the page: on the quote band it would sit under page-coloured text, so there it is an outline
+   (closed on each line where the code wraps) */
+.sec-full .prose code { background: none; box-shadow: inset 0 0 0 1px currentColor; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border: 1px solid var(--tc, var(--line)); border-radius: 5px; color: var(--tc, var(--text-2)); font-size: var(--fs-xs); font-weight: var(--strong-weight); line-height: 1.5; white-space: nowrap; }
 .gl { flex: none; }
 .btn { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer; color: var(--text-2); font-size: var(--fs-xs); }
@@ -556,7 +565,7 @@ html[data-flavor] .sec-title { max-width: 22em; font-size: clamp(28px, 1.2vw + 2
 html[data-flavor] .sec-eyebrow.pa-label { font-family: var(--mono); font-weight: 400; letter-spacing: 0.14em; }
 html[data-flavor] .sec-tldr .sec-title { font-family: var(--font-display); font-size: var(--fs-md); }
 html[data-flavor] :is(.sec-alt, .sec-band) { border-radius: var(--r-big); }
-/* only a chapter (a titled wide or full section outside a media group, class sec-num) draws a numeral; the counter
+/* only a chapter (a titled wide section outside a media group, class sec-num) draws a numeral; the counter
    is decoration: the alt text after "/" keeps it out of the accessible name */
 html[data-flavor] .sec-num::before { content: counter(sec, decimal-leading-zero); content: counter(sec, decimal-leading-zero) / ""; pointer-events: none; user-select: none; font-family: var(--font-display); font-weight: var(--head-weight); font-variant-numeric: var(--num); }
 
@@ -729,7 +738,13 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
   html[data-flavor] .hero-tldr { color: var(--text); margin: 16px 0 0; padding: 16px; }
   html[data-flavor] .hero-tldr::before { transform: none; box-shadow: none; background: none; border: 1px solid var(--text); }
   :root[data-flavor="dusk"] .kpi:first-child { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
-  html[data-flavor] .sec-num::before { -webkit-text-stroke: 0; color: var(--text-3); }
+  /* the specificity of the screen numeral rules, so ink wins over their outlines and accent */
+  :root[data-numeral] .sec-num::before { -webkit-text-stroke: 0; color: var(--text-3); }
+  /* the quote's band is gone (base.css), so its padding goes too; a media group's cells keep their gap, and the poster
+     frame keeps its text off the rule */
+  :root[data-flavor] .sec-full { padding: 0; }
+  html[data-flavor] .sec-group > .sec + .sec { margin-top: 24px; }
+  :root[data-flavor="poster"] .sec-group { padding: 16px; }
 }
 html[data-flavor] body::before {
   content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none; background: var(--text); opacity: var(--grain-op);
@@ -779,13 +794,16 @@ html[data-flavor] body::before {
 
 /* story layout (layout: "story"). Loaded after shared/scroll/stage.css, which owns pinning and --p. Everything here reads
    theme tokens, so it follows every theme and both colour modes. Scroll drives transform and opacity, with two declared
-   exceptions: the path's ink (stroke-dashoffset on one path) and a line or area chart's wipe (clip-path on the svg group
-   of marks); the haze blur is static and only its opacity changes, by transition. A stage that is not armed (no JS, reduced motion, print,
-   or a stage the engine took out of the pin) is today's section: every rule that moves anything sits under
-   `.pa-scroll` and a screen, motion-allowed media query. */
+   exceptions: the path's ink (stroke-dashoffset on one path) and a chart's wipe (a line, an area, or bars drawn sideways or
+   below zero: clip-path on the svg group of marks); the haze blur is static and only its opacity changes, by transition. A
+   stage that is not armed (no JS, reduced motion, print, or a stage the engine took out of the pin) is today's section: every
+   rule that moves anything sits under `.pa-scroll` and a screen, motion-allowed media query. */
 
 /* ---- the one-time reveal: a section rises in (base.css) and a haze lifts off it ---- */
 html[data-layout="story"] .sec { position: relative; isolation: isolate; }
+/* isolation would trap make-scene's full-screen fallback (.sc-fill, fixed) under the later sections: the section carrying it
+   rejoins the page's stack, on top (flavors.css has the same rule, which a classic theme does not load) */
+html[data-layout="story"] .sec:has(.pa-scene.sc-fill) { isolation: auto; z-index: 2147483000; }
 html[data-layout="story"].rise-ready .sec::after {
   content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
   background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 16%, var(--page)), var(--page) 72%);
@@ -983,8 +1001,9 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
    The chart stays on its stage as large as the window allows, with its axes, legend, heading and caption there from the first
    stop; only the marks arrive. story.js gives each mark that arrives on its own data-st-mark and --s (where in the scroll it
    starts); each takes 0.3 of the scroll, so the last is in before the end and the whole chart rests. Bars grow from their
-   baseline (scaleY about the bottom of the bar, a transform), a line or an area is wiped in from the left (clip-path, the one
-   exception to transform and opacity, drawn on the svg group), dots, cells and arcs and the value labels fade in by opacity.
+   baseline (scaleY about the bottom of the bar, a transform), a line, an area or bars drawn sideways are wiped in from the left
+   (clip-path, the one exception to transform and opacity, drawn on the svg group), dots, cells and arcs and the value labels
+   fade in by opacity, each up to the opacity the chart draws it at (--o), so a hidden label stays hidden.
    Not armed, or a stage the engine took out of the pin: no rule below applies and the chart is whole. */
 .pa-stage .ch-data thead th { position: static; } /* nothing in a stage pins (the base table head is sticky) */
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -998,7 +1017,7 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
   .pa-scroll .st-build:not(.pa-off) [data-st-mark] { --q: clamp(0, calc((var(--p, 1) - var(--s, 0)) / 0.3), 1); }
   .pa-scroll .st-build:not(.pa-off) [data-build="grow"] :is(g, path)[data-st-mark] { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--q)); }
   .pa-scroll .st-build:not(.pa-off) [data-build="grow"] text[data-st-mark],
-  .pa-scroll .st-build:not(.pa-off) [data-build="fade"] [data-st-mark] { opacity: var(--q); }
+  .pa-scroll .st-build:not(.pa-off) [data-build="fade"] [data-st-mark] { opacity: calc(var(--q) * var(--o, 1)); }
   .pa-scroll .st-build:not(.pa-off) [data-build="wipe"] g.role-mark {
     --q: clamp(0, calc(var(--p, 1) / 0.85), 1);
     clip-path: inset(-6px calc((1 - var(--q)) * 100% - var(--q) * 6px) -6px -6px);
@@ -1010,7 +1029,8 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
    (setProgress), so each beat lights its hop and the camera moves to it, and marks the caption of the beat (.is-on). One
    caption shows at a time, under the diagram, so it never sits over a node. The last tenth of the stage rests on the whole
    diagram (diagram.js leaves the story) with the last caption. Not armed (no JS, reduced motion, print, a phone, or a stage the
-   engine took out of the pin): the list is every beat, a numbered list under the figure, and the diagram is the ordinary figure. */
+   engine took out of the pin): the list is every beat, a numbered list under the figure, and the diagram is the ordinary figure
+   (in print, drawn whole: diagram.js). */
 .st-captions { margin: 14px 0 0; padding-left: 1.4em; max-width: 66ch; color: var(--text-2); }
 .st-captions > li + li { margin-top: 10px; }
 .st-cap-title { color: var(--text); }
@@ -1019,7 +1039,12 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
      the whole drawing in it and each beat's camera move brings its hop close, so there is no sideways scroll */
   .pa-scroll .st-story:not(.pa-off) .dg { width: 100%; }
   .pa-scroll .st-story:not(.pa-off) .dg-slot { grid-row: 1; width: 100%; overflow: hidden; }
-  .pa-scroll .st-story:not(.pa-off) .dg-stage { width: 100%; aspect-ratio: auto; height: max(calc(100svh - 23rem), 14rem); }
+  /* the inline slot's stage only: in Present the stage sits in the dialog and fills it */
+  .pa-scroll .st-story:not(.pa-off) .dg-slot { --st-dg-h: max(calc(100svh - 23rem), 14rem); }
+  .pa-scroll .st-story:not(.pa-off) .dg-slot > .dg-stage { width: 100%; aspect-ratio: auto; height: var(--st-dg-h); }
+  /* Present has the stage: the empty slot keeps the height the stage would have (and its own 1px borders), so a window resized
+     meanwhile is measured as if the stage were home. !important beats the height diagram.js holds an ordinary figure's slot at */
+  .pa-scroll .st-story:not(.pa-off) .dg-slot[data-dg-away] { height: calc(var(--st-dg-h) + 2px) !important; }
   .pa-scroll .st-story:not(.pa-off) .st-captions { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; padding: 0; list-style: none; max-width: none; }
   .pa-scroll .st-story:not(.pa-off) .dg figcaption { grid-row: 3; }
   .pa-scroll .st-story:not(.pa-off) .dg-present { grid-row: 3; }
@@ -2069,6 +2094,8 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
       var rank = ranks.indexOf(xs[i]);
       unit.setAttribute('data-st-mark', '');
       unit.style.setProperty('--s', String(Math.round((rank / Math.max(1, ranks.length)) * SPREAD * 1000) / 1000));
+      var own = unit.getAttribute('opacity'); // what the chart draws it at (0 on a hidden label, under 1 on a translucent dot)
+      if (own !== null) unit.style.setProperty('--o', own);
     });
   }
   function orderBuild(stage) {
@@ -2144,8 +2171,12 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
     heroes.forEach(function (stage) { near.observe(stage); });
   }
 
-  // A plan page's Save as HTML serialises a deep clone of the root (plan.js). The engine and this file leave their state on the page
-  // (html.pa-scroll, pa-off, --p, the path's st-ready, the beat marked on a caption); a copy that carried it would open without
+  // diagram.js (which runs after this file) mounts the viewer and moves a story stage to the scroll's beat: viewBox, the beat's
+  // classes, the travelling dot, what mount adds. Each stage is kept as built, to put a saved copy back to it.
+  var builtStages = [].map.call(document.querySelectorAll('.st-story [data-dg-stage]'), function (el) { return el.cloneNode(true); });
+
+  // A plan page's Save as HTML serialises a deep clone of the root (plan.js). The engine, this file and diagram.js leave their state on the page
+  // (html.pa-scroll, pa-off, --p, the path's st-ready, the beat marked on a caption and shown on its diagram); a copy that carried it would open without
   // scripts as an armed page, its pin sticky over a stage 2700 px tall. The clone is put back to a fresh page's state here, the way
   // simple.js does it, so plan.js (inlined in every plan page, story or not) needs no change.
   var cloneRoot = document.documentElement.cloneNode;
@@ -2163,6 +2194,9 @@ html:not(.pa-scroll) .st-layers, html:not(.pa-scroll) .st-layers > .pa-pin { dis
       [].forEach.call(copy.querySelectorAll('[' + name + ']'), function (el) { el.removeAttribute(name); });
     });
     [].forEach.call(copy.querySelectorAll('.pa-stage'), function (el) { el.style.removeProperty('--p'); });
+    [].forEach.call(copy.querySelectorAll('.st-story [data-dg-stage]'), function (el, i) {
+      if (builtStages[i]) el.parentNode.replaceChild(builtStages[i].cloneNode(true), el);
+    });
     // what layout() measured: the path's geometry and --kn, a reel's travel, bleed and two probes, the hero title's fit and hug
     [].forEach.call(copy.querySelectorAll('.st-reel-w, .st-reel-g'), function (el) { el.parentNode.removeChild(el); });
     [].forEach.call(copy.querySelectorAll('[style]'), function (el) {

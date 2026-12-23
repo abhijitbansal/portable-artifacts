@@ -57,12 +57,12 @@ code, pre, .path, .tl-date, .code-lang { font-family: var(--mono); }
 .tone-medium { --tc: var(--warn); }
 .tone-low { --tc: var(--text-2); }
 
-/* layout measures: --col is the old single column (the diagram fit check still quotes it), --col-text the measure of
-   a text section (a section that is not wide or full), the contents column and its gap, and how far a band reaches
-   past a section into each gutter. A wide or full section fills the whole content column, so a band reaches into the
+/* layout measures: --col-text is the measure of a text section (a section
+   that is not wide or full), --toc-w and --toc-gap are the contents column and its gap, and --band-x is how far a band
+   reaches past a section into each gutter. A wide or full section fills the whole content column, so a band reaches into the
    right gutter as well as the left: that gutter is the layout's 24px padding, so the reach never passes 24px (16px
    fits every width; 24px needs the contents gap on the left, which holds from 1200px). */
-:root { --col: 52rem; --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
+:root { --col-text: 46rem; --toc-w: 13.5rem; --toc-gap: 56px; --band-x: 16px; --band-y: 32px; --card-rule: 3px; --gap-band: 104px; --gap-text: 60px; }
 @media (min-width: 1200px) {
   .has-toc { --band-x: 24px; }
 }
@@ -120,6 +120,8 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
   /* "Contents" lines up with the first section's eyebrow (inside the band's padding when that section is banded) */
   .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; margin-top: 24px; }
   .layout:has(.sections > .sec-alt:first-child) .toc { margin-top: calc(24px + var(--band-y)); }
+  .layout:has(.sections > .sec-group:first-child) .toc { margin-top: calc(24px + var(--band-y)); }
+  .layout:has(.sections > .sec-full:first-child) .toc { margin-top: calc(24px + var(--band-y) * 1.6); }
   .toc summary { padding: 0 0 6px; cursor: default; list-style: none; text-transform: uppercase; letter-spacing: var(--track-caps); font-size: var(--fs-xs); color: var(--text-3); pointer-events: none; }
   .toc summary::-webkit-details-marker { display: none; }
 }
@@ -161,6 +163,10 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 /* a full quote: the page's one inverted band (text on page, the pair every theme proves at 4.5:1) */
 .sec-full { background: var(--text); color: var(--page); padding-block: calc(var(--band-y) * 1.6); }
 .sec-full :is(.sec-eyebrow.pa-label, .anchor) { color: inherit; }
+/* the accent was proven against the page, not against the band: a link there takes the band's ink, and so does
+   the underline the shared prose-link rule gives it; the focus ring is the page colour */
+.sec-full a:not(.anchor) { color: inherit; text-decoration-color: currentColor; }
+.sec-full :focus-visible { outline-color: var(--page); }
 .sec-eyebrow { margin: 0 0 8px; }
 .sec-eyebrow.pa-label { color: var(--accent); }
 .sec-title { position: relative; margin: 0 0 18px; max-width: 28em; font: var(--display-weight)var(--fs-lg)/var(--lh-head) var(--font-display); letter-spacing: var(--track-display); text-wrap: balance; overflow-wrap: anywhere; scroll-margin-top: 24px; }
@@ -174,6 +180,9 @@ h1 { margin: 0; max-width: 22em; font: var(--display-weight)var(--fs-hero)/var(-
 .prose ul { padding-left: 1.3em; }
 .prose li + li { margin-top: 0.3em; }
 .prose code, .lead code, li code, td code, th code, p code { background: var(--accent-soft); border-radius: 4px; padding: 0.05em 0.35em; font-size: 0.88em; overflow-wrap: anywhere; }
+/* the code plate is a tint of the page: on the quote band it would sit under page-coloured text, so there it is an outline
+   (closed on each line where the code wraps) */
+.sec-full .prose code { background: none; box-shadow: inset 0 0 0 1px currentColor; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border: 1px solid var(--tc, var(--line)); border-radius: 5px; color: var(--tc, var(--text-2)); font-size: var(--fs-xs); font-weight: var(--strong-weight); line-height: 1.5; white-space: nowrap; }
 .gl { flex: none; }
 .btn { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer; color: var(--text-2); font-size: var(--fs-xs); }
@@ -629,7 +638,7 @@ html[data-flavor] .sec-title { max-width: 22em; font-size: clamp(28px, 1.2vw + 2
 html[data-flavor] .sec-eyebrow.pa-label { font-family: var(--mono); font-weight: 400; letter-spacing: 0.14em; }
 html[data-flavor] .sec-tldr .sec-title { font-family: var(--font-display); font-size: var(--fs-md); }
 html[data-flavor] :is(.sec-alt, .sec-band) { border-radius: var(--r-big); }
-/* only a chapter (a titled wide or full section outside a media group, class sec-num) draws a numeral; the counter
+/* only a chapter (a titled wide section outside a media group, class sec-num) draws a numeral; the counter
    is decoration: the alt text after "/" keeps it out of the accessible name */
 html[data-flavor] .sec-num::before { content: counter(sec, decimal-leading-zero); content: counter(sec, decimal-leading-zero) / ""; pointer-events: none; user-select: none; font-family: var(--font-display); font-weight: var(--head-weight); font-variant-numeric: var(--num); }
 
@@ -802,7 +811,13 @@ html[data-flavor] .pa-theme { margin: 0; font-family: var(--mono); text-transfor
   html[data-flavor] .hero-tldr { color: var(--text); margin: 16px 0 0; padding: 16px; }
   html[data-flavor] .hero-tldr::before { transform: none; box-shadow: none; background: none; border: 1px solid var(--text); }
   :root[data-flavor="dusk"] .kpi:first-child { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
-  html[data-flavor] .sec-num::before { -webkit-text-stroke: 0; color: var(--text-3); }
+  /* the specificity of the screen numeral rules, so ink wins over their outlines and accent */
+  :root[data-numeral] .sec-num::before { -webkit-text-stroke: 0; color: var(--text-3); }
+  /* the quote's band is gone (base.css), so its padding goes too; a media group's cells keep their gap, and the poster
+     frame keeps its text off the rule */
+  :root[data-flavor] .sec-full { padding: 0; }
+  html[data-flavor] .sec-group > .sec + .sec { margin-top: 24px; }
+  :root[data-flavor="poster"] .sec-group { padding: 16px; }
 }
 html[data-flavor] body::before {
   content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none; background: var(--text); opacity: var(--grain-op);
