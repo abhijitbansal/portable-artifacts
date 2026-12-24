@@ -61,6 +61,55 @@ If an AI agent helped, credit it with `Co-Authored-By: Claude <noreply@anthropic
 The `commit-trailers` check rejects `Claude-Session:` lines and model-named `Co-Authored-By` trailers, which some
 agents add by default; edit them out before you push.
 
+## Release showcase
+
+For a release that gets feature clips, a promo, an explainer with the clips embedded, and a guide. Follow this order:
+
+1. Read the `CHANGELOG.md` entry for the release.
+2. Render one draft clip per capability, one at a time.
+3. Render one promo in viral mode. Add voiceover only after `doctor --for voiceover` passes and the user has agreed
+   once to the download.
+4. Build the explainer in a folder where the relative `video` paths resolve (otherwise:
+   `sections[n].video: file not found`).
+5. Write the guide from `USAGE.md`.
+6. Copy the results into the gallery and the register page (`docs/gallery.html`), and run the page test
+   (`tests/pytest/test_portable_artifacts_page.py`).
+7. Zip the results, and leave the working files in place rather than deleting them.
+8. End your report with the steps only the maintainer can do.
+
+## On-demand dependencies
+
+Paths below that start with `shared/`, `skills/`, `tools/` or `references/` are inside `plugins/portable-artifacts/`
+(`references/schema.md` is make-motion's); `scripts/` is at the repo root.
+
+make-motion installs its voiceover and cutout packages on demand. Its own `npm audit` cannot see them, so audit,
+Dependabot and CI can all report clean while a user's machine gets a vulnerable tree. It therefore installs them with
+`npm ci --ignore-scripts --prefix <skill>/optional/<name>`, from a committed lockfile in that folder, with the folder's
+own exact-version `overrides`, so `npm audit --package-lock-only` sees them.
+
+When you add or bump one:
+
+1. Audit it with `scripts/audit-on-demand-deps.sh`. CI also runs it weekly in `audit-on-demand-deps.yml`, because
+   advisories land without a commit.
+2. Fix transitive advisories with exact-version `overrides` in that folder's `package.json`, not by waiting on upstream.
+3. Keep `--ignore-scripts` on the install while any package in its lockfile has an install script (`onnxruntime-node`
+   downloads Linux x64 CUDA libraries, unhashed; `tools/test/dependency-pins.test.mjs` fails without the flag).
+
+Changing an install command or pin is a cross-surface edit. All of these print it:
+
+- the doctor fix (`shared/doctor.mjs`, synced into every skill with
+  `node plugins/portable-artifacts/tools/sync-shared.mjs`)
+- the runtime error hint (`skills/*/scripts/lib/doctor-hint.mjs`)
+- README, USAGE, `references/schema.md` and the changelog
+
+Grep the old form across the whole plugin and this file before you push. `tools/test/dependency-pins.test.mjs` guards
+the other docs and the code, but not this file.
+
+A pin that fixes a vulnerability must also reach existing installs. The doctor's check must go red for an install made
+before the pin (see `staleOverrides` in `shared/doctor.mjs`), otherwise everyone who already installed keeps the
+vulnerable version and is never told. Prove it with a real pre-pin install, not a mock: install without the pin, restore
+it, run the doctor, run `--fix`, and confirm the version moved.
+
 ## Security
 
 Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
