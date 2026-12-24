@@ -51,7 +51,8 @@ Codex, …); [`CLAUDE.md`](./CLAUDE.md) imports it (`@AGENTS.md`).
   run the suite. For multi-step work, state a short plan with a verify step each.
 - **Cheapest models.** Never give the cheapest model a code or skill change: it does not write or edit code or tests,
   draft skill content, or edit a `SKILL.md` body or a plugin manifest. Use it for searches, inventories, file moves and
-  summaries.
+  summaries. This is about dispatching subagents; it is never a reason for the current session to refuse work because of
+  its own model.
 - **Scratch files.** Write scratch under `.scratch/`. A subagent never runs `rm`: it leaves its scratch in place and
   lists it in its report, because a safety hook can hold the command where nobody can answer. In a guarded worktree, run
   one plain command per call, and `npm --prefix <absolute dir> …` instead of `cd … &&`.
@@ -73,8 +74,9 @@ Run what CI runs for the area you touched:
   `npm ci --ignore-scripts` in `skills/make-motion`.
 - `python3 -m pytest tests/pytest`
 - `shellcheck scripts/*.sh` if you changed a script.
+- The eval tests, from `plugins/portable-artifacts/eval`, if you changed the harness: `node --test "test/**/*.test.mjs"`.
 - The tests of the skill you changed (`npm ci --ignore-scripts` in its folder first). Browser suites: see "One headless
-  browser at a time" above.
+  browser at a time" above. Some make-scene, make-explainer and eval tests skip when a sibling skill is not installed.
 
 ---
 
@@ -168,8 +170,8 @@ install-command guard (`tools/test/install-commands.test.mjs`), the dependency-p
 - **A new skill** also needs its `test.yml` matrix row and `npm ci` loop entry, its doctor requirements, and an icon in
   `shared/icons.mjs`; the full list is "Adding a sibling skill" in `plugins/portable-artifacts/shared/README.md`.
 - **A release showcase** (feature clips, a promo, an explainer with the clips embedded, a guide): before you make one,
-  read ["Release showcase"](./CONTRIBUTING.md#release-showcase) and follow its order. Render clips one at a time, and add
-  voiceover only after `doctor --for voiceover` and one ask.
+  read ["Release showcase"](./CONTRIBUTING.md#release-showcase) and follow its order. Render clips one at a time. Before
+  voiceover, run `doctor --for voiceover` and ask once if something must be installed.
 
 ---
 

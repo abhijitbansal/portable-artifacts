@@ -67,8 +67,8 @@ For a release that gets feature clips, a promo, an explainer with the clips embe
 
 1. Read the `CHANGELOG.md` entry for the release.
 2. Render one draft clip per capability, one at a time.
-3. Render one promo in viral mode. Add voiceover only after `doctor --for voiceover` passes and the user has agreed
-   once to the download.
+3. Render one promo in viral mode. Before adding voiceover, run `doctor --for voiceover`. If something is
+   missing, ask the user once before installing it, and keep the promo silent if they decline.
 4. Build the explainer in a folder where the relative `video` paths resolve (otherwise:
    `sections[n].video: file not found`).
 5. Write the guide from `USAGE.md`.
@@ -79,8 +79,8 @@ For a release that gets feature clips, a promo, an explainer with the clips embe
 
 ## On-demand dependencies
 
-Paths below that start with `shared/`, `skills/`, `tools/` or `references/` are inside `plugins/portable-artifacts/`
-(`references/schema.md` is make-motion's); `scripts/` is at the repo root.
+Paths below that start with `shared/`, `skills/` or `tools/` are inside `plugins/portable-artifacts/`; `scripts/` is at
+the repo root.
 
 make-motion installs its voiceover and cutout packages on demand. Its own `npm audit` cannot see them, so audit,
 Dependabot and CI can all report clean while a user's machine gets a vulnerable tree. It therefore installs them with
@@ -95,12 +95,12 @@ When you add or bump one:
 3. Keep `--ignore-scripts` on the install while any package in its lockfile has an install script (`onnxruntime-node`
    downloads Linux x64 CUDA libraries, unhashed; `tools/test/dependency-pins.test.mjs` fails without the flag).
 
-Changing an install command or pin is a cross-surface edit. All of these print it:
+Changing an install command or pin is a cross-surface edit. Check all of these:
 
 - the doctor fix (`shared/doctor.mjs`, synced into every skill with
   `node plugins/portable-artifacts/tools/sync-shared.mjs`)
 - the runtime error hint (`skills/*/scripts/lib/doctor-hint.mjs`)
-- README, USAGE, `references/schema.md` and the changelog
+- the plugin README and USAGE, each skill's `SKILL.md`, README and `references/`, and the changelog
 
 Grep the old form across the whole plugin and this file before you push. `tools/test/dependency-pins.test.mjs` guards
 the other docs and the code, but not this file.
