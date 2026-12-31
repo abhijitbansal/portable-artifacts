@@ -8,8 +8,8 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [2.9.3] - 2026-12-31
 
-Slide decks and scroll stories keep their place on a slow machine. A page you built before keeps the old behaviour until you
-build it again.
+Slide decks keep their place on a slow machine, and a scroll story's diagram comes back after printing. A page you built before
+keeps the old behaviour until you build it again.
 
 ### Fixed
 
