@@ -71,9 +71,14 @@ test('an injected console error fails the check', async (t) => {
   assert.ok(json.errors.some((e) => e.message.includes('console error: boom')));
 });
 
+// The scene runs and its draw calls do nothing. Hiding a canvas that does draw (opacity: 0) is not the same: the browser never shows
+// its frames, so it never holds the page back, and software WebGL queues them all. The next viewport then waits for that queue
+// (measured on Linux with 0.6 CPU: 60 s in browser.newContext, against 13 s after a page that shows its canvas).
+const DRAWS_NOTHING = `<script>for (const name of ['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[name] = () => {};</script>`;
+
 test('a canvas that draws nothing fails as blank', async (t) => {
   if (await skipUnlessBrowser(t)) return;
-  const r = run([await doctored(t, injectInHead('<style>canvas { opacity: 0 }</style>'))]);
+  const r = run([await doctored(t, injectInHead(DRAWS_NOTHING))]);
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, new RegExp(`^1440px: the canvas looks blank \\(1 distinct colours on a ${GRID}x${GRID} grid, need ${MIN_COLOURS}\\)$`, 'm'));
   assert.match(r.stdout, /^390px: the canvas looks blank/m);
