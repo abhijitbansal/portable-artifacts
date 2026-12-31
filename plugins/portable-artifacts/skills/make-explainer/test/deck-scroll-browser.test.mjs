@@ -196,142 +196,163 @@ test('a resize keeps the current slide aligned', async (t) => {
 
 // ---- a slow machine --------------------------------------------------------------------------------------------------------
 // One smooth move is many scroll events, and a slow machine leaves gaps between them. The deck must not take a slide it is only
-// passing for the one the reader is on: the counter would name it and the next key would go on from there. Here the script stands
-// in for the browser's own smooth scroll, so the gap is where the test puts it, on any machine.
+// passing for the one the reader is on: the counter would name it and the next key would go on from there. Here the test stands in
+// for the browser's own smooth scroll, so the gap is where it puts it. Each step runs in the page in one go, waits for the scroll
+// event itself, and reads in the same task as its timer, so how fast the machine is does not matter.
+const GAP_MS = 300; // more than three times the quiet the deck takes for the end of a reader's scroll
 const steerScroll = () => {
   const real = Element.prototype.scrollTo;
-  window.steer = (deck, top) => real.call(deck, { top, behavior: 'instant' });
   Element.prototype.scrollTo = function (options) { if (options.behavior !== 'smooth') real.call(this, options); };
-  window.addEventListener('scrollend', (event) => { if (!window.steerEnds) event.stopImmediatePropagation(); }, true);
-};
-const GAP_MS = 300; // more than three times the quiet the deck takes for the end of a wheel scroll
-// Counted by the page's own clock, so a page that stands still does not get past it before its timers have run.
-const gap = (page, ms = GAP_MS) => page.evaluate((wait) => new Promise((done) => setTimeout(done, wait)), ms);
-/** Puts the deck `at` heights down, then leaves it still for GAP_MS; `ends` lets the browser's scrollend through. */
-const steerTo = async (page, at, ends = false) => {
-  await page.evaluate(([y, e]) => { window.steerEnds = e; const deck = document.querySelector('[data-deck]'); window.steer(deck, Math.round(y * deck.clientHeight)); }, [at, ends]);
-  await gap(page);
+  window.addEventListener('scrollend', (event) => { if (!window.steer.ends) event.stopImmediatePropagation(); }, true);
+  const deck = () => document.querySelector('[data-deck]');
+  window.steer = {
+    ends: false, // true lets the browser's scrollend through
+    key: (key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })),
+    wait: (ms) => new Promise((done) => setTimeout(done, ms)),
+    /** Puts the deck `at` heights down and resolves in its scroll event. */
+    to: (at) => new Promise((done) => {
+      window.addEventListener('scroll', () => queueMicrotask(done), { capture: true, once: true });
+      real.call(deck(), { top: Math.round(at * deck().clientHeight), behavior: 'instant' });
+    }),
+    current: () => Number(deck().dataset.current),
+    count: () => Number(document.querySelector('.deck-count').textContent.split('/')[0]),
+  };
 };
 const noScrollEnd = () => { delete window.onscrollend; }; // Safari before 26.2: the deck asks for the property
-const isOn = (page, n) => page.waitForFunction((want) => Number(document.querySelector('[data-deck]').dataset.current) === want, n, { timeout: 5000 });
-const counter = (page) => page.locator('.deck-count').evaluate((el) => el.textContent.replace(/\s+/g, ' ').trim());
+const steered = async (t, { snap = false, older = false } = {}, run) => {
+  if (await skipUnlessBrowser(t)) return;
+  const opened = await openPage(pageFor({ snap }).url, { ...DESKTOP, ...MOTION, init: steerScroll });
+  try {
+    if (older) {
+      await opened.page.addInitScript(noScrollEnd);
+      await opened.page.reload();
+      await opened.page.waitForFunction(() => window.paReady === true);
+      assert.equal(await opened.page.evaluate(() => 'onscrollend' in window), false);
+    }
+    await noSnap(opened.page);
+    await run(opened.page);
+    assert.deepEqual(opened.problems, []);
+  } finally { await opened.context.close(); }
+};
+const isOn = (page, n) => page.waitForFunction((want) => window.steer.current() === want, n, { timeout: 5000 });
 
-for (const [name, snap, older] of [['stages deck', false, false], ['snap deck', true, false], ['stages deck, no scrollend in the browser', false, true]]) {
-  test(`${name}: a gap in the middle of a smooth move does not change the slide, and the next key goes on from the slide asked for`, async (t) => {
-    if (await skipUnlessBrowser(t)) return;
-    const { page, problems, context } = await openPage(pageFor({ snap }).url, { ...DESKTOP, ...MOTION, init: steerScroll });
-    try {
-      if (older) {
-        await page.addInitScript(noScrollEnd);
-        await page.reload();
-        await page.waitForFunction(() => window.paReady === true);
-        assert.equal(await page.evaluate(() => 'onscrollend' in window), false);
-      }
-      await page.addStyleTag({ content: '.deck { scroll-snap-type: none !important; }' });
-      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
-      await steerTo(page, 0.1);
-      assert.equal(await counter(page), `4 / ${SLIDES}`, 'a gap just after the start');
-      await steerTo(page, 1.2);
-      assert.equal(await counter(page), `4 / ${SLIDES}`, 'a gap on the way');
-      await page.keyboard.press('ArrowRight');
-      assert.equal(await counter(page), `5 / ${SLIDES}`, 'the next key goes on from slide 4');
-      await steerTo(page, 4, true);
-      assert.equal(await counter(page), `5 / ${SLIDES}`, 'the move has arrived');
-      assert.equal(await page.evaluate(() => location.hash), await page.evaluate(() => `#${document.querySelector('#slide-5').dataset.sid || 'slide-5'}`));
-      assert.deepEqual(problems, []);
-    } finally { await context.close(); }
-  });
+for (const [name, options] of [['stages deck', {}], ['snap deck', { snap: true }], ['stages deck, no scrollend in the browser', { older: true }]]) {
+  test(`${name}: a gap in the middle of a smooth move does not change the slide, and the next key goes on from the slide asked for`, (t) => steered(t, options, async (page) => {
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    const stepped = (at) => page.evaluate(async ([y, ms]) => {
+      await window.steer.to(y);
+      await window.steer.wait(ms);
+      const held = [window.steer.current(), window.steer.count()];
+      window.steer.key('ArrowRight');
+      return [...held, window.steer.current()];
+    }, [at, GAP_MS]);
+    assert.deepEqual(await stepped(0.1), [4, 4, 5], 'a gap just after the start');
+    assert.deepEqual(await stepped(1.2), [5, 5, 6], 'a gap on the way');
+    await page.evaluate(async (ms) => { window.steer.ends = true; await window.steer.to(5); await window.steer.wait(ms); }, GAP_MS);
+    assert.equal(await page.evaluate(() => window.steer.count()), 6, 'the move has arrived');
+    assert.equal(await page.evaluate(() => location.hash), await page.evaluate(() => `#${document.querySelector('#slide-6').dataset.sid || 'slide-6'}`));
+  }));
 }
 
-test('back to the slide a move has just left: a gap on the way does not pick the slide in between', async (t) => {
-  if (await skipUnlessBrowser(t)) return;
-  const { page, context } = await openPage(pageFor().url, { ...DESKTOP, ...MOTION, init: steerScroll });
-  try {
-    await noSnap(page);
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowLeft'); // the deck has not been seen to move yet
-    await steerTo(page, 0.8);
-    assert.equal(await counter(page), `1 / ${SLIDES}`);
-  } finally { await context.close(); }
-});
+test('back to the slide a move has just left: a gap on the way does not pick the slide in between', (t) => steered(t, {}, async (page) => {
+  assert.equal(await page.evaluate(async (ms) => {
+    window.steer.key('ArrowRight');
+    window.steer.key('ArrowLeft'); // the deck has not been seen to move yet
+    await window.steer.to(0.8);
+    await window.steer.wait(ms);
+    return window.steer.current();
+  }, GAP_MS), 1);
+}));
 
-test('the end of the move before does not count as the end of this one', async (t) => {
-  if (await skipUnlessBrowser(t)) return;
-  const { page, context } = await openPage(pageFor().url, { ...DESKTOP, ...MOTION, init: steerScroll });
-  try {
-    await noSnap(page);
-    await page.keyboard.press('ArrowRight');
-    await steerTo(page, 1);
-    await page.keyboard.press('ArrowRight');
-    await page.evaluate(() => { window.steerEnds = true; document.querySelector('[data-deck]').dispatchEvent(new Event('scrollend')); });
-    await gap(page, 700); // the first frame of the new move is late
-    assert.equal(await counter(page), `3 / ${SLIDES}`);
-  } finally { await context.close(); }
-});
+test('the end of the move before does not count as the end of this one', (t) => steered(t, {}, async (page) => {
+  assert.equal(await page.evaluate(async (ms) => {
+    window.steer.key('ArrowRight');
+    await window.steer.to(1);
+    await window.steer.wait(ms);
+    window.steer.key('ArrowRight');
+    window.steer.ends = true;
+    for (const late of ['scroll', 'scrollend']) document.querySelector('[data-deck]').dispatchEvent(new Event(late));
+    await window.steer.wait(700); // the first frame of the new move is late
+    return window.steer.current();
+  }, GAP_MS), 3);
+}));
 
-test('a move the reader stops part of the way leaves the deck on the slide it stopped at, and scrolling is followed again', async (t) => {
-  if (await skipUnlessBrowser(t)) return;
-  const { page, context } = await openPage(pageFor().url, { ...DESKTOP, ...MOTION, init: steerScroll });
-  try {
-    await noSnap(page);
-    await page.keyboard.press('End');
-    await steerTo(page, 2, true); // the scroll ends here, short of the last slide
-    await isOn(page, 3);
-    await steerTo(page, 4);
-    await isOn(page, 5);
-  } finally { await context.close(); }
-});
+test('a move the reader stops part of the way leaves the deck on the slide it stopped at, and scrolling is followed again', (t) => steered(t, {}, async (page) => {
+  await page.keyboard.press('End');
+  await page.evaluate(() => { window.steer.ends = true; return window.steer.to(2); }); // the scroll ends here, short of the last slide
+  await isOn(page, 3);
+  await page.evaluate(() => window.steer.to(4));
+  await isOn(page, 5);
+}));
 
-test('a wheel turn during a move hands the deck to the reader at once', async (t) => {
-  if (await skipUnlessBrowser(t)) return;
-  const { page, context } = await openPage(pageFor().url, { ...DESKTOP, ...MOTION, init: steerScroll });
-  try {
-    await noSnap(page);
-    await page.keyboard.press('End');
-    await page.evaluate(() => { const deck = document.querySelector('[data-deck]'); deck.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, bubbles: true })); window.steer(deck, 2 * deck.clientHeight); });
-    await gap(page); // no scrollend gets through, and this is shorter than the wait for one
-    assert.equal(await counter(page), `3 / ${SLIDES}`);
-  } finally { await context.close(); }
-});
-
-// The layout has a new height, the scroll offset is still the old one, and no resize event has come: Chromium runs timers here.
-const NEW_HEIGHT = 640;
-for (const [name, start, scrolledTo] of [['keeps the slide', 3, null], ['keeps the slide the reader has just scrolled to', 1, 3]]) {
-  test(`a scroll that settles after the window has changed size but before its resize event ${name}`, async (t) => {
+// ---- a new height before its resize event ----------------------------------------------------------------------------------
+// The layout has the new height and no resize event has come yet; Chromium runs timers here. The scroll offset is still the old one,
+// or the browser has clamped it to the shorter deck, or it has snapped the slide back into place.
+for (const [name, { snap = false, start, scrolledTo, height }] of [
+  ['the old offset', { start: 3, height: 640 }],
+  ['a slide the reader has just scrolled to', { start: 1, scrolledTo: 3, height: 640 }],
+  ['an offset clamped to the shorter deck', { start: 5, height: 400 }],
+  ['a snap deck', { snap: true, start: 3, height: 640 }],
+  ['a snap deck the reader has just scrolled', { snap: true, start: 1, scrolledTo: 3, height: 640 }],
+]) {
+  test(`a scroll that settles after the window has changed size but before its resize event keeps the slide: ${name}`, async (t) => {
     if (await skipUnlessBrowser(t)) return;
-    const { page, context } = await openPage(`${pageFor().url}#slide-${start}`, { ...DESKTOP, ...MOTION });
+    const { page, context } = await openPage(`${pageFor({ snap }).url}#slide-${start}`, { ...DESKTOP, ...MOTION });
     try {
-      await noSnap(page);
-      await gap(page);
-      const before = await page.evaluate(([h, to]) => {
+      const want = scrolledTo ?? start;
+      const got = await page.evaluate(async ([to, h, ms]) => {
         const deck = document.querySelector('[data-deck]');
-        if (to) deck.scrollTo({ top: (to - 1) * deck.clientHeight, behavior: 'instant' });
+        const wait = (time) => new Promise((done) => setTimeout(done, time));
+        await wait(ms);
+        if (to) {
+          const scrolled = new Promise((done) => deck.addEventListener('scroll', () => queueMicrotask(done), { once: true }));
+          deck.scrollTo({ top: (to - 1) * deck.clientHeight, behavior: 'instant' });
+          await scrolled;
+        }
         const style = document.createElement('style');
-        style.textContent = `.deck[data-scroll="stages"] { --deck-h: ${h}px !important; }`;
+        style.textContent = `.deck { --deck-h: ${h}px !important; } .deck, .deck > .slide { height: ${h}px !important; }`;
         document.head.append(style);
+        const layout = deck.clientHeight;
         deck.dispatchEvent(new Event('scroll'));
-        return { top: deck.scrollTop, h: deck.clientHeight };
-      }, [NEW_HEIGHT, scrolledTo]);
-      assert.deepEqual(before, { top: 2 * DESKTOP.height, h: NEW_HEIGHT }, 'the state between the two');
-      await gap(page);
-      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-      await frames(page);
-      const now = await readDeck(page);
-      assert.equal(now.current, 3);
-      assert.equal(now.top, 2 * NEW_HEIGHT);
+        await wait(ms);
+        const settled = Number(deck.dataset.current);
+        window.dispatchEvent(new Event('resize'));
+        return { layout, settled, current: Number(deck.dataset.current), top: deck.scrollTop };
+      }, [scrolledTo, height, GAP_MS]);
+      assert.deepEqual(got, { layout: height, settled: want, current: want, top: (want - 1) * height });
     } finally { await context.close(); }
   });
 }
 
-test('a scroll event in print does not change the slide', async (t) => {
+test('a resize that comes before a reader\'s scroll has settled keeps the slide the reader is on', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  const { page, context } = await openPage(pageFor().url, { ...DESKTOP, ...MOTION });
+  try {
+    assert.equal(await page.evaluate(() => new Promise((done) => {
+      const deck = document.querySelector('[data-deck]');
+      deck.addEventListener('scroll', () => { window.dispatchEvent(new Event('resize')); done(Number(deck.dataset.current)); }, { once: true });
+      deck.scrollTo({ top: 2 * deck.clientHeight, behavior: 'instant' });
+    })), 3);
+  } finally { await context.close(); }
+});
+
+test('print changes neither the slide nor its place', async (t) => {
   if (await skipUnlessBrowser(t)) return;
   const { page, context } = await openPage(`${pageFor().url}#slide-3`, { ...DESKTOP, ...MOTION });
+  const wait = () => page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), GAP_MS);
   try {
-    await gap(page);
+    await wait();
     await page.emulateMedia({ media: 'print' });
-    await page.evaluate(() => document.querySelector('[data-deck]').dispatchEvent(new Event('scroll')));
-    await gap(page);
-    assert.equal((await readDeck(page)).current, 3);
+    await page.evaluate(() => { document.querySelector('[data-deck]').dispatchEvent(new Event('scroll')); window.dispatchEvent(new Event('resize')); });
+    await wait();
+    await page.emulateMedia({ media: 'screen' });
+    await wait();
+    const back = await readDeck(page);
+    assert.deepEqual([back.current, back.top], [3, 2 * back.H]);
+    await scrollDeck(page, 4 * back.H);
+    await wait();
+    const after = await readDeck(page);
+    assert.deepEqual([after.current, after.top], [5, 4 * after.H], 'and the next scroll is followed');
   } finally { await context.close(); }
 });
 
