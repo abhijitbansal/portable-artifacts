@@ -432,3 +432,11 @@ def test_demo_gallery_files_hold_no_machine_path():
             text = path.read_text(encoding="utf-8")
             for bad in ("/Users/", "/home/", "/private/", ".scratch"):
                 assert bad not in text, f"{path}: holds {bad}"
+
+
+def test_a_plates_links_wrap_on_a_phone():
+    """The links of a plate stand side by side with no space between them in the markup, so inline they are one unbreakable line:
+    a plate with seven of them made the whole register scroll sideways at 375 px (392 px wide)."""
+    css = (DOCS / "assets" / "pa.css").read_text(encoding="utf-8")
+    rule = re.search(r"^\.reg-item figcaption \.links \{([^}]*)\}", css, re.M).group(1)
+    assert "display: flex" in rule and "flex-wrap: wrap" in rule, rule
