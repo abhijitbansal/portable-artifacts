@@ -425,6 +425,24 @@ for (const [when, drawn] of [['', false], [', with the media change ahead of aft
   });
 }
 
+test('a browser that cannot report the media change ends print at afterprint', async (t) => {
+  if (await skipUnlessBrowser(t)) return;
+  // Safari before 14: a media query list with addListener only
+  const { page, context } = await open(story().url, { ...MOTION, init: () => { delete MediaQueryList.prototype.addEventListener; Object.defineProperty(MediaQueryList.prototype, 'addEventListener', { value: undefined }); } });
+  try {
+    await atStop(page, 0.5);
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await page.emulateMedia({ media: 'print' });
+    await frames(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await page.emulateMedia({ media: 'screen' });
+    await atStop(page, 0.3);
+    const got = await read(page);
+    assert.equal(got.presenting, true);
+    assert.deepEqual(got.on, [expectedBeat(got.p)]);
+  } finally { await context.close(); }
+});
+
 test('a viewer whose reset throws still lets Present close at the first press', async (t) => {
   if (await skipUnlessBrowser(t)) return;
   const url = variant('throwing-reset-present', (html) => html.replace('closeSelection(null, false); }, reset: reset,', 'closeSelection(null, false); }, reset: function () { throw new Error("boom"); },'));
