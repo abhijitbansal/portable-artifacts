@@ -222,7 +222,8 @@ It rebuilds when you save the spec or a file source (csv, parquet, json, duckdb,
 
 **Refresh the data:** rerun `node <skill-dir>/scripts/build.mjs
 dashboard.json`. No agent is needed. For a schedule, copy the cron or launchd
-recipe from `make-dashboard/references/refresh.md`.
+recipe from `make-dashboard/references/refresh.md`. An agent shows you the schedule and installs it only after you say yes, and
+you write the env file that holds a database password yourself.
 
 **Databases:**
 
