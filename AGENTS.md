@@ -16,6 +16,8 @@ Codex, …); [`CLAUDE.md`](./CLAUDE.md) imports it (`@AGENTS.md`).
   skill folder before its tests.
 - **CI** (`.github/workflows/test.yml`) runs on every PR, the per-skill browser suites included. `webgl-spike-macos` runs
   by hand only. Every action is pinned to a commit SHA with the version in a comment.
+  `smokejumper.yml` crawls the site in a browser on a PR that touches `docs/` and comments what it finds; it only reports
+  (`smokejumper.config.yaml`).
 - **Site.** `docs/` is the Pages root, hand-written static files with no build step: `index.html`, and `gallery.html`, the
   register of every output with its spec. `docs/assets/pa.css` and `pa.js` are the only stylesheet and script.
   `docs/media/` holds the muted plate loops (under 2 MB each), posters and thumbnails. `docs/404.html` sends links to the
