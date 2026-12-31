@@ -13,15 +13,16 @@ HIGH. No scripts changed: the skills build the same pages and films.
 
 ### Behaviour changes to know about
 
-- **You handle database passwords, not the agent.** For a scheduled make-dashboard page on Postgres or MySQL, you write the env
-  file that holds the connection string. The agent is told never to ask for the string, and never to read, write or print that file.
-- **A schedule is installed only after you say yes.** The agent shows you the crontab line or launchd plist first.
+- **You handle database passwords, not the agent.** In make-dashboard, the agent is told never to ask for a Postgres or MySQL
+  connection string, and never to read or print it. For a scheduled page, you write the env file that holds it.
+- **A schedule is installed only after you say yes.** The agent shows you the crontab line or launchd plist first,
+  and keeps the crontab entries you already have.
 
 ### Changed
 
 - make-demo's sign-in guide says that you type your own sign-in, and that the agent never asks for a password, a code or a cookie.
 - make-explainer says that you set `PA_IMAGE_API_KEY` yourself and that the agent never asks for it or prints it.
-- All six skills say that the optional agent files in your home folder are written only if you agree.
+- All six skills say that the optional agent files in your home folder are written or updated only if you agree.
 
 ## [2.9.1] - 2026-12-22
 

@@ -839,7 +839,7 @@ explains the spec, then prints the exact `validate`, `build` / `render` and
 | `run: node …/scripts/setup.mjs` | A sqlite, postgres or mysql source needs its DuckDB extension. Run that command once, online |
 | `sources.x.path: resolves outside the spec folder` | Move the data under the spec's folder, or add `--allow-outside` yourself |
 | `queries.q: …` with a DuckDB message | The SQL doesn't bind (wrong table or column). Run `inspect.mjs` on the file and compare |
-| `environment variable WAREHOUSE_URL is not set` | Export it in the shell (and in the cron/launchd environment) |
+| `environment variable WAREHOUSE_URL is not set` | Export it in the shell that runs the build or starts the agent; for a schedule, set it in the env file from `make-dashboard/references/refresh.md`, never on the crontab line or in the plist |
 | Query stopped after 30 s | Make it cheaper, or pass `--timeout 120` to `build` |
 | `nodes[0].kind: kind "databse" is not valid for architecture diagrams; did you mean "database"?` (and similar `path: message` lines from make-diagram) | The path is the field to fix and the message names the fix. The agent edits that field and reruns `validate` |
 | `text is … px wide; the box fits … px — shorten the label` or `node "b" overlaps node "a"` | make-diagram's geometry lint: shorten the label or note, or split the diagram |

@@ -62,7 +62,8 @@ A query with zero rows shows "No rows returned" and still offers the Table view.
   `WAREHOUSE_DSN`, `PA_SHOP`), upper case only; any other name (`HOME`, `ANTHROPIC_API_KEY`) is refused at validation
   without reading the environment, so a spec cannot point a source at an unrelated secret. Credentials never go in the spec. An unset or empty variable is an error
   at validate and at build (`sources.db.env: environment variable PG_URL is not set`).
-  The user sets the variable in their own shell: never ask for its value, and never read or print it.
+  The user sets the variable in their own shell: never ask for its value, and never read or print it. If it is not set, ask the
+  user to export it in a terminal and start the agent from there, or to run the build themselves; it must never go in the chat.
   The connection string is scrubbed from every error message, and it never reaches the page, the SQL shown or EVAL_LOG.
 
 ### Extensions (sqlite, postgres, mysql)

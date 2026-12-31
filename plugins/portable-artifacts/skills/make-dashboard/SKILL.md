@@ -40,7 +40,7 @@ If it reports anything missing, tell the user in one message: each item, why it 
 
 ## Workflow
 
-Run every step yourself, in this same turn, with your shell or file tools. Do not end your reply after showing or describing the JSON: keep going until validate prints `valid` and the output file exists, unless the user stops you or a step needs their consent (an install, publishing, `--allow-outside`): those change their machine or send data away, so they decide. The one command is `make.mjs` (see Director and operator); `validate.mjs` and `build.mjs` below remain for stepwise work.
+Run every step yourself, in this same turn, with your shell or file tools. Do not end your reply after showing or describing the JSON: keep going until validate prints `valid` and the output file exists, unless the user stops you or a step needs their consent (an install, a schedule, publishing, `--allow-outside`): those change their machine or send data away, so they decide. The one command is `make.mjs` (see Director and operator); `validate.mjs` and `build.mjs` below remain for stepwise work.
 
 Run every command from the project folder
 (where `dashboard.json` lives), using the full path to the scripts.

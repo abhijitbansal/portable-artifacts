@@ -6,7 +6,7 @@ Read this when step 3 of SKILL.md found no saved session for the demo's origins,
 
 Scout reads control names and headings on their pages, which can hold private text (a person's name, an account number). It also keeps what each page says about itself (its description, hero line, navigation names, section headings and first sentences, calls to action, plans and prices), never field values, and it saves a picture of each page. Nothing is hidden: a take, a film and a guide show the page as it is, and the agent looks at them. Blur or cut anything private in your own editor. Signed in, scout opens only the start URL and the pages named in `pages`: it follows no links, because a GET link on a live account can change it or end the session. Name every page you want read. Scout and build also refuse unless git ignores the whole demo folder (it holds the account's own pictures and text, in `scout/`, the click plan files, `shots/` and the take folders): keep the whole demo folder out of git. The default `.scratch/demos/<name>/` usually is; otherwise add the folder to a `.gitignore`. Say that in one message, then offer the two ways below and let them pick. Without their yes, nothing runs.
 
-The user types their own sign-in, in their own browser window. Never ask for, type or repeat a password, a code or a cookie, and never open or print a saved session file: the scripts read it, you do not.
+The user types their own sign-in, in the browser window (their own Chrome, or the one `login` opens). Never ask for, type or repeat a password, a code or a cookie, and never open or print a saved session file: the scripts read it, you do not.
 
 ## 2. First choice: borrow the sign-in from the Chrome they already use
 

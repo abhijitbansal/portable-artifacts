@@ -34,7 +34,8 @@ after they say yes, or let them install it. Everything below runs as the user an
 
 ## cron (Linux, macOS)
 
-`crontab -e`, then hourly at minute 5, logging to a file:
+`crontab -e`, then hourly at minute 5, logging to a file. Keep every entry that is already there: read `crontab -l` first and add
+to it, because `crontab <file>` and `crontab -` replace the whole table. To stop the schedule, remove the line again.
 
 ```
 5 * * * * /usr/local/bin/node <skill-dir>/scripts/build.mjs /abs/dashboard.json >> $HOME/dashboard-build.log 2>&1
@@ -48,10 +49,14 @@ would sit in plain files and show in `ps`. Use an env file and a wrapper script 
 handle: never ask for it, and never read, write or print the env file. The user does steps 1 and 2 themselves; the wrapper in
 step 3 holds no secret, so you may write it.
 
-1. Connect as a read-only database role. `READ_ONLY` on the attach only limits DuckDB; the role is the real guard.
-2. The user creates `/abs/dashboard.env` in their own editor, outside the project and any git repository, with one line that
-   sets the variable the spec names (such as `PG_URL`) to their connection string in single quotes, and makes it readable
-   only by them (`chmod 600 /abs/dashboard.env`).
+1. The user picks a read-only database role for the string. `READ_ONLY` on the attach only limits DuckDB; the role is the real guard.
+2. The user creates an empty `/abs/dashboard.env` outside the project and any git repository, makes it readable only by them
+   (`touch /abs/dashboard.env && chmod 600 /abs/dashboard.env`), then adds one line in their own editor. It sets the variable the
+   spec names, with single quotes and no spaces around `=` (the string's format is under "Source types" in [`schema.md`](schema.md)):
+
+   ```
+   PG_URL='<your connection string>'
+   ```
 
 3. Write a wrapper script (`chmod 700 /abs/dashboard-build.sh`) that sources the env file, then schedule the wrapper
    in place of `node`:

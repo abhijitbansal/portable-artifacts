@@ -124,9 +124,10 @@ sources.sales.path: resolves outside the spec folder (/etc/passwd); copy or move
 A failed build shows a banner and keeps the last good page.
 
 [`references/refresh.md`](references/refresh.md) also has a crontab line and a
-launchd plist that rebuild the page on a schedule. For Postgres or MySQL
+launchd plist that rebuild the page on a schedule; an agent installs one only
+after you say yes. For Postgres or MySQL
 sources, the connection-string variable must be set in that environment: keep it
-in a `chmod 600` env file that a wrapper script sources, and connect as a
+in a `chmod 600` env file that you write yourself and a wrapper script sources, and connect as a
 read-only role (the file shows the wrapper).
 
 ## Security
