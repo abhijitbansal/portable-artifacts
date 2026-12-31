@@ -243,7 +243,8 @@
     }
     var printMedia = window.matchMedia ? window.matchMedia('print') : null;
     function beforePrint() { setPrint(true); }
-    function afterPrint() { setPrint(false); }
+    // afterprint can come while the media is still print; its change event then brings the screen back, not this one
+    function afterPrint() { setPrint(!!(printMedia && printMedia.matches)); }
     function printChange(event) { setPrint(event.matches); }
     // Following failed (the engine did not mount this stage, or the viewer threw): nothing stays subscribed, watched or
     // listening, every beat shows, the engine lays the stage out again (unpinned if that is too tall) and the figure leaves the

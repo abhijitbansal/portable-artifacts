@@ -399,27 +399,31 @@ test('Present closed while print is still on prints the whole diagram, and the b
   } finally { await context.close(); }
 });
 
-test('print events that end before the print media does: the beat is right once the screen is back', async (t) => {
-  if (await skipUnlessBrowser(t)) return;
-  // a long tail and no anchoring: the page keeps its scroll offset through print, so no scroll puts the beat right by chance
-  const url = variant('still-page', (html) => html.replace('</head>', '<style>html { overflow-anchor: none; } body { padding-bottom: 6000px; }</style></head>'));
-  const { page, context } = await open(url);
-  try {
-    await atStop(page, 0.5);
-    const before = await read(page);
-    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-    await page.emulateMedia({ media: 'print' });
-    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-    await frames(page);
-    assert.ok(holdsAll((await read(page)).viewBox), 'still the whole diagram while the media is print');
-    await page.emulateMedia({ media: 'screen' });
-    await frames(page);
-    const got = await read(page);
-    assert.equal(got.presenting, true);
-    assert.equal(got.p, before.p, 'the page did not move');
-    assert.deepEqual(got.on, before.on);
-  } finally { await context.close(); }
-});
+// The print media's change event comes with a drawn frame, so on a slow machine it can be ahead of afterprint.
+for (const [when, drawn] of [['', false], [', with the media change ahead of afterprint', true]]) {
+  test(`print events that end before the print media does: the beat is right once the screen is back${when}`, async (t) => {
+    if (await skipUnlessBrowser(t)) return;
+    // a long tail and no anchoring: the page keeps its scroll offset through print, so no scroll puts the beat right by chance
+    const url = variant('still-page', (html) => html.replace('</head>', '<style>html { overflow-anchor: none; } body { padding-bottom: 6000px; }</style></head>'));
+    const { page, context } = await open(url);
+    try {
+      await atStop(page, 0.5);
+      const before = await read(page);
+      await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+      await page.emulateMedia({ media: 'print' });
+      if (drawn) await frames(page);
+      await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+      await frames(page);
+      assert.ok(holdsAll((await read(page)).viewBox), 'still the whole diagram while the media is print');
+      await page.emulateMedia({ media: 'screen' });
+      await frames(page);
+      const got = await read(page);
+      assert.equal(got.presenting, true);
+      assert.equal(got.p, before.p, 'the page did not move');
+      assert.deepEqual(got.on, before.on);
+    } finally { await context.close(); }
+  });
+}
 
 test('a viewer whose reset throws still lets Present close at the first press', async (t) => {
   if (await skipUnlessBrowser(t)) return;
