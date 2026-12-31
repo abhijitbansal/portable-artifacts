@@ -21,6 +21,7 @@
   var links = [].slice.call(dialog.querySelectorAll('a[data-slide]'));
   var current = 0;
   var goal = 0; // the slide a key, a link or the outline is scrolling to; 0 when the deck is at rest or the reader scrolls it
+  var moved = false; // the move to goal has had a scroll event
   var height = 0; // the deck's height when it was last aligned
   var settleTimer = 0;
   // A section's own id is a deep link too: ids[n - 1] is slide n's id, '' for none.
@@ -97,39 +98,54 @@
     show(n, { announce: true, persist: true });
     followFocus(n);
     window.clearTimeout(settleTimer);
-    goal = isAt(n) ? 0 : n;
+    goal = !goal && isAt(n) ? 0 : n; // with a move under way the deck is not at rest, whatever the offset says
+    moved = false;
     align(n, true);
   }
 
   // Wheel, touch and find-in-page scroll the deck on their own; once it settles, follow it.
   // A move of our own (goal) is different: a slow machine leaves gaps in its scroll events, and a slide it is only passing must
-  // not become the current one, or the next key goes on from there. So until it arrives only its end counts (scrollend; where a
-  // browser has none, a long quiet). An end short of the goal is a reader who stopped it, or the last end of the move before this
-  // one, so that waits for the long quiet too.
+  // not become the current one, or the next key goes on from there. So until it arrives only its end counts: scrollend, or a
+  // longer quiet where a browser has none. An end short of the goal is a reader who stopped it; the longer quiet lets a move that
+  // was only replaced go on. A scrollend before the move's first scroll event belongs to the move before it.
   var QUIET_MS = 90;
   var STOPPED_MS = 400;
   var hasScrollEnd = 'onscrollend' in window;
+  var inPrint = function () { return !!(window.matchMedia && window.matchMedia('print').matches); };
   function isAt(n) { return Math.abs(deck.scrollTop - slideTop(n)) < 2; }
   function settleIn(ms) {
     window.clearTimeout(settleTimer);
     settleTimer = window.setTimeout(settle, ms);
   }
   function settle() {
+    if (inPrint()) return; // the slides are laid out one after another, and the deck does not scroll
     goal = 0;
-    // The deck has a new height and its resize event is still to come: the scroll offset says nothing about the slide.
-    if (deck.clientHeight !== height) { align(current, false); return; }
-    var n = PA.slideAtScroll(deck.scrollTop, height, total);
-    if (n === current) return;
-    show(n, { announce: true, persist: true });
-    followFocus(n);
+    // The deck can have a new height with its resize event still to come. The offset is then from the old height, unless the
+    // browser has already put the current slide back in place.
+    var resized = deck.clientHeight !== height;
+    var n = resized && isAt(current) ? current : PA.slideAtScroll(deck.scrollTop, height, total);
+    if (n !== current) {
+      show(n, { announce: true, persist: true });
+      followFocus(n);
+    }
+    if (resized) align(n, false);
   }
   deck.addEventListener('scroll', function () {
+    moved = true;
     if (goal && isAt(goal)) goal = 0;
     if (!goal) settleIn(QUIET_MS);
     else if (hasScrollEnd) window.clearTimeout(settleTimer);
     else settleIn(STOPPED_MS);
   }, { passive: true });
-  deck.addEventListener('scrollend', function () { if (goal) settleIn(STOPPED_MS); });
+  deck.addEventListener('scrollend', function () { if (goal && moved) settleIn(STOPPED_MS); });
+  // The reader takes over: from here the deck is followed as in any scroll of theirs.
+  ['wheel', 'touchstart'].forEach(function (type) {
+    deck.addEventListener(type, function () {
+      if (!goal) return;
+      goal = 0;
+      settleIn(QUIET_MS);
+    }, { passive: true });
+  });
   window.addEventListener('resize', function () { align(current, false); });
 
   window.addEventListener('hashchange', function () {
