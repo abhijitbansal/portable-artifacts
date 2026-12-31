@@ -121,12 +121,14 @@
   }
   function settle() {
     window.clearTimeout(settleTimer);
+    var resized = deck.clientHeight !== height;
+    if (goal && (resized || isAt(goal))) seen = goal; // arrived, or cut short by a new height: not the slide it was passing
     goal = 0;
     if (seen !== current) {
       show(seen, { announce: true, persist: true });
       followFocus(seen);
     }
-    if (deck.clientHeight !== height) align(current, false);
+    if (resized) align(current, false);
   }
   deck.addEventListener('scroll', function () {
     if (deck.scrollTop !== from) from = null;
@@ -137,7 +139,10 @@
     else if (hasScrollEnd) window.clearTimeout(settleTimer);
     else settleIn(STOPPED_MS);
   }, { passive: true });
-  deck.addEventListener('scrollend', function () { if (goal && from === null) settleIn(STOPPED_MS); });
+  deck.addEventListener('scrollend', function () {
+    if (!goal || from !== null) return;
+    if (isAt(goal)) settle(); else settleIn(STOPPED_MS);
+  });
   window.addEventListener('resize', function () {
     if (!goal) settle(); // a reader's scroll that has not settled yet counts
     align(current, false);

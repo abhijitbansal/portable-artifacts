@@ -209,9 +209,9 @@ const steerScroll = () => {
     ends: false, // true lets the browser's scrollend through
     key: (key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })),
     wait: (ms) => new Promise((done) => setTimeout(done, ms)),
-    /** Puts the deck `at` heights down and resolves in its scroll event. */
+    /** Puts the deck `at` heights down and resolves in its scroll event, after the deck's own listener (which was there first). */
     to: (at) => new Promise((done) => {
-      window.addEventListener('scroll', () => queueMicrotask(done), { capture: true, once: true });
+      deck().addEventListener('scroll', () => done(), { once: true });
       real.call(deck(), { top: Math.round(at * deck().clientHeight), behavior: 'instant' });
     }),
     current: () => Number(deck().dataset.current),
@@ -277,6 +277,36 @@ test('the end of the move before does not count as the end of this one', (t) => 
   }, GAP_MS), 3);
 }));
 
+test('a move that has ended is over: the reader\'s next scroll is followed after the usual quiet', (t) => steered(t, {}, async (page) => {
+  assert.equal(await page.evaluate(async (ms) => {
+    const deck = document.querySelector('[data-deck]');
+    window.steer.key('ArrowRight');
+    window.steer.ends = true;
+    const ended = new Promise((done) => deck.addEventListener('scrollend', () => done(), { once: true }));
+    await window.steer.to(1);
+    await ended;
+    window.steer.ends = false;
+    await window.steer.to(2);
+    await window.steer.wait(ms);
+    return window.steer.current();
+  }, GAP_MS), 3);
+}));
+
+test('a new height in the middle of a move, with the offset clamped to the last slide, keeps the slide asked for', (t) => steered(t, {}, async (page) => {
+  assert.deepEqual(await page.evaluate(async (ms) => {
+    window.steer.key('End');
+    await window.steer.to(3);
+    const style = document.createElement('style');
+    style.textContent = '.deck { --deck-h: 400px !important; }';
+    document.head.append(style);
+    const deck = document.querySelector('[data-deck]');
+    const clamped = [deck.clientHeight, deck.scrollTop];
+    deck.dispatchEvent(new Event('scroll'));
+    await window.steer.wait(ms);
+    return [...clamped, window.steer.current()];
+  }, GAP_MS), [400, (SLIDES - 1) * 400, SLIDES]);
+}));
+
 test('a move the reader stops part of the way leaves the deck on the slide it stopped at, and scrolling is followed again', (t) => steered(t, {}, async (page) => {
   await page.keyboard.press('End');
   await page.evaluate(() => { window.steer.ends = true; return window.steer.to(2); }); // the scroll ends here, short of the last slide
@@ -305,7 +335,7 @@ for (const [name, { snap = false, start, scrolledTo, height }] of [
         const wait = (time) => new Promise((done) => setTimeout(done, time));
         await wait(ms);
         if (to) {
-          const scrolled = new Promise((done) => deck.addEventListener('scroll', () => queueMicrotask(done), { once: true }));
+          const scrolled = new Promise((done) => deck.addEventListener('scroll', () => done(), { once: true }));
           deck.scrollTo({ top: (to - 1) * deck.clientHeight, behavior: 'instant' });
           await scrolled;
         }
@@ -315,6 +345,8 @@ for (const [name, { snap = false, start, scrolledTo, height }] of [
         const layout = deck.clientHeight;
         deck.dispatchEvent(new Event('scroll'));
         await wait(ms);
+        // a late frame can bring one more scroll event, and the deck then settles after that one
+        for (let tries = 0; to && Number(deck.dataset.current) !== to && tries < 50; tries += 1) await wait(100);
         const settled = Number(deck.dataset.current);
         window.dispatchEvent(new Event('resize'));
         return { layout, settled, current: Number(deck.dataset.current), top: deck.scrollTop };
