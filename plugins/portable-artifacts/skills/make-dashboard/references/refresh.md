@@ -29,9 +29,13 @@ goes stale on the next refresh. Give a scheduled dashboard neutral titles that s
 
 Find your node path first: `command -v node`.
 
+A schedule changes the user's machine. Show the user the exact crontab line or plist and what it will run, and install it only
+after they say yes, or let them install it. Everything below runs as the user and needs no administrator rights.
+
 ## cron (Linux, macOS)
 
-`crontab -e`, then hourly at minute 5, logging to a file:
+`crontab -e`, then hourly at minute 5, logging to a file. Keep every entry that is already there: read `crontab -l` first and add
+to it, because `crontab <file>` and `crontab -` replace the whole table. To stop the schedule, remove the line again.
 
 ```
 5 * * * * /usr/local/bin/node <skill-dir>/scripts/build.mjs /abs/dashboard.json >> $HOME/dashboard-build.log 2>&1
@@ -41,13 +45,17 @@ Find your node path first: `command -v node`.
 
 Postgres and MySQL sources read their connection string from an environment variable. Cron and launchd do not load
 your shell profile. Do not put the string in `dashboard.json`, on the crontab line or in a plist: the password
-would sit in plain files and show in `ps`. Instead:
+would sit in plain files and show in `ps`. Use an env file and a wrapper script instead. The connection string is the user's to
+handle: never ask for it, and never read, write or print the env file. The user does steps 1 and 2 themselves; the wrapper in
+step 3 holds no secret, so you may write it.
 
-1. Connect as a read-only database role. `READ_ONLY` on the attach only limits DuckDB; the role is the real guard.
-2. Keep the string in an env file only you can read (`chmod 600 /abs/dashboard.env`):
+1. The user picks a read-only database role for the string. `READ_ONLY` on the attach only limits DuckDB; the role is the real guard.
+2. The user creates an empty `/abs/dashboard.env` outside the project and any git repository, makes it readable only by them
+   (`touch /abs/dashboard.env && chmod 600 /abs/dashboard.env`), then adds one line in their own editor. It sets the variable the
+   spec names, with single quotes and no spaces around `=` (the string's format is under "Source types" in [`schema.md`](schema.md)):
 
    ```
-   PG_URL='postgres://readonly:<password>@db.example.com:5432/app'
+   PG_URL='<your connection string>'
    ```
 
 3. Write a wrapper script (`chmod 700 /abs/dashboard-build.sh`) that sources the env file, then schedule the wrapper

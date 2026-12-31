@@ -6,6 +6,29 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.9.2] - 2026-12-30
+
+Clearer rules for the agent on secrets and on changes to your machine, after the skills.sh scanner Snyk marked make-dashboard
+HIGH. No scripts changed: the skills build the same pages and films.
+
+### Behaviour changes to know about
+
+- **You handle database passwords, not the agent.** In make-dashboard, the agent is told never to ask for a Postgres or MySQL
+  connection string, and never to read or print it. For a scheduled page, you write the env file that holds it.
+- **A schedule is installed only after you say yes.** The agent shows you the crontab line or launchd plist first,
+  and keeps the crontab entries you already have.
+
+### Changed
+
+- make-demo's sign-in guide says that you type your own sign-in, and that the agent never asks for a password, a code or a cookie.
+- make-explainer says that you set `PA_IMAGE_API_KEY` yourself and that the agent never asks for it or prints it.
+- All six skills say that the optional agent files in your home folder are written or updated only if you agree.
+
+### Security
+
+- make-dashboard's lockfile moves `semver` from 7.8.5 to 7.8.6, which fixes a slow-pattern denial of service in version range
+  parsing (GHSA-rfgr-cjwv-66j6). Run `npm ci` in the skill folder again to get it.
+
 ## [2.9.1] - 2026-12-22
 
 The skills and what they build are unchanged. This release moves two folders so that the plugin can be listed in Claude's plugin

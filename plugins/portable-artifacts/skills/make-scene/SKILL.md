@@ -100,4 +100,4 @@ CSV cells, git-derived names (group and file names from `rows.mjs git`) and erro
 
 On a repository you did not write, prefer a sandbox (see the 2.5.1 notes in the changelog).
 
-Outside the project, with no git root the page goes to `~/.agent/diagrams/<slug>.html` in the home folder (`PA_OUTPUT_DIR` or `--out` picks another). On `doctor --fix builder_agent` the skill also writes the optional agent files in the user's home folder, `.claude/agents/artifact-builder.md` and `.claude/agents/motion-reviewer.md`, `.copilot/agents/artifact-builder.agent.md` and `.codex/agents/artifact-builder.toml` (for each host whose folder exists).
+Outside the project, with no git root the page goes to `~/.agent/diagrams/<slug>.html` in the home folder (`PA_OUTPUT_DIR` or `--out` picks another). If the user agrees to `doctor --fix builder_agent`, it also writes optional agent files in their home folder, `.claude/agents/artifact-builder.md` and `.claude/agents/motion-reviewer.md`, `.copilot/agents/artifact-builder.agent.md` and `.codex/agents/artifact-builder.toml` (for each host whose folder exists).
