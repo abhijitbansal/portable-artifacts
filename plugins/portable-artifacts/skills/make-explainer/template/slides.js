@@ -20,6 +20,9 @@
   var dialog = document.querySelector('[data-outline]');
   var links = [].slice.call(dialog.querySelectorAll('a[data-slide]'));
   var current = 0;
+  var goal = 0; // the slide a key, a link or the outline is scrolling to; 0 when the deck is at rest or the reader scrolls it
+  var height = 0; // the deck's height when it was last aligned
+  var settleTimer = 0;
   // A section's own id is a deep link too: ids[n - 1] is slide n's id, '' for none.
   var ids = slides.map(function (slide) { return slide.getAttribute('data-sid') || ''; });
 
@@ -73,6 +76,7 @@
   }
 
   function align(n, smooth) {
+    height = deck.clientHeight;
     deck.scrollTo({ top: slideTop(n), behavior: smooth ? behavior() : 'auto' });
   }
 
@@ -92,20 +96,40 @@
     n = PA.clampSlide(n, total);
     show(n, { announce: true, persist: true });
     followFocus(n);
+    window.clearTimeout(settleTimer);
+    goal = isAt(n) ? 0 : n;
     align(n, true);
   }
 
   // Wheel, touch and find-in-page scroll the deck on their own; once it settles, follow it.
-  var settleTimer = 0;
-  deck.addEventListener('scroll', function () {
+  // A move of our own (goal) is different: a slow machine leaves gaps in its scroll events, and a slide it is only passing must
+  // not become the current one, or the next key goes on from there. So until it arrives only its end counts (scrollend; where a
+  // browser has none, a long quiet). An end short of the goal is a reader who stopped it, or the last end of the move before this
+  // one, so that waits for the long quiet too.
+  var QUIET_MS = 90;
+  var STOPPED_MS = 400;
+  var hasScrollEnd = 'onscrollend' in window;
+  function isAt(n) { return Math.abs(deck.scrollTop - slideTop(n)) < 2; }
+  function settleIn(ms) {
     window.clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(function () {
-      var n = PA.slideAtScroll(deck.scrollTop, deck.clientHeight, total);
-      if (n === current) return;
-      show(n, { announce: true, persist: true });
-      followFocus(n);
-    }, 90);
+    settleTimer = window.setTimeout(settle, ms);
+  }
+  function settle() {
+    goal = 0;
+    // The deck has a new height and its resize event is still to come: the scroll offset says nothing about the slide.
+    if (deck.clientHeight !== height) { align(current, false); return; }
+    var n = PA.slideAtScroll(deck.scrollTop, height, total);
+    if (n === current) return;
+    show(n, { announce: true, persist: true });
+    followFocus(n);
+  }
+  deck.addEventListener('scroll', function () {
+    if (goal && isAt(goal)) goal = 0;
+    if (!goal) settleIn(QUIET_MS);
+    else if (hasScrollEnd) window.clearTimeout(settleTimer);
+    else settleIn(STOPPED_MS);
   }, { passive: true });
+  deck.addEventListener('scrollend', function () { if (goal) settleIn(STOPPED_MS); });
   window.addEventListener('resize', function () { align(current, false); });
 
   window.addEventListener('hashchange', function () {
