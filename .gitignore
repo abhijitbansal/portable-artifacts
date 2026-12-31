@@ -16,3 +16,6 @@ plugins/portable-artifacts/eval/results/*
 plugins/portable-artifacts/**/out/
 plugins/portable-artifacts/**/dist/
 plugins/portable-artifacts/**/.cache/
+
+# Smokejumper reports of the site
+/.smokejumper/

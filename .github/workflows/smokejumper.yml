@@ -1,0 +1,32 @@
+# Smokejumper crawls the site on each pull request that touches it and comments what it finds. What it does is in
+# smokejumper.config.yaml; every setting: https://github.com/abhijitbansal/smokejumper/blob/main/docs/action.md
+name: smokejumper
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "smokejumper.config.yaml"
+      - ".github/workflows/smokejumper.yml"
+
+permissions:
+  contents: read
+  # for the one comment on the pull request
+  pull-requests: write
+
+concurrency:
+  group: smokejumper-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smokejumper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: abhijitbansal/smokejumper/action@ba12634f6899fab8e94a7a6c3b3c41e1cee6b4bc # v0.9.1
