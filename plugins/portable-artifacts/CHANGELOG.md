@@ -6,6 +6,20 @@ Entries for 0.4.0 to 0.7.0 name only what the commit subject of that release say
 
 ## [Unreleased]
 
+## [2.9.3] - 2026-12-31
+
+Slide decks keep their place on a slow machine, and a scroll story's diagram comes back after printing. A page you built before
+keeps the old behaviour until you build it again.
+
+### Fixed
+
+- **make-explainer slide decks: the keys go on from the slide you asked for.** On a slow machine a deck could take a slide it was
+  only passing for the current one. The counter then showed that slide, and the next arrow key went on from there.
+- **make-explainer slide decks: a resized window keeps its slide.** A deck resized just after it scrolled could move to the next
+  slide.
+- **make-explainer scroll stories with a diagram:** the diagram returns to its step after printing, also when the browser
+  reports the end of printing before it is back in screen mode.
+
 ## [2.9.2] - 2026-12-30
 
 Clearer rules for the agent on secrets and on changes to your machine, after the skills.sh scanner Snyk marked make-dashboard

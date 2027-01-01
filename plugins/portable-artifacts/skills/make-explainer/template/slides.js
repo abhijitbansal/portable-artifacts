@@ -20,6 +20,11 @@
   var dialog = document.querySelector('[data-outline]');
   var links = [].slice.call(dialog.querySelectorAll('a[data-slide]'));
   var current = 0;
+  var goal = 0; // the slide a key, a link or the outline is scrolling to; 0 when the deck is at rest or the reader scrolls it
+  var from = null; // the offset a move started at, until the deck has left it
+  var seen = 0; // the slide the last scroll event was on
+  var height = 0; // the deck's height when it was last aligned
+  var settleTimer = 0;
   // A section's own id is a deep link too: ids[n - 1] is slide n's id, '' for none.
   var ids = slides.map(function (slide) { return slide.getAttribute('data-sid') || ''; });
 
@@ -73,6 +78,8 @@
   }
 
   function align(n, smooth) {
+    if (window.matchMedia && window.matchMedia('print').matches) return; // the slides are laid out in a row; nothing scrolls
+    height = deck.clientHeight;
     deck.scrollTo({ top: slideTop(n), behavior: smooth ? behavior() : 'auto' });
   }
 
@@ -92,21 +99,55 @@
     n = PA.clampSlide(n, total);
     show(n, { announce: true, persist: true });
     followFocus(n);
+    window.clearTimeout(settleTimer);
+    goal = !goal && isAt(n) ? 0 : n; // with a move under way the deck is not at rest, whatever the offset says
+    from = deck.scrollTop;
+    seen = n;
     align(n, true);
   }
 
   // Wheel, touch and find-in-page scroll the deck on their own; once it settles, follow it.
-  var settleTimer = 0;
-  deck.addEventListener('scroll', function () {
+  // A move of our own (goal) is different: a slow machine leaves gaps in its scroll events, and a slide it is only passing must
+  // not become the current one, or the next key goes on from there. So until it arrives only its end counts: scrollend, or a
+  // longer quiet where a browser has none. An end short of the goal is a reader who stopped it; the longer quiet lets a move that
+  // was only replaced go on. A scrollend before the deck has left its place belongs to the move before.
+  var QUIET_MS = 90;
+  var STOPPED_MS = 400;
+  var hasScrollEnd = 'onscrollend' in window;
+  // clientHeight is a whole number; under browser zoom the real height is not, and each slide adds up to half a pixel.
+  function isAt(n) { return Math.abs(deck.scrollTop - slideTop(n)) < 2 + n / 2; }
+  function settleIn(ms) {
     window.clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(function () {
-      var n = PA.slideAtScroll(deck.scrollTop, deck.clientHeight, total);
-      if (n === current) return;
-      show(n, { announce: true, persist: true });
-      followFocus(n);
-    }, 90);
+    settleTimer = window.setTimeout(settle, ms);
+  }
+  function settle() {
+    window.clearTimeout(settleTimer);
+    var resized = deck.clientHeight !== height;
+    if (goal && (resized || isAt(goal))) seen = goal; // arrived, or cut short by a new height: not the slide it was passing
+    goal = 0;
+    if (seen !== current) {
+      show(seen, { announce: true, persist: true });
+      followFocus(seen);
+    }
+    if (resized) align(current, false);
+  }
+  deck.addEventListener('scroll', function () {
+    if (deck.scrollTop !== from) from = null;
+    // With a new height (a resize whose event is still to come, or print) the offset may be from the old one, clamped or snapped
+    // back, so only an offset at the height the deck was aligned to says which slide it is.
+    if (deck.clientHeight === height) seen = PA.slideAtScroll(deck.scrollTop, height, total);
+    if (!goal || isAt(goal)) settleIn(QUIET_MS);
+    else if (hasScrollEnd) window.clearTimeout(settleTimer);
+    else settleIn(STOPPED_MS);
   }, { passive: true });
-  window.addEventListener('resize', function () { align(current, false); });
+  deck.addEventListener('scrollend', function () {
+    if (!goal || from !== null) return;
+    if (isAt(goal)) settle(); else settleIn(STOPPED_MS);
+  });
+  window.addEventListener('resize', function () {
+    if (!goal) settle(); // a reader's scroll that has not settled yet counts
+    align(current, false);
+  });
 
   window.addEventListener('hashchange', function () {
     var n = PA.parseSlideHash(window.location.hash, total, ids);
@@ -118,6 +159,7 @@
   var start = linked !== null ? linked : PA.parseResume(PA.readStore(local, storeKey), total);
   if (start === null) start = 1;
   show(start, null);
+  seen = start;
   align(start, false);
   focusSlide(start); // a screen reader starts at the slide; no scroll, so a deep link keeps its place
   if (linked !== null) setHash(start);
