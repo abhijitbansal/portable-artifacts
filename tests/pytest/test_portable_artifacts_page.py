@@ -440,3 +440,5 @@ def test_a_plates_links_wrap_on_a_phone():
     css = (DOCS / "assets" / "pa.css").read_text(encoding="utf-8")
     rule = re.search(r"^\.reg-item figcaption \.links \{([^}]*)\}", css, re.M).group(1)
     assert "display: flex" in rule and "flex-wrap: wrap" in rule, rule
+    # a link is 20 px high; rows closer than 24 px from middle to middle are too tight to tap (WCAG 2.5.8)
+    assert int(re.search(r"gap: (\d+)px", rule).group(1)) >= 4, rule
