@@ -114,7 +114,8 @@
   var QUIET_MS = 90;
   var STOPPED_MS = 400;
   var hasScrollEnd = 'onscrollend' in window;
-  function isAt(n) { return Math.abs(deck.scrollTop - slideTop(n)) < 2; }
+  // clientHeight is a whole number; under browser zoom the real height is not, and each slide adds up to half a pixel.
+  function isAt(n) { return Math.abs(deck.scrollTop - slideTop(n)) < 2 + n / 2; }
   function settleIn(ms) {
     window.clearTimeout(settleTimer);
     settleTimer = window.setTimeout(settle, ms);

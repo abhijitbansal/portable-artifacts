@@ -307,6 +307,42 @@ test('a new height in the middle of a move, with the offset clamped to the last 
   }, GAP_MS), [400, (SLIDES - 1) * 400, SLIDES]);
 }));
 
+test('a slide height that is not a whole number (browser zoom): a move to the last slide still ends there', (t) => steered(t, {}, async (page) => {
+  const got = await page.evaluate(async (ms) => {
+    const deck = document.querySelector('[data-deck]');
+    const last = document.querySelectorAll('.deck > .slide').length - 1;
+    const style = document.createElement('style');
+    style.textContent = '.deck { --deck-h: 640.5px !important; } .deck, .deck > .slide { height: 640.5px !important; }';
+    document.head.append(style);
+    window.dispatchEvent(new Event('resize'));
+    await window.steer.wait(ms);
+    window.steer.key('End');
+    window.steer.ends = true;
+    const ended = new Promise((done) => deck.addEventListener('scrollend', () => done(), { once: true }));
+    await window.steer.to(last * 640.5 / deck.clientHeight);
+    await ended;
+    window.steer.ends = false;
+    await window.steer.to((last - 1) * 640.5 / deck.clientHeight);
+    await window.steer.wait(ms);
+    return window.steer.current();
+  }, GAP_MS);
+  assert.equal(got, SLIDES - 1, 'the move was over, so the reader\'s scroll back is followed');
+}));
+
+test('a new height that stops a move short of its slide keeps the slide asked for', (t) => steered(t, {}, async (page) => {
+  assert.equal(await page.evaluate(async () => {
+    window.steer.key('End');
+    await window.steer.to(2);
+    const style = document.createElement('style');
+    style.textContent = '.deck { --deck-h: 640px !important; } .deck, .deck > .slide { height: 640px !important; }';
+    document.head.append(style);
+    window.steer.ends = true;
+    document.querySelector('[data-deck]').dispatchEvent(new Event('scrollend'));
+    await window.steer.wait(700);
+    return window.steer.current();
+  }), SLIDES);
+}));
+
 test('a move the reader stops part of the way leaves the deck on the slide it stopped at, and scrolling is followed again', (t) => steered(t, {}, async (page) => {
   await page.keyboard.press('End');
   await page.evaluate(() => { window.steer.ends = true; return window.steer.to(2); }); // the scroll ends here, short of the last slide
